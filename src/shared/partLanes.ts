@@ -7,7 +7,7 @@ import type { AstNode as Node } from './ast.ts';
 import { chainStatements, expressionOf, type MixerModel } from './chains.ts';
 import type { ArrangementSection } from './controls.ts';
 import { generatedClips } from './generatedClips.ts';
-import { partForms } from './partClips.ts';
+import { loopRuns, partForms, placeRuns } from './partClips.ts';
 import { arrangeForm } from './arrangeCut.ts';
 import { partRuns } from './partRuns.ts';
 import { placeSelector, repeatRuns } from './runSelector.ts';
@@ -61,7 +61,8 @@ function lane(code: string, part: SongPart, form: ReturnType<typeof partForms>[n
 	const total = songBars(sections);
 	if (part.member === undefined && form?.form === 'clips') {
 		const { runs, clips, total: bars } = form.clips;
-		const ours = runLane(part.key, runs, sections, report?.sampled ?? [], report && match(report.chains));
+		// A selector shorter than the song loops: every pass is drawn, as it plays and as a gesture then writes it.
+		const ours = runLane(part.key, placeRuns(loopRuns(runs, total)), sections, report?.sampled ?? [], report && match(report.chains));
 		return { ...ours, form: 'clips', keys: clips.map((c) => c.key), ...(bars !== total ? { mismatch: bars } : {}) };
 	}
 	const expression = partExpression(code, part);

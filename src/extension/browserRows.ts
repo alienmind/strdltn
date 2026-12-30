@@ -5,7 +5,7 @@ import type { BrowserPage, FromBrowser, ToBrowser } from '../shared/browser';
 import { type CatalogItem, soundCode } from '../shared/catalog';
 import type { ControlsState } from '../shared/controls';
 import { firmwareCode, HARDWARE_FM1_PROFILES } from '../shared/firmware';
-import { DEFAULT_PREVIEW_BPM, previewCycleSeconds, previewPlan } from '../shared/preview';
+import { DEFAULT_PREVIEW_BPM, firstVariation, previewCycleSeconds, previewPlan } from '../shared/preview';
 import type { SoundInfo } from '../shared/protocol';
 import { parseSnippet } from '../shared/snippet';
 import type { BrowserActions } from './browser';
@@ -31,7 +31,7 @@ const firmwareId = (item: CatalogItem) => item.id.slice('firmware:'.length);
 export async function playRow(host: RowHost, message: Extract<FromBrowser, { type: 'play' }>, page: BrowserPage): Promise<void> {
 	const item = host.item(message.id);
 	if (!item?.sound) return;
-	const index = message.index ?? item.index ?? 0;
+	const index = message.index ?? item.index ?? firstVariation(item.urls);
 	const bpm = host.controls()?.tempo?.bpm ?? DEFAULT_PREVIEW_BPM;
 	const duration = previewCycleSeconds({ bpm });
 	if (item.kind === 'firmware' && item.runtime === 'hardware') return previewHardware(host, item, duration);

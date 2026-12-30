@@ -304,7 +304,7 @@ export function setEuclid(drums: Drums, row: number, k: number, n: number, r: nu
 	const target = drums.rows[row];
 	const own = target?.rate !== undefined;
 	const length = own ? target.hits.length : drums.steps;
-	if (n < 1 || length % n) return drums;
+	if (![k, n, r].every(Number.isInteger) || n < 1 || length % n) return drums;
 	k = Math.max(0, Math.min(n, k));
 	r = ((r % n) + n) % n;
 	if (own) return withRow(drums, row, (old) => euclidOnOwnRow(old, k, n, r));

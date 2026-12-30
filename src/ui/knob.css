@@ -35,8 +35,8 @@
 	position: absolute;
 	inset: 18%;
 	border-radius: 50%;
-	background: linear-gradient(180deg, var(--strdltn-dev-raised-top), var(--strdltn-dev-raised));
-	box-shadow: inset 0 1px 0 var(--strdltn-dev-glint), 0 0 0 1px var(--strdltn-dev-line-strong), 0 3px 5px var(--strdltn-dev-drop);
+	background: linear-gradient(180deg, var(--strdltn-raised-top), var(--strdltn-raised));
+	box-shadow: inset 0 1px 0 var(--strdltn-glint), 0 0 0 1px var(--strdltn-line-strong), 0 3px 5px var(--strdltn-drop);
 }
 .knob-svg {
 	position: relative;
@@ -45,7 +45,7 @@
 }
 .knob-track {
 	fill: none;
-	stroke: var(--strdltn-dev-line-strong);
+	stroke: var(--strdltn-line-strong);
 	stroke-width: 3;
 	stroke-linecap: round;
 	opacity: 0.7;
@@ -58,10 +58,10 @@
 	filter: drop-shadow(0 0 2px color-mix(in srgb, var(--knob-color) 55%, transparent));
 }
 .knob-cell.dragging .knob-dial::before {
-	box-shadow: inset 0 1px 0 var(--strdltn-dev-glint), 0 0 0 1px var(--knob-color), 0 3px 5px var(--strdltn-dev-drop);
+	box-shadow: inset 0 1px 0 var(--strdltn-glint), 0 0 0 1px var(--knob-color), 0 3px 5px var(--strdltn-drop);
 }
 .knob-needle {
-	stroke: var(--strdltn-dev-text);
+	stroke: var(--strdltn-text);
 	stroke-width: 2.4;
 	stroke-linecap: round;
 }
@@ -70,7 +70,7 @@
 	font-size: 10px;
 	line-height: 1.2;
 	text-align: center;
-	color: var(--strdltn-dev-dim);
+	color: var(--strdltn-dim);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -84,8 +84,8 @@
 	font-weight: 600;
 	line-height: 1.3;
 	text-align: center;
-	color: var(--strdltn-dev-text);
-	background: var(--strdltn-dev-well);
+	color: var(--strdltn-text);
+	background: var(--strdltn-well);
 	font-variant-numeric: tabular-nums;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -109,7 +109,7 @@
 	opacity: 0.6;
 }
 .knob-lfo-dot {
-	fill: var(--strdltn-dev-text);
+	fill: var(--strdltn-text);
 	stroke: var(--knob-color);
 	stroke-width: 1.5;
 }

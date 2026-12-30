@@ -15,6 +15,7 @@ export type GestureAction =
 	| ({ wheel: number; dx?: number } & Mods)
 	| { hover: true }
 	| ({ key: string } & Mods)
+	| { type: string }
 	| { wait: number };
 
 export interface ReadElement {

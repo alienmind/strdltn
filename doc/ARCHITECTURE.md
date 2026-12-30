@@ -72,7 +72,7 @@ extension host (Node, may be remote)          webview (browser)
 | `src/extension/mixer.ts` | The Mixer in the bottom panel: follows the song in front and sends its model. See "Mixer" |
 | `src/shared/chains.ts`, `chainSliders.ts`, `chainWalk.ts`, `mixer.ts` | The model of a song for the Mixer (chains, sliders, duck cables), read with acorn, and the messages. `chainSliders.ts` reads the sliders, their constants and their uses; `chainWalk.ts` holds the walker and the node helpers. `chains.test.ts` holds the cases |
 | `src/engine/`, `src/extension/enginePage.ts`, `engineServer.ts`, `remoteEngine.ts` | The engine page in VS Code's integrated browser and its server on 127.0.0.1, with `strdltn.experimental.engineHost` set to `browser`. Built as `dist/engine.js`. See "Engine page" |
-| `src/mixer/main.ts`, `cables.ts` | The page of the Mixer and its cables. Built as `dist/mixer.js`. Its pieces: `stripDrop.ts` (a Browser item dropped on the strips), `colorPopover.ts` (the track color picker), `cableDrag.ts` (duck cables in the hand), `levels.ts` (meters, activity LEDs and pump scopes from the engine's levels) |
+| `src/mixer/main.ts`, `cables.ts` | The page of the Mixer and its cables. Built as `dist/mixer.js`. Its pieces: `stripDrop.ts` (a Browser item dropped on the strips), `colorPopover.ts` (the track color picker), `cableDrag.ts` (duck cables in the hand), `chainStrip.ts` (the strip of one chain), `levels.ts` (meters, cable pulses and pump scopes from the engine's levels) |
 | `src/extension/devices.ts` | The Devices view in the bottom panel: the firmware copies per engine, frames to the view, requests back. See "Devices" |
 | `src/devices/main.ts` | The page of the Devices view: a panel per firmware copy with its display, F1 to F6 and its parameters. Built as `dist/devices.js` |
 | `src/shared/devices.ts` | The messages between the engine, the host and the Devices view |
@@ -321,7 +321,8 @@ filter's `builtin`, read by `filterItems` from the item's `place`.
 | Real FM-1 firmwares (`.fwsc`, Installed and Available) | Temporary `AudioWorkletNode` (`dist/fm1-worklet.js`) loaded with cached `fm1_web.wasm` + `.fwsc`, for 1 loop + fade, then `{ t: 'dispose' }` |
 | Hardware FM-1 MIDI profiles (SHRUB, FM-1 Stock) | Sends a single A3 note on/off over desktop MIDI (`MidiBridge.previewNote`) to the connected FM-1 output port |
 
-Every preview is time-limited to 1 cycle (`previewCycleSeconds`: 1 cycle of the active song, or 1 cycle at 120 BPM = 2.0 s when no song plays, clamped to `[0.5, 4]` s), fades out smoothly over 0.5 s (`PREVIEW_FADE`), and disposes its nodes. While a song plays, previews route to that song's engine so they land on the next beat; firmware previews there run in the same disposable `AudioWorkletNode` (`previewFirmware` in `src/webview/vibe/index.ts` or `previewFm1` in `src/webview/fm1/index.ts`), never polluting orbit 1 or the Devices view. Clicking another sound or pressing Stop (`strdltn.stop` / Controls Stop) fades out and disposes any running preview immediately (and sends MIDI note-off for hardware previews).
+A click on a sound plays its first variation that is not a file of silence (`firstVariation`): a pack may have one at 0 for
+its rests. Every preview is time-limited to 1 cycle (`previewCycleSeconds`: 1 cycle of the active song, or 1 cycle at 120 BPM = 2.0 s when no song plays, clamped to `[0.5, 4]` s), fades out smoothly over 0.5 s (`PREVIEW_FADE`), and disposes its nodes. While a song plays, previews route to that song's engine so they land on the next beat; firmware previews there run in the same disposable `AudioWorkletNode` (`previewFirmware` in `src/webview/vibe/index.ts` or `previewFm1` in `src/webview/fm1/index.ts`), never polluting orbit 1 or the Devices view. Clicking another sound or pressing Stop (`strdltn.stop` / Controls Stop) fades out and disposes any running preview immediately (and sends MIDI note-off for hardware previews).
 
 **Drag and drop into the editor and Mixer.** Every Browser item row is draggable (`DROP_MIME = 'application/vnd.strdltn.item'` plus `text/plain` and a host-side `lastDrag` fallback). Dropping onto either the Strudel editor (`browserDrop()` in `src/webview/main.ts` -> `onDrop`) or the native editor (`registerDocumentDropEditProvider('strudel', ...)`) runs `dropEdit` (`src/shared/drop.ts`): inside a string it inserts the bare name; dropping an effect function (`EFFECT_CALLS`, e.g. `lpf`, `room`, `delay`, `distort`) onto an existing chain line appends `.effect(...)` onto that chain's end; dropping an FM-1 synth (VIBE or .fwsc, not hardware) onto the line of a melody part makes it play that part: its `.s(...)` (or `.sound`) argument becomes `"vibefm1:<id>"` (or `"fm1:<id>"`), or `.s(...)` is added at its end, and the notes and effects stay (`synthSwapEdit`, `src/shared/synthSwap.ts`); on a drum part it makes a new part as before; anywhere else it inserts a full playable `$name:` line with a unique label and `.gain(slider(...))` on its own line without splitting existing code (handling VIBE `vibefm1:<id>`, emulated `fm1:<id>`, and Hardware MIDI `.midi(...).midimap(...)` profiles). Dropping an Available FM-1 firmware (`.wasm` or `.fwsc`) installs it into `firmware/<id>/` automatically before inserting, and dropping a Hardware MIDI profile adds its `midimaps(...)` block if missing. Dropping any Browser item onto the Mixer's strip area (`.strips`, dashed `.drop-ready` highlight) sends `{ type: 'dropItem' }` to append a new playable `$name:` strip at the bottom of the active song.
 
@@ -531,11 +532,11 @@ samples and the packs of its songs, and is for a workspace that has no list yet.
 of a running engine always replaces the kept one. Preview needs an engine and says so.
 
 **Screenshots.** The pictures in `doc/` (`screenshot-*.png`, for the README and `doc/ABOUT.md`) and in `doc/manual/`
-(for `doc/USERMANUAL.md`) come from one run of `pnpm test:vscode`. Step 9 plays `demo.strudel` with the cursor on `$hhr` (so the
-chains from `$kick` show with their scopes and sliders), the Browser on Drums > TR-909 and the Mixer with bass unfolded
+(for `doc/USERMANUAL.md`) come from one run of `pnpm test:vscode`. Step 9 plays `demo.strudel` with the cursor on `$hh` (so the
+chains from `$kick` show with their scopes and sliders), the Browser on Drums > TR-909 and the Mixer with growl unfolded
 (`doc-overview`); step 9b uses `browserStage` to open the panes and select a row for the details: the Browser
 (`manual-browser`), Reference > Functions on `lpf` (`manual-reference`) and FM-1 Synths with SHRUB selected
-(`manual-fm1`). The stage, Devices and Hydra shots come from their own steps of the full run. Every shot first clears
+(`manual-fm1`). The stage and Devices shots come from their own steps of the full run, the Hydra shot from the step `hydra`, which runs only when named. Every shot first clears
 the notifications, because a toast of an earlier step sat over the Mixer in every later picture. The files are then cut
 with Pillow: whole window for overview, stage and Hydra; the side bar for the Browser, Reference and FM-1 Synths; the
 editor group for the editor; the bottom panel for the Mixer and Devices. The pictures of 2026-11-26 came from a 1440 by
@@ -621,7 +622,8 @@ height (`--controls-row` in `src/browser/controls.css`, which holds all the Musi
 up; then the **Bars** field (`src/browser/songLength.ts`): the song's length from `parseArrangement`, a number input with
 arrow-key steps (its spin arrows hidden: they covered the number) that writes only on Enter or blur (Escape goes back). The host turns `length {bars}` into
 one edit, one undo step, with `songLengthEdits` (`src/shared/songLength.ts`, via `controlEdits`, which also serves BPM
-and Scale): in clip form every part's selector is padded with `~@n` or cut at the new end (`fitRuns`; a run that crosses
+and Scale): in clip form every part's selector is padded with `~@n` or cut at the new end (`fitRuns`; one shorter than the song was
+is first written out to the old end, where it looped, `loopRuns`; a run that crosses
 the end is shortened) and every `/*auto` curve is held on at its last value or cut, a ramp that crosses the end stopping
 at its value there (`fitCurveEdits` in autoCode.ts); a `// @length N` header gets the number; a song with neither gets
 `// @length N` after its leading comments. The section names comment is left alone, so a cut that drops a section makes
@@ -640,7 +642,21 @@ has one; else the bar lines where the parts' clip selectors change run (`selecto
 lists them by index (`//   0 COUNTDOWN  1 INTRO ...`, `sectionNames`), else S1, S2.
 Record Automation is described under "Automation".
 
-**Layout.** Top to bottom: clickable 4px track-color bar (`// @color <name>`), header with fold arrow, 6px pulsing note-activity LED, and strip name, the peak of the level meter, the gain fader on its segmented stereo meter (or custom recessed vertical sub-faders when unfolded, center-out bipolar for `pan`), harmonized M (amber `#e5a00d`) and S (vivid blue `#3794ff`) buttons, the track-colored pump scope with soft vertical gradient fill and the gain's value overlaid, and the jack with color-coded plugged collar. Utility actions (`Expand`, `Collapse`, `Save Colors`, `MIDI Mappings`, `Reset MIDI`, `MIDI Routing`) live in a horizontal top Mixer toolbar. Crossing sidechain cables render a dark under-stroke halo, pill-backed orbit labels, and briefly pulse when the ducking chain fires (`frame.level > 0.2`).
+**Layout.** Every strip puts its parts in the same eight rows of one grid (`.strips` in `mixer.css`; strips and groups are
+subgrids of it): color bar (a click writes `// @color <name>`), header with fold arrow, name and duck mark, stack row, faders,
+LFO chips, buttons (M, S, L, A; LIM on Master), scope, jack. A row that no strip in sight uses has no height, the faders take
+all that is left (at least 110px, then the strips scroll), and every meter starts and ends at the same height, also inside
+a group and on Master. A fader has three rows of its own: the peak of a metered one or the label of a slider, the track, the
+value (`typeValue` in `src/mixer/faderParts.ts`: a click makes it a text field, and the strips are not drawn again until
+it is closed). A gain that has no slider shows as the code has it (`gainTexts` in `src/shared/songParts.ts`, sent with the
+model). The bus of a stack is one button that lists its calls in a popover. Scopes and jacks are hidden by default, see
+"Drawing in the Faders view".
+
+**Look.** A strip and a Rack share their pieces, one copy each in `src/ui/`: `panel.css` (the night surface, its line, the
+part's color fading out of the top edge, the fold arrow drawn from `aria-expanded`), `headButton.css` (the square M, S, L, A
+and LIM) and the font Inter (`fonts/inter.css`). `mixer.css` has one scale of text (13px names, 11px numbers and buttons, 10px
+captions) and one of corners (3, 5 and 8px). Popovers and menus keep the colors of VS Code's own. No strip animates on
+hover or on a level: the Faders are the most expensive view to draw on a slow PC.
 
 **Track colors (`src/shared/colors.ts`).** Curated 14-color Ableton-inspired palette fixed across themes. `readChains()` parses `// @color <name|#rrggbb>` comments directly above chains (allowing intervening comment lines; a blank line breaks the link) and deterministically auto-assigns unused palette colors to chains without one. Clicking a strip's top color bar writes, updates, or clears `// @color` in one undo step (`colorEdit`), and **Save Colors** writes missing comments in one batch (`assignMissingColorEdits`). The same color renders as a 3px vertical bar in both editors' gutter (`lineActionMap` / `lineActionSvg`), in Mixer strips and scopes, and as the owning-chain swatch on Devices panels.
 
@@ -743,7 +759,7 @@ scratch song and reads the text; the drag gesture itself is tested by hand.
 
 **M, S and the gain toggle.** M and S are two buttons above the scope, blue when on. The
 gain toggle has no button since 2026-11-22: a click on the gain fader's triangle without
-moving it (`clickToToggle` in `src/mixer/main.ts`) takes the gain fader out, and a chain
+moving it (`clickToToggle` in `src/mixer/chainStrip.ts`) takes the gain fader out, and a chain
 without one shows a dim triangle at the bottom of the meter that puts one in. Each
 click is an edit of the code made by the host from the text as it is at that moment
 (`toggledLabel`, `labelEdit`, `gainEdit` in `src/shared/chains.ts`), written into the
@@ -799,9 +815,8 @@ and the faders get shorter in a low panel. The first report of a Mixer opened by
 came before the model reached it, so the test's `mixerShow` sends the model again with
 each try.
 
-Since 2026-11-21 `demo.strudel` is an arrangement that plays itself: 10 strips (the sub
-line is now `$acid`, and there are a clap and a pad), 18 sliders, and the kick ducks bass,
-acid, riser and pad on orbits 2 to 5. `src/shared/chains.test.ts` holds that table.
+`src/shared/chains.test.ts` holds the table of strips, sliders and duck cables of both test songs: the short
+`src/test/workspace/demo.strudel` and the long `src/test/stress/sea-of-souls.strudel`.
 
 ### MIDI routing
 
@@ -1154,13 +1169,17 @@ a GitHub template a user starts from. This repo holds it as the git submodule `s
 reference` and `pnpm tutorial` write into it). The songs load their samples from
 `github:alienmind/strdltn-template/main/samples`.
 
-The tests do not read the submodule: `src/test/workspace/` is a copy of the template as committed, opened by `pnpm
-test:vscode` and read by the unit tests, so a change to the template does not change what the tests play. Update the
-copy by hand when a test needs a new song.
+The tests do not read the submodule: `src/test/workspace/` is a copy of the template, opened by `pnpm test:vscode` and
+read by the unit tests, so a change to the template does not change what the tests play. Update the copy by hand when a
+test needs a new song. Its `demo.strudel` is not the template's: it is a short version of "On My Way to Hell", only the
+drop, made for the tests. It has 8 bars in four sections of 2 (the sub and the growl bass, then the kick, then the
+breakbeat, then everything with the 909 snare and hats), 7 parts and no Hydra, so a step that waits for a section waits
+seconds.
 
 | Path | Holds |
 |---|---|
-| `demo.strudel` | "Sea of Souls (club mix)" by AlienMind. The test plays it on every run. It uses the vocals in `samples/sos-vocals/`, loaded with `samples('github:alienmind/strdltn-template/main/samples')` from `samples/strudel.json`, so the song also plays when pasted into strudel.cc. In [str]dltn the same files come from the local folder too, and a pack that cannot be read is a warning, not an error of the song (`taggedSamples`) |
+| `demo.strudel` | "On My Way to Hell", with credit to Tinnitus |
+| `sea-of-souls-club-mix.strudel` | "Sea of Souls (club mix)" by AlienMind. It uses the vocals in `samples/sos-vocals/`, loaded with `samples('github:alienmind/strdltn-template/main/samples')` from `samples/strudel.json`, so the song also plays when pasted into strudel.cc. In [str]dltn the same files come from the local folder too, and a pack that cannot be read is a warning, not an error of the song (`taggedSamples`) |
 | `examples/` | Songs to learn from: three of ours, Hydra visuals, `coastline` from Strudel's own examples, and "Array (Lil Data Edit)" |
 | `lib/` | Snippets by category, one folder each |
 | `samples/` | Local samples |
@@ -1350,7 +1369,9 @@ webview: Faders in sight, Racks in sight 10 a second; the page sends the Faders'
 at 20 its scheduler dropped slots on 2 cores; `?meters=` in its address changes it); when the page starts a song it gets the owner's
 current wants (`Session.streams`). A silent webview reads no meters and no spectrum (`SongMeters.apply` with
 `sound.here`), so the views get one stream. The page sends its firmware list again on every play (`PageAudio.toggled`),
-and when another song takes the page over the first song's Devices view gets an empty list (`RemoteEngine.state`). A
+and when another song takes the page over the first song's webview stops and its Devices view gets an empty list
+(`RemoteEngine.overtaken`). The page keeps the copies of a song it played before, so it lists only those the code that
+plays can use (`devicesOf` in `src/shared/devices.ts`). A
 silent webview's inline `._scope()`, `._tscope()`, `._fscope()` and `._spectrum()` draw the words "audio in the engine
 page" on their canvas, at most every 500 ms (`src/webview/silentScopes.ts`): feeding them the page's analyser frames
 would cross three processes at 60 a second per widget. The stage's full-page `.scope()` reads the page's own.
@@ -1366,7 +1387,8 @@ the end of a long take costs no long task on the page's main thread), then `POST
 there) and the host hands it to the take's song as the webview's `audio` message, which writes the `.wav` and `.mp3`.
 A take has a number (from the clock, so a page still sending a take of the window before a reload is not taken for a
 new one) that maps it to its song: a recording ends when the page's song stops, also when another song takes the page
-over, and is written next to the song it was made of. A failed take comes back as a `take` report with its reason; a
+over, and is written next to the song it was made of. A render cut off that way ends without a file, as Cancel ends it
+(`SongTakes.stopped`: its own look at the scheduler, every 100 ms, misses a stop that a play follows at once). A failed take comes back as a `take` report with its reason; a
 render that ends stops the song's silent webview too. MIDI render (`.mid`) needs no audio: it queries the silent
 webview's own evaluation, as in webview mode.
 
@@ -1498,7 +1520,8 @@ the Rack a part's spectrum, and Code on stage shows the song, marks its notes, d
 with the page in front, hides with the setting off and comes back. Stage 4 (`src/test/m0/enginePageTakes.ts`,
 `enginePageSwitch.ts`): Record writes a take of about its length, Render plays in the page and writes the song, its
 tail and the pre-roll (5.86 s for 2 cycles at 0.5 cps) and the song stops after it, Render .mid works, a recording
-ends when another song takes the page over and lands next to its own song, and the song plays on in the page across
+ends when another song takes the page over and lands next to its own song, a render cut off by another song writes no
+file, a scene launched lands on its section, and the song plays on in the page across
 a switch to the text editor and back, its cycle advancing. The step opens the page with `drops=0`: muted, the hidden
 page's timers run once a second and its scheduler drops most slots, which the governor would answer by slowing the
 meters to a frame every 600 ms. On 2026-12-04 the step passed 45 of 47 there; the two that fail ("the song's
@@ -1869,16 +1892,12 @@ read, with `new WebAssembly.Instance` on the page's main thread (no worker neede
 ## Level meters
 
 Each strip of the Mixer has a level meter behind its gain fader, as in Live's mixer: two bars, left and right, on a
-scale from 0 down to 60 dB, and above them the highest peak of the last 3 seconds in dB ("-Inf" in silence). It turns
+scale from 0 down to 60 dB, and above them the highest peak of the last 3 seconds in dB (a dash before any sound). It turns
 orange once the level went above 0 dB, where it clips at the speakers, and stays orange until a click. Live's number
 holds until a click; ours follows the level down after 3 s, because a held number after a gain fader was pulled down reads as a meter in front of the gain. A Master strip meters the whole mix. Since 2026-11-22 it comes first and is always
 there, dim when no song is shown, and the global sliders (in `setcps()` or used by no chain) are its inner sliders,
-folded and unfolded as a chain's own, so there is no strip "global" any more. Every
-fader has the same rows (top, track, label, detail, value, knob button; blank rows where a fader has nothing to show)
-and every track takes the free height of its strip, so faders, names and knob buttons line up across strips. The strips fill one grid row as tall as the panel minus 100px kept for the
-cables, and the tracks (60 to 400px) take what the fixed rows leave. An earlier fixed height, `100vh` minus a
-measured sum, cut off M, S, the scope and the jacks once the strip grew a color bar and a top toolbar
-(measured 2026-11-29); a panel too low for 60px tracks scrolls instead. Record had
+folded and unfolded as a chain's own, so there is no strip "global" any more. The rows
+of a strip are under "Layout"; a panel too low for them scrolls. Record had
 measured the demo peaking at +8.3 dB.
 
 The meters show the real audio, not the notes (the pump meter under the faders still shows the notes). superdough plays
@@ -1923,13 +1942,14 @@ a loaded PC). For Record it keeps the
 take as heard: a sample past full scale is clipped, as the speakers clipped it, and the host says the peak it found.
 
 **Render** plays the song once from cycle 0 through the live engine, with the speakers off, and records superdough's
-output with the recorder of Record, for the song's length plus 2 s of tail (`renderSong` in `src/webview/main.ts`). It
+output with the recorder of Record, for the song's length plus 2 s of tail (`src/webview/songTakes.ts`). It
 takes as long as the song, and the file is what the song sounds like: every effect, ducking, the firmwares. In order: the
 song stops; `destinationGain` is disconnected from the speakers (the recorder and the master meter still hear it); MIDI
 is muted (`setMidiMuted`), so a synth does not play along; the take starts; the song plays; the scheduler gets the same
 pattern without the notes at or after the length (`filterHaps`), so it does not start a second round into the tail; at
 the length the song stops, and the tail records what still sounds. The take keeps 0.25 s before the song starts. The
-length is the song's header `// @length <cycles>` (the demo says 104), else the setting `strdltn.render.cycles` (16).
+length is the song's header `// @length <cycles>`, else the length of its `arrange()`, else the setting
+`strdltn.render.cycles` (16) (`renderCycles` in `src/shared/render.ts`).
 The host shows a notification for the length of the render; its Cancel stops the song, which ends the render without a
 file. Audio must be on: in a window where it never was, the render asks for a click in the editor.
 
@@ -2170,10 +2190,13 @@ a click on a cell sends `rackStep {change: {row, step}, clip?}` and the wheel on
 `drumEdits`, as the step sequencer writes). Folded (its card arrow) it shows the string on one line instead of a slice.
 A part in clip form shows one clip: the one a tab picked (`rackClip {clip}`, kept per song and part), else the one playing
 (`ClipEditors.playingClip`, `openingClip` of drumScene.ts at the song's cycle); `RackHost.clockTick` reads it again at
-each new bar while a shown Sequence follows the song. A click on the lit tab follows again. A drum part built by code
+each new bar while a shown Sequence follows the song. A click on the lit tab follows again. The step that plays is lit (`stepAt` in
+`src/shared/rack/hits.ts`). A drum part built by code
 (`stack(...)`) shows the Sequence read-only with the reason. Expand opens the step sequencer popup as before. The Drum
 Rack card (the `bank` component) has the machine button (`rackBank`, `bankEdits`) and a pad per sound (`rackPad`, its
-General MIDI note shown). A melody keeps its `s` card as its sound, and its Notes card first. The separate Euclid cards
+General MIDI note shown). A melody keeps its `s` card as its sound, and its Notes card first; the
+Notes card of a part that starts with rests is drawn from the bar of its first note (`from` in
+`src/shared/generator.ts`). The separate Euclid cards
 are gone: an Euclid row's ring is in the Sequence.
 
 **Help over a title.** The pointer resting about 600 ms on a card's title shows what the card does, from upstream's
@@ -2281,7 +2304,7 @@ button with a menu; a pick sends `rackText` and `rackTextEdits` writes the name.
 
 | Component | Model: `src/shared/rack/components/` claims | Page: `src/devices/components/` draws |
 |---|---|---|
-| `lpf` | `lpf`, `hpf`, `bpf` with their Q and envelope (`lpq`, `lpenv`, `lpattack`...), `ftype`, `vowel`, and aliases (`cutoff`, `resonance`, `hcutoff`, `bandf`...); `filterOf` gives the curve's spec | The Filter device: the cards of kinds `lpf`, `hpf`, `bpf`, `ftype` as one device with the slope pills, the band knobs and the curve, where the first of them stands |
+| `lpf` | `lpf`, `hpf`, `bpf` with their Q and envelope (`lpq`, `lpenv`, `lpattack`...), `ftype`, `vowel`, and aliases (`cutoff`, `resonance`, `hcutoff`, `bandf`...); `filterOf` gives the curve's spec. A corner of the filter's envelope drawn that the code has no call for is written as a new one (`withStages`), and with it every stage that superdough would no longer play at its default (`heldStages` in `envelopeCard.ts`): `.lpattack(.2)` alone takes the decay away | The Filter device: the cards of kinds `lpf`, `hpf`, `bpf`, `ftype` as one device with the slope pills, the band knobs and the curve, where the first of them stands |
 | `distort` | `dist` (`distort`), `distvol`, `disttype`; `distortSettings` reads them, also from `distort("3:.5:diode")`; `distortCurve` is superdough 1.3.0's nine waveshapers written again (`src/shared/rack/distortion.ts`) | The Distort device, as Live's Saturator: the type as a menu in the head (S-Curve, Soft, Hard, Cubic, Diode, Asym, Fold, Sine Fold, Chebyshev; a pick writes `.disttype("...")` with `distortTypeEdits`, refused when the type is in the distort string), the transfer curve at the current drive left of the Drive and Volume knobs, following a knob in the hand |
 | `adsr` | `attack`, `decay`, `sustain`, `release`, `gain`, `velocity` (`att`, `rel`, `vel`...): Amp Envelope, its four envelope knobs always (`shown: 4`) | The envelope left of the knobs (`envelopeEditor.ts`): attack, decay and release each in a quarter of the width, as wide as the cube root of its time over one second, or over the envelope's longest stage when that is longer (`fittedScale`, `src/shared/envelope.ts`), so a short attack is still a corner to take and a longer decay is always drawn wider; the release starts at the last quarter. A corner dragged sends `rackKnob` (`move` for a slider, `end` for all on release): attack; decay and sustain; sustain; release (`envelopeChanges`, `src/shared/rack/envelopeCard.ts`). What is not written plays superdough's defaults (`adsrOf`, `getADSRValues`): a synth's for an oscillator or no `s`, a sample's otherwise. A stage on a pattern or a signal has no corner. A filter band whose code writes its envelope amount (`.lpenv(4)`, `hpenv`, `bpenv`) draws the same editor beside its knobs in the Filter device, with prefix `lp`/`hp`/`bp` and `FILTER_ADSR`'s defaults; without the amount superdough plays no filter envelope, so none is drawn |
 | `fmi`, `detune`, `penv` | FM (`fmi`, `fmh`, `fmwave`, `fmenv`, `fmattack`..`fmrelease`; `fm`), Unison (`detune`, `unison`, `spread`; `det`), Pitch Envelope (`penv`, `pattack`, `pdecay`, `psustain`, `prelease`, `pcurve`, `panchor`; `patt`...), all in the Source | FM: one cycle of the carrier bent by the modulator at the index and ratio, the plain sine dashed (`fmWave`, phase modulation as a picture of the shape). Unison: the voices as dots in a stereo field (`drawField`, `src/ui/field.ts`), across by `spread`, up and down by `detune` (`unisonVoices`: superdough's 5 voices, 0.18 and 0.6 by default). Pitch Envelope: the envelope's shape, upside down for a negative `penv`, its semitones in the hover (`pitchEnvelope`, `pitchAt`: superdough's defaults 0.2, 0.001, 1, 0.001, anchor at the sustain). `src/shared/rack/sourcePictures.ts` |
@@ -2337,7 +2360,7 @@ of three widths (`deviceSize.ts`: S 150, M 264, L 372 px), the smallest its cont
 **Look.** The Rack looks like our Loudnalyzer plugin: night surfaces with one thin line, titles in small
 capitals, Inter as the font (`src/ui/fonts/`, two weights, copied to `dist/` by the build), the sound in the part's color and
 amber for what a hand or a pattern changes. A part whose own color is near amber gets cyan marks (`nearAmber` in
-`src/shared/colors.ts`, `--device-mark` on the Rack). The colors are the `--strdltn-dev-*` tokens of `tokens.css`, with a
+`src/shared/colors.ts`, `--device-mark` on the Rack). The colors are the night panel tokens of `tokens.css` (`--strdltn-panel`, `--strdltn-line`, `--strdltn-dim`...), with a
 light set for `body.vscode-light`. `devices.css` has the view and the firmware panels, `rack.css` the Rack and its cards,
 `rackDevices.css` the size of each display and the parts only one device has. The height of the cards follows the
 view (`--rack-card-h`, 124 to 196 px, in `cqh` of the container `racks`); from 236 px of view the knobs stand in two rows.
@@ -2632,7 +2655,9 @@ was not measured.
 The Arrangement and the Session are two modes of the song's own tab ("Central viewport" above). One host class (`ArrangementView`)
 follows the song in front (the `.strudel` file of the active tab, kept while the focus is elsewhere) and feeds every
 page whose viewport shows either mode; the page's `Viewport` mounts one `ArrangementPanel` and tells it its layout
-(`setMode`). The engines sample their parts only while at least one page shows either mode (`want`). The timeline's
+(`setMode`). A page gets the model of its own song only, and a gesture is written into the song of the page it comes
+from, so two songs side by side do not edit each other. Clip gestures wait for each other, so each reads the text the last
+one left; one that names a part which is no longer at that place is refused. The engines sample their parts only while at least one page shows either mode (`want`). The timeline's
 drawing is `src/arrangement/timeline.ts`, the grid `src/arrangement/grid.ts`. Render .mid and Re-enable Automation
 are in Music Controls, not in this toolbar or the song tab's title bar.
 
@@ -2706,6 +2731,13 @@ clips of one bar.
 | view | host | `openClip {chain, bar}` | A double click on a clip: the part's clip editor from that bar (see "Clip editors") |
 | host | view | `model`, `clock`, `playing`, `mode` | The song's parts, sections and lanes; the scheduler clock (every 400 ms, the page moves the playhead between them by `cps`); play state; mode |
 | view | host | `state` | What the page drew, on `report`. For the integration test (`api.arrangement()`, `api.arrangementShow(mode)`) |
+
+### Checks of what a view sends
+
+A message of a view that writes into the song is checked before its host acts on it (`src/shared/viewMessages.ts`, with
+the field checks of `messageCheck.ts`): the Rack, the Faders, Music Controls, the Arrangement and the clip editors. One
+that is malformed, or that names a card, a part or a slider the code no longer has there, writes nothing, and Output >
+strdltn says why.
 
 ### Global launch quantization
 
@@ -2842,8 +2874,11 @@ so a gesture is one undo step, then evaluates the song if it plays. `total` is t
 - A clip placed over others replaces what it covers, as in Live (`overwrite`). A run cut in two keeps its key on both
   sides, but the right side then starts its clip from the beginning (`pickRestart` restarts at every run), where Live
   would go on from the middle. With one-bar clips there is no difference.
-- Every edit fits the runs to `total` (`fitRuns`): cut at the song's end, or padded with an empty run. A selector that did
-  not add up to the song's length is corrected by its next edit; until then its lane says so on hover.
+- Every edit fits the runs to `total` (`fitRuns`), cut at the song's end. A selector shorter than the song loops, so its
+  first edit writes it out to the song's end (`loopRuns`) and the other bars play the same; the lane draws every pass. A
+  plain string converted in a song with no length gets a run that lasts until the string and the bars shown start
+  together again (`firstRunBars`). A part whose string is moved in time by a later call (`.slow(2)`, `.early(1)`) is
+  refused, as its clips would not be heard at the bars they are drawn on (`timeCall`).
 - Draw adds a key with an empty string (`"~"`) and a run of one bar. Paste into the same part reuses the clip; into
   another part it adds a key with the copied string, refused between a drum part and a melody part (`clipKinds`). Add
   and rename write the object and the selector; a new key is the next free letter (`nextKey`).
@@ -2860,6 +2895,9 @@ so a gesture is one undo step, then evaluates the song if it plays. `total` is t
 | Delete, Backspace | The picked clip goes (`delete`) |
 | Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste at the insert marker. A copy (`copy`) keeps the clip's key and text in the host (`copyClip`), so a paste (`paste`) works after a cut or a move of the original, and in another song as a new clip; the marker moves to the pasted clip's end |
 | Ctrl+D | The picked clip again right after it (`duplicate`) |
+
+A section picked by name is scrolled into sight, and Follow waits until the playhead comes to it or the song stops
+(`ArrangementPane.parked`).
 
 Every gesture is checked first (`gestureProblem` in `src/shared/clipEdit.ts`): whole bars, a clip that starts
 inside the song, and a target that fits whole inside it; anything else is refused with the reason in the status bar,
@@ -2969,7 +3007,14 @@ author's form.
   between them) or the mask string, and the unit tests check that nothing outside that span changes. An `arrange` of
   bar counts and names (also one written by hand, such as `arrange([16, kick1], [16, drums1])`) is read as the part's
   clips, keyed by the names. One that plays one name is the part's form, not the song's sections: `parseArrangement`
-  leaves it out and `selectorBounds` takes the song's length from it. `arrange` starts its pattern again in each entry,
+  leaves it out and `selectorBounds` takes the song's length from it. So does an `arrange` of many names that belongs to
+  one part: in a song of several `$name:` parts, one inside a named part, or in a `const` that only one named part
+  reads, itself or through another `const` (`partLocal`). A muted `_$:` and a soloed `S$:` are parts with no name, as
+  `$:`. When a song has only such an `arrange`, it says how long the song is; two parts arranged over the same bars give
+  the sections, as many songs are written with no common `arrange` (`partSections`). The break of demo.strudel, `$breaks: arrange([32, silence], [8, a], ...)`, is the break's clips, not 22
+  sections of the song. Of the rest, an `arrange` that a `$` statement plays itself wins over one nested in a `const`,
+  even when it plays one name, and so does the last line of a song without labels: `$: arrange([176, mix], [6, silence])` is the whole song's form, not the 21 entries of a
+  `const breaks` inside `mix` (`songSectionsOf`). `arrange` starts its pattern again in each entry,
   as `pickRestart` does: after a cut, a pattern that changes from cycle to cycle (`<a b c>`) starts over in the next
   entry; the mask keeps the song's own cycle. A plain part is no longer turned into our object form. No lane is
   read-only any more: the Session's striped "code" cells of a part made by code are gone, its cells launch like any
@@ -2983,6 +3028,27 @@ author's form.
   part's `stack(...)` closing `)` are listed as chips titled "Bus" in the group's own strip, the box around the member
   strips. They are shown, not edited there; the Rack of the part edits them.
 
+
+### Helpers and constants
+
+People write a part's sound once and use it in several: `const kit = x => s(x).bank("RolandTR909")`, then
+`$kick: kit("bd*4")`. `follow` (`src/shared/follow.ts`) gives the tree of a part with those names replaced by what they
+stand for, so the clip editors (`clip.ts`, `partClips.ts`) and the Rack (`rack/read.ts`) read `s("bd*4").bank("RolandTR909")`.
+
+- **What is followed:** the head of the part's chain, when it is a `const` that holds a chain or a call of a helper: an
+  arrow function of one expression, with plain parameters or defaults, and an argument for each. Helpers and consts may
+  use others. A function with a body in braces, a spread, `let` and a helper that calls itself are left as they are, and
+  so is a name inside an argument (`.hpf(rise)`).
+- **The nodes are the song's own.** Only the ones above a replaced name are copied (`origin` is the original), so the
+  place of each string and number is its real place in the text. `followedText` writes the chain out as code.
+- **An edit goes where the value is written:** to the string at the call (`kit("bd*4")`), or into the helper. The Rack
+  says so in the control's tooltip and the clip editor in its notices, with how many parts read it (`sharedAt`).
+- **What is new goes into the part,** after the call of the helper (`after`): a knob the code does not have yet, a
+  `.velocity(...)`.
+- **What is refused:** the power LED and the order of a call written in a helper (a comment there changes every part), the
+  LED of notes that several parts play, clips made from a string outside the part, and a knob on a sum of a parameter
+  (`speed(137/x)`), which shows its value as code.
+- **The pictures of the pattern functions** run the part written out (`writtenOut` in `rack/lensCode.ts`).
 
 ### A song split into tracks
 
@@ -3162,7 +3228,8 @@ The forms we write, the shortest that play the same:
 | A drum row | `bd*4`, `[~ hh]*4` (repeats, when the plain form is longer than four steps), `~ sd ~ sd`, `bd(3,8,2)` for a row set by the ring (or a long row that is an Euclid rhythm exactly) |
 | Drums | rows as a stack, `bd*4, ~ sd ~ sd`; a string that was one sequence (`bd sd hh`) stays one while no two sounds share a step |
 
-A row cleared by hand stays in the tab, empty, until the tab closes. The step count chosen in the toolbar stays while
+A row cleared by hand stays in the tab, empty, until the tab closes. A note drawn beside others gets the velocity of the notes that
+start with it, else the one they all have, else 1 (`drawnVelocity` in `src/shared/pianoroll.ts`). The step count chosen in the toolbar stays while
 the string read back still fits it (`hh*8` reads back on 16 steps and is shown on 8).
 
 ### Messages
@@ -3251,7 +3318,7 @@ for one part; a file that is there is replaced only after a modal "Replace".
 
 | Part | File | What |
 |---|---|---|
-| Query | `src/webview/partHaps.ts`, `PartHaps.midi` | The parts' patterns as the Arrangement samples them (`chainPatterns`, kept by the `.p` wrapper before a muted part is silenced), queried over `[0, cycles)`: every onset that makes a sound, with the fields of its value a file needs (`note`, `freq`, `n`, `s`, `velocity`, `gain`, `midichan`, `clip`, `legato`). A stopped song is evaluated first without playing (`repl.evaluate(code, false)`), so the file is the code as it is now; a playing song gives what is heard. At most 20000 haps a part |
+| Query | `src/webview/partHaps.ts`, `PartHaps.midi` | The parts' patterns as the Arrangement samples them (`chainPatterns`, kept by the `.p` wrapper before a muted part is silenced), queried over `[0, cycles)` 8 bars at a time with a pause between, so the window answers during a long song: every onset that makes a sound, with the fields of its value a file needs (`note`, `freq`, `n`, `s`, `velocity`, `gain`, `midichan`, `clip`, `legato`). A stopped song is evaluated first without playing (`repl.evaluate(code, false)`), so the file is the code as it is now; a playing song gives what is heard. At most 20000 haps a part |
 | Mapper | `src/shared/midiRender.ts` | `hapToNote`: a pitch from `note` (number or name) or `freq`; a drum sound (`isDrumWord`: `bd`, `tr909_sd`, `hh:3`) is its General MIDI note on channel 10 (`src/shared/gmDrums.ts`: bd 36, rim 37, sd 38, cp 39, hh 42, lt 45, oh 46, mt 47, cr 49, ht 50, rd 51, tamb 54, cb 56, sh 70, perc 75, any other drum word 76). `n` alone is no pitch: superdough 1.3.0 plays a synth from `note` or `freq` only (`getFrequencyFromValue`). Velocity from `velocity`, else `gain`, as 1 to 127; channel `midichan`, else 1 (10 for drums); length times `clip` (or `legato`). `noteEvents`: of two notes of one pitch and channel that overlap, the first stops where the second starts; of two on one tick the louder stays; a note past the end stops there. `audibleParts`: a song render leaves muted parts out, and keeps only the soloed ones when one is |
 | Writer | `src/shared/smf.ts` | `writeSmf`: format 1, 480 ticks a quarter, `MThd`, then one `MTrk` per track, every channel event with its status byte (no running status), events on one tick ordered meta, note off, the rest; `FF 2F 00` at the end. `readSmf` parses a file back (running status and SysEx too), for the tests |
 | Host | `src/extension/midiExport.ts`, `MidiExport` | The quick pick, the engine query (`midiQuery` -> `midiHaps`; a song without an engine is opened in the Strudel editor), the file, the message |
@@ -3952,7 +4019,8 @@ times less often as the pictures slowed down (`budgetSlowdown`; `Pace` in `src/s
 song clock and the limiter, which ride on the levels' timer, keep their pace). The Faders draw only when a frame comes,
 so they slow down with it. After 20 s without an underrun it steps back up, one rate at a time, never above
 `strdltn.visuals.frameRate` (the engine page: `?fps=`, 30). The first step down and the return to full rate each write
-one line to Output > strdltn. The budget stays when the song stops. Why: on a slow PC whose audio thread is not raised
+one line to Output > strdltn. The first 2 s of a play are not looked at (`SETTLE_MS`): the samples load and the audio
+threads are raised then. The budget stays when the song stops. Why: on a slow PC whose audio thread is not raised
 (no helper, a Linux without `chrt` rights) the drawing takes the cores the audio needs, and in a
 test by hand only the native editor with the panel on Output played clean (2026-12-04).
 
@@ -3980,13 +4048,13 @@ in `src/shared/meter.ts`: the levels to a quarter dB and the clip mark); a peak 
 changes; sizes come from a `ResizeObserver`; colors from tokens (`--strdltn-meter-*`) read once and again on a theme
 change. The cables (`src/mixer/cables.ts`) keep the jack positions measured after a change of layout (a strip that
 resizes, folds or moves, the window, the fonts) instead of reading the layout every frame; the pulse of a duck cable is
-a CSS class for 140 ms, not a frame loop. An activity LED is written only when its look changes (lit or not, its
-brightness to a tenth), with no CSS transition: a transition on a value that changes 20 times a second animates on
-every display frame. The cables can be hidden (`strdltn.faders.cables`, a setting because it is view state and never
-goes into the song; `src/extension/fadersCables.ts` makes it a `Switch` that the eye buttons of the title bar and the
-Settings editor both change, sent to the page as `cables`). Hidden, `CableLayer` keeps the specs but builds no cable,
-observes no strip and runs no spring loop, no pulse starts, and `CableDrag` offers no drag (a cable in the hand would be
-the only one drawn); the jack's tooltip says why (`jackHint`, `src/shared/fadersView.ts`). The strips take the room
+a CSS class for 140 ms, not a frame loop. Nothing on a strip that follows the level has a
+CSS transition: a transition on a value that changes 20 times a second animates on every display frame. The jacks with
+their cables and the scopes are hidden unless `strdltn.faders.cables` and `strdltn.faders.scopes` are on, settings because
+they are view state and never go into the song. `src/extension/fadersExtras.ts` makes each a `Switch` that the buttons of
+the title bar and the Settings editor both change, sent to the page as `extra`. Hidden, no jack and no scope canvas is
+made, `CableLayer` builds no cable, observes no strip and runs no spring loop, and no pulse starts; a mark at a strip's
+name says that it ducks or is ducked (`duckHint`, `src/shared/fadersView.ts`). The strips take the room
 kept for the cables. The pump scopes (`src/mixer/scopes.ts`, `PumpScopes`, history in
 `src/shared/pump.ts`) draw once a frame and only the scopes with a new level, keyed by the part's label.
 
@@ -4488,8 +4556,15 @@ A window that takes long to close after the last result was written is ended, an
 Three sizes of the same test. `pnpm test:smoke` (`--smoke`, which sets `STRDLTN_TEST_SMOKE`)
 runs the steps of the list `SMOKE` in `src/test/m0.ts`, one per area, for a check during the
 work. `pnpm test:quick` runs every step and leaves out the long parts: the pack downloads,
-the play of every template file, Hydra, and most of the wait with a hidden tab; the smoke
+the play of every template file, and most of the wait with a hidden tab; the smoke
 suite leaves them out too. `pnpm test:vscode` is the full run, the regression test.
+The steps `hydra` and `corpus` run only when `STRDLTN_TEST_ONLY` names them.
+
+`pnpm test:stress` (`--stress`) is separate and plays one long, heavy song from start to end:
+`src/test/stress/sea-of-souls.strudel`, 104 bars with Hydra and samples from the network. It counts underruns and dropped
+slots. No other run plays it. `STRDLTN_AUDIO_BARS=8` makes it short. For numbers that count, run it with `--audible`:
+with `--mute-audio` Chromium plays into a fake output and the scheduler drops slots it would not drop otherwise.
+
 Measured on 2026-12-01 on a Windows 11 machine: the smoke suite 85 to 95 s of steps
 (about 100 s with the start of the window), the full run 787 s of steps against 1210 s before the
 waits below (the same 335 of 340 checks passed). Most of what is left of the full run is the play

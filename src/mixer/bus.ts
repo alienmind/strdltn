@@ -1,17 +1,23 @@
 // The bus of a stack group in the Faders view: the effects written after a `stack(...)`'s closing `)`, which every
-// member goes through together (src/shared/songParts.ts, `stackBuses`). Shown in the group's own strip, the parent
-// box around the members, as a group track of Live holds the effects of its bus. Also the number format of a fader.
+// member goes through together (src/shared/songParts.ts, `stackBuses`). One button in the group's own strip, so the
+// faders keep their height; a click lists the effects. Also the number format of a fader.
 import type { MixerSlider } from '../shared/chains.ts';
 import type { BusCall } from '../shared/songParts.ts';
 import { el } from '../ui/dom.ts';
+import { openPopover, placeUnder } from '../ui/popover.ts';
 
-/** The bus effects as a list of chips: the call's name and its arguments as written. */
-export function busBox(calls: readonly BusCall[]): HTMLElement {
-	const box = el('div', 'bus');
-	box.title = "Bus: the calls after the stack's closing ). Every pattern of the stack goes through them together";
-	box.appendChild(el('span', 'bus-title', 'Bus'));
-	for (const call of calls) box.appendChild(el('span', 'bus-call', call.args ? `${call.name} ${call.args}` : call.name));
-	return box;
+export function busButton(calls: readonly BusCall[]): HTMLElement {
+	const button = el('button', 'bus', `bus ${calls.length}`);
+	const lines = calls.map((call) => `${call.name}(${call.args})`);
+	button.title = `Effects on the whole stack, all its patterns go through them:\n${lines.join('\n')}`;
+	button.addEventListener('click', () => {
+		const pop = el('div', 'popover');
+		pop.appendChild(el('div', 'pop-title', 'Effects on the whole stack'));
+		for (const line of lines) pop.appendChild(el('code', 'bus-call', line));
+		openPopover(pop);
+		placeUnder(pop, button.getBoundingClientRect());
+	});
+	return button;
 }
 
 /**

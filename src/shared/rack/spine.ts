@@ -2,6 +2,7 @@
 // calls (`/* .dist(2).distvol(.3) */`), which are bypassed cards.
 import { type Comment, parse } from 'acorn';
 import { type AstNode as Node, SONG_PARSE } from '../ast.ts';
+import { type Followed, followedText } from '../follow.ts';
 
 export interface SpineItem {
 	name: string;
@@ -10,6 +11,8 @@ export interface SpineItem {
 	args: Node[];
 	/** Added to every position of `args`: calls read out of a comment were parsed from its text alone. */
 	shift: number;
+	/** As `RackCall.followed`: the call is written in a const or a helper. */
+	followed?: { text: string; after: number };
 	/** The index of the bypassed comment that holds the call. */
 	comment?: number;
 }
@@ -22,7 +25,9 @@ export function spineOf(source: string, expression: Node, shift = 0, comment?: n
 	let node = expression;
 	while (node?.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed) {
 		const dot = source.lastIndexOf('.', node.callee.property.start);
-		items.push({ name: node.callee.property.name, dot: dot + shift, end: node.end + shift, args: node.arguments, shift, ...(comment === undefined ? {} : { comment }) });
+		const { after } = node as Followed;
+		const followed = after === undefined ? {} : { followed: { text: `.${node.callee.property.name}(${(node.arguments as Node[]).map((a) => followedText(source, a)).join(', ')})`, after } };
+		items.push({ name: node.callee.property.name, dot: dot + shift, end: node.end + shift, args: node.arguments, shift, ...followed, ...(comment === undefined ? {} : { comment }) });
 		node = node.callee.object;
 	}
 	return { root: node, items: items.reverse() };

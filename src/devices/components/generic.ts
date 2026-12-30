@@ -68,7 +68,7 @@ function choiceCell(card: RackCard, param: RackParam, options: readonly string[]
 	cell.appendChild(el('span', 'pname', param.label));
 	const now = param.text?.replace(/^["'`]|["'`]$/g, '');
 	const button = cell.appendChild(el('button', `pg-pill${now === undefined ? '' : ' on'}`, now ?? options[0]));
-	button.title = `${param.label}: ${now === undefined ? `${options[0]} until you pick one` : now}. Click to pick another`;
+	button.title = `${param.label}: ${now === undefined ? `${options[0]} until you pick one` : now}. Click to pick another${sharedNote(param)}`;
 	button.addEventListener('click', () =>
 		showMenuUnder(
 			button.getBoundingClientRect(),
@@ -78,7 +78,16 @@ function choiceCell(card: RackCard, param: RackParam, options: readonly string[]
 	return cell;
 }
 
-function knobTitle(card: RackCard, param: RackParam): string {
+/** Where an argument of a const or a helper is written, for the tooltip of its control. */
+function sharedNote(param: RackParam): string {
+	if (!param.shared) return '';
+	const { name, parts } = param.shared;
+	return ` It is written in ${name}${parts > 1 ? `, so it changes ${parts} parts` : ''}`;
+}
+
+const knobTitle = (card: RackCard, param: RackParam): string => ownTitle(card, param) + sharedNote(param);
+
+function ownTitle(card: RackCard, param: RackParam): string {
 	const call = `.${param.call ?? param.name.replace(/#\d+$/, '')}()`;
 	if (param.kind === 'modulated') return `${call} follows ${param.text}: a pattern or a signal, so the knob does not change it. Edit it in the code`;
 	if (card.bypassed) return `${card.title} is bypassed. Turn it on to change ${param.label}`;

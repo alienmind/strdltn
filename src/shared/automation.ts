@@ -39,6 +39,9 @@ export interface AutomationLane {
 /** The most points a second a recording keeps: the design says 50. A drag sends one a frame, about 60. */
 export const MAX_RATE = 50;
 
+/** Where a point of a curve lands in the code (autoCode.ts): a sixteenth of a cycle. */
+export const CURVE_GRID = 1 / 16;
+
 /** Points closer than this to the straight line between their neighbours are dropped, as a share of the slider's range. */
 export const SIMPLIFY = 0.002;
 
@@ -187,6 +190,33 @@ export function punchIn(existing: readonly Point[], run: TakeRun, options: { min
 	return cleanPoints(out);
 }
 
+/**
+ * A curve on the grid the song writes, one point a step, for a drawing or a take before it is simplified: points put on
+ * the grid only when written would add steps nobody made. The points come in the order they were made. Of the points of
+ * one step the highest or the lowest stays when it lies outside its neighbours, so a fast move keeps its peak; else the last.
+ */
+export function gridPoints(points: readonly Point[], grid: number): Point[] {
+	const steps: { at: number; values: number[] }[] = [];
+	for (const [cycle, value] of points) {
+		const at = Math.round(cycle / grid) * grid;
+		const last = steps.at(-1);
+		if (last?.at === at) last.values.push(value);
+		else steps.push({ at, values: [value] });
+	}
+	let before: number | undefined;
+	return steps.map(({ at, values }, i): Point => {
+		const end = must(values.at(-1), 'the last value of a step');
+		const next = steps[i + 1]?.values[0];
+		const low = Math.min(before ?? end, next ?? end);
+		const high = Math.max(before ?? end, next ?? end);
+		const outside = (v: number) => Math.max(low - v, v - high, 0);
+		// The end of the move is where the hand stopped.
+		const value = next === undefined ? end : values.reduce((best, v) => (outside(v) > outside(best) ? v : best), end);
+		before = value;
+		return [at, value];
+	});
+}
+
 /** Several runs in the order they were recorded. */
 export function mergeTake(existing: readonly Point[], runs: readonly TakeRun[], options: { minGap: number; tolerance: number }): Point[] {
 	let points = cleanPoints(existing);
@@ -200,21 +230,49 @@ export function songCycle(cycle: number, length: number | undefined): number {
 	return length && length > 0 ? cycle % length : cycle;
 }
 
+/** A slider that a mark took the place of (`replacedSliders` of marks.ts): where the mark is, its part and its call. */
+export interface ReplacedSlider {
+	from: number;
+	chain?: number;
+	call?: string;
+}
+
+/** A slider of the song or the mark in its place, with its name. `slider`: its index in the model. */
+export interface SliderSite {
+	from: number;
+	key: string;
+	slider?: number;
+}
+
 /**
- * The name of each slider of a song, by index: its constant (`const KICK_VOL = slider(...)`), else the part and the call
- * it feeds (`bass.lpf`), else `slider 3`. A name taken twice gets ` 2`, ` 3`. The text offset is never part of the name:
- * it changes with every edit above the slider.
+ * The sliders of a song and those a mark took the place of, in the order of the code, each with its name: its constant
+ * (`const KICK_VOL = slider(...)`), else the part and the call it feeds (`bass.lpf`), else `slider 3`. A name taken twice
+ * gets ` 2`, ` 3`. Both kinds are counted together, so the second `.lpf(slider(...))` of a part keeps its name when the
+ * first becomes a curve. The text offset is never part of the name: it changes with every edit above the slider.
  */
-export function sliderKeys(model: Pick<MixerModel, 'sliders' | 'chains'>): string[] {
+export function sliderSites(model: Pick<MixerModel, 'sliders' | 'chains'>, replaced: readonly ReplacedSlider[] = []): SliderSite[] {
+	const nameOf = (chain: number | undefined, call: string | undefined) => {
+		const part = chain === undefined ? undefined : model.chains[chain]?.name;
+		return part && call ? `${part}.${call}` : undefined;
+	};
+	const sites = [
+		...model.sliders.map((s, slider) => ({ from: s.from, base: s.constant ?? nameOf(s.chains[0], s.label), slider })),
+		...replaced.map((r) => ({ from: r.from, base: nameOf(r.chain, r.call), slider: undefined })),
+	].sort((a, b) => a.from - b.from);
 	const seen = new Map<string, number>();
-	return model.sliders.map((slider, index) => {
-		const first = slider.chains[0];
-		const chain = first === undefined ? undefined : model.chains[first];
-		const base = slider.constant ?? (chain?.name && slider.label ? `${chain.name}.${slider.label}` : `slider ${index + 1}`);
-		const count = (seen.get(base) ?? 0) + 1;
-		seen.set(base, count);
-		return count === 1 ? base : `${base} ${count}`;
+	return sites.map(({ from, base, slider }, index) => {
+		const name = base ?? `slider ${index + 1}`;
+		const count = (seen.get(name) ?? 0) + 1;
+		seen.set(name, count);
+		return { from, key: count === 1 ? name : `${name} ${count}`, ...(slider === undefined ? {} : { slider }) };
 	});
+}
+
+/** The name of each slider of the model, by index (`sliderSites`). */
+export function sliderKeys(model: Pick<MixerModel, 'sliders' | 'chains'>, replaced: readonly ReplacedSlider[] = []): string[] {
+	const keys: string[] = [];
+	for (const site of sliderSites(model, replaced)) if (site.slider !== undefined) keys[site.slider] = site.key;
+	return keys;
 }
 
 // ---- editing in the Arrangement view --------------------------------------------------------------------------------

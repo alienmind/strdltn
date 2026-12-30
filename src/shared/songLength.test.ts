@@ -40,6 +40,12 @@ test('a song in clip form gets shorter: a run crossing the end is cut, a ramp cr
 	assert.equal(parseArrangement(out).lengthCycles, 6);
 });
 
+test('a selector that loops inside the song is written out to the old end before the song gets longer', () => {
+	const song = 'const A = { X: "bd" }\n$kick: s("<X@2 ~@2>".pickRestart(A))\n$hat: s("<X@8>".pickRestart(A))\n';
+	assert.match(lengthen(song, 12), /"<X@2 ~@2 X@2 ~@6>"/);
+	assert.match(lengthen(song, 6), /"<X@2 ~@2 X@2>"/);
+});
+
 test('the same length writes nothing', () => {
 	assert.deepEqual(songLengthEdits(clipSong, 16), { edits: [] });
 });
@@ -61,11 +67,13 @@ test('a song arranged with arrange() is left to its code, and a length must be a
 	assert.ok('refused' in songLengthEdits('$a: s("bd*4"', 12));
 });
 
-test('demo.strudel: its own length writes nothing, a longer one pads every part', () => {
-	const demo = readFileSync(new URL('../test/workspace/demo.strudel', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-	const length = parseArrangement(demo).lengthCycles ?? 0;
-	assert.deepEqual(songLengthEdits(demo, length), { edits: [] });
-	const longer = lengthen(demo, length + 8);
-	assert.equal(parseArrangement(longer).lengthCycles, length + 8);
-	assert.equal(parseArrangement(lengthen(longer, length)).lengthCycles, length);
-});
+for (const [file, bars] of [['workspace/demo.strudel', 8], ['stress/sea-of-souls.strudel', 104]] as const) {
+	test(`${file}: its own length writes nothing, a longer one pads every part`, () => {
+		const song = readFileSync(new URL(`../test/${file}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+		assert.equal(parseArrangement(song).lengthCycles, bars);
+		assert.deepEqual(songLengthEdits(song, bars), { edits: [] });
+		const longer = lengthen(song, bars + 8);
+		assert.equal(parseArrangement(longer).lengthCycles, bars + 8);
+		assert.equal(parseArrangement(lengthen(longer, bars)).lengthCycles, bars);
+	});
+}

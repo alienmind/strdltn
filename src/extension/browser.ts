@@ -27,7 +27,7 @@ import type { SongList } from './files';
 import type { SnippetLibrary } from './snippets';
 import type { ControlsState, FromControls } from '../shared/controls';
 import type { GalleryTab } from '../shared/gallery';
-import { DEFAULT_PREVIEW_BPM, previewCycleSeconds, type PreviewPlan, previewPlan } from '../shared/preview';
+import { DEFAULT_PREVIEW_BPM, firstVariation, previewCycleSeconds, type PreviewPlan, previewPlan } from '../shared/preview';
 import { setPage } from './surface';
 import { copyRow, firmwareRow, insertRow, insertSong, openRow, playRow, type RowHost } from './browserRows';
 import { ViewTogglesHost } from './viewToggles';
@@ -282,7 +282,7 @@ export class BrowserView {
 	async playForWebview(id: string, webview: vscode.Webview, index?: number): Promise<PreviewPlan | undefined> {
 		const item = this.item(id);
 		if (!item?.sound) return undefined;
-		const variation = index ?? item.index ?? 0;
+		const variation = index ?? item.index ?? firstVariation(item.urls);
 		const bpm = this.controls?.tempo?.bpm ?? DEFAULT_PREVIEW_BPM;
 		const duration = previewCycleSeconds({ bpm });
 		if (item.kind === 'firmware' && item.runtime === 'hardware') {

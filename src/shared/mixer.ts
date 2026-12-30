@@ -1,6 +1,7 @@
 // Messages between the extension host and the Mixer view. Both sides import this file.
 import type { MixerModel } from './chains.ts';
 import type { ClockSnapshot } from './controls.ts';
+import type { FadersExtra } from './fadersView.ts';
 import type { Lfo, LfoInCode } from './lfo.ts';
 import type { SongPerformance } from './macros.ts';
 import type { ScopeFrame } from './protocol.ts';
@@ -11,7 +12,7 @@ export type ToMixer =
 	 * The song in front and its model. `model` is undefined when no song was in front yet.
 	 * `error` says the code does not parse right now; `model` is then the last one that did. `lfos`: the LFO chips.
 	 */
-	| { type: 'model'; song?: string; model?: MixerModel; error?: string; lfos?: LfoInCode[]; buses?: Record<number, BusCall[]> }
+	| { type: 'model'; song?: string; model?: MixerModel; error?: string; lfos?: LfoInCode[]; buses?: Record<number, BusCall[]>; gains?: Record<number, string> }
 	/** The song's macros and snapshots, and the name of each slider of the model (`sliderKeys`), by index. */
 	| { type: 'performance'; performance: SongPerformance; keys: string[]; morph?: { slot: number; amount: number } }
 	/** The scheduler's clock of the song in front, for the LFO preview. Undefined when it stops. */
@@ -38,8 +39,8 @@ export type ToMixer =
 	| { type: 'limiter'; on: boolean }
 	/** MIDI map mode (MAP in Music Controls): a click on a fader learns a MIDI knob for it. */
 	| { type: 'mapMode'; on: boolean }
-	/** `strdltn.faders.cables`: the duck cables are drawn, or none is (no layer, no loop, no pulse). */
-	| { type: 'cables'; on: boolean }
+	/** `strdltn.faders.cables` and `strdltn.faders.scopes`: the jacks with their cables, or the scopes, are drawn or not made at all. */
+	| { type: 'extra'; extra: FadersExtra; on: boolean }
 	/** L and A of the strips: the chains with `.midiin`, and the chain armed for recording with how far its take is. */
 	| { type: 'parts'; live: number[]; armed?: { chain: number; phase: 'waiting' | 'countIn' | 'recording' } };
 
@@ -84,6 +85,8 @@ export type FromMixer =
 			type: 'state';
 			strips: { name: string; unfolded: boolean; faders: number }[];
 			cables: number;
+			scopes: number;
+			jacks: number;
 			/** The stroke color each sidechain cable is drawn with. */
 			cableColors: string[];
 			/** Every strip ends inside the strips area, M, S, scope and jack included. */

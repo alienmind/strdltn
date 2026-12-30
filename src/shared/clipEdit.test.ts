@@ -40,8 +40,23 @@ test('move, resize, delete and duplicate write the runs', () => {
 	assert.equal(selectorOf(code(clipGesture(SONG, 0, { op: 'duplicate', start: 0, bars: 4 }, 12))), '<A@4 A@4 B@4>');
 });
 
-test('a run that does not reach the song length is padded on the first edit', () => {
-	assert.equal(selectorOf(code(clipGesture(SONG, 0, { op: 'delete', start: 8, bars: 4 }, 16))), '<A@4 ~@12>');
+test('a selector shorter than the song is written out to its end before the edit, so the other bars play the same', () => {
+	assert.equal(selectorOf(code(clipGesture(SONG, 0, { op: 'delete', start: 8, bars: 4 }, 16))), '<A@4 ~@8 A@4>');
+	assert.equal(selectorOf(code(clipGesture(SONG, 0, { op: 'delete', start: 12, bars: 4 }, 24))), '<A@4 ~@4 B@4 ~@8 B@4>');
+	assert.equal(copied(SONG, 0, 12, 4).key, 'A');
+});
+
+test('a plain string of 3 bars in a song with no length gets a run where both start together again', () => {
+	const song = '$bass: note("<c2 eb2 g2>").s("sawtooth")\n';
+	assert.match(code(toClipForm(song, 0, 32)), /"<A@96>"\.pickRestart/);
+	assert.match(code(toClipForm(`// @length 32\n${song}`, 0, 32)), /"<A@32>"\.pickRestart/);
+	const pasted = code(clipGesture(song, 0, { op: 'paste', to: 4 }, 32, { text: 'c3', bars: 4 }));
+	assert.equal(selectorOf(pasted), '<A@4 B@4 A@88>');
+});
+
+test('a part whose string is moved in time by a call after it is not put in clip form', () => {
+	const result = toClipForm('$bass: note("c2 eb2").slow(2)\n', 0, 8);
+	assert.match('refused' in result ? result.refused : '', /\.slow\(\) after the string/);
 });
 
 test('a double click on empty space draws a new empty clip', () => {

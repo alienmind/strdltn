@@ -25,7 +25,7 @@ export function callsHelp(names: readonly string[], docsOf: readonly FunctionDoc
 export function cardHelp(code: string, card: RackCard, docsOf: readonly FunctionDoc[]): CardHelp | undefined {
 	const texts = (name: string) => {
 		const call = card.calls.find((c) => c.name === name);
-		return call ? code.slice(call.from, call.to).replace(/^\s*\./, '') : name;
+		return call ? (call.followed?.text ?? code.slice(call.from, call.to)).replace(/^\s*\./, '') : name;
 	};
 	if (card.id === 'source') {
 		const root = card.params[0];

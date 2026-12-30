@@ -34,6 +34,16 @@ export interface DeviceInfo {
 	midiIn?: number;
 }
 
+/**
+ * The devices that `code` can play: a page keeps the copies of a song it played before, and they are not the next
+ * song's. A `vibefm1` with no name, a number or a name made by code may be any of them.
+ */
+export function devicesOf(code: string, devices: DeviceInfo[]): DeviceInfo[] {
+	if (!/\bvibefm1\b/.test(code)) return [];
+	if (/\bvibefm1\b(?!:[a-z_])/i.test(code)) return devices;
+	return devices.filter(({ id }) => code.toLowerCase().includes(`vibefm1:${id.toLowerCase()}`));
+}
+
 /** What the view asks of a device. Routed to the engine that runs it. */
 export type DeviceRequest =
 	/** A panel opened or closed: the firmware draws only while one is open. */

@@ -6,7 +6,7 @@ import { type Ctx, sleep } from './context';
 /** The model of demo.strudel, the panel made tall enough, and the sidechain cables. */
 export async function runMixerModel(t: Ctx): Promise<void> {
 	const { api, steps } = t;
-	// 2a3. The Mixer: the model of demo.strudel, every strip folded, then bass unfolded.
+	// 2a3. The Mixer: the model of demo.strudel, every strip folded, then growl unfolded.
 	const mixer = api.mixer();
 	const sliderName = (i?: number) => (i === undefined ? undefined : (mixer.model && must(mixer.model.sliders[i], `slider ${i}`).label));
 	steps.mixerSong = mixer.song;
@@ -46,21 +46,25 @@ export async function runMixerPlaces(t: Ctx): Promise<void> {
 	const { api, steps, save, until, shot, expect } = t;
 	t.allStrips();
 	await shot('mixer');
-	steps.mixerBass = await api.mixerShow(['bass']);
+	const shown = await api.mixerShow(['bass', 'growl']);
+	steps.mixerUnfolded = shown;
+	expect('G6', 'growl has a second slider and unfolds', shown?.strips.find((s) => s.name === 'growl')?.unfolded, true);
+	expect('G6', 'bass has only its gain and stays folded', shown?.strips.find((s) => s.name === 'bass')?.unfolded, false);
 	// For the picture only: mixerShow resolves on the page's report, the cables are drawn on the frame after.
 	await sleep(300);
-	await shot('mixer-bass');
+	await shot('mixer-unfolded');
+	await hiddenExtras(t);
 	// The Mixer moves to an editor tab, into a window of its own and back.
-	// Each move should give a new page that unfolds bass again, from the host's memory.
+	// Each move should give a new page that unfolds growl again, from the host's memory.
 	const mixerMove = async (where: 'tab' | 'float' | 'dock') => {
 		const before = api.mixer().pages;
 		const old = api.mixer().state;
 		const place = await api.mixerPlace(where);
 		const newPage = await until(() => api.mixer().pages > before, 8000);
-		// A report of the new page (not the last one of the old page) that has unfolded bass from the host's memory.
+		// A report of the new page (not the last one of the old page) that has unfolded growl from the host's memory.
 		await until(() => {
 			const state = api.mixer().state;
-			return !!state && state !== old && state.strips.some((s) => s.name === 'bass' && s.unfolded);
+			return !!state && state !== old && state.strips.some((s) => s.name === 'growl' && s.unfolded);
 		}, 5000);
 		const state = api.mixer().state;
 		return { ...place, newPage, strips: state?.strips.length, unfolded: state?.strips.filter((s) => s.unfolded).map((s) => s.name) };
@@ -72,9 +76,29 @@ export async function runMixerPlaces(t: Ctx): Promise<void> {
 	await shot('mixer-docked');
 	for (const [where, move] of Object.entries({ tab: steps.mixerTab, float: steps.mixerFloat, dock: steps.mixerDock }) as [string, { newPage?: boolean; unfolded?: string[] }][]) {
 		expect('G6', `the Faders view moved to ${where} gets a new page`, move?.newPage, true);
-		expect('G6', `moved to ${where}, bass is unfolded again from the host's memory`, move?.unfolded?.includes('bass'), true);
+		expect('G6', `moved to ${where}, growl is unfolded again from the host's memory`, move?.unfolded?.includes('growl'), true);
 	}
 	save();
+}
+
+/** FADERS-EXTRAS: the scopes and the jacks hidden from the title bar are not made at all, and come back. */
+async function hiddenExtras(t: Ctx): Promise<void> {
+	const { api, until, expect, shot } = t;
+	const made = () => ({ scopes: api.mixer().state?.scopes ?? -1, jacks: api.mixer().state?.jacks ?? -1, cables: api.mixer().state?.cables ?? -1 });
+	const total = () => Object.values(made()).reduce((sum, n) => sum + n, 0);
+	const before = made();
+	try {
+		await vscode.commands.executeCommand('strdltn.faders.hideCables');
+		await vscode.commands.executeCommand('strdltn.faders.hideScopes');
+		await until(() => total() === 0, 5000);
+		expect('FADERS-EXTRAS', 'hidden, no scope, jack or cable is made', JSON.stringify(made()), JSON.stringify({ scopes: 0, jacks: 0, cables: 0 }));
+		await shot('mixer-plain');
+	} finally {
+		await vscode.commands.executeCommand('strdltn.faders.showCables');
+		await vscode.commands.executeCommand('strdltn.faders.showScopes');
+	}
+	await until(() => JSON.stringify(made()) === JSON.stringify(before), 5000);
+	expect('FADERS-EXTRAS', 'shown again, as many as before', JSON.stringify(made()), JSON.stringify(before));
 }
 
 /** M, S, G, BPM and cables on a scratch song. */
@@ -85,7 +109,7 @@ export async function runMixerButtons(t: Ctx): Promise<void> {
 	// 2a3b. M, S and G of the Mixer, on a scratch song, so demo.strudel stays as it is.
 	{
 		const uri = vscode.Uri.joinPath(folder, 'zz-mixer-test.strudel');
-		const song = '// mixer test, written by the integration test and deleted after it\n$kick: s("bd*4").gain(slider(0.7, 0, 1))\n$riser: s("pulse").orbit(4)\n';
+		const song = '// mixer test, written by the integration test and deleted after it\n$kick: s("bd*4").gain(slider(0.7, 0, 1)).lpf(slider(900, 100, 5000))\n$riser: s("pulse").orbit(4)\n';
 		await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(song));
 		const results: Record<string, unknown> = {};
 		try {

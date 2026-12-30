@@ -49,12 +49,16 @@ export class FirmwareMarket implements vscode.Disposable {
 		void this.requestPictures();
 	}
 
-	/** Empties the global firmware cache (FirmwarePreviews.clear) and, while FM-1 Synths was seen, asks for the pictures again. */
-	async clearCache(): Promise<{ kept: string[] }> {
-		const result = await this.previews.clear();
+	/**
+	 * Empties the global firmware cache (FirmwarePreviews.clear) and, while FM-1 Synths was seen, asks for the pictures
+	 * again. `after` is read before that: the new pictures are not what the clear left.
+	 */
+	async clearCache(): Promise<{ kept: string[]; after: { files: number; bytes: number } }> {
+		const { kept } = await this.previews.clear();
+		const after = await this.previews.usage();
 		this.push();
 		if (this.wanted) void this.requestPictures();
-		return result;
+		return { kept, after };
 	}
 
 	private changed(): void {

@@ -103,14 +103,20 @@ export type SequenceChange =
 	| { row: number; swing: number }
 	| { pad: string };
 
-/** A cell clicked (on or off) or a ring turned in the Sequence card: the step sequencer's edit of the part's string. */
-export function sequenceEdits(code: string, chain: number, clip: string | undefined, change: SequenceChange): Edits {
+/**
+ * A cell clicked (on or off) or a ring turned in the Sequence card: the step sequencer's edit of the part's string.
+ * `shown`: the rows the card was drawn with. The card can be a moment behind the code, so a clip that is gone, a row that
+ * is another sound now and a step past the row's end are refused.
+ */
+export function sequenceEdits(code: string, chain: number, clip: string | undefined, change: SequenceChange, shown?: readonly { sound: string }[]): Edits {
 	const source = readClipSource(code, chain, clip);
 	if (source?.kind !== 'drums') return { refused: 'The part plays no drums' };
+	if (clip !== undefined && source.clip !== clip) return { refused: `The part has no clip ${clip} now` };
 	const drums = readPartDrums(code, source);
 	if ('error' in drums) return { refused: drums.error };
 	if ('pad' in change) return padEdits(code, chain, source, drums, change.pad);
-	if (!drums.rows[change.row]) return { refused: 'No such row' };
+	const row = drums.rows[change.row];
+	if (!row || (shown?.[change.row] && shown[change.row]?.sound !== row.sound)) return { refused: 'No such row' };
 	const next = changed(drums, change);
 	if (!next) return { refused: 'Not a change of a row' };
 	return drumPartEdits(code, source, next);
@@ -120,7 +126,7 @@ export function sequenceEdits(code: string, chain: number, clip: string | undefi
 function changed(drums: Drums, change: Exclude<SequenceChange, { pad: string }>): Drums | undefined {
 	const { row } = change;
 	const whole = (x: unknown): x is number => Number.isInteger(x) && (x as number) > 0;
-	if ('step' in change) return Number.isInteger(change.step) ? toggleStep(drums, row, change.step) : undefined;
+	if ('step' in change) return Number.isInteger(change.step) && change.step >= 0 && change.step < (drums.rows[row]?.hits.length ?? 0) ? toggleStep(drums, row, change.step) : undefined;
 	if ('euclid' in change) return setEuclid(drums, row, change.euclid.k, change.euclid.n, change.euclid.r);
 	if ('length' in change) return whole(change.length) ? setLength(drums, row, change.length) : undefined;
 	if ('rate' in change) return whole(change.rate) ? setRate(drums, row, change.rate) : undefined;
@@ -137,19 +143,37 @@ export function readPartDrums(code: string, source: ClipSource): Drums | { error
 
 /** The edit of the part's string for `next`, with `// @drums` kept to its rows without a hit. */
 export function drumPartEdits(code: string, source: ClipSource, next: Drums): Edits {
-	return withEmptyList(code, listedDrums(code, source.chain).from, next, drumEdits(code, source, next));
+	return withEmptyList(code, source, next, drumEdits(code, source, next));
 }
 
 /**
  * The string edit plus `// @drums` set to the rows without a hit: the string drops a row whose last hit goes, so the
  * list is what keeps it in the grid. A row that gets its first hit leaves the list; the list goes when it is empty. One
  * edit list, so the comment and the string are one undo.
+ *
+ * The clips of a part share the list, and `drums` is only the clip shown. So a listed sound that gets a hit here stays
+ * listed while another clip has no hit of it, and one that `drums` does not know stays too, unless it is `removed`.
  */
-function withEmptyList(code: string, from: number, drums: Drums, string: Edits): Edits {
+function withEmptyList(code: string, source: ClipSource, drums: Drums, string: Edits, removed?: string): Edits {
+	const { sounds: listed, from } = listedDrums(code, source.chain);
 	if ('refused' in string || from < 0) return string;
-	const empty = [...new Set(drums.rows.filter((r) => !r.hits.some((h) => h > 0)).map((r) => r.sound))];
-	const comment = tagCommentEdit(code, from, 'drums', empty.length ? empty.join(' ') : undefined);
+	const empty = drums.rows.filter((r) => !r.hits.some((h) => h > 0)).map((r) => r.sound);
+	const others = (source.clips ?? []).filter((clip) => clip !== source.clip).map((clip) => clipSounds(code, source.chain, clip));
+	const kept = listed.filter((sound) => {
+		if (removed !== undefined && padInUse([sound], removed)) return false;
+		const row = drums.rows.find((r) => padInUse([r.sound], sound));
+		return !row || (row.hits.some((h) => h > 0) && others.some((sounds) => !padInUse(sounds, sound)));
+	});
+	const names = [...listed.filter((s) => kept.includes(s) || empty.includes(s)), ...empty].filter((s, i, all) => all.indexOf(s) === i);
+	const comment = tagCommentEdit(code, from, 'drums', names.length ? names.join(' ') : undefined);
 	return { edits: [...(comment ? [comment] : []), ...string.edits] };
+}
+
+/** The sounds with a hit in one clip of a part. */
+function clipSounds(code: string, chain: number, clip: string): string[] {
+	const source = readClipSource(code, chain, clip);
+	const drums = source && readDrums(source);
+	return !drums || 'error' in drums ? [] : drums.rows.map((r) => r.sound);
 }
 
 const SOUND_WORD = /^[\w.:#-]+$/;
@@ -182,7 +206,7 @@ function padEdits(code: string, chain: number, source: ClipSource, drums: Drums,
 	if (from < 0) return { refused: 'No such part' };
 	const on = padInUse(drums.rows.map((r) => r.sound), sound);
 	const next = { ...drums, rows: on ? drums.rows.filter((r) => !padInUse([r.sound], sound)) : [...drums.rows, { sound, hits: new Array<number>(drums.steps).fill(0) }] };
-	return withEmptyList(code, from, next, on ? drumEdits(code, source, next) : { edits: [] });
+	return withEmptyList(code, source, next, on ? drumEdits(code, source, next) : { edits: [] }, on ? sound : undefined);
 }
 
 /** The help over the Sequence and Drum Rack titles: what each does, and the reference of `s` (or `sound`) and `bank`. */

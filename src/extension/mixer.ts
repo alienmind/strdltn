@@ -8,9 +8,11 @@ import { mixerSongEdits, type SongEdit } from '../shared/mixerSongEdits';
 import type { FromMixer, ToMixer } from '../shared/mixer';
 import type { ScopeFrame } from '../shared/protocol';
 import { ScopeTally } from '../shared/scopeTally';
-import { sightLabels, stackBuses } from '../shared/songParts';
+import { gainTexts, sightLabels, stackBuses } from '../shared/songParts';
+import { FADERS_EXTRAS, type FadersExtras } from './fadersExtras';
 import { withMapped } from '../shared/fadersSight';
 import { lf } from '../shared/sync';
+import { viewMessageProblem } from '../shared/viewMessages';
 import { SliderWrites } from './sliderWrite';
 import { VersionMemo } from './versionMemo';
 import { SongHistory } from './songHistory';
@@ -39,8 +41,8 @@ export interface MixerActions {
 	controls(state: ControlsState): void;
 	/** The speaker guard: the LIM button of the Master strip. */
 	limiter?: Switch;
-	/** `strdltn.faders.cables`: the page draws the duck cables or none. */
-	cables?: Switch;
+	/** What the strips show on demand: jacks with cables, scopes. */
+	extras?: FadersExtras;
 	/** The machine's settings in Music Controls (MAP, recording); MAP also maps faders here. */
 	machine?: MachineControls;
 	/** A of a strip: arms the part's recording with no editor open, or ends the take. */
@@ -113,7 +115,7 @@ export class MixerView implements Surface {
 		private readonly actions: MixerActions,
 	) {
 		actions.limiter?.onChange((on) => this.post({ type: 'limiter', on }));
-		actions.cables?.onChange((on) => this.post({ type: 'cables', on }));
+		for (const extra of FADERS_EXTRAS) actions.extras?.[extra].onChange((on) => this.post({ type: 'extra', extra, on }));
 		actions.machine?.onChange(() => (this.sendControls(), this.sendParts()));
 		actions.machine?.mapMode.onChange((on) => this.post({ type: 'mapMode', on }));
 		context.subscriptions.push(
@@ -131,6 +133,8 @@ export class MixerView implements Surface {
 				if (document !== this.document) return;
 				this.document = this.model = this.error = undefined;
 				this.send();
+				// Its tab may be open again already: no other change of the tabs would say so.
+				this.follow();
 			}),
 		);
 		this.follow();
@@ -178,6 +182,8 @@ export class MixerView implements Surface {
 	 * state goes back through `actions.controls`. MAP is not a control of the song: the extension takes it first.
 	 */
 	control(message: Exclude<FromControls, MachineControl>): void {
+		const problem = viewMessageProblem('controls', message);
+		if (problem) return this.output.appendLine(`controls: message dropped: ${problem}`);
 		if (isSongControl(message)) return void this.editSong(message);
 		if (message.type === 'automation') return this.actions.automation?.(this.document, message.action);
 		if (!isTransportAction(message.action)) return;
@@ -274,6 +280,8 @@ export class MixerView implements Surface {
 
 	/** A message of the Mixer's page, or as the page would send it (the integration test). */
 	receive(message: FromMixer): void {
+		const problem = viewMessageProblem('mixer', message);
+		if (problem) return this.output.appendLine(`mixer: message dropped: ${problem}`);
 		switch (message.type) {
 			case 'ready':
 				return this.ready();
@@ -371,7 +379,7 @@ export class MixerView implements Surface {
 		// A page made by a move between dock and float starts with every strip folded.
 		if (this.unfolded) this.post({ type: 'show', unfold: this.unfolded });
 		this.post({ type: 'limiter', on: this.actions.limiter?.on ?? false });
-		this.post({ type: 'cables', on: this.actions.cables?.on ?? true });
+		for (const extra of FADERS_EXTRAS) this.post({ type: 'extra', extra, on: this.actions.extras?.[extra].on ?? false });
 		this.post({ type: 'mapMode', on: this.actions.machine?.mapMode.on ?? false });
 	}
 
@@ -526,7 +534,7 @@ export class MixerView implements Surface {
 		const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
 		const uri = input instanceof vscode.TabInputText || input instanceof vscode.TabInputCustom ? input.uri : undefined;
 		if (!uri || !uri.path.endsWith('.strudel')) return;
-		if (this.document?.uri.toString() === uri.toString()) return;
+		if (this.document?.uri.toString() === uri.toString() && !this.document.isClosed) return;
 		const document = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString());
 		if (document) return this.use(document);
 		void vscode.workspace.openTextDocument(uri).then(
@@ -565,7 +573,8 @@ export class MixerView implements Surface {
 
 	private send(): void {
 		const song = this.document?.uri.path.split('/').pop();
-		this.post({ type: 'model', song, model: this.model, error: this.error, lfos: this.lfos, buses: this.document ? stackBuses(lf(this.document.getText())) : undefined });
+		const text = this.document && lf(this.document.getText());
+		this.post({ type: 'model', song, model: this.model, error: this.error, lfos: this.lfos, buses: text === undefined ? undefined : stackBuses(text), gains: text === undefined ? undefined : gainTexts(text) });
 		this.sendSight();
 		// The names of the sliders come with the model.
 		this.performance.refresh(this.model);

@@ -31,13 +31,13 @@ export function chainPieces(code: string, cards: readonly RackCard[]): ChainPiec
 	const pieces: { at: number; piece: ChainPiece }[] = [];
 	for (const card of cards) {
 		const root = card.id === 'source' ? card.params[0] : undefined;
-		if (root?.from !== undefined && root.to !== undefined) {
-			const full = code.slice(root.from, root.to);
-			pieces.push({ at: root.from, piece: { name: root.name, text: shorten(root.name, full), full, card: card.id, bypassed: false } });
+		if (root?.text !== undefined) {
+			const full = root.text;
+			pieces.push({ at: -1, piece: { name: root.name, text: shorten(root.name, full), full, card: card.id, bypassed: false } });
 		}
 		for (const call of card.calls) {
 			// A call's range starts at its dot.
-			const full = code.slice(call.from, call.to).replace(/^\s*\.\s*/, '');
+			const full = (call.followed?.text ?? code.slice(call.from, call.to)).replace(/^\s*\.\s*/, '');
 			pieces.push({ at: call.from, piece: { name: call.name, text: shorten(call.name, full), full, card: card.id, bypassed: card.bypassed } });
 		}
 	}

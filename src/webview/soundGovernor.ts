@@ -11,6 +11,8 @@ import { underrunCounter } from './audioHooks';
 import { type SlotScheduler, watchSlots } from './slotWatch';
 
 const LOOK_MS = 1000;
+/** The start of a play, not looked at: its samples load, and the audio threads are raised in its first second. */
+const SETTLE_MS = 2000;
 
 export interface SoundGovernorDeps {
 	context(): AudioContext;
@@ -25,6 +27,7 @@ export interface SoundGovernorDeps {
 export class SoundGovernor {
 	private budget: StageBudget;
 	private timer: ReturnType<typeof setInterval> | undefined;
+	private startedAt = 0;
 	private underruns: (() => { events: number }) | undefined;
 	/** Slots the scheduler dropped since the last look, and the end of the watch. */
 	private dropped = 0;
@@ -53,6 +56,7 @@ export class SoundGovernor {
 		// A count taken now: what underran before this play (the start of the context) is not held against the visuals.
 		this.underruns = underrunCounter(this.deps.context());
 		this.watchDrops();
+		this.startedAt = performance.now();
 		this.timer = setInterval(() => this.look(), LOOK_MS);
 	}
 
@@ -79,6 +83,8 @@ export class SoundGovernor {
 	private look(): void {
 		const events = (this.underruns?.().events ?? 0) + this.dropped;
 		this.dropped = 0;
+		// The count is read all the same, so what the start cost is not held against the next look.
+		if (performance.now() - this.startedAt < SETTLE_MS) return;
 		const next = nextStageBudget(this.budget, events, performance.now());
 		const before = this.budget;
 		this.budget = next;

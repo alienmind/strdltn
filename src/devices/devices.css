@@ -1,6 +1,8 @@
 /* The Devices view. Theme-aware VS Code variables + hardware bezel & SVG rotary arc knobs. */
 @import '../shared/tokens.css';
 @import '../ui/fonts/inter.css';
+@import '../ui/panel.css';
+@import '../ui/headButton.css';
 @import './rack.css';
 @import './rackDevices.css';
 * { box-sizing: border-box; }
@@ -10,7 +12,7 @@ html, body {
 	height: 100%;
 	overflow: hidden;
 	color: var(--vscode-foreground);
-	font-family: var(--strdltn-dev-font);
+	font-family: var(--strdltn-font);
 	font-size: var(--vscode-font-size, 13px);
 	background: transparent;
 	user-select: none;
@@ -31,13 +33,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 	display: flex;
 	flex-direction: column;
 	min-height: 0;
-	border: 1px solid var(--strdltn-dev-line);
-	border-top: 2px solid var(--track-color, var(--strdltn-dev-line-strong));
-	border-radius: 8px;
-	color: var(--strdltn-dev-text);
-	/* The part's color fades out of the top edge into the panel. */
-	background: linear-gradient(180deg, color-mix(in srgb, var(--track-color, transparent) 13%, var(--strdltn-dev-panel)), var(--strdltn-dev-panel) 34px);
-	box-shadow: var(--strdltn-raised-shadow);
 }
 .panel header {
 	flex: none;
@@ -45,7 +40,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 	align-items: center;
 	gap: 6px;
 	padding: 4px 8px;
-	border-bottom: 1px solid var(--strdltn-dev-line);
+	border-bottom: 1px solid var(--strdltn-line);
 }
 .panel .swatch {
 	width: 8px;
@@ -54,10 +49,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 	flex: none;
 	background: var(--track-color, transparent);
 }
-.panel .fold::before { content: '\25BE'; display: inline-block; width: 1em; }
 .panel.folded .fold::before { content: '\25B8'; }
 .panel .name { font-weight: 600; letter-spacing: .02em; }
-.panel .where { color: var(--strdltn-dev-dim); font-size: 11px; white-space: nowrap; }
+.panel .where { color: var(--strdltn-dim); font-size: 11px; white-space: nowrap; }
 /* Folded hides the screen, not the knobs: they fit in the panel's height and stay usable.
    A firmware without parameters has nothing left to show, so its body goes. */
 .panel.folded .screen { display: none; }

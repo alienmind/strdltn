@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { hitStep, isPartHit, type PartHit, partHit, playsHit } from './hits.ts';
+import { hitStep, isPartHit, type PartHit, partHit, playsHit, stepAt } from './hits.ts';
 
 const hit = (sound: string, cycle: number): PartHit => ({ sound, cycle, wait: 0 });
 
@@ -38,4 +38,11 @@ test('a row of its own length goes on over the cycle, and a random one says no s
 	const row = { sound: 'rim', hits: [1, 1, 1, 1, 1], rate: 16 };
 	assert.equal(hitStep(row, 16, hit('rim', 1)), 16 % 5);
 	assert.equal(hitStep({ ...row, dir: 'random' as const }, 16, hit('rim', 1)), undefined);
+});
+
+test('the playhead of a row is at its own step, also on an empty one', () => {
+	assert.equal(stepAt({ sound: 'hh', hits: [1, 0, 0, 0] }, 4, 2.3), 1);
+	assert.equal(stepAt({ sound: 'rim', hits: [1, 0, 0], rate: 4 }, 16, 1), 1);
+	assert.equal(stepAt({ sound: 'rim', hits: [1, 0], dir: 'pingpong' }, 4, 1), undefined);
+	assert.equal(stepAt({ sound: 'rim', hits: [] }, 4, 1), undefined);
 });

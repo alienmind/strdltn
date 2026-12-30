@@ -1,5 +1,5 @@
-// The pieces of a fader that need no state of the page: its range input, the fill and cap of a sub-control fader, and
-// the blank rows that line a meter alone up with the faders beside it.
+// The pieces of a fader that need no state of the page: its range input, what shows its value (the lane of a gain fader,
+// the fill and cap of a sub-control fader), and typing the value as a number.
 import type { MixerSlider } from '../shared/chains.ts';
 import { el } from '../ui/dom.ts';
 
@@ -14,14 +14,17 @@ export function faderInput(slider: MixerSlider): HTMLInputElement {
 	return input;
 }
 
-/** Updates the custom recessed sub-control fader fill bar and cap thumb position. */
-export function updateSubFaderVisual(input: HTMLInputElement, slider: MixerSlider, value: number): void {
-	const well = input.closest('.sub-well');
-	if (!well) return;
-	const fill = well.querySelector<HTMLElement>('.sub-fill');
-	const cap = well.querySelector<HTMLElement>('.sub-cap');
+/** Shows a value on its fader: the lit part of a gain fader's lane, or the fill bar and cap of a sub-control fader. */
+export function showValue(input: HTMLInputElement, slider: MixerSlider, value: number): void {
 	const span = slider.max - slider.min || 1;
 	const share = Math.max(0, Math.min(1, (value - slider.min) / span));
+	const well = input.closest('.sub-well');
+	if (!well) {
+		input.style.setProperty('--share', String(share));
+		return;
+	}
+	const fill = well.querySelector<HTMLElement>('.sub-fill');
+	const cap = well.querySelector<HTMLElement>('.sub-cap');
 	const bipolar = slider.label.toLowerCase() === 'pan' || (slider.min < 0 && slider.max > 0);
 	if (fill) {
 		if (bipolar) {
@@ -40,8 +43,45 @@ export function updateSubFaderVisual(input: HTMLInputElement, slider: MixerSlide
 	}
 }
 
-/** The rows under the track of a fader that has no slider (a meter alone), so it lines up with the others. */
-export function blankRows(box: HTMLElement): void {
-	for (const name of ['label', 'detail', 'value']) box.appendChild(el('span', `${name} blank`));
-	box.appendChild(el('span', 'knob blank'));
+/**
+ * A click on the value of a fader makes it a text field: Enter or leaving it moves the fader there, Escape does not. The
+ * range input clamps the number to the slider's range and step. `typing` tells the page to leave the strip as it is.
+ */
+export function typeValue(out: HTMLOutputElement, range: HTMLInputElement, typing: (on: boolean) => void): void {
+	const open = () => {
+		// In the map modes a click on a fader maps it.
+		if (out.closest('.midi-map, .mapping')) return;
+		const field = el('input', 'value-field');
+		field.value = out.textContent ?? '';
+		field.setAttribute('aria-label', 'Value');
+		let done = false;
+		const close = (keep: boolean) => {
+			if (done) return;
+			done = true;
+			const value = Number(field.value.trim().replace(',', '.'));
+			field.replaceWith(out);
+			if (keep && field.value.trim() && Number.isFinite(value)) {
+				range.value = String(value);
+				range.dispatchEvent(new Event('input'));
+			}
+			typing(false);
+		};
+		field.addEventListener('keydown', (event) => {
+			if (event.key === 'Enter') close(true);
+			else if (event.key === 'Escape') close(false);
+			event.stopPropagation();
+		});
+		field.addEventListener('blur', () => close(true));
+		typing(true);
+		out.replaceWith(field);
+		field.focus();
+		field.select();
+	};
+	out.tabIndex = 0;
+	out.addEventListener('click', open);
+	out.addEventListener('keydown', (event) => {
+		if (event.key !== 'Enter') return;
+		event.preventDefault();
+		open();
+	});
 }

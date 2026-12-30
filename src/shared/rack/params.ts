@@ -2,6 +2,7 @@
 // between (ranges.ts).
 import { type MixerModel, numberOf } from '../chains.ts';
 import type { AstNode as Node } from '../ast.ts';
+import { type Followed, followedText } from '../follow.ts';
 import { argSpec, KNOWN } from './ranges.ts';
 import type { ParamSpec, RackParam, Signature } from './types.ts';
 import type { SpineItem } from './spine.ts';
@@ -39,6 +40,8 @@ function reaching(spec: ParamSpec, value: number): { min: number; max: number } 
 export function paramOf(code: string, model: MixerModel, name: string, call: string | undefined, spec: ParamSpec, arg: Node | undefined, shift: number): RackParam {
 	const base = baseParam(name, call, spec);
 	if (!arg) return base;
+	// `x / 2` of a helper with the part's number for `x`: no one place in the code holds it.
+	if ((arg as Followed).origin) return { ...base, text: followedText(code, arg), kind: spec.text ? 'text' : 'modulated' };
 	const from = arg.start + shift;
 	const to = arg.end + shift;
 	const at = { from, to, text: code.slice(from, to) };

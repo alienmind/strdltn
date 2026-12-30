@@ -3,29 +3,18 @@
 import type { MixerChain } from '../shared/chains.ts';
 import { TRACK_PALETTE } from '../shared/colors.ts';
 import { el } from '../ui/dom.ts';
+import { closePopover, isOpen, openPopover, placeUnder } from '../ui/popover.ts';
 import { post } from './dom.ts';
 
 export class ColorPopover {
-	private open: HTMLElement | undefined;
-
-	constructor(private readonly app: HTMLElement) {
-		document.addEventListener('pointerdown', (event) => {
-			if (this.open && !this.open.contains(event.target as Node)) this.close();
-		});
-		document.addEventListener('keydown', (event) => {
-			if (event.key === 'Escape') this.close();
-		});
-	}
+	private pop: HTMLElement | undefined;
 
 	close(): void {
-		this.open?.remove();
-		this.open = undefined;
+		if (isOpen(this.pop)) closePopover();
 	}
 
 	show(anchor: HTMLElement, chainIndex: number, chain: MixerChain): void {
-		this.close();
-		const pop = this.app.appendChild(el('div', 'color-popover'));
-		this.open = pop;
+		const pop = (this.pop = el('div', 'popover color-popover'));
 		const grid = pop.appendChild(el('div', 'color-grid'));
 		for (const swatch of TRACK_PALETTE) {
 			const btn = grid.appendChild(el('button', `color-swatch${chain.color?.toLowerCase() === swatch.hex.toLowerCase() ? ' active' : ''}`));
@@ -40,9 +29,8 @@ export class ColorPopover {
 		const saveAll = actions.appendChild(el('button', '', 'Save all'));
 		saveAll.title = 'Write // @color comments for all chains without one';
 		saveAll.addEventListener('click', () => this.send({ type: 'assignColors' }));
-		const rect = anchor.getBoundingClientRect();
-		pop.style.left = `${Math.min(window.innerWidth - 180, Math.max(6, rect.left))}px`;
-		pop.style.top = `${Math.min(window.innerHeight - 110, rect.bottom + 4)}px`;
+		openPopover(pop);
+		placeUnder(pop, anchor.getBoundingClientRect());
 	}
 
 	private send(message: Parameters<typeof post>[0]): void {

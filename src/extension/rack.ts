@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { type Edits, labelEdit, type MixerModel, readChains } from '../shared/chains';
 import type { FromDevices, RackPageState, RackView, ToDevices } from '../shared/devices';
 import { curveReport } from '../shared/filterCurve';
-import { engineLabel, formatRackValue, rackAddEdits, rackBypassEdits, rackMapEdits, rackOrderEdits, rackPinEdits, rackSlopeEdits, rackTextEdits, rackValueEdits } from '../shared/rack/edits';
+import { clampRackValue, engineLabel, formatRackValue, rackAddEdits, rackBypassEdits, rackMapEdits, rackOrderEdits, rackPinEdits, rackSlopeEdits, rackTextEdits, rackValueEdits } from '../shared/rack/edits';
 import { distortTypeEdits } from '../shared/rack/distortion';
 import type { FunctionDoc } from '../shared/catalog';
 import { type DrumPart, readDrumPart, sequenceEdits, withDrumHelp } from '../shared/rack/drums';
@@ -21,6 +21,7 @@ import { chainsInRanges, chosenChains } from '../shared/selection';
 import type { CatalogItem } from '../shared/catalog';
 import type { Switch } from '../shared/switch';
 import { lf, lineColumn } from '../shared/sync';
+import { viewMessageProblem } from '../shared/viewMessages';
 import { onStrudelSelection } from './editorSelection';
 import type { MachineControls } from './machine';
 import type { MidiBridge } from './midi';
@@ -397,6 +398,8 @@ export class RackHost {
 
 	/** A message of the Rack's page. */
 	async handle(message: FromDevices): Promise<RackWrite | undefined> {
+		const problem = viewMessageProblem('rack', message);
+		if (problem) return this.refuse(message.type, `a message of the Rack was dropped: ${problem}`);
 		this.fresh();
 		const document = this.document ?? this.actions.front();
 		switch (message.type) {
@@ -426,6 +429,13 @@ export class RackHost {
 	private async partMessage(document: vscode.TextDocument, target: Rack, message: FromDevices): Promise<RackWrite | undefined> {
 		const chain = target.chain;
 		const text = lf(document.getText());
+		// The Racks are read a moment after an edit: a part added above meanwhile gives this index to another part.
+		const now = readChains(text);
+		if ('error' in now) return this.refuse(message.type, 'The code does not parse right now');
+		if (now.chains[chain]?.name !== target.name) {
+			this.refresh();
+			return this.refuse(message.type, `${target.name} moved in the code meanwhile: try again`);
+		}
 		switch (message.type) {
 			case 'rackKnob':
 				return this.knob(document, text, chain, message.changes, message.phase);
@@ -493,7 +503,7 @@ export class RackHost {
 				return this.write(document, text, `pad ${message.sound}`, sequenceEdits(text, chain, message.clip, { pad: message.sound }));
 			}
 			case 'rackStep':
-				return this.write(document, text, `step ${JSON.stringify(message.change)}`, sequenceEdits(text, chain, message.clip, message.change));
+				return this.write(document, text, `step ${JSON.stringify(message.change)}`, sequenceEdits(text, chain, message.clip, message.change, this.drums.get(chain)?.sequence.rows));
 			case 'rackClip': {
 				const key = this.clipKey(document, target.name);
 				if (message.clip === undefined) this.clipChoice.delete(key);
@@ -516,7 +526,7 @@ export class RackHost {
 		const written: RackChange[] = [];
 		for (const change of changes) {
 			const param = rack.cards.find((c) => c.id === change.card)?.params.find((p) => p.name === change.param);
-			if (param?.kind === 'slider' && param.slider !== undefined) this.actions.moveSlider(document, param.slider, formatRackValue(param, change.value));
+			if (param?.kind === 'slider' && param.slider !== undefined) this.actions.moveSlider(document, param.slider, formatRackValue(param, clampRackValue(param, change.value)));
 			else if (phase === 'end') written.push(change);
 		}
 		if (!written.length) return phase === 'end' ? (this.lastWrite = { action: 'slider', line: this.partText(document) }) : undefined;
@@ -525,10 +535,7 @@ export class RackHost {
 
 	/** One WorkspaceEdit, one undo step; then the song plays the change where it plays. */
 	private async write(document: vscode.TextDocument, text: string, action: string, result: Edits): Promise<RackWrite> {
-		if ('refused' in result) {
-			void vscode.window.setStatusBarMessage(`strdltn: ${result.refused}`, 5000);
-			return (this.lastWrite = { action, refused: result.refused });
-		}
+		if ('refused' in result) return this.refuse(action, result.refused);
 		if (result.edits.length) {
 			const edit = new vscode.WorkspaceEdit();
 			for (const change of result.edits) {
@@ -541,6 +548,11 @@ export class RackHost {
 			this.refresh();
 		}
 		return (this.lastWrite = { action, line: this.partText(document) });
+	}
+
+	private refuse(action: string, refused: string): RackWrite {
+		void vscode.window.setStatusBarMessage(`strdltn: ${refused}`, 5000);
+		return (this.lastWrite = { action, refused });
 	}
 
 	/** The Rack's part as the code has it now. */

@@ -10,6 +10,7 @@ import type { FilterSlope } from '../filterCurve.ts';
 import { must } from '../must.ts';
 import { PATTERN_ADD, PLACES } from './calls.ts';
 import { componentCard } from './components/index.ts';
+import { withStages } from './envelopeCard.ts';
 import { familyOf } from './faces.ts';
 import { MODULATORS } from './modulators.ts';
 import { argSpec, KNOWN } from './ranges.ts';
@@ -27,11 +28,19 @@ function rackOrRefuse(code: string, chain: number, signatures: Signatures): Rack
 	return readRack(code, chain, signatures) ?? { refused: 'The code does not parse right now' };
 }
 
+/** A knob's value held to its range, which grows to take in the number the code has: an author's `.lpf(30000)` stays reachable. */
+export function clampRackValue(param: Pick<RackParam, 'min' | 'max' | 'value'>, value: number): number {
+	const now = param.value ?? param.min;
+	return Math.min(Math.max(param.max, now), Math.max(Math.min(param.min, now), value));
+}
+
 /** Where a knob that is not in the code yet is written: as a missing argument of its call, or a call after the card's last. */
 function missingEdit(card: RackCard, param: RackParam, value: string): { at: number; insert: string } | undefined {
 	if (param.insert) return { at: param.insert.at, insert: `${param.insert.before}${value}${param.insert.after ?? ''}` };
-	const end = card.calls[card.calls.length - 1]?.to;
-	return end === undefined ? undefined : { at: end, insert: `.${param.name}(${value})` };
+	const last = card.calls[card.calls.length - 1];
+	// After the call of a helper, not in it: the knob is this part's.
+	const end = last?.followed?.after ?? last?.to;
+	return end === undefined || param.name.includes('#') ? undefined : { at: end, insert: `.${param.name}(${value})` };
 }
 
 /** A slider's number written in its `slider(...)`. */
@@ -56,11 +65,11 @@ export function rackValueEdits(code: string, chain: number, changes: RackChange[
 	const inserts = new Map<number, string>();
 	for (const change of changes) {
 		const card = rack.cards.find((c) => c.id === change.card);
-		const param = card?.params.find((p) => p.name === change.param);
+		const param = card && withStages(card).params.find((p) => p.name === change.param);
 		if (!card || !param) return { refused: `No ${change.param} on ${change.card}` };
 		if (card.bypassed) return { refused: `${card.title} is bypassed` };
 		if (!Number.isFinite(change.value)) return { refused: 'Not a number' };
-		const value = formatRackValue(param, change.value);
+		const value = formatRackValue(param, clampRackValue(param, change.value));
 		if (param.kind === 'modulated' || param.kind === 'text') return { refused: `${param.label} of ${card.title} is not a plain number: edit it in the code` };
 		if (param.kind === 'slider' && param.from !== undefined) {
 			const edit = sliderEdit(param, value);
@@ -93,7 +102,7 @@ export function rackTextEdits(code: string, chain: number, change: { card: strin
 	if (!(change.raw ? /^\[[\d\s.,-]*\]$/ : /^[\w .:#-]+$/).test(change.value)) return { refused: `${change.value} cannot be written` };
 	const text = change.raw ? change.value : `"${change.value}"`;
 	// The root card's text is its whole call, `s("saw")`: the call stays around the new choice.
-	const root = card.kind === 'source' ? /^(\w+)\([\s\S]*\)$/.exec(param.text?.trim() ?? '')?.[1] : undefined;
+	const root = card.kind === 'source' && code.slice(param.from, param.to) === param.text ? /^(\w+)\([\s\S]*\)$/.exec(param.text?.trim() ?? '')?.[1] : undefined;
 	const written = root ? `${root}(${text})` : text;
 	if (param.from !== undefined && param.to !== undefined) return { edits: [{ from: param.from, to: param.to, insert: written }] };
 	const missing = missingEdit(card, param, written);
@@ -180,8 +189,10 @@ export function rackOrderEdits(code: string, chain: number, order: string[], sig
 	const slots = cards.map(span);
 	if (slots.some((s) => !s)) return { refused: 'A bypassed pattern FX shares its comment with other calls' };
 	const texts = new Map(cards.map((c, i) => [c.id, code.slice(slots[i]!.from, slots[i]!.to)]));
-	const edits = slots.map((slot, i) => ({ from: slot!.from, to: slot!.to, insert: texts.get(must(order[i], 'a card of the new order'))! })).filter((e) => code.slice(e.from, e.to) !== e.insert);
-	return { edits: edits.sort((a, b) => b.from - a.from) };
+	const edits = slots.map((slot, i) => ({ from: slot!.from, to: slot!.to, insert: texts.get(must(order[i], 'a card of the new order'))!, followed: cards[i]?.calls[0]?.followed }))
+		.filter((e) => code.slice(e.from, e.to) !== e.insert);
+	if (edits.some((e) => e.followed)) return { refused: 'A pattern FX of a const or a helper stays where it is: other parts may use it' };
+	return { edits: edits.map(({ from, to, insert }) => ({ from, to, insert })).sort((a, b) => b.from - a.from) };
 }
 
 /** What Add effect writes for `kind`: a component's calls, a placed control's, a pattern FX's, or a documented control at its default. */

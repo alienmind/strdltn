@@ -8,6 +8,7 @@
 import { readChains, walk } from './chains.ts';
 import { type AstNode as Node, parseSong } from './ast.ts';
 import { type Literal, literalOf, miniOf, spine } from './callSpine.ts';
+import { type Followed, follow, type SharedCode, sharedAt } from './follow.ts';
 import { litCode, offSelectors, partForm, selectorClipTexts } from './partClips.ts';
 
 export type { Literal } from './callSpine.ts';
@@ -44,6 +45,8 @@ export interface ClipSource {
 	selectorCall?: { from: number; to: number };
 	/** Why the clip cannot be written, when it cannot. */
 	reason?: string;
+	/** The string is in a const or a helper of the song: an edit changes every part that reads it. */
+	shared?: SharedCode;
 	/** Where `.velocity("...")` goes when it is new: after the clip's call. */
 	callEnd?: number;
 	/** `.velocity(...)` of the part: a string, a number, or something else (a slider, a signal) that is not written. */
@@ -131,7 +134,7 @@ export function clipKinds(song: string, model: ReturnType<typeof readChains> = r
 	return model.chains.map((chain) => {
 		const statement = (program.body as Node[]).find((s) => s.start === chain.from);
 		const expression = statement && expressionOf(statement);
-		return expression ? kindOf(code, expression, program) : undefined;
+		return expression ? kindOf(code, follow(program, expression), program) : undefined;
 	});
 }
 
@@ -195,8 +198,9 @@ export function readClipSource(song: string, chain: number, clip?: string): Clip
 	const program = parseCode(code);
 	if (!info || !program) return undefined;
 	const statement = (program.body as Node[]).find((s) => s.start === info.from);
-	const expression = statement && expressionOf(statement);
-	if (!expression) return undefined;
+	const written = statement && expressionOf(statement);
+	if (!written) return undefined;
+	const expression = follow(program, written);
 	const kind = kindOf(code, expression, program);
 	if (!kind) return undefined;
 	const base: ClipSource = { kind, chain, label: info.label, name: info.name, color: info.color, transforms: [] };
@@ -230,19 +234,25 @@ export function readClipSource(song: string, chain: number, clip?: string): Clip
 		return { ...base, ...extra, reason: chord ? 'chord symbols (chord(...)) are not written as notes' : 'no note or sound string to write' };
 	}
 	const call = target.name as ClipSource['call'];
+	const callEnd = (target.node as Followed).after ?? target.node.end;
 	const off = offGenerator(code, target.args[0]);
-	if (off) return { ...base, ...extra, call, literal: off.kept, off: { from: off.from, to: off.to }, callEnd: target.node.end };
+	if (off) return { ...base, ...extra, call, literal: off.kept, off: { from: off.from, to: off.to }, callEnd };
 	if (selectorClipTexts(code, program, target.args[0])) {
 		const selectorCall = { from: target.args[0].start, to: target.args[0].end };
 		const offSelector = offSelectors(song).find((o) => o.selector.from === selectorCall.from);
 		const offSpan = offSelector ? { off: { from: offSelector.from, to: offSelector.to } } : {};
-		return clipOfPart(code, clip, { ...base, ...extra, call, callEnd: target.node.end, selectorCall, ...offSpan });
+		return clipOfPart(code, clip, { ...base, ...extra, call, callEnd, selectorCall, ...offSpan });
 	}
 	const strings = kind === 'drums' ? drumStringsOf(code, target.args[0]) : undefined;
-	if (strings) return { ...base, ...extra, call, drumStrings: strings, callEnd: target.node.end };
+	if (strings) return { ...base, ...extra, call, drumStrings: strings, callEnd, ...sharedIn(code, strings.from) };
 	const literal = literalOf(code, target.args[0]);
-	if (!literal) return { ...base, ...extra, call, callEnd: target.node.end, reason: `the ${call}s come from ${whatIs(target.args[0])}, not from a string` };
-	return { ...base, ...extra, call, literal, callEnd: target.node.end };
+	if (!literal) return { ...base, ...extra, call, callEnd, reason: `the ${call}s come from ${whatIs(target.args[0])}, not from a string` };
+	return { ...base, ...extra, call, literal, callEnd, ...sharedIn(code, literal.from) };
+}
+
+function sharedIn(code: string, offset: number): Pick<ClipSource, 'shared'> {
+	const shared = sharedAt(code, offset);
+	return shared ? { shared } : {};
 }
 
 /** `stack("a", "b".rev())` or `"b".rev()`: every item a string, with or without calls after it. Undefined for anything else. */

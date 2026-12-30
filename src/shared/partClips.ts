@@ -12,8 +12,10 @@
 import { type AstNode as Node, parseExpression, parseSong } from './ast.ts';
 import { type Literal, miniOf, spine } from './callSpine.ts';
 import { chainStatements, expressionOf, readChains, walk } from './chains.ts';
+import { follow } from './follow.ts';
 import { arrangeForm, isPartArrange } from './arrangeCut.ts';
 import { songSelectors } from './partRuns.ts';
+import { mod } from './mini.ts';
 import { placeSelector } from './runSelector.ts';
 import { textMemo } from './textMemo.ts';
 
@@ -124,6 +126,16 @@ export function fitRuns(runs: readonly Run[], total: number): Run[] {
 }
 
 /**
+ * The runs repeated until they fill `total` bars: a selector shorter than the song loops, so written out this way it plays
+ * the same. Runs already that long stay as they are.
+ */
+export function loopRuns(runs: readonly Run[], total: number): Run[] {
+	const once = runs.reduce((sum, run) => sum + run.bars, 0);
+	if (once <= 0 || once >= total) return runs.map((run) => ({ ...run }));
+	return fitRuns(Array.from({ length: Math.ceil(total / once) }, () => runs).flat(), total);
+}
+
+/**
  * Bars `start` to `start + bars` set to `key` (empty when none), over whatever was there, as a clip dropped in Live's
  * Arrangement replaces what it covers. A run cut in two keeps its key on both sides; the right side then starts its clip
  * from the beginning, as `pickRestart` restarts at every run.
@@ -162,6 +174,17 @@ export function runAt(runs: readonly PlacedRun[], bar: number): PlacedRun | unde
 	return runs.find((run) => bar >= run.start && bar < run.start + run.bars);
 }
 
+/**
+ * The cycle of clip `key`'s own string that plays at song bar `bar`: `pickRestart` starts the string again at every run, so
+ * it counts from the run's first bar. 0, the string's start, when the clip does not play at that bar.
+ */
+export function clipCycle(clips: Pick<PartClips, 'runs' | 'total'>, key: string | undefined, bar: number): number {
+	if (clips.total <= 0) return 0;
+	const at = mod(bar, clips.total);
+	const run = runAt(clips.runs, at);
+	return run?.key !== undefined && run.key === key ? at - run.start : 0;
+}
+
 /** The first key of the form `A`, `B`... `Z`, `A2`... that `taken` does not have. */
 export function nextKey(taken: readonly string[]): string {
 	for (let round = 1; ; round++) {
@@ -198,11 +221,13 @@ export function partForms(song: string): PartForm[] {
 function formOf(code: string, program: Node, statement: Node, chain: number, name: string): PartForm {
 	const expression = expressionOf(statement);
 	if (arrangedByLists(expression)) return { form: 'other', reason: 'the part is arranged with part(...) lists: edit them in the code' };
-	const calls = spine(expression);
+	const calls = spine(follow(program, expression));
 	const head = calls?.[0];
 	if (!head || !GENERATORS.includes(head.name)) return { form: 'other', reason: `the part is built by code (${head?.name ?? 'not a chain of calls'}), not from one string` };
 	const call = head.name as GeneratorCall;
 	const arg = head.args[0];
+	// A string in a const or a helper is not this part's alone: a clip form written there would move other parts.
+	if (arg && !(statement.start <= arg.start && arg.end <= statement.end)) return { form: 'other', reason: `its ${call}(...) is in a const or a helper of the song, not in the part` };
 	if (isSelectorCall(arg)) return clipsForm(code, program, chain, call, arg);
 	const literal = miniOf(code, arg);
 	if (!literal) return { form: 'other', reason: `its ${call}(...) is made by code, not written as one string` };

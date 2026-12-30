@@ -3,8 +3,10 @@
 // The instance has its own throwaway profile, so your own settings are not touched.
 // `--smoke` (pnpm test:smoke) runs one step per area, for a check during the work.
 // `--quick` (pnpm test:quick) runs every step without the long parts (the pack downloads,
-// the play of every template file, Hydra and the wait with a hidden tab); --smoke skips
-// them too. The full run is the regression test. All of them are silent unless --audible.
+// the play of every template file and the wait with a hidden tab); --smoke skips them too.
+// `--stress` (pnpm test:stress) measures the sound of the long, heavy song from start to end; no other run plays it.
+// Its numbers count only with --audible: a muted Chromium plays into a fake output, and its clock drops slots.
+// The full run is the regression test. All of them are silent unless --audible.
 //
 // Other arguments go to VS Code, for example:
 //   pnpm test:vscode -- --autoplay-policy=no-user-gesture-required
@@ -40,6 +42,12 @@ if (corpus) {
 	env.STRDLTN_TEST_ONLY = 'corpus';
 	env.STRDLTN_TEST_CORPUS = '1';
 }
+// --stress: only the audio step, on the stress song and all of its 104 bars. STRDLTN_AUDIO_BARS asks for fewer.
+if (process.argv.includes('--stress')) {
+	env.STRDLTN_TEST_ONLY = 'audio';
+	env.STRDLTN_AUDIO_SONG ??= join(root, 'src', 'test', 'stress', 'sea-of-souls.strudel');
+	env.STRDLTN_AUDIO_BARS ??= '104';
+}
 const quick = smoke || process.argv.includes('--quick') || process.env.STRDLTN_TEST_QUICK === '1';
 if (quick) env.STRDLTN_TEST_QUICK = '1';
 // The test asks for pictures of the window by dropping `<name>.request` files here.
@@ -64,6 +72,10 @@ writeFileSync(
 		// Off by default (a slow PC breaks the sound up with them); the test checks what they draw.
 		'strdltn.visuals.inEditor': true,
 		'strdltn.stage.showCode': true,
+		'strdltn.faders.cables': true,
+		'strdltn.faders.scopes': true,
+		// Pictures in another theme: STRDLTN_TEST_THEME="Default Light Modern", or "Default High Contrast".
+		...(process.env.STRDLTN_TEST_THEME ? { 'workbench.colorTheme': process.env.STRDLTN_TEST_THEME } : {}),
 	}),
 );
 
@@ -89,7 +101,7 @@ const args = [
 	'--skip-welcome',
 	'--skip-release-notes',
 	'--disable-updates',
-	...process.argv.slice(2).filter((argument) => !['--quick', '--smoke', '--audible', '--corpus', '--no-build', '--isolated'].includes(argument)),
+	...process.argv.slice(2).filter((argument) => !['--quick', '--smoke', '--audible', '--corpus', '--stress', '--no-build', '--isolated'].includes(argument)),
 	// The test's own copy of the template, so a change to the template does not change what the test plays.
 	workspace,
 ];
@@ -240,6 +252,15 @@ async function sendKey(workbench, name, modifiers = 0) {
 	await workbench.send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
 }
 
+/** A key per character, to the window: they go where the focus is. */
+async function sendText(workbench, text, delay = 0) {
+	for (const char of text) {
+		await workbench.send('Input.dispatchKeyEvent', { type: 'keyDown', key: char, text: char, unmodifiedText: char });
+		await workbench.send('Input.dispatchKeyEvent', { type: 'keyUp', key: char });
+		if (delay) await new Promise((done) => setTimeout(done, delay));
+	}
+}
+
 /**
  * The test hook of our page. The DevTools target of a webview is VS Code's outer page; ours
  * is the frame inside it (same origin, so not a target of its own).
@@ -316,11 +337,7 @@ async function runInputs(targets) {
 				await new Promise((done) => setTimeout(done, 100));
 				log.push({ click: action.click, measured, geometry: await evaluate(frame.session, `${HOOK}.geometry(${action.click})`), at, before, after: await evaluate(frame.session, `${HOOK}.coords(${action.click})`), head: await evaluate(frame.session, `${HOOK}.head()`), focused: await evaluate(frame.session, `${HOOK}.focused()`) });
 			} else if ('type' in action) {
-				for (const char of action.type) {
-					await workbench.send('Input.dispatchKeyEvent', { type: 'keyDown', key: char, text: char, unmodifiedText: char });
-					await workbench.send('Input.dispatchKeyEvent', { type: 'keyUp', key: char });
-					if (action.delay) await new Promise((done) => setTimeout(done, action.delay));
-				}
+				await sendText(workbench, action.type, action.delay);
 			} else if ('insert' in action) {
 				await workbench.send('Input.insertText', { text: action.insert });
 			} else if ('paste' in action) {
@@ -411,6 +428,8 @@ async function gestureAction(workbench, x, y, action) {
 		await mouse('mouseReleased', { button: 'right', clickCount: 1 });
 	} else if ('hover' in action) {
 		await mouse('mouseMoved');
+	} else if ('type' in action) {
+		await sendText(workbench, action.type);
 	} else if ('key' in action) {
 		await sendKey(workbench, action.key, modifiersOf(action));
 	} else if ('wait' in action) await pause(action.wait);

@@ -14,7 +14,7 @@ function notesCard(generator: Melody, ctx: RackContext): HTMLElement {
 	const { node, head } = generatorCard('Notes', 'notes', ctx, generator);
 	node.dataset.card = 'notes';
 	expandButton(head, ctx, 'piano roll');
-	const title = generator.editable ? `${generator.notes.length} notes over ${generator.cycles} bar${generator.cycles > 1 ? 's' : ''}. Expand to edit` : 'Built by code: Expand shows what it plays';
+	const title = generator.editable ? `${generator.notes.length} notes over ${generator.cycles} bar${generator.cycles > 1 ? 's' : ''}${generator.from ? `, from bar ${generator.from + 1}` : ''}. Expand to edit` : 'Built by code: Expand shows what it plays';
 	const plot = plotBox('notes-box', title, (canvas) => drawNotes(canvas, generator));
 	plot.canvas.classList.add('notes-picture');
 	plot.canvas.addEventListener('dblclick', () => ctx.post({ type: 'rackExpand' }));
@@ -27,7 +27,7 @@ function drawNotes(canvas: HTMLCanvasElement, generator: Melody): void {
 	const plot = beginPlot(canvas);
 	const { g, width, height } = plot;
 	const pitches = generator.notes.map((n) => n.pitch);
-	if (!pitches.length) return void label(plot, 'notes made by code', width / 2, height / 2, { align: 'center', base: 'middle', size: 10 });
+	if (!pitches.length) return void label(plot, generator.editable ? 'no notes' : 'notes made by code', width / 2, height / 2, { align: 'center', base: 'middle', size: 10 });
 	const lo = Math.min(...pitches);
 	const span = Math.max(12, Math.max(...pitches) - lo + 1);
 	const rowH = (height - 2 * PAD) / span;

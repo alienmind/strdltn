@@ -10,6 +10,7 @@
 // To change the behavior, add a case to rack.test.ts or generic.test.ts first.
 import { chainStatements, expressionOf, type MixerModel, readChains } from '../chains.ts';
 import { type AstNode as Node, parseSongWithComments } from '../ast.ts';
+import { type Followed, follow, followedText, sharedAt } from '../follow.ts';
 import { must } from '../must.ts';
 import { PATTERN_ADD, PATTERN_FX, patternFile, placeOf, PLACES, resolvedCalls, SILENT, SOURCE, SOURCE_TEXT } from './calls.ts';
 import { claimOf, COMPONENT_CARDS, componentCard } from './components/index.ts';
@@ -53,7 +54,7 @@ export function readRack(code: string, chain: number, signatures: Signatures = [
 		// readChains parsed it: unreachable, and a Rack of nothing is the answer anyway.
 		return undefined;
 	}
-	const { root, items } = spineOf(code, expressionOf(statement));
+	const { root, items } = spineOf(code, follow(parsed.program, expressionOf(statement)));
 	const bypassed = bypassedOf(code, parsed.program, statement, parsed.comments);
 	/** Every call, active first and then each comment's, in the order of the code. */
 	const all: SpineItem[] = [...items, ...bypassed.flatMap((b) => b.items)].sort((a, b) => a.dot - b.dot);
@@ -66,6 +67,7 @@ export function readRack(code: string, chain: number, signatures: Signatures = [
 		const face = card.section === 'pattern' || card.section === 'source' ? familyOf(card.id === 'source' ? card.title : card.kind, docs.get(card.kind))?.face : undefined;
 		if (face) card.face = face;
 	}
+	for (const card of cards) markFollowed(code, card);
 	cards.sort((a, b) => SECTION_ORDER[a.section] - SECTION_ORDER[b.section] || a.order - b.order || (a.calls[0]?.from ?? 0) - (b.calls[0]?.from ?? 0));
 	const addable = addableOf(cards, signatures, docs);
 	return { chain, name: part.name, label: part.label, ...(part.color ? { color: part.color } : {}), cards, pieces: chainPieces(code, cards), ...filterOf(cards), addable };
@@ -75,11 +77,32 @@ export function readRack(code: string, chain: number, signatures: Signatures = [
 function rootCard(code: string, root: Node): RackCard {
 	const rootName = root?.type === 'CallExpression' && root.callee.type === 'Identifier' ? (root.callee.name as string) : undefined;
 	const title = rootName === 'stack' ? `stack (${root.arguments.length})` : (rootName ?? 'Source');
-	const param: RackParam = { name: rootName ?? 'pattern', label: rootName ?? 'pattern', kind: 'text', text: code.slice(root.start, root.end), from: root.start, to: root.end, min: 0, max: 1, def: 0 };
+	const param: RackParam = { name: rootName ?? 'pattern', label: rootName ?? 'pattern', kind: 'text', ...rootPlace(code, root), min: 0, max: 1, def: 0 };
 	const position = rootName === 'xfade' ? (root.arguments as Node[])[1] : undefined;
 	// The two sides of a crossfade are patterns of their own; the device is about where it stands.
-	if (position) Object.assign(param, { label: 'pos', text: code.slice(position.start, position.end), from: position.start, to: position.end });
+	if (position) Object.assign(param, { label: 'pos', text: followedText(code, position), from: position.start, to: position.end });
 	return { id: 'source', kind: 'source', title, section: 'source', order: 0, bypassed: false, calls: [], params: [param], bypassable: false };
+}
+
+/** The root's code and where it is written. A helper's `s(x)` is written where its argument is: the call around it is the helper's. */
+function rootPlace(code: string, root: Node): Pick<RackParam, 'text' | 'from' | 'to'> {
+	const text = followedText(code, root);
+	if ((root as Followed).after === undefined) return { text, from: root.start, to: root.end };
+	const [arg, ...more] = root.arguments as Node[];
+	return arg && !more.length && !(arg as Followed).origin ? { text, from: arg.start, to: arg.end } : { text };
+}
+
+/**
+ * A card with a call of a const or a helper: no power LED, as a comment there would switch it off in every part that
+ * uses it, and each argument written there says how many parts it changes.
+ */
+function markFollowed(code: string, card: RackCard): void {
+	if (card.calls.some((call) => call.followed)) card.bypassable = false;
+	for (const param of card.params) {
+		const at = param.from ?? param.insert?.at;
+		const shared = at === undefined ? undefined : sharedAt(code, at);
+		if (shared) param.shared = shared;
+	}
 }
 
 /**
@@ -111,7 +134,7 @@ class CardReader {
 
 	private add(item: SpineItem): void {
 		const off = item.comment !== undefined;
-		const call: RackCall = { name: item.name, from: item.dot, to: item.end };
+		const call: RackCall = { name: item.name, from: item.dot, to: item.end, ...(item.followed ? { followed: item.followed } : {}) };
 		const held = item.comment === undefined ? undefined : must(this.bypassed[item.comment], 'the comment of a bypassed call').comment;
 		const base = { bypassed: off, calls: [call], ...(held ? { comment: { from: held.start, to: held.end } } : {}) };
 		const signature = this.docs.get(item.name);
@@ -154,7 +177,7 @@ class CardReader {
 			section: 'audio',
 			order: 40 + n,
 			bypassed: off,
-			calls: [{ name: item.name, from: item.dot, to: item.end }],
+			calls: [{ name: item.name, from: item.dot, to: item.end, ...(item.followed ? { followed: item.followed } : {}) }],
 			...(held ? { comment: { from: held.start, to: held.end } } : {}),
 			params,
 			...(target ? { target } : {}),

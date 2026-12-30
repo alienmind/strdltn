@@ -14,7 +14,7 @@ async function faders(t: Ctx, out: Results): Promise<void> {
 	const { api, shot, expect, expectTrue, expectMatch } = t;
 	await vscode.commands.executeCommand('strdltn.mixer.focus');
 	t.allStrips();
-	await api.mixerShow(['bass']);
+	await api.mixerShow(['growl']);
 	const menu = await gesture(t, '.strip[data-chain] input[data-slider]', [{ rightclick: true }], { read: { selector: '.menu .menu-item', all: true }, until: settled((g) => (g.read?.count ?? 0) > 0) });
 	const items = (menu.read?.elements ?? []).map((e) => e.text);
 	out.faderMenu = items;
@@ -34,8 +34,8 @@ async function faders(t: Ctx, out: Results): Promise<void> {
 	out.assign = assign.read?.elements[0]?.text;
 	expect('F6', 'the macro bar button reads Assign', assign.read?.elements[0]?.text, 'Assign');
 	const lit = (g: { read?: { elements: { classes: string[] }[] } }) => !!g.read?.elements[0]?.classes.includes('on');
-	const on = await gesture(t, '.strip.master .badge.lim', [{ click: true }], { until: lit, ms: 3000 });
-	const off = await gesture(t, '.strip.master .badge.lim', [{ click: true }], { until: (g) => !lit(g), ms: 3000 });
+	const on = await gesture(t, '.strip.master .head-btn.lim', [{ click: true }], { until: lit, ms: 3000 });
+	const off = await gesture(t, '.strip.master .head-btn.lim', [{ click: true }], { until: (g) => !lit(g), ms: 3000 });
 	out.lim = { on: on.read?.elements[0]?.classes, off: off.read?.elements[0]?.classes };
 	expectTrue('F3', 'LIM in the Master strip lights on a click', on.read?.elements[0]?.classes.includes('on'));
 	expectTrue('F3', 'and goes off on the next', !off.read?.elements[0]?.classes.includes('on'));
@@ -59,7 +59,7 @@ async function codePopup(t: Ctx, out: Results): Promise<void> {
 	const kick = api.mixer().model?.chains.findIndex((c) => c.name === 'kick') ?? -1;
 	// The message the code popup's Edit notes sends. The popup itself is drawn by the song tab's page on a double click
 	// on the canvas, which the test cannot aim at a clip: its look is a manual check (AR6).
-	api.arrangementMessage({ type: 'openClip', chain: kick, bar: 16, clip: 'Main' });
+	api.arrangementMessage({ type: 'openClip', chain: kick, bar: 2, clip: 'Main' });
 	const opened = await until(() => api.clips().some((c) => c.label === '$kick' && c.visible), 5000);
 	await shot('gesture-code-popup');
 	out.opened = opened;
@@ -77,8 +77,8 @@ async function session(t: Ctx, out: Results): Promise<void> {
 	const clip = elements.findIndex((e) => e.classes.includes('filled') && !e.classes.includes('code'));
 	const code = elements.findIndex((e) => e.classes.includes('code'));
 	out.slots = { count: slots.read?.count, clip, code };
-	// No read-only mode: a part made by code, acid, has cells like any other part.
-	expect('C14', 'acid has no read-only code cells', code, -1);
+	// No read-only mode: a part made by code, growl, has cells like any other part.
+	expect('C14', 'growl has no read-only code cells', code, -1);
 	if (clip >= 0) {
 		await gesture(t, '.slot', [{ click: true }], { nth: clip });
 		const launched = await until(() => api.arrangement().launches.length > 0, 8000);

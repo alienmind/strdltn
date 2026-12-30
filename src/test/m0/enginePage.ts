@@ -58,13 +58,16 @@ async function playAndRead(t: Ctx, song: vscode.Uri, results: Record<string, unk
 }
 
 /** Another song plays: the page takes it over, and its workspace samples load there (the server sends their files). */
-async function switchSong(t: Ctx, other: vscode.Uri, results: Record<string, unknown>): Promise<void> {
+async function switchSong(t: Ctx, first: vscode.Uri, other: vscode.Uri, results: Record<string, unknown>): Promise<void> {
 	const { api, until, has } = t;
 	const before = (await pageState(t))?.evaluations ?? 0;
+	results.devicesOfFirst = api.devices().devices.map((device) => device.id);
 	await vscode.commands.executeCommand('vscode.openWith', other, EDITOR);
 	await until(() => has('editor', other, 'local samples'), 30000);
 	await vscode.commands.executeCommand('strdltn.play');
 	results.switched = await until(async () => ((await pageState(t))?.evaluations ?? 0) > before, 15000);
+	results.firstStopped = await until(() => t.session('editor', first)?.started === false, 5000);
+	results.noDevicesOfFirst = await until(() => api.devices().devices.length === 0, 5000);
 	results.filesLoaded = await until(() => ((api.enginePage().files as { sent?: number } | undefined)?.sent ?? 0) > 0, 10000);
 	results.files = api.enginePage().files;
 	const state = await pageState(t);
@@ -144,7 +147,7 @@ export async function runEnginePage(t: Ctx): Promise<void> {
 		await until(() => has('editor', song, 'local samples'), 30000);
 		await playAndRead(t, song, results);
 		await t.shot('engine-page-playing');
-		await switchSong(t, other, results);
+		await switchSong(t, song, other, results);
 		await vscode.commands.executeCommand('strdltn.stop');
 		results.pageStopped = await until(async () => (await pageState(t))?.started === false, 5000);
 		await measureFromStop(t, results);
@@ -183,6 +186,8 @@ function check(t: Ctx, r: Record<string, unknown>): void {
 	t.expect('ENGINE', 'the page loads workspace sample files', r.filesLoaded, true);
 	t.expectTrue('ENGINE', "the page's audio thread is the real-time one (Windows, with the helper)", process.platform !== 'win32' || r.workletThreads === 'no audio helper' || threads.some((name) => name.startsWith('Realtime')));
 	t.expect('ENGINE', 'another song takes the page over', r.switched, true);
+	t.expect('ENGINE', 'the song that lost the page stops', r.firstStopped, true);
+	t.expect('ENGINE', 'the firmwares of the song that lost the page are not listed', r.noDevicesOfFirst, true);
 	t.expect('ENGINE', 'a live edit updates the page', r.liveUpdate, true);
 	t.expect('ENGINE', 'an evaluation error leaves the page playing the last good code', r.errorKeepsPlaying, true);
 	t.expect('ENGINE', 'Stop stops the page', r.pageStopped, true);

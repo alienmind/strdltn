@@ -60,9 +60,9 @@ test('meterPicture shows a clip', () => {
 	assert.notEqual(meterPicture(state), before);
 });
 
-test('holdText is -Inf before any sound, then two decimals', () => {
+test('holdText is a dash before any sound, then one decimal', () => {
 	const state = emptyMeter();
-	assert.equal(holdText(state), '-Inf');
+	assert.equal(holdText(state), '-');
 	feedMeter(state, [-3.456, -9], 1000);
-	assert.equal(holdText(state), '-3.46');
+	assert.equal(holdText(state), '-3.5');
 });

@@ -75,6 +75,17 @@ export async function testPhone(tab, base, check) {
 	await go('code');
 	check('so is the code', (await shows('the code', `document.querySelector('.view-webview .cm-content').offsetWidth > 100`)) && (await shows('its button', `document.querySelector('.phone-view.active')?.dataset.view === 'code'`)));
 	check('it starts near the left edge', (await js(`document.querySelector('.view-webview .cm-content').getBoundingClientRect().left`)) < 60);
+	// CodeMirror keeps a hidden button for the width, and draws only the lines in sight: the parts are further down.
+	const mute = `[...document.querySelectorAll('.strdltn-act-m')].find((one) => one.checkVisibility({ visibilityProperty: true }))`;
+	await shows('a part', `(() => { const one = ${mute}; if (one) one.scrollIntoView({ block: 'center' }); else document.querySelector('.cm-content .cm-line:last-of-type').scrollIntoView(); return !!one; })()`);
+	await shows('the scroll to end', `new Promise((done) => setTimeout(() => done(true), 300))`);
+	check('the buttons of a part lie over its line number', await js(`(() => { const number = document.querySelector('.cm-lineNumbers').getBoundingClientRect(); const { left, right } = ${mute}.getBoundingClientRect(); return left < number.right && right > number.left; })()`));
+	await touch('touchStart', await middle(mute));
+	await touch('touchEnd');
+	check('and mute it with a finger', await shows('the mute', `!!document.querySelector('.strdltn-act-m.on')`));
+	await touch('touchStart', await middle(`document.querySelector('.strdltn-act-m.on')`));
+	await touch('touchEnd');
+	await shows('the part again', `!document.querySelector('.strdltn-act-m.on')`);
 	check('the line numbers go with the code', await js(`getComputedStyle(document.querySelector('.view-webview .cm-gutters')).position !== 'sticky'`));
 	await click('.phone-play');
 	check('Play stops the song', await shows('stopped', `document.querySelector('.phone-play').title === 'Play'`));

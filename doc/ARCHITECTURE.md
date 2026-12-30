@@ -5266,7 +5266,8 @@ gesture and `(pointer: coarse)` the sizes, so nothing changes for a mouse:
 | Knob (`src/ui/knob.ts`) | Up and down anywhere on its cell, with the value above the finger (`knobBubble.ts`). Sideways scrolls the view, two taps give the default, and a finger more than 70 px to the side turns finely |
 | Filter curve, envelope, bars, sample handles | A touch on a handle holds it (`holdTouch`), one beside it scrolls. The handles reach twice as far |
 
-`src/web/longPress.ts` makes the long press a `contextmenu` event, since an iPhone sends none. The line numbers scroll away
+`src/web/longPress.ts` makes the long press a `contextmenu` event, since an iPhone sends none. On a finger's screen the M, S and clip buttons of a part
+lie over its line number (`src/webview/page.css`), so they take no width. The line numbers scroll away
 with the code there: the gutters are clear for the visuals behind them, and the code ran through the numbers.
 
 **Which parts the Devices and the Faders show** (`src/extension/partChoice.ts`, `src/shared/partChoice.ts`): the chosen part

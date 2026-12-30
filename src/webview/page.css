@@ -175,13 +175,18 @@ body.stage #dock {
 	opacity: 0.72;
 }
 
-/* These buttons are too small for a finger, and on a phone their column takes a fifth of the width: only the color of the
-   part stays. The clips and the strips have the same buttons, larger. */
+/* On a phone a column of their own took a fifth of the width. The line of a part has its buttons over its number there, and
+   each takes a finger that lands a little above or below it. MIDI capture is left to the strips. */
 @media (pointer: coarse) {
-	.strdltn-actions .cm-gutterElement { padding: 0 2px; }
-	.strdltn-act-row { grid-template-columns: 3px; }
+	.cm-gutters .strdltn-actions.cm-gutter { position: relative; z-index: 1; overflow: visible; width: 5px; }
+	.strdltn-actions .cm-gutterElement { padding: 0; }
+	.cm-gutters .cm-lineNumbers .cm-gutterElement { min-width: 40px; }
+	.strdltn-act-row { position: absolute; display: flex; gap: 1px; }
 	.strdltn-act-row > .strdltn-act-color { margin-right: 0; }
-	.strdltn-act-row > :is(.strdltn-act, .strdltn-act-gap) { display: none; }
+	.strdltn-act-row:has(> .strdltn-act-m) { width: 45px; background: var(--vscode-editor-background); }
+	.strdltn-act-row > :is(.strdltn-act-gap, .strdltn-act-c) { display: none; }
+	.strdltn-act { position: relative; flex: 1; width: auto; height: 18px; font-size: 10px; }
+	.strdltn-act::after { content: ''; position: absolute; inset: -6px -1px; }
 }
 
 .strdltn-act:hover {

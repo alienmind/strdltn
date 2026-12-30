@@ -32,13 +32,15 @@ class WebEditor {
 	private readonly views = new Views(this.host, (mounted, root) => this.place(mounted, root), (problem) => void this.prompts.notice(`A view did not load. ${problem}`, 'error'));
 	private readonly tabs = new Tabs(this.host, this.views, this.actions, part('songs'));
 	private readonly visuals = new VisualsPanel((key, value) => this.host.post({ type: 'setting', key, value }));
-	private readonly files = new FilesView(this.host);
+	private readonly files = new FilesView(this.host, () => this.layout.showSong());
 	private readonly sideTitle = el('span');
 	private readonly sideActions = el('div', 'actions');
 	private readonly browser = el('div', 'browser-place');
 	private readonly rail = new Map<string, HTMLButtonElement>();
 	private side: 'browser' | 'files' = 'browser';
 	private running = false;
+	/** The tab in front. */
+	private front: number | undefined;
 	private readonly panel = new Panel(this.host, this.views, this.actions, part('panel'), this.visuals.root, (front, shown) => this.visuals.setShown(shown && front === 'strdltn.visuals'));
 	private readonly layout: Layout = new Layout(part('shell'), part('side-line'), part('panel-line'), () => this.arranged());
 
@@ -69,7 +71,10 @@ class WebEditor {
 		host.on('failed', ({ message }) => this.failed(message));
 		host.on('settings', ({ values }) => this.visuals.settings(values));
 		host.on('reveal', ({ view, focus }) => this.reveal(view, focus));
-		host.on('focusEditor', () => this.tabs.focus());
+		host.on('tabs', ({ active }) => {
+			if (active !== this.front) this.layout.showSong();
+			this.front = active;
+		});
 		host.on('openSettings', () => this.settings());
 		host.on('external', ({ url }) => /^https?:/.test(url) && this.external(url));
 		host.on('clipboard', ({ text }) => void navigator.clipboard.writeText(text).catch(() => this.prompts.notice(`The browser did not let this page copy. The text: ${text}`, 'warning')));
@@ -95,19 +100,21 @@ class WebEditor {
 
 	private drawRail(): void {
 		const rail = part('rail');
-		const add = (name: string, icon: string, title: string, run: () => void) => {
+		const add = (name: string, icon: string, title: string, run: () => void, label = title) => {
 			const button = rail.appendChild(el('button', 'rail-button'));
 			button.innerHTML = iconHtml(icon);
 			button.title = title;
+			button.dataset.label = label;
 			button.setAttribute('aria-label', title);
 			button.addEventListener('click', run);
 			this.rail.set(name, button);
 		};
+		add('song', 'song', 'Song', () => this.layout.showSong());
 		add('browser', 'media/strdltn.svg', 'Browser', () => this.showSide('browser'));
 		add('files', 'files', 'Files', () => this.showSide('files'));
-		add('panel', 'layout-panel', 'Devices, Faders and Visuals', () => this.layout.showPanel(!this.layout.panelShown));
+		add('panel', 'layout-panel', 'Devices, Faders and Visuals', () => this.layout.showPanel(!this.layout.panelShown), 'Mix');
 		rail.append(el('div', 'rail-space'));
-		add('share', 'share', 'Share the song as a link', () => void this.share());
+		add('share', 'share', 'Share the song as a link', () => void this.share(), 'Share');
 		add('help', 'text', 'Manual', () => this.host.post({ type: 'file', request: { action: 'open', path: 'help/USERMANUAL.md' } }));
 		add('settings', 'gear', 'Settings', () => this.settings());
 		// A server that asks for a sign-in says where the way out is.
@@ -125,7 +132,7 @@ class WebEditor {
 	private arranged(): void {
 		// The layout calls this while it is made, before the parts it needs are.
 		if (!this.running) return;
-		const { sideShown, panelShown } = this.layout;
+		const { sideShown, panelShown, small } = this.layout;
 		const browser = sideShown && this.side === 'browser';
 		this.sideTitle.textContent = this.side === 'browser' ? 'strdltn: Browser' : 'Files';
 		this.sideActions.hidden = this.browser.hidden = !browser;
@@ -133,11 +140,14 @@ class WebEditor {
 		this.views.setShown(this.browser.querySelector<HTMLElement>('.view') ?? undefined, browser);
 		this.host.post({ type: 'sight', view: BROWSER, visible: browser });
 		for (const name of ['browser', 'files']) this.rail.get(name)?.classList.toggle('active', sideShown && this.side === name);
+		this.rail.get('song')?.classList.toggle('active', small && !sideShown && !panelShown);
 		this.rail.get('panel')?.classList.toggle('active', panelShown);
 		this.panel.setShown(panelShown);
 	}
 
 	private reveal(view: string, focus: boolean): void {
+		// Play shows the Faders without taking the focus. On a small page they would cover the song.
+		if (this.layout.small && !focus && view !== 'output') return;
 		if (view === BROWSER || view === 'files') {
 			this.side = view === BROWSER ? 'browser' : 'files';
 			this.layout.showSide(true);

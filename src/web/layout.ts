@@ -1,4 +1,5 @@
-// The sizes of the page's parts: the lines between them are dragged, and what was set is kept for the next visit.
+// The sizes of the page's parts: the lines between them are dragged, and what was set is kept for the next visit. On a
+// phone the parts do not fit beside each other: one of them fills the page, and every visit starts with the song.
 const KEY = 'strdltn.layout';
 
 interface Sizes {
@@ -8,9 +9,15 @@ interface Sizes {
 	panelShown: boolean;
 }
 
+/** Where only one part fits: a phone, held either way. */
+const SMALL = '(max-width: 760px), (max-height: 480px)';
+
 const FIRST: Sizes = { side: 420, panel: 300, sideShown: true, panelShown: true };
 
 export class Layout {
+	private readonly window = matchMedia(SMALL);
+	/** The part that fills a small page. */
+	private filled: 'song' | 'side' | 'panel' = 'song';
 	private readonly sizes: Sizes = { ...FIRST, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Sizes>) };
 
 	constructor(
@@ -25,23 +32,43 @@ export class Layout {
 		this.drag(panelLine, ({ clientY }) => {
 			this.sizes.panel = Math.min(Math.max(90, shell.querySelector('.middle')!.getBoundingClientRect().bottom - clientY), innerHeight * 0.8);
 		});
+		this.window.addEventListener('change', () => {
+			this.filled = 'song';
+			this.apply();
+		});
 		this.apply();
 	}
 
+	get small(): boolean {
+		return this.window.matches;
+	}
+
 	get sideShown(): boolean {
-		return this.sizes.sideShown;
+		return this.small ? this.filled === 'side' : this.sizes.sideShown;
 	}
 
 	get panelShown(): boolean {
-		return this.sizes.panelShown;
+		return this.small ? this.filled === 'panel' : this.sizes.panelShown;
 	}
 
 	showSide(shown: boolean): void {
-		this.set({ sideShown: shown });
+		if (this.small) this.fill(shown ? 'side' : 'song');
+		else this.set({ sideShown: shown });
 	}
 
 	showPanel(shown: boolean): void {
-		this.set({ panelShown: shown });
+		if (this.small) this.fill(shown ? 'panel' : 'song');
+		else this.set({ panelShown: shown });
+	}
+
+	/** The song is in sight: on a small page it takes the place of what is over it. */
+	showSong(): void {
+		if (this.small) this.fill('song');
+	}
+
+	private fill(part: 'song' | 'side' | 'panel'): void {
+		this.filled = part;
+		this.apply();
 	}
 
 	private set(part: Partial<Sizes>): void {
@@ -55,11 +82,12 @@ export class Layout {
 	}
 
 	private apply(): void {
-		const { side, panel, sideShown, panelShown } = this.sizes;
+		const { side, panel } = this.sizes;
 		this.shell.style.setProperty('--side', `${side}px`);
 		this.shell.style.setProperty('--panel', `${panel}px`);
-		this.shell.classList.toggle('no-side', !sideShown);
-		this.shell.classList.toggle('no-panel', !panelShown);
+		this.shell.classList.toggle('small', this.small);
+		this.shell.classList.toggle('no-side', !this.sideShown);
+		this.shell.classList.toggle('no-panel', !this.panelShown);
 		this.changed();
 	}
 

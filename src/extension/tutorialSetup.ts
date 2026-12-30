@@ -1,6 +1,6 @@
 // The tutorial game and the guided tour made and wired together: the game asks the tour which chapters are open, the
 // tour opens the views its steps need, and their commands. Kept out of activate(), which only calls this.
-import { actions, type Disposable, type Log, notices, type Song, texts } from '#host';
+import { actions, type Disposable, type Log, notices, type Song, texts, views } from '#host';
 import * as vscode from 'vscode';
 import { Answers } from '../shared/answers';
 import { STAGES } from '../shared/levels';
@@ -91,7 +91,7 @@ async function openView(d: TutorialDeps, view: TourOpen): Promise<void> {
 		// The song's tab may be on its code, after a Skip of the step that switches it.
 		if (view === 'session') await actions.run('strdltn.view.session');
 		if (view !== 'browser') return;
-		await actions.run('strdltn.browser.focus');
+		await views.reveal('strdltn.browser');
 		// The step is about sounds: the Library shows them, as a click on Sounds in its tree would.
 		d.browser.show({ category: 'sounds', group: undefined });
 	} catch (error) {

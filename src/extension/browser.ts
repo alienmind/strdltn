@@ -1,4 +1,4 @@
-import { actions, desk, disk, type Disposable, home, type Log, notices, type Place, project, settings, songs, stores, tabs, uriOf } from '#host';
+import { actions, desk, disk, type Disposable, home, type Log, notices, type Place, project, settings, songs, stores, tabs, uriOf, views } from '#host';
 import * as vscode from 'vscode';
 import type { MidiPorts } from '../shared/midi';
 import type { BrowserFilterState, BrowserPage, FromBrowser, HotSwapState, ToBrowser } from '../shared/browser';
@@ -188,7 +188,7 @@ export class BrowserView {
 
 	/** Puts the cursor in the search field, opening the side bar first. */
 	async focusSearch(): Promise<void> {
-		await actions.run('strdltn.browser.focus');
+		await views.reveal('strdltn.browser');
 		this.post({ type: 'focusSearch' }, 'library');
 	}
 
@@ -532,7 +532,7 @@ export class BrowserView {
 
 	/** The hot-swap is locked or ended: Contents shows its list, and the Browser comes to the front with the keys in it. */
 	async setHotSwap(swap: HotSwapState | undefined): Promise<void> {
-		if (swap && !this.hotSwapShown) await actions.run('strdltn.browser.focus').then(undefined, () => undefined);
+		if (swap && !this.hotSwapShown) await views.reveal('strdltn.browser').then(undefined, () => undefined);
 		this.hotSwapShown = !!swap;
 		this.post({ type: 'hotSwap', swap }, 'library');
 	}
@@ -571,7 +571,7 @@ export class BrowserView {
 			const cut = path.lastIndexOf('/');
 			this.show({ category: 'songs', group: cut >= 0 ? path.slice(0, cut) : '.', query: '', chips: [] });
 			if (rename && id) {
-				await actions.run('strdltn.browser.focus').then(undefined, () => undefined);
+				await views.reveal('strdltn.browser').then(undefined, () => undefined);
 				// After the items reach the page (they go 150 ms after a rebuild), or the row is not there yet.
 				setTimeout(() => this.post({ type: 'rename', id }, 'library'), 400);
 			}

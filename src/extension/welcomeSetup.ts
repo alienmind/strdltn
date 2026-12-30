@@ -1,5 +1,5 @@
 // The Welcome tab and what its buttons do: play the demo song, start the tutorial or the tour, show a view.
-import { actions, desk, type Disposable, notices, type Place, project, songs, tabs, texts } from '#host';
+import { actions, desk, type Disposable, notices, type Place, project, songs, tabs, texts, views } from '#host';
 import { BROWSER_VIEW } from '../shared/browser';
 import { DEMO_FILES, findDemo, type WelcomeAction } from '../shared/welcome';
 import type { Parts } from './parts';
@@ -93,7 +93,7 @@ async function runAction(p: Parts, action: WelcomeAction): Promise<void> {
 		case 'tryDevices':
 			return p.gallery.open('all');
 		case 'tryMidi':
-			await actions.run(`${BROWSER_VIEW}.focus`);
+			await views.reveal(BROWSER_VIEW);
 			p.browser.show({ category: 'midi' });
 			return;
 		case 'tryRender':

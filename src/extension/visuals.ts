@@ -1,4 +1,4 @@
-import { actions, type Log, type On, Signal } from '#host';
+import { type Log, type On, Signal, views } from '#host';
 import * as vscode from 'vscode';
 
 /** What a Session needs of the place its page lives: an editor tab, or the Visuals view of the panel. */
@@ -84,7 +84,7 @@ export class VisualsView implements vscode.WebviewViewProvider {
 		if (!view) {
 			const resolved = new Promise<vscode.WebviewView>((resolve) => this.waiting.push(resolve));
 			// A view that was never shown is only made by showing it.
-			await actions.run(`${VISUALS_VIEW}.focus`);
+			await views.reveal(VISUALS_VIEW);
 			view = await resolved;
 		}
 		view.show(true);

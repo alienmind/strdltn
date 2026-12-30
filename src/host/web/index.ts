@@ -15,6 +15,7 @@ export * from '../model/place';
 export * from '../model/signal';
 export * from '../model/song';
 export * from '../model/tabs';
+export * from '../model/views';
 export { documentOf, songOf, songs } from './documents';
 export { problems, tabs, texts } from './tabs';
 export { disk, home, placeOf, project, uriOf } from './project';
@@ -128,3 +129,4 @@ const storeOf = (name: 'globalState' | 'workspaceState'): Store => ({
 });
 
 export const stores: Stores = { user: storeOf('globalState'), project: storeOf('workspaceState') };
+export { views } from './views';

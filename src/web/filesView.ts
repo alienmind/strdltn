@@ -22,7 +22,11 @@ export class FilesView {
 	private readonly open = new Set<string>(JSON.parse(localStorage.getItem(KEY) ?? '[]') as string[]);
 	private active: string | undefined;
 
-	constructor(private readonly host: Host) {
+	/** `opened`: a file was asked for, also one that is in front already. */
+	constructor(
+		private readonly host: Host,
+		private readonly opened: () => void,
+	) {
 		this.root.append(this.rows, this.note);
 		host.on('files', ({ files }) => {
 			this.files = files;
@@ -45,6 +49,7 @@ export class FilesView {
 
 	private act(request: FileAction): void {
 		this.host.post({ type: 'file', request });
+		if (request.action === 'open') this.opened();
 	}
 
 	private button(icon: string, title: string, run: () => void): void {
@@ -114,7 +119,7 @@ export class FilesView {
 		walk('', 0);
 		redraw(this.rows, rows);
 		const own = this.files.filter((file) => file.own && !file.folder && !file.path.startsWith('.strdltn/')).length;
-		this.note.textContent = `Your files stay in this browser, on this computer. ${own ? `${own} ${own === 1 ? 'is' : 'are'} yours or changed (marked with a dot).` : 'Nothing is changed yet.'}`;
+		this.note.textContent = `Your files stay in this browser, on this device. ${own ? `${own} ${own === 1 ? 'is' : 'are'} yours or changed (marked with a dot).` : 'Nothing is changed yet.'}`;
 	}
 
 	private row(file: FileInfo, depth: number): HTMLElement {

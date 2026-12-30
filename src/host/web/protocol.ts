@@ -56,7 +56,6 @@ export type ToShell =
 	| { type: 'context'; key: string; value: unknown }
 	| { type: 'settings'; values: Record<string, unknown> }
 	| { type: 'reveal'; view: string; focus: boolean }
-	| { type: 'focusEditor' }
 	| { type: 'openSettings' }
 	| { type: 'ask'; id: number; question: Question }
 	| { type: 'progress'; id: number; title: string; message?: string; cancellable: boolean; small: boolean; done?: boolean }

@@ -37,7 +37,6 @@ function registerCommands(): void {
 	registerCommand('vscode.openWith', open);
 	registerCommand('setContext', (key, value) => post({ type: 'context', key: String(key), value }));
 	registerCommand('workbench.action.openSettings', () => post({ type: 'openSettings' }));
-	registerCommand('workbench.action.focusActiveEditorGroup', () => post({ type: 'focusEditor' }));
 	registerCommand('revealInExplorer', () => post({ type: 'reveal', view: 'files', focus: true }));
 	registerCommand('revealFileInOS', (uri) => fileAction({ action: 'download', path: at(uri).slice(ROOT.length + 1) }));
 	registerCommand('workbench.profiles.actions.manageProfiles', () => message('info')('The strdltn profile is for VS Code on your computer. Here everything is set up already.'));

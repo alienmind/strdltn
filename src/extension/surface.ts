@@ -1,4 +1,4 @@
-import { actions, type Disposable, home, type Place, Signal, uriOf } from '#host';
+import { actions, type Disposable, home, type Place, Signal, uriOf, views } from '#host';
 import * as vscode from 'vscode';
 import { tourPages } from './tourPages';
 
@@ -127,8 +127,7 @@ export class Mount implements vscode.WebviewViewProvider {
 		// takes the focus was not isolated.
 		if (this.panel) return this.panel.visible ? undefined : this.panel.reveal(undefined, true);
 		if (this.view) return this.view.visible ? undefined : this.view.show(true);
-		await actions.run(`${this.options.viewId}.focus`);
-		await actions.run('workbench.action.focusActiveEditorGroup');
+		await views.reveal(this.options.viewId, { quietly: true });
 	}
 
 	/** Puts the surface back into its view. Closing the floating tab does the same. */
@@ -140,7 +139,7 @@ export class Mount implements vscode.WebviewViewProvider {
 		// A view that kept its page while hidden is not resolved again: give it the surface here.
 		if (this.view) this.use(this.view.webview);
 		await this.setFloating(false);
-		await actions.run(`${this.options.viewId}.focus`);
+		await views.reveal(this.options.viewId);
 		this.sayVisible();
 	}
 

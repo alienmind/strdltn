@@ -5030,21 +5030,62 @@ Download and Cancel; nothing is fetched before the click, and the choice is logg
 
 ## The web editor
 
-`src/web/` is one song in a browser tab, with nothing to install: `pnpm build:web` writes it to `dist-web/`, a folder of
-static files for any web server, and `pnpm test:web` drives it in a headless Chrome. It is no part of the `.vsix`.
+The whole tool as a page in a browser, with nothing to install: `pnpm build:web` writes it to `dist-web/`, a folder of
+static files for any web server, and a second, small page that only plays a song to `dist-play/`. `pnpm test:web` drives both
+in a headless Chrome (`pnpm test:web tool` or `play` for one). Neither is part of the `.vsix`.
 
-It is a top-level page, so Chromium gives its audio thread real-time priority. The editor, the scheduler and the visuals are
-upstream's `StrudelMirror` (`player.ts`), with the scope and the sounds of our other pages (`src/webview/engineScope.ts`,
-`songSounds.ts`) and MIDI from upstream's `@strudel/midi`, since a web page may use WebMIDI. The top bar (`topBar.ts`)
-uses the readout and the style of Music Controls. `firmware()` only says that its part is silent here.
+It is a top-level page, so Chromium gives its audio thread real-time priority. There are no frames in it: the views are
+elements of the one page, and a song that plays costs one audio context and one set of globals.
 
-A link holds the whole song behind its `#` (`src/shared/shareLink.ts`), in the two forms of strudel.cc: `#~` with base64url
-of the zlib-compressed text, which we write, and the older URL-encoded base64, which we read too. What a link unpacks to is
-limited to 2 MB. The page then makes its address short again, so a reload shows the edits and not the link's song.
+| Part | Where | What it does |
+|---|---|---|
+| The shell | `src/web/` | The Browser and the Files at the left, the song tabs with their title buttons, the panel with Devices, Faders, Visuals and the Output, dialogs, keys, the status line. It draws and sends what the hand does |
+| The views | `src/webview/`, `src/browser/`, `src/mixer/`, `src/devices/`, `src/gallery/`... | The pages of the extension, unchanged, each mounted in an element |
+| The host | `src/extension/`, in one Web Worker (`src/host/web/worker.ts`) | The host classes of the extension, unchanged |
+| The bridge | `src/host/web/` | The part of the `vscode` API and of Node that the host classes use, written for a worker. Only the web build has it |
 
-A song is a program and a link comes from anybody. So a song from a link opens as text and never plays by itself, and it
-stays in its tab (`sessionStorage`, `songStore.ts`) until the user keeps it: their own song in `localStorage` is not
-replaced. Both are of one origin, so a linked song that is played can read the user's own.
+**The bridge.** `scripts/build-web.mjs` bundles `src/extension/extension.ts` with two esbuild aliases: `vscode` is
+`src/host/web/vscode.ts`, and `node:*` is a file in `src/host/web/node/`. So a feature is written once, and the extension's
+own build does not change. The messages between the worker and the page are in `src/host/web/protocol.ts`. What a browser
+cannot do (the native FM-1, the flasher, the priority helper, the cache of remote packs, VS Code's text editor) has an empty
+module there, and its commands and settings are hidden (`DESKTOP_ONLY` in `src/web/actions.ts`).
+
+**The views in one page.** A view's bundle is written for a page of its own: it asks `document` for its elements and listens on
+`window`. `scripts/web/scope.mjs` wraps each bundle in a function that gets these names as arguments, and puts its CSS under
+`.view-<name>`. `src/web/scope.ts` gives every view a `document` and a `window` that see only its element, with its own
+messages, keys, timers and frames. A hidden view draws nothing; the song's goes on, since it plays. The size of the window
+becomes the size of the element: the two media queries the views use (`max-width: 420px`, `max-height: 320px`) are
+attributes set by a `ResizeObserver`, and the build stops at a media query on the window's size that it does not know. The page's own CSS ends at a view
+(`@scope` in `src/web/page.css`), since both use names such as `.status`.
+
+**The songs.** Strudel writes its scope into the page's globals and has one audio context, so there is one page of the
+song for all song tabs (`SongPage` in `src/host/web/webviews.ts`). The tab in front owns it. Another song gets a second
+`init`, which `openAnother` in `src/webview/main.ts` handles: it stops the song, takes the new text with a new undo history,
+and clears what belonged to the song before. Messages the page had sent for the song before are dropped until it answers a
+question that was asked after that `init`: a late push would be written into the wrong file. So one song is live at a
+time. A Markdown file in front leaves the song playing.
+
+**The files.** The template, the reference and the manual come with the page: `scripts/web/project.mjs` puts their text in the
+worker's bundle and their pictures and samples beside it. What the user writes, changes or deletes is kept in IndexedDB
+(`src/host/web/store.ts`) as a layer over those (`fileTree.ts`), so a new version of the page brings new files and leaves the
+user's alone, and a changed file can be brought back. Files can be dropped in, and leave as single files or as one `.zip`.
+Two tabs of the page would overwrite each other's files, so the second one says that the first is open (a Web Lock).
+
+**Buttons that are drawn again.** The host repeats the lists of files, tabs and buttons whenever something changes. A button
+that is replaced between the press and the release loses the click, so `src/web/redraw.ts` leaves the ones that look the same.
+
+**MIDI** goes through Web MIDI (`src/web/midi.ts`) and is asked for only on a click on "MIDI" in the status line, or when the
+browser has allowed it before. A view cannot ask by itself.
+
+**Links.** A link holds the whole song behind its `#` (`src/shared/shareLink.ts`), in the two forms of strudel.cc: `#~` with
+base64url of the zlib-compressed text, which we write, and the older URL-encoded base64, which we read too. What a link
+unpacks to is limited to 2 MB. A song is a program and a link comes from anybody, so a song from a link never plays by
+itself. The editor writes it as a file of its own under `shared/` and makes its address short again. The files are of the same
+origin, so a linked song that is played can read them.
+
+**The page that only plays** (`src/web/play/`) has a song, Play, Stop, Share and a way to open a link. Its editor is
+upstream's `StrudelMirror`, read-only, with the scope and the sounds of our other pages (`src/webview/engineScope.ts`,
+`songSounds.ts`). It keeps nothing: the song stays in the address, and `firmware()` only says that its part is silent.
 
 ## Release
 

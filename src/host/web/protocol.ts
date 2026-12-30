@@ -22,6 +22,8 @@ export interface FileInfo {
 }
 
 export interface PickItem {
+	/** Of the host only: a line between the choices is never sent to the page. */
+	kind?: number;
 	label: string;
 	description?: string;
 	detail?: string;

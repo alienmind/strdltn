@@ -5221,7 +5221,10 @@ Two tabs of the page would overwrite each other's files, so the second one says 
 that is replaced between the press and the release loses the click, so `src/web/redraw.ts` leaves the ones that look the same.
 
 **MIDI** goes through Web MIDI (`src/web/midi.ts`) and is asked for only on a click on "MIDI" in the status line, or when the
-browser has allowed it before. A view cannot ask by itself.
+browser has allowed it before. A view cannot ask by itself. The control surfaces work over it too: with
+`strdltn.experimental.controlSurfaces` on, the page also asks for system messages, which a Push's screen needs. Tried with a
+simulated Launchkey, not with a device. Master plugins (WebCLAP) are not on the page yet: their windows need a frame and a
+server of their own, so their commands are hidden.
 
 **Links.** A link holds the whole song behind its `#` (`src/shared/shareLink.ts`), in the two forms of strudel.cc: `#~` with
 base64url of the zlib-compressed text, which we write, and the older URL-encoded base64, which we read too. What a link

@@ -14,7 +14,7 @@ import { window as shown } from './window';
 export { Disposable, EventEmitter, MarkdownString, Position, Range, Selection, ThemeColor } from './basics';
 export { EndOfLine, TextDocumentChangeReason, WorkspaceEdit } from './documents';
 export { FileSystemError, FileType, RelativePattern } from './files';
-export { ProgressLocation } from './prompts';
+export { ProgressLocation, QuickPickItemKind } from './prompts';
 export { Uri } from './uri';
 export { TabInputCustom, TabInputText, TabInputWebview } from './window';
 

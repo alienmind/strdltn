@@ -6,7 +6,7 @@ import type { Actions } from './actions';
 import { openDialog } from './dialog';
 
 /** Settings about VS Code itself or about programs of the computer. */
-const DESKTOP_ONLY = /remoteSamples|audio\.engine|highPriority|native|linux|codespace|openVsCode|browserEngine|experimental\.(engineHost|fm1Flash|controlSurfaces)/i;
+const DESKTOP_ONLY = /remoteSamples|audio\.engine|highPriority|native|linux|codespace|openVsCode|browserEngine|experimental\.(engineHost|fm1Flash)/i;
 
 type Set = (key: string, value: unknown) => void;
 

@@ -17,7 +17,7 @@ export interface Command {
 
 const isMac = navigator.platform.startsWith('Mac');
 /** What only a desktop has: a native editor beside the Strudel editor, other programs, and VS Code's own profile. */
-const DESKTOP_ONLY = /^strdltn\.(toggleMode|view\.(text|strudel)|runNativeFm1|stopNativeFm1|flashFm1Hardware|(show|clear)PackCache|copyAudioProbe|openStage|linuxPerformance|performanceCheck)/;
+const DESKTOP_ONLY = /^strdltn\.(toggleMode|view\.(text|strudel)|runNativeFm1|stopNativeFm1|flashFm1Hardware|(show|clear)PackCache|copyAudioProbe|openStage|plugins\.|linuxPerformance|performanceCheck)/;
 const known = new Map(manifest.commands.map((one) => [one.command, one]));
 const keyOf = (one: { key: string; mac?: string }) => (isMac ? one.mac : undefined) ?? one.key;
 

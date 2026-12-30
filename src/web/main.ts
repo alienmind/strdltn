@@ -201,8 +201,9 @@ class WebEditor {
 		const midi = new PageMidi(this.host, (state) => {
 			sign.classList.toggle('on', state === 'open');
 			sign.title = state === 'open' ? 'MIDI is connected' : 'The browser did not allow MIDI for this page';
-		});
-		void midi.openIfAllowed();
+		}, () => this.actions.setting('strdltn.experimental.controlSurfaces') === true);
+		// The settings are there by then: with control surfaces on, more is asked for.
+		this.host.on('ready', () => void midi.openIfAllowed());
 	}
 
 	// ---- small services for the host

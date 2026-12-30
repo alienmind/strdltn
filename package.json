@@ -941,7 +941,7 @@
 					"strdltn.experimental.controlSurfaces": {
 						"type": "boolean",
 						"default": false,
-						"description": "Experimental: a Novation Launchkey MK3, Ableton Push 2 or Push 3 plugged into this computer plays the Session. Its pads launch and stop the clips inside the frame drawn in the Session, and its faders or encoders move the gains of those parts. The Launchkey's knobs stay free for .knob(21) to .knob(28) in a song. A Push is used in its User mode. Desktop VS Code in a local window only."
+						"description": "Experimental: a Novation Launchkey MK3, Ableton Push 2 or Push 3 plugged into this computer plays the Session. Its pads launch and stop the clips inside the frame drawn in the Session, and its faders or encoders move the gains of those parts. The Launchkey's knobs stay free for .knob(21) to .knob(28) in a song. A Push is used in its User mode. In VS Code it needs a local window on the desktop."
 					},
 					"strdltn.experimental.samplePrefetch": {
 						"type": "boolean",

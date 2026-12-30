@@ -18,8 +18,14 @@ export function message(level: 'info' | 'warning' | 'error') {
 	};
 }
 
+/** A line between the choices of a list. The page's list has none, so they are left out. */
+export enum QuickPickItemKind {
+	Separator = -1,
+	Default = 0,
+}
+
 export async function showQuickPick<T extends string | PickItem>(list: readonly T[] | Promise<readonly T[]>, options: { canPickMany?: boolean; title?: string; placeHolder?: string } = {}): Promise<T | T[] | undefined> {
-	const all = await list;
+	const all = (await list).filter((item) => typeof item === 'string' || item.kind !== QuickPickItemKind.Separator);
 	const items = all.map((item) => (typeof item === 'string' ? { label: item } : { label: item.label, description: item.description, detail: item.detail, picked: item.picked }));
 	const { title, placeHolder } = options;
 	const answer = await ask({ kind: 'pick', items, many: !!options.canPickMany, title, placeHolder });

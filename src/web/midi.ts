@@ -1,5 +1,6 @@
 // MIDI for the host's code, which runs in a worker and has none: the ports of the page's Web MIDI. The browser asks the
 // user before it gives them, so nothing is asked until the user clicks for it, unless they said yes on an earlier visit.
+import type { ToMidiWorker } from '../extension/midi-worker';
 import { findPort, type MidiOut, type MidiPorts } from '../shared/midi';
 import type { Host } from './host';
 
@@ -16,13 +17,29 @@ export class PageMidi {
 	constructor(
 		private readonly host: Host,
 		private readonly changed: (state: 'closed' | 'open' | 'refused') => void,
+		/** A control surface has a screen and lights, which take system messages: the browser asks for those apart. */
+		private readonly sysex: () => boolean,
 	) {
-		host.on('midi', ({ message }) => {
-			if (message.type === 'send') this.send(message.events);
-			else if (message.type === 'listen') this.listen(message.port);
-			else if (message.type === 'panic') this.panic();
-			else host.post({ type: 'midi', message: { type: 'stats', sent: this.sent, late: { p50: 0, max: 0 } } });
-		});
+		host.on('midi', ({ message }) => this.receive(message));
+	}
+
+	private receive(message: ToMidiWorker): void {
+		switch (message.type) {
+			case 'send':
+				return this.send(message.events);
+			case 'listen':
+				return this.listen(message.port);
+			case 'openSurface':
+				return this.openSurface(message);
+			case 'direct':
+				return this.direct(message.port, message.messages);
+			case 'closeSurface':
+				return this.close(message.input);
+			case 'panic':
+				return this.panic();
+			case 'stats':
+				return this.host.post({ type: 'midi', message: { type: 'stats', sent: this.sent, late: { p50: 0, max: 0 } } });
+		}
 	}
 
 	static get here(): boolean {
@@ -32,14 +49,14 @@ export class PageMidi {
 	/** Without a question to the user: only when the browser gave the ports before. */
 	async openIfAllowed(): Promise<void> {
 		// Firefox does not know the name of this permission: then a click opens the ports.
-		const state = await navigator.permissions.query({ name: 'midi' as PermissionName }).then((status) => status.state, () => 'prompt');
+		const state = await navigator.permissions.query({ name: 'midi', sysex: this.sysex() } as unknown as PermissionDescriptor).then((status) => status.state, () => 'prompt');
 		if (PageMidi.here && state === 'granted') await this.open();
 	}
 
 	async open(): Promise<void> {
 		if (this.access) return this.sendPorts();
 		try {
-			this.access = await navigator.requestMIDIAccess({ sysex: false });
+			this.access = await navigator.requestMIDIAccess({ sysex: this.sysex() });
 		} catch (error) {
 			this.log('warn', `MIDI was not allowed: ${(error as Error).message}`);
 			return this.changed('refused');
@@ -74,6 +91,25 @@ export class PageMidi {
 				if (data && data[0]! < 0xf0) this.host.post({ type: 'midi', message: { type: 'input', port: name, bytes: [...data], at: performance.timeOrigin + timeStamp } });
 			};
 		}
+	}
+
+	private openSurface({ input, output }: Extract<ToMidiWorker, { type: 'openSurface' }>): void {
+		this.listen(input);
+		const { inputs, outputs } = this.ports;
+		const there = inputs.includes(input) && outputs.includes(output);
+		const error = !there ? 'the port is not there' : this.access?.sysexEnabled ? undefined : 'the browser was not asked for system messages: reload the page and click MIDI';
+		this.host.post({ type: 'midi', message: { type: 'surface', input, ...(error ? { error } : {}) } });
+	}
+
+	/** At once and in order, beside what a song sends for later. */
+	private direct(name: string, messages: number[][]): void {
+		const output = this.output(name);
+		for (const bytes of messages) output?.send(bytes);
+	}
+
+	private close(name: string): void {
+		this.wanted.delete(name);
+		for (const input of this.access?.inputs.values() ?? []) if (input.name === name) input.onmidimessage = null;
 	}
 
 	private output(name: MidiOut['port']): MIDIOutput | undefined {

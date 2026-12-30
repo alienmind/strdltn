@@ -11,6 +11,7 @@ import { runBatchB } from './m0/batchB';
 import { runBrowser } from './m0/browser';
 import { runClipReading } from './m0/clipReading';
 import { runClipEditors, runPartClips } from './m0/clips';
+import { runSessionClips } from './m0/sessionClips';
 import { createContext, type Ctx } from './m0/context';
 import { type Snapshot, snapshotSongs } from './m0/workspaceSnapshot';
 import { runCorpus } from './m0/corpus';
@@ -67,6 +68,7 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['quantize', runQuantize],
 	['clipEditors', runClipEditors],
 	['partClips', runPartClips],
+	['sessionClips', runSessionClips],
 	['clipReading', runClipReading],
 	['midiClips', runMidiClips],
 	['songSplit', runSongSplit],

@@ -4,7 +4,7 @@ import { isSong } from './workspace';
 import { type ActivityReport, type ArrangementMode, songBars, type FromArrangement, type JumpState, type Lane, laneKey, songSections, type ToArrangement } from '../shared/arrangement';
 import type { AutomationView, Point } from '../shared/automation';
 import { memberToggleEdits, readChains } from '../shared/chains';
-import { type ClockSnapshot, parseArrangement } from '../shared/controls';
+import { type ClockSnapshot, keepScenes, parseArrangement } from '../shared/controls';
 import type { ClipLaunch, ClipLaunchView } from '../shared/clipLaunch';
 import { type ClipGesture, type CopiedClip, clipGesture, copyClip, singleEdit, soloClipCode } from '../shared/clipEdit';
 import { CLIP_KEY, partForm, partForms } from '../shared/partClips';
@@ -327,7 +327,7 @@ export class ArrangementView {
 				if (message.row !== undefined) this.launchRows.set(message.chain, message.row);
 				return this.launchClip(message.chain, message.section, message.clip);
 			case 'clipEdit':
-				void this.clipEdit(message.chain, message.gesture, message.part);
+				void this.clipEdit(message.chain, message.gesture, message.part, message.scenes);
 				return;
 			case 'clipMidi':
 				void this.clipMidi(message);
@@ -409,34 +409,36 @@ export class ArrangementView {
 	 * A gesture on the clips of a part, after those before it: a held Ctrl+D sends the next one before the last edit is in
 	 * the text. In the same order a cut copies its clip before it deletes it.
 	 */
-	private clipEdit(chain: number, gesture: ClipGesture, name?: string): Promise<void> {
+	private clipEdit(chain: number, gesture: ClipGesture, name?: string, scenes?: boolean): Promise<void> {
 		const document = this.document;
 		if (!document) return Promise.resolve();
-		this.edits = this.edits.then(() => this.writeClipEdit(document, chain, gesture, name)).catch((error: Error) => this.output.line(`arrangement: ${gesture.op} on part ${chain}: ${error.message}`));
+		this.edits = this.edits.then(() => this.writeClipEdit(document, chain, gesture, name, scenes)).catch((error: Error) => this.output.line(`arrangement: ${gesture.op} on part ${chain}: ${error.message}`));
 		return this.edits;
 	}
 
 	/** The new song of a gesture as one edit (one undo step), then heard if it plays. `name`: the part the page showed there. */
-	private async writeClipEdit(document: Song, chain: number, gesture: ClipGesture, name: string | undefined): Promise<void> {
+	private async writeClipEdit(document: Song, chain: number, gesture: ClipGesture, name?: string, scenes?: boolean): Promise<void> {
 		const text = document.text;
 		const { parts, lanes } = this.partLanes(document);
 		const part = parts[chain];
 		if (!part) return;
 		if (name !== undefined && laneKey(lanes[chain]?.chain ?? '') !== laneKey(name)) return this.output.line(`arrangement: ${gesture.op} dropped: part ${chain} is now ${lanes[chain]?.chain}, the page showed ${name}`);
 		const total = songBars(songSections(parseArrangement(text).sections));
-		const ours = part.member === undefined && partForms(text)[part.chain]?.form === 'clips';
-		if (gesture.op === 'copy') return ours ? this.copy(document, text, part.chain, gesture) : undefined;
+		const form = part.member === undefined ? partForms(text)[part.chain]?.form : undefined;
+		// A paste into a part of one plain string makes that string its first clip, and what is pasted the second.
+		const ours = form === 'clips' || (gesture.op === 'paste' && form === 'plain');
+		if (gesture.op === 'copy') return form ? this.copy(document, text, part.chain, gesture) : void notices.hint('strdltn: a member of a stack is copied in the code', 5000);
 		const span = ours ? undefined : partSpan(text, part);
 		const style = settings.get<ArrangementStyle>('strdltn.arrangementStyle', 'arrange');
 		const result = ours ? clipGesture(text, part.chain, gesture, total, this.pasted(document)) : span ? partRunGesture(text, span, gesture, total, style === 'mask' ? 'mask' : 'arrange') : { refused: 'the code does not parse right now' };
 		if (!('refused' in result) && result.code === text) return;
 		this.output.line(`arrangement: ${gesture.op} on part ${chain}: ${'refused' in result ? result.refused : 'written'}`);
-		const edits = 'refused' in result ? result : { edits: [singleEdit(text, result.code)] };
+		const edits = 'refused' in result ? result : { edits: [singleEdit(text, scenes ? keepScenes(text, result.code) : result.code)] };
 		if (await applyEdits(document, edits)) this.actions.evaluate(document);
 	}
 
 	private copy(document: Song, text: string, chain: number, gesture: Extract<ClipGesture, { op: 'copy' }>): void {
-		const clip = copyClip(text, chain, gesture.start, gesture.bars);
+		const clip = copyClip(text, chain, gesture.start, gesture.bars, gesture.key);
 		// A copy that failed empties the clipboard: a paste then says so, rather than putting in an older clip.
 		this.clipboard = 'refused' in clip ? undefined : { uri: document.key, clip };
 		this.output.line(`arrangement: copy on part ${chain}: ${'refused' in clip ? clip.refused : `${clip.bars} bars`}`);

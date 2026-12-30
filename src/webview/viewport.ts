@@ -57,7 +57,7 @@ export class Viewport {
 			this.panel = new ArrangementPanel({ root: this.box, post: (message) => this.fromPanel(message), state: this.options.state, mode });
 			this.fromPanel({ type: 'ready' });
 		} else this.panel.setMode(mode);
-		this.panel.element.focus();
+		this.panel.focus();
 	}
 
 	/** A message of the host for the Arrangement. */

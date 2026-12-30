@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 
 export const STEP_PARTS = {
 	mixer: ['mixerModel', 'controls', 'mixerPlaces', 'mixerButtons', 'controlsEdits', 'dropRelay', 'panels', 'arrangement'],
-	clips: ['controlSurfaces', 'quantize', 'clipEditors', 'partClips', 'clipReading', 'midiClips', 'songSplit'],
+	clips: ['controlSurfaces', 'quantize', 'clipEditors', 'partClips', 'sessionClips', 'clipReading', 'midiClips', 'songSplit'],
 	live: ['liveArm', 'automation', 'macros', 'batchB', 'tutorial', 'tour'],
 	rack: ['rack', 'rackMore', 'rackComponents', 'rackPictures', 'rackDevices'],
 	editing: ['typing', 'inlineScopes', 'handControls', 'editorFeatures', 'gesturesDevices', 'stepsRows', 'gesturesViews', 'browser'],

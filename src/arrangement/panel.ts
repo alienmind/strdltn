@@ -81,6 +81,12 @@ export class ArrangementPanel {
 		this.render();
 	}
 
+	/** The keys go to the view shown: the timeline, or the selected cell of the grid. */
+	focus(): void {
+		if (this.state.mode === 'session') this.grid.focus();
+		else this.pane.root.focus();
+	}
+
 	/** A message from the host. */
 	handle(message: ToArrangement): void {
 		if (this.disposed) return;

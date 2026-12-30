@@ -1,6 +1,7 @@
 // The web editor as a user has it: every view, the files in the browser's storage, songs that play, and links.
 import { deflateSync } from 'node:zlib';
 import { sleep, until } from './chrome.mjs';
+import { testSession } from './session.test-page.mjs';
 
 const SONG = '// @title First song\nsetcpm(120/4)\n$bass: note("c2*4").s("sawtooth").lpf(400).gain(slider(0.5, 0, 1))\n$hats: s("hh*8").gain(.3)\n';
 const LINKED = '// @title From a friend\nsetcpm(120/4)\n$lead: note("c4 e4 g4").s("triangle").gain(.5)\n';
@@ -144,6 +145,9 @@ export async function testTool(tab, base, check) {
 	check('the Session has its columns and rows', await shows('the grid', `(() => { const at = (selector, n = 0) => document.querySelectorAll('.view-webview .grid > ' + selector)[n].getBoundingClientRect(); return at('.slot').x === at('.title').x && at('.slot').y > at('.title').y && at('.status', 1).x > at('.status').x && at('.status').y > at('.slot').y; })()`));
 	await shot('web-tool-session');
 	await click('.tabs [data-command="strdltn.view.code"]');
+	const first = await text();
+	await testSession(tab, { text, replaceText, shows, check });
+	await replaceText(first);
 
 	// ---- help, settings, commands
 	await click('.rail-button[title="Manual"]');

@@ -467,7 +467,10 @@ at any time. Past the end of the song, when it loops, a pattern longer than its 
 In the Session
 a part in this form has a cell per clip: click it to play that clip from the next boundary of the Quantization (the
 next bar at 1 Bar; the title of the scenes' column counts down to it), double-click an empty
-cell for a new clip, F2 to rename one. Songs arranged with `part(...)` lists play as before, but their clips are not
+cell for a new clip, F2 to rename one. The arrow keys move the selection from cell to cell, Enter plays the selected one, and
+Ctrl+X, Ctrl+C, Ctrl+V and Delete cut, copy, paste and delete its clip; a right click offers the same. A cell is one scene: a clip
+that plays in several scenes leaves only that one, and a pasted clip is as long as the scene it goes in. When an edit would
+move the scenes, they are written into the song as a comment, `// INTRO 4, VERSE 8 = 12 bars`: change the names there. Songs arranged with `part(...)` lists play as before, but their clips are not
 edited here: the toolbar says why.
 
 ### The piano roll and the step sequencer
@@ -748,6 +751,8 @@ s("bd*4, ~ cp ~ cp, [~ oh]*4").bank("RolandTR909")
 | Ctrl+. | Stop the song in front; again, stop a song in another tab |
 | Ctrl+S | Save. A song that has no file yet asks for a name |
 | Ctrl+Alt+A, Ctrl+Alt+S | Show the song as Arrangement, as Session. Tab switches between them |
+| Arrow keys, Enter | In the Session: select a cell, play it |
+| Ctrl+X, Ctrl+C, Ctrl+V, Delete | In the Arrangement and the Session: cut, copy, paste and delete the selected clip |
 | Alt+Left, Alt+Right | Back and forward between the views of the song |
 | Ctrl+Alt+H | Hot-swap the sound under the cursor: Up and Down try others in the playing song, Enter keeps, Escape puts it back |
 | Ctrl+Alt+V | In a tutorial stage: play it and check it |

@@ -1199,7 +1199,7 @@ edited.
 
 | Folder | Holds |
 |---|---|
-| `demos/` | "On My Way to Hell", with credit to Tinnitus: the song, `-session` (the same sounds as 12 scenes of 8 bars by 12 parts, to try the Session and control surfaces on; its scenes come from the `BARS` list, whose names are in the comment above it) and `-live` (no arrangement, played from the code with eight MIDI knobs). And "Sea of Souls (club mix)" by AlienMind, with the vocals of `github:alienmind/strdltn-template/main/samples` |
+| `demos/` | "On My Way to Hell", with credit to Tinnitus: the song, `-session` (the song as clips: 14 scenes by 10 parts that start with sub and growl and add a layer each, over the song's 176 bars; its scenes are the comment `// INTRO 16, KICK 16, ... = 176 bars`) and `-live` (no arrangement, played from the code with eight MIDI knobs). And "Sea of Souls (club mix)" by AlienMind, with the vocals of `github:alienmind/strdltn-template/main/samples` |
 | `examples/` | Songs to learn from |
 | `snippets/` | Snippets by category, one folder each |
 | `strdltn.code-profile` | The VS Code profile the Welcome tab imports |
@@ -2932,7 +2932,8 @@ digit first would make mini-notation pick by index.
 
 **Sections.** A song with no `arrange()` and no `// @length` takes its sections from the selectors: one section from
 each bar where any selector changes run to the next (`selectorBounds`), named from a comment that lists them by index
-(`0 INTRO  1 VERSE  2 DROP`) when the count matches, else S1, S2... The example above gives INTRO 4, VERSE 8, DROP 8.
+(`0 INTRO  1 VERSE  2 DROP`) when the count matches, else S1, S2... A comment that lists the scenes with their bars,
+`// INTRO 4, VERSE 8, DROP 8 = 20 bars`, wins over the selectors when its bars add up to their length (`src/shared/scenes.ts`). The example above gives INTRO 4, VERSE 8, DROP 8.
 Drawing a short clip adds bounds, so the scenes follow the clips.
 
 **Editing**, `src/shared/clipEdit.ts`. `clipGesture(code, chain, gesture, total)` returns the whole new song or a
@@ -3023,6 +3024,12 @@ that section (`draw` with the section's start and length, one edit), so it lands
 clip with no run (`add`). A plain part turns into clip form either way. F2 or Ctrl+R on a clip renames it through an
 input box. Measured in a probe on 2026-11-30 on `strdltn-template/demo.strudel` and `strdltn-template/examples/12-video.strudel`: after a
 click on the scene OUTRO every lit cell, in the bottom-panel view (since removed) and in the song's viewport, was on the OUTRO row.
+
+**The keys of the Session.** `SessionGrid` keeps the selected cell (`picked`) over every redraw, and gives the focus back to its new
+button. Arrow keys move it; Ctrl+C, Ctrl+X, Ctrl+V and Delete become gestures in `src/shared/sessionEdit.ts`. A cell is one scene, so
+`clear` empties the bars of that scene only, and takes the clip out of the object when no selector plays it any more; a paste takes the
+length of the scene, and the clip's own name when it is free. These messages carry `scenes: true`: when the edit moves the bars the
+scenes were read from, `keepScenes` lists the scenes in a comment, or a delete could join two scenes and lose their names.
 
 **The clip editors** take the clip too: `readClipSource(code, chain, clip)` gives the string of clip `clip`, or the
 first, so the piano roll, the step sequencer, MIDI recording and the generator cards edit one clip's string as they edit a

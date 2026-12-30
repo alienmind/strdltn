@@ -3,7 +3,8 @@
 // the others go on), as in Live's Session view. A part in clip form (src/shared/partClips.ts) shows in each scene the
 // clip it plays there, and its clips that no scene plays in rows below the scenes (src/shared/sessionGrid.ts): a click
 // launches that clip, a double click on an empty cell adds one in that scene, F2 or Ctrl+R renames one, and a right click
-// (a long press of a finger) lists these. A tap on a part's title shows its devices. A part made by
+// (a long press of a finger) lists these. The arrow keys go from cell to cell, and Ctrl+C, Ctrl+X, Ctrl+V and Delete act on
+// the selected one (src/shared/sessionEdit.ts). A tap on a part's title shows its devices. A part made by
 // code has a read-only cell where it plays, whose double click goes to its code. The grid is DOM: few cells, each takes
 // focus and a tooltip.
 import { type ArrangementTrack, type FromArrangement, type Lane, sectionAt, songPosition, textOn } from '../shared/arrangement.ts';
@@ -12,6 +13,7 @@ import type { RingView } from '../shared/controlSurface/ring.ts';
 import type { ArrangementSection } from '../shared/controls.ts';
 import { countdownLabel } from '../shared/quantize.ts';
 import { clipProgress, type ColumnState, columnState, runProgress } from '../shared/sessionColumn.ts';
+import { type CellEdit, cellEditOf, cellGestures } from '../shared/sessionEdit.ts';
 import { columnCells, isFilled, pressCell, type SessionCell, type SessionRow, sessionRows } from '../shared/sessionGrid.ts';
 import { el } from '../ui/dom.ts';
 import { type MenuEntry, showMenu } from '../ui/menu.ts';
@@ -50,6 +52,8 @@ export class SessionGrid {
 	/** The countdown of whatever waits, in the title of the scenes' column. */
 	private waitCount: HTMLElement | undefined;
 	private slotCells: HTMLButtonElement[][] = [];
+	/** The cell the keys act on; the column after the last part is that of the scenes. */
+	private picked = { row: 0, column: 0 };
 
 	constructor(
 		private readonly post: (message: FromArrangement) => void,
@@ -57,12 +61,39 @@ export class SessionGrid {
 		private readonly say: (text: string) => void,
 	) {
 		this.root.tabIndex = -1;
+		this.root.addEventListener('keydown', (event) => this.key(event));
+		this.root.addEventListener('focusin', (event) => this.pick(event.target));
+	}
+
+	/** The keys go to the selected cell from now on. */
+	focus(): void {
+		(this.button(this.picked) ?? this.root).focus();
+	}
+
+	private button({ row, column }: { row: number; column: number }): HTMLButtonElement | undefined {
+		return column === this.song.tracks.length ? this.sceneButtons[row] : this.slotCells[row]?.[column];
+	}
+
+	/** The cell that took the focus, by a key or a click, is the selected one. */
+	private pick(target: EventTarget | null): void {
+		this.slotCells.forEach((cells, row) => {
+			const column = [...cells, this.sceneButtons[row]].findIndex((button) => button === target);
+			if (column >= 0) this.picked = { row, column };
+		});
+		this.markPicked();
+	}
+
+	private markPicked(): void {
+		this.grid.querySelector('.picked')?.classList.remove('picked');
+		this.button(this.picked)?.classList.add('picked');
 	}
 
 	/** Builds the grid for a song, then shows `time` on it. */
 	draw(song: GridSong, time: GridTime): void {
 		this.song = song;
 		const { tracks, sections, lanes } = song;
+		// The new cells take the place of the one that has the keys.
+		const focused = this.root.contains(document.activeElement);
 		this.rows = sessionRows(sections, lanes);
 		this.cells = tracks.map((_, column) => columnCells(lanes[column], sections, this.rows));
 		this.grid.replaceChildren();
@@ -87,6 +118,9 @@ export class SessionGrid {
 		this.grid.appendChild(el('div', 'status sticky-right'));
 		this.rings.draw(this.grid, tracks.length, this.rows.length);
 		this.tick(time);
+		this.picked = { row: Math.min(this.picked.row, Math.max(0, this.rows.length - 1)), column: Math.min(this.picked.column, tracks.length) };
+		if (focused) this.focus();
+		else this.markPicked();
 	}
 
 	/** The cells the parts were launched from, also by a control surface. */
@@ -113,20 +147,23 @@ export class SessionGrid {
 			slot.appendChild(el('span', 'label', cell.kind === 'clip' ? cell.key : cell.kind === 'code' ? 'code' : section));
 		}
 		slot.title = cellTitle(track.name, cell, section, this.rows[row]?.section !== undefined);
-		slot.addEventListener('click', () => this.launchCell(row, column, cell));
+		slot.addEventListener('click', () => {
+			// Safari gives a clicked button no focus.
+			slot.focus();
+			this.launchCell(row, column, cell);
+		});
 		slot.addEventListener('dblclick', () => (cell.kind === 'code' ? this.post({ type: 'openClip', chain: column, bar: 0, generated: true }) : this.addClip(row, column, cell)));
 		slot.addEventListener('contextmenu', (event) => {
 			event.preventDefault();
+			slot.focus();
 			showMenu(event.clientX, event.clientY, this.cellMenu(row, column, cell));
 		});
-		slot.addEventListener('keydown', (event) => this.onCellKey(event, row, column, cell));
 		return slot;
 	}
 
 	/** A scene's launch button; a row of clips that no scene plays has a disabled one named by the clip. */
 	private scene(sessionRow: SessionRow | undefined, row: number): HTMLButtonElement {
 		const scene = el('button', 'scene sticky-right');
-		scene.addEventListener('keydown', (event) => this.moveFocus(event, row, this.song.tracks.length));
 		const section = sessionRow?.section === undefined ? undefined : this.song.sections[sessionRow.section];
 		if (!section) {
 			scene.disabled = true;
@@ -183,7 +220,29 @@ export class SessionGrid {
 		const index = this.rows[row]?.section;
 		const section = index === undefined ? undefined : this.song.sections[index];
 		const gesture = section ? { op: 'draw' as const, start: section.start, bars: section.cycles } : { op: 'add' as const };
-		this.post({ type: 'clipEdit', chain: column, part: lane.chain, gesture });
+		this.post({ type: 'clipEdit', chain: column, part: lane.chain, gesture, scenes: true });
+	}
+
+	private edit(edit: CellEdit, row: number, column: number): void {
+		const lane = this.song.lanes[column];
+		const cell = this.cells[column]?.[row];
+		if (!lane || !cell) return;
+		const index = this.rows[row]?.section;
+		const gestures = cellGestures(edit, cell, lane, index === undefined ? undefined : this.song.sections[index]);
+		if ('refused' in gestures) return this.say(`${this.song.tracks[column]?.name ?? 'This part'}: ${gestures.refused}`);
+		for (const gesture of gestures) this.post({ type: 'clipEdit', chain: column, part: lane.chain, gesture, scenes: true });
+	}
+
+	/** An entry of the menu that does what a key does. The keys stay with the cell. */
+	private editEntry(label: string, edit: CellEdit, row: number, column: number, disabled = false): MenuEntry {
+		return {
+			label,
+			disabled,
+			run: () => {
+				this.focus();
+				this.edit(edit, row, column);
+			},
+		};
 	}
 
 	private cellMenu(row: number, column: number, cell: SessionCell): MenuEntry[] {
@@ -191,25 +250,30 @@ export class SessionGrid {
 		const bar = index === undefined ? 0 : (this.song.sections[index]?.start ?? 0);
 		const entries: MenuEntry[] = [{ label: 'Devices', run: () => this.post({ type: 'devices', chain: column }) }];
 		if (cell.kind === 'code') return [{ label: 'Show the code', run: () => this.post({ type: 'openClip', chain: column, bar, generated: true }) }, ...entries];
+		const edits = () => [this.editEntry('Cut', 'cut', row, column), this.editEntry('Copy', 'copy', row, column), this.editEntry('Paste', 'paste', row, column), this.editEntry('Delete', 'delete', row, column)];
 		if (cell.kind === 'clip') {
 			const { key } = cell;
 			return [
 				{ label: 'Edit the clip', run: () => this.post({ type: 'openClip', chain: column, bar, clip: key }) },
 				{ label: 'Rename...', run: () => this.post({ type: 'clipRename', chain: column, key }) },
+				'separator',
+				...edits(),
+				'separator',
 				...entries,
 			];
 		}
-		return isFilled(cell) ? entries : [{ label: 'New empty clip', run: () => this.addClip(row, column, cell) }, ...entries];
+		return isFilled(cell) ? [...edits(), 'separator', ...entries] : [{ label: 'New empty clip', run: () => this.addClip(row, column, cell) }, this.editEntry('Paste', 'paste', row, column), 'separator', ...entries];
 	}
 
-	private onCellKey(event: KeyboardEvent, row: number, column: number, cell: SessionCell): void {
+	private key(event: KeyboardEvent): void {
+		const { row, column } = this.picked;
+		const cell = this.cells[column]?.[row];
 		const rename = event.key === 'F2' || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'r');
-		if (rename && cell.kind === 'clip') {
-			event.preventDefault();
-			this.post({ type: 'clipRename', chain: column, key: cell.key });
-			return;
-		}
-		this.moveFocus(event, row, column);
+		const edit = cellEditOf(event);
+		if (rename && cell?.kind === 'clip') this.post({ type: 'clipRename', chain: column, key: cell.key });
+		else if (edit && cell) this.edit(edit, row, column);
+		else return this.moveFocus(event, row, column);
+		event.preventDefault();
 	}
 
 	/** Arrows move between slots and scene buttons, Enter launches (a button does that by itself). */
@@ -220,7 +284,8 @@ export class SessionGrid {
 		event.preventDefault();
 		const r = Math.min(this.slotCells.length - 1, Math.max(0, row + move[0]));
 		const c = Math.min(this.song.tracks.length, Math.max(0, column + move[1]));
-		(c === this.song.tracks.length ? this.sceneButtons[r] : this.slotCells[r]?.[c])?.focus();
+		this.picked = { row: r, column: c };
+		this.focus();
 	}
 
 	/** The playing scene and cells, what waits with its countdown, and the progress of what plays. Each frame while playing. */

@@ -159,7 +159,7 @@ export class SongEdits {
 	async revealOffset(document: Song, offset: number): Promise<void> {
 		const strudel = this.p.sessions.find(document.place, 'editor');
 		if (strudel) {
-			strudel.panel.reveal(undefined, false);
+			strudel.panel.reveal();
 			return strudel.select(offset);
 		}
 		await texts.open(document, offset);

@@ -7,7 +7,7 @@ import type { SessionSurface } from './visuals';
 
 /** The Strudel editor's page of a song, as the popup needs it. */
 export interface ClipPage {
-	readonly panel: Pick<SessionSurface, 'visible' | 'viewColumn' | 'reveal'>;
+	readonly panel: Pick<SessionSurface, 'visible' | 'reveal'>;
 	clipEditor(message: ToClipPopup): void;
 }
 
@@ -27,14 +27,14 @@ export class ClipSlot {
 		const open: Open = { page, title, message: [], close: [] };
 		this.current = open;
 		page.clipEditor({ type: 'clipEditorOpen', title });
-		page.panel.reveal(page.panel.viewColumn);
+		page.panel.reveal();
 		const isOpen = () => this.current === open;
 		return {
 			post: (message) => {
 				if (isOpen()) page.clipEditor({ type: 'clipEditor', message });
 			},
 			reveal: () => {
-				if (isOpen()) page.panel.reveal(page.panel.viewColumn);
+				if (isOpen()) page.panel.reveal();
 			},
 			get visible() {
 				return isOpen() && page.panel.visible;

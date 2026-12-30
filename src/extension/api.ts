@@ -1,7 +1,6 @@
 // The test API of the extension: what `activate()` returns, for the integration test (src/test/m0.ts) and the probes.
 // It reads the parts of the extension and drives them as a hand would. Nothing in the extension calls it.
 import { disk, Place, type Song, songs, stores, views } from '#host';
-import * as vscode from 'vscode';
 import { BROWSER_VIEW, type BrowserFilterState, type FromBrowser } from '../shared/browser';
 import { CATEGORIES } from '../shared/catalog';
 import type { FromWebview, SoundInfo } from '../shared/protocol';
@@ -319,7 +318,6 @@ export interface ApiDeps extends TutorialApiDeps {
 	shown(): { text: string; tooltip: string } | undefined;
 	welcome: WelcomeScreen;
 	identity: string;
-	context: vscode.ExtensionContext;
 	clearFirmwareCache: (ask: boolean) => Promise<{ before: { files: number; bytes: number }; after: { files: number; bytes: number }; kept: string[] }>;
 	frontEditor: () => Session | undefined;
 	hotSwapAtCursor: () => Promise<boolean>;

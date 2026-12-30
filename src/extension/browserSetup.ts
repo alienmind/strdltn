@@ -1,7 +1,6 @@
 // The Browser made and wired: what its rows do (insert, preview, play, the firmware buttons), its view in the side bar,
 // the MIDI ports it lists, and its commands.
-import { actions, desk, type Disposable, project } from '#host';
-import * as vscode from 'vscode';
+import { actions, desk, type Disposable, project, views } from '#host';
 import { isMachineControl } from '../shared/controls';
 import { BrowserView } from './browser';
 import type { BrowserActions } from './browserActions';
@@ -9,7 +8,7 @@ import { hotSwapAtCursor } from './hotSwapSetup';
 import type { Parts } from './parts';
 
 export function setupBrowser(p: Parts): void {
-	p.browser = new BrowserView(p.context, p.snippets, p.songs, p.output, { ...songActions(p), ...firmwareActions(p), ...pluginActions(p) });
+	p.browser = new BrowserView(p.snippets, p.songs, p.output, { ...songActions(p), ...firmwareActions(p), ...pluginActions(p) });
 }
 
 /** What the Browser asks of the songs: preview, insert, the transport, the hot-swap. */
@@ -81,7 +80,7 @@ export function registerBrowser(p: Parts): Disposable[] {
 		ports,
 		// The Browser keeps its page while hidden, so its filters and open headings survive a
 		// switch to another side bar.
-		vscode.window.registerWebviewViewProvider('strdltn.browser', browser.provider('library'), { webviewOptions: { retainContextWhenHidden: true } }),
+		views.fill('strdltn.browser', (view) => browser.fill(view, 'library'), { keep: true }),
 		actions.register('strdltn.focusSearch', () => browser.focusSearch()),
 		actions.register('strdltn.refreshBrowser', () =>
 			Promise.all([browser.refresh(), ...[...p.sessions.all].flatMap((s) => [s.refreshSamples(), s.refreshFirmware()])]),

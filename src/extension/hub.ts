@@ -1,6 +1,5 @@
 import { disk, type Disposable, home, type Log, type Place, settings, Signal } from '#host';
 import { createHash } from 'node:crypto';
-import * as vscode from 'vscode';
 import {
 	DEFAULT_FIRMWARE_REPOS,
 	type FirmwareRepo,
@@ -29,7 +28,6 @@ export class HubCatalog implements Disposable {
 	error?: string;
 
 	constructor(
-		context: vscode.ExtensionContext,
 		private readonly output: Log,
 		private readonly userAgent: string,
 	) {

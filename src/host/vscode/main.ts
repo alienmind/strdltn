@@ -11,7 +11,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	openStores(context);
 	openHome(context);
 	context.subscriptions.push(openSongs());
-	return start(context);
+	return start(context.subscriptions);
 }
 
 export function deactivate(): void {}

@@ -1,5 +1,4 @@
-import { type Disposable, home, notices, problems, project, settings, type Song, type SongChange, songs, uriOf } from '#host';
-import * as vscode from 'vscode';
+import { type Disposable, home, notices, problems, project, settings, type Song, type SongChange, songs } from '#host';
 import { DocumentWrites, SyncHost, type SyncUpdate } from '../shared/sync';
 import type { EditorAction, EngineState, FromWebview, Mode, ToWebview } from '../shared/protocol';
 import type { TutorialHud } from '../shared/tutorial';
@@ -17,7 +16,7 @@ import type { DeviceRequest } from '../shared/devices';
 import type { SessionSurface } from './visuals';
 import type { PageMode } from '../shared/viewHistory';
 import { Answers } from '../shared/answers';
-import { editorPageHtml } from './editorPage';
+import { EDITOR_PAGE } from './editorPage';
 import { EngineWants } from '../shared/engineWants';
 import { readEngineClock } from '../shared/engineEvents';
 import type { ToClipPopup } from '../shared/clipView';
@@ -65,7 +64,6 @@ export class Session {
 	lastActiveAt = Date.now();
 
 	constructor(
-		context: vscode.ExtensionContext,
 		readonly document: Song,
 		readonly panel: SessionSurface,
 		readonly mode: Mode,
@@ -73,15 +71,11 @@ export class Session {
 	) {
 		this.sync = new SyncHost(document.text);
 		this.writes = new DocumentWrites(this.sync.text);
-		panel.webview.options = {
-			enableScripts: true,
-			localResourceRoots: [uriOf(home.tool.at('dist')), uriOf(home.kept.at('firmware')), uriOf(pluginsFolder()), ...songRoots(document.place).map(uriOf)],
-		};
-		panel.webview.html = editorPageHtml(panel.webview, home.tool);
-		this.resources = new PageResources({ document, addresses: panel.webview, packs: host.packs, firmwareCache: host.firmwareCache, post: (message) => this.post(message), ready: () => this.ready });
+		panel.page.load({ ...EDITOR_PAGE, reads: [home.kept.at('firmware'), pluginsFolder(), ...songRoots(document.place)] });
+		this.resources = new PageResources({ document, addresses: panel.page, packs: host.packs, firmwareCache: host.firmwareCache, post: (message) => this.post(message), ready: () => this.ready });
 
 		this.disposables.push(
-			panel.webview.onDidReceiveMessage((message: FromWebview) => this.receive(message)),
+			panel.page.hear((message: FromWebview) => this.receive(message)),
 			songs.onChange((event) => {
 				if (event.song !== document) return;
 				this.documentChanged(event);
@@ -98,13 +92,13 @@ export class Session {
 				if (!touches('strdltn.editor') && !touches('strdltn.visuals') && !touches('strdltn.engine.latency') && !touches('strdltn.experimental.samplePrefetch') && !touches('editor.fontFamily') && !touches('editor.fontSize')) return;
 				this.post({ type: 'settings', settings: editorSettings(host.engineSilent()) });
 			}),
-			panel.onDidChangeViewState(() => {
+			panel.onSight(() => {
 				if (panel.active) this.lastActiveAt = Date.now();
 				host.onState(this);
 				host.onFront?.(this);
 			}),
 		);
-		panel.onDidDispose(() => {
+		panel.onClose(() => {
 			this.disposables.forEach((d) => d.dispose());
 			this.resources.dispose();
 			problems.show(document, undefined);
@@ -324,7 +318,7 @@ export class Session {
 	}
 
 	post(message: ToWebview): void {
-		void this.panel.webview.postMessage(message);
+		void this.panel.page.post(message);
 		this.host.onPost?.(this, message);
 	}
 
@@ -361,14 +355,14 @@ export class Session {
 				break;
 			case 'wantEmuWasm':
 				void this.host.onWantEmuWasm?.().then(
-					(uri) => this.post({ type: 'emuWasm', url: uri ? this.panel.webview.asWebviewUri(uriOf(uri)).toString() : undefined }),
+					(uri) => this.post({ type: 'emuWasm', url: uri ? this.panel.page.address(uri) : undefined }),
 					() => this.post({ type: 'emuWasm', url: undefined }),
 				);
 				break;
 			case 'cacheFiles': {
 				const folder = project.folderOf(this.document.place);
 				const cached = folder && (await this.host.packs.files(message.base, message.files, folder));
-				this.post({ type: 'cachedFiles', id: message.id, base: cached && `${this.panel.webview.asWebviewUri(uriOf(cached)).toString()}/` });
+				this.post({ type: 'cachedFiles', id: message.id, base: cached && `${this.panel.page.address(cached)}/` });
 				break;
 			}
 			case 'cursor':

@@ -1,127 +1,103 @@
 // The window of the web editor: its tabs, the views at the side and below, and which of them can be seen. The page draws
 // them; what is open and in front is decided here.
-import { Disposable, EventEmitter, type Range } from './basics';
-import { runCommand } from './commands';
-import { documents, type TextDocument } from './documents';
+import type { Place } from '../model/place';
+import { type Disposable, disposable, Signal } from '../model/signal';
+import type { Song } from '../model/song';
+import type { PageTab, View } from '../model/views';
+import { documents } from './documents';
 import { files, ROOT } from './files';
+import { MountedPage, PageShare, SongPage } from './pages';
+import { here } from './project';
 import type { TabInfo } from './protocol';
 import { post } from './shell';
 import { opened } from './store';
-import { Uri } from './uri';
-import { SongPage, SongWebview, Webview } from './webviews';
-
-export class TabInputText {
-	constructor(readonly uri: Uri) {}
-}
-export class TabInputCustom {
-	constructor(
-		readonly uri: Uri,
-		readonly viewType: string,
-	) {}
-}
-export class TabInputWebview {
-	constructor(readonly viewType: string) {}
-}
 
 const SONG = 'strdltn.editor';
-const OPEN_TABS = 'tabs';
-
-interface CustomEditorProvider {
-	resolveCustomTextEditor(document: TextDocument, panel: WebviewPanel, token: unknown): unknown;
-}
-interface ViewProvider {
-	resolveWebviewView(view: WebviewView, context: unknown, token: unknown): unknown;
-}
+export const OPEN_TABS = 'tabs';
+const TEXT_FILE = /\.(md|json|txt|code-profile|code-workspace|gitignore|gitattributes|sh|js|ts|csv|log)$/i;
 
 let made = 0;
 
-export class Tab {
+/** What a tab is: a song in the Strudel editor, a file that is only shown, or a page of the tool. */
+interface Sort {
+	kind: TabInfo['kind'];
+	place?: Place;
+	/** The name of the sort of page, for the `when` rules of package.json. */
+	view?: string;
+}
+
+export class OpenTab {
 	readonly id = ++made;
-	readonly isDirty = false;
-	readonly isPinned = false;
-	readonly isPreview = false;
-	panel?: WebviewPanel;
+	shown?: ShownTab;
 
 	constructor(
-		private readonly owner: Window,
-		readonly input: TabInputText | TabInputCustom | TabInputWebview,
-		public label: string,
+		readonly sort: Sort,
+		public title: string,
 	) {}
 
-	get isActive(): boolean {
-		return this.owner.active === this;
-	}
-
-	get uri(): Uri | undefined {
-		return 'uri' in this.input ? this.input.uri : undefined;
+	get place(): Place | undefined {
+		return this.sort.place;
 	}
 
 	info(): TabInfo {
-		const kind = this.input instanceof TabInputCustom ? 'song' : this.input instanceof TabInputText ? 'file' : 'panel';
-		const { uri, panel } = this;
-		return { id: this.id, title: this.label, kind, ...(uri ? { path: uri.path.slice(ROOT.length + 1) } : {}), ...('viewType' in this.input ? { viewType: this.input.viewType } : {}), ...(panel ? { webview: panel.webview.id } : {}) };
+		const { kind, place, view } = this.sort;
+		return { id: this.id, title: this.title, kind, ...(place ? { path: place.path.slice(ROOT.length + 1) } : {}), ...(view ? { viewType: view } : {}), ...(this.shown ? { webview: this.shown.page.id } : {}) };
 	}
 }
 
-/** An editor tab with a page of the extension: a song, the gallery, the Welcome Screen. */
-export class WebviewPanel {
-	iconPath: unknown;
-	readonly viewColumn = 1;
+/** A tab with a page of the tool: a song, the gallery, the Welcome Screen. */
+class ShownTab implements PageTab {
 	private closed = false;
-	readonly viewState = new EventEmitter<{ webviewPanel: WebviewPanel }>();
-	private readonly gone = new EventEmitter<void>();
-	readonly onDidChangeViewState = this.viewState.event;
-	readonly onDidDispose = this.gone.event;
+	readonly sight = new Signal<void>();
+	private readonly gone = new Signal<void>();
+	readonly onSight = this.sight.on;
+	readonly onClose = this.gone.on;
 
 	constructor(
 		private readonly owner: Window,
-		readonly tab: Tab,
-		readonly webview: Webview,
-		readonly viewType: string,
+		private readonly tab: OpenTab,
+		readonly page: MountedPage,
 	) {}
 
 	get title(): string {
-		return this.tab.label;
+		return this.tab.title;
 	}
 	set title(title: string) {
-		this.tab.label = title;
+		this.tab.title = title;
 		this.owner.send();
 	}
 	get active(): boolean {
-		return this.tab.isActive;
+		return this.owner.active === this.tab;
 	}
 	get visible(): boolean {
-		return this.tab.isActive;
+		return this.active;
 	}
-	reveal(_column?: number, _preserveFocus?: boolean): void {
+	reveal(): void {
 		if (!this.closed) this.owner.show(this.tab);
 	}
-	dispose(): void {
+	close(): void {
 		if (this.closed) return;
 		this.closed = true;
 		this.owner.remove(this.tab);
 		this.gone.fire();
-		this.webview.dispose();
+		this.page.close();
 	}
 }
 
 /** A view at the side or below. It is made when it is first seen, and then stays. */
-export class WebviewView {
-	title: string | undefined;
-	description: string | undefined;
+class SideView implements View {
 	visible = true;
-	private readonly sight = new EventEmitter<void>();
-	private readonly gone = new EventEmitter<void>();
-	readonly onDidChangeVisibility = this.sight.event;
-	readonly onDidDispose = this.gone.event;
-	readonly webview: Webview;
+	private readonly sight = new Signal<void>();
+	readonly onSight = this.sight.on;
+	readonly onClose = new Signal<void>().on;
+	readonly page: MountedPage;
 
-	constructor(readonly viewType: string) {
-		this.webview = new Webview('view', viewType);
+	constructor(private readonly id: string) {
+		this.page = new MountedPage('view', id);
 	}
 
-	show(preserveFocus = false): void {
-		post({ type: 'reveal', view: this.viewType, focus: !preserveFocus });
+	reveal(): void {
+		post({ type: 'reveal', view: this.id, focus: false });
 	}
 
 	setVisible(visible: boolean): void {
@@ -132,112 +108,97 @@ export class WebviewView {
 }
 
 export class Window {
-	readonly tabs: Tab[] = [];
-	active: Tab | undefined;
-	private readonly tabsChanged = new EventEmitter<{ opened: Tab[]; closed: Tab[]; changed: Tab[] }>();
-	private readonly groupsChanged = new EventEmitter<{ opened: unknown[]; closed: unknown[]; changed: unknown[] }>();
-	private readonly providers = new Map<string, ViewProvider>();
-	private readonly views = new Map<string, WebviewView>();
-	private readonly editors = new Map<string, CustomEditorProvider>();
+	readonly tabs: OpenTab[] = [];
+	active: OpenTab | undefined;
+	private readonly changed = new Signal<void>();
+	/** A tab came, went or got to the front. */
+	readonly onChange = this.changed.on;
+	private readonly makers = new Map<string, (view: View) => void>();
+	private readonly views = new Map<string, SideView>();
+	private editor: ((song: Song, tab: PageTab) => void) | undefined;
 	private songs: SongPage | undefined;
 	private restoring = false;
 
 	constructor() {
-		documents.renamed.event(({ from, to }) => void this.renamed(from.path, to.path));
+		documents.onMove(({ from, to }) => void this.moved(from.path, to.path));
 	}
 
 	// ---- tabs
 
-	readonly tabGroups = ((window: Window) => {
-		const group = {
-			isActive: true,
-			viewColumn: 1,
-			get tabs() {
-				return window.tabs;
-			},
-			get activeTab() {
-				return window.active;
-			},
-		};
-		return {
-			all: [group],
-			activeTabGroup: group,
-			onDidChangeTabs: this.tabsChanged.event,
-			onDidChangeTabGroups: this.groupsChanged.event,
-			close: async (which: Tab | readonly Tab[]) => {
-				for (const tab of Array.isArray(which) ? [...which] : [which as Tab]) window.close(tab);
-				return true;
-			},
-		};
-	})(this);
+	private find(place: Place): OpenTab | undefined {
+		return this.tabs.find((tab) => tab.place?.same(place));
+	}
 
 	/** Opens a file: a song in the Strudel editor, anything else to look at. */
-	async open(uri: Uri): Promise<TextDocument | undefined> {
-		const known = this.tabs.find((tab) => tab.uri?.path === uri.path);
-		if (known) {
-			this.show(known);
-			return documents.all.get(uri.path);
-		}
-		return uri.path.endsWith('.strudel') ? this.openSong(uri) : this.openFile(uri);
+	async open(place: Place): Promise<void> {
+		const known = this.find(place);
+		if (known) this.show(known);
+		else if (place.name.endsWith('.strudel')) await this.openSong(place);
+		else await this.openFile(place);
 	}
 
-	private async openSong(uri: Uri): Promise<TextDocument> {
-		const document = await documents.open(uri);
+	private async openSong(place: Place): Promise<void> {
+		const song = await documents.read(place);
 		// Asked for twice while it was read: one tab.
-		const known = this.tabs.find((tab) => tab.uri?.path === uri.path);
-		if (known) {
-			this.show(known);
-			return document;
-		}
+		const known = this.find(place);
+		if (known) return this.show(known);
 		this.songs ??= new SongPage();
-		const tab = new Tab(this, new TabInputCustom(uri, SONG), nameOf(uri));
-		const panel = new WebviewPanel(this, tab, new SongWebview(this.songs, () => this.show(tab)), SONG);
-		this.add(tab, panel);
-		await this.editors.get(SONG)?.resolveCustomTextEditor(document, panel, undefined);
-		if (this.active === tab && !this.restoring) this.songs.give(panel.webview as SongWebview);
-		this.changed([], [], [tab]);
-		return document;
+		const tab = new OpenTab({ kind: 'song', place, view: SONG }, place.name);
+		const page = new PageShare(this.songs, () => this.show(tab));
+		tab.shown = new ShownTab(this, tab, page);
+		this.add(tab);
+		this.editor?.(song, tab.shown);
+		if (this.active === tab && !this.restoring) this.songs.give(page);
+		this.say();
 	}
 
-	private async openFile(uri: Uri): Promise<undefined> {
-		const isText = /\.(md|json|txt|code-profile|code-workspace|gitignore|gitattributes|sh|js|ts|csv|log)$/i.test(uri.path) || !/\.\w+$/.test(uri.path);
-		const content = isText ? { text: new TextDecoder().decode(await files.readFile(uri)) } : { url: files.webUri(uri).toString() };
-		const tab = new Tab(this, new TabInputText(uri), nameOf(uri));
+	private async openFile(place: Place): Promise<void> {
+		const isText = TEXT_FILE.test(place.path) || !/\.\w+$/.test(place.path);
+		const content = isText ? { text: new TextDecoder().decode(await files.read(place.path)) } : { url: files.address(place.path) };
+		const tab = new OpenTab({ kind: 'file', place }, place.name);
 		this.add(tab);
 		post({ type: 'shown', tab: tab.id, content });
 	}
 
-	createPanel(viewType: string, title: string): WebviewPanel {
-		const tab = new Tab(this, new TabInputWebview(viewType), title);
-		const panel = new WebviewPanel(this, tab, new Webview('panel', viewType), viewType);
-		this.add(tab, panel);
-		return panel;
+	openPage(view: string, title: string): PageTab {
+		const tab = new OpenTab({ kind: 'panel', view }, title);
+		tab.shown = new ShownTab(this, tab, new MountedPage('panel', view));
+		this.add(tab);
+		return tab.shown;
 	}
 
-	private add(tab: Tab, panel?: WebviewPanel): void {
-		if (panel) tab.panel = panel;
+	private add(tab: OpenTab): void {
 		this.tabs.splice(this.active ? this.tabs.indexOf(this.active) + 1 : this.tabs.length, 0, tab);
 		const before = this.active;
 		this.active = tab;
-		before?.panel?.viewState.fire({ webviewPanel: before.panel });
-		this.changed([tab], [], before ? [before] : []);
+		before?.shown?.sight.fire();
+		this.say();
 	}
 
-	show(tab: Tab): void {
+	show(tab: OpenTab): void {
 		if (this.active === tab || !this.tabs.includes(tab)) return;
 		const before = this.active;
 		this.active = tab;
-		if (!this.restoring && tab.panel?.webview instanceof SongWebview) this.songs?.give(tab.panel.webview);
-		for (const one of [before, tab]) if (one?.panel) one.panel.viewState.fire({ webviewPanel: one.panel });
-		this.changed([], [], [tab, ...(before ? [before] : [])]);
+		if (!this.restoring) this.givePage(tab);
+		for (const one of [before, tab]) one?.shown?.sight.fire();
+		this.say();
 	}
 
-	close(tab: Tab): void {
-		if (tab.panel) tab.panel.dispose();
+	private givePage(tab: OpenTab | undefined): void {
+		if (tab?.shown?.page instanceof PageShare) this.songs?.give(tab.shown.page);
+	}
+
+	close(tab: OpenTab): void {
+		if (tab.shown) tab.shown.close();
 		else this.remove(tab);
 	}
 
-	remove(tab: Tab): void {
+	/** Closes what is open of a file or a folder. */
+	closeBelow(place: Place): void {
+		for (const tab of [...this.tabs]) if (tab.place && (tab.place.same(place) || place.below(tab.place))) this.close(tab);
+	}
+
+	remove(tab: OpenTab): void {
 		const at = this.tabs.indexOf(tab);
 		if (at < 0) return;
 		this.tabs.splice(at, 1);
@@ -246,39 +207,40 @@ export class Window {
 			this.active = undefined;
 			if (next) this.show(next);
 		}
-		this.changed([], [tab], []);
-		const document = tab.uri && documents.all.get(tab.uri.path);
-		// After the panel's own end, which still reads the document.
-		if (document) queueMicrotask(() => documents.close(document));
+		this.say();
+		const { place } = tab;
+		// After the tab's own end, which still reads the song.
+		if (place) queueMicrotask(() => documents.close(place));
 	}
 
-	private async renamed(from: string, to: string): Promise<void> {
-		const moved = (path: string) => (path === from || path.startsWith(`${from}/`) ? to + path.slice(from.length) : undefined);
+	private async moved(from: string, to: string): Promise<void> {
+		const after = (path: string) => (path === from || path.startsWith(`${from}/`) ? to + path.slice(from.length) : undefined);
 		const front = this.active;
 		for (const tab of [...this.tabs]) {
-			const path = tab.uri && moved(tab.uri.path);
+			const path = tab.place && after(tab.place.path);
 			if (!path) continue;
 			this.close(tab);
-			await this.open(Uri.file(path));
+			await this.open(here(path));
 		}
-		for (const document of [...documents.all.values()]) if (moved(document.uri.path)) documents.close(document);
+		for (const { place } of documents.open) if (after(place.path)) documents.close(place);
 		if (front && this.tabs.includes(front)) this.show(front);
 	}
 
-	private changed(opened: Tab[], closed: Tab[], changed: Tab[]): void {
+	private say(): void {
 		this.send();
-		this.tabsChanged.fire({ opened, closed, changed });
-		this.groupsChanged.fire({ opened: [], closed: [], changed: this.tabGroups.all });
+		this.changed.fire();
 	}
 
 	send(): void {
-		post({ type: 'tabs', tabs: this.tabs.map((tab) => tab.info()), ...(this.active ? { active: this.active.id } : {}) });
-		const input = this.active?.input;
-		runCommand('setContext', 'activeCustomEditorId', input instanceof TabInputCustom ? input.viewType : '');
-		runCommand('setContext', 'activeWebviewPanelId', input instanceof TabInputWebview ? input.viewType : '');
-		runCommand('setContext', 'resourceExtname', /\.\w+$/.exec(this.active?.uri?.path ?? '')?.[0] ?? '');
+		const { active } = this;
+		post({ type: 'tabs', tabs: this.tabs.map((tab) => tab.info()), ...(active ? { active: active.id } : {}) });
+		// The names VS Code gives them: the `when` rules of package.json are read by both.
+		const context = (key: string, value: string | undefined) => post({ type: 'context', key, value: value ?? '' });
+		context('activeCustomEditorId', active?.sort.kind === 'song' ? active.sort.view : '');
+		context('activeWebviewPanelId', active?.sort.kind === 'panel' ? active.sort.view : '');
+		context('resourceExtname', /\.\w+$/.exec(active?.place?.path ?? '')?.[0]);
 		if (this.restoring) return;
-		const kept = { paths: this.tabs.flatMap((tab) => tab.uri?.path ?? []), active: this.active?.uri?.path };
+		const kept = { paths: this.tabs.flatMap((tab) => tab.place?.path ?? []), active: active?.place?.path };
 		void opened.store.put('values', [[OPEN_TABS, kept]]);
 	}
 
@@ -287,59 +249,45 @@ export class Window {
 		const { paths, active } = (kept ?? {}) as { paths?: unknown; active?: unknown };
 		if (!Array.isArray(paths)) return;
 		this.restoring = true;
-		for (const path of paths) if (typeof path === 'string') await this.open(Uri.file(path)).catch(() => undefined);
-		const front = this.tabs.find((tab) => tab.uri?.path === active);
+		// A file that is gone since the last visit has no tab any more.
+		for (const path of paths) if (typeof path === 'string') await this.open(here(path)).catch(() => undefined);
+		const front = this.tabs.find((tab) => tab.place?.path === active);
 		if (front) this.show(front);
 		this.restoring = false;
-		if (this.active?.panel?.webview instanceof SongWebview) this.songs?.give(this.active.panel.webview);
+		this.givePage(this.active);
 		this.send();
 	}
 
 	// ---- views
 
-	registerView(id: string, provider: ViewProvider): Disposable {
-		this.providers.set(id, provider);
-		return new Disposable(() => this.providers.delete(id));
+	fill(id: string, made_: (view: View) => void): Disposable {
+		this.makers.set(id, made_);
+		return disposable(() => this.makers.delete(id));
 	}
 
-	registerEditor(viewType: string, provider: CustomEditorProvider): Disposable {
-		this.editors.set(viewType, provider);
-		return new Disposable(() => this.editors.delete(viewType));
+	/** Who takes the songs that are opened. */
+	editWith(editor: (song: Song, tab: PageTab) => void): Disposable {
+		this.editor = editor;
+		return disposable(() => (this.editor = undefined));
 	}
 
 	/** The page shows or hides a view. */
 	sight(id: string, visible: boolean): void {
 		const known = this.views.get(id);
 		if (known) return known.setVisible(visible);
-		const provider = visible ? this.providers.get(id) : undefined;
-		if (!provider) return;
-		const view = new WebviewView(id);
+		const make = visible ? this.makers.get(id) : undefined;
+		if (!make) return;
+		const view = new SideView(id);
 		this.views.set(id, view);
-		void provider.resolveWebviewView(view, {}, undefined);
+		make(view);
 	}
 
-	/** The webview a message of the page is for. */
-	webview(id: number): Webview | undefined {
-		return [...this.views.values()].find((view) => view.webview.id === id)?.webview ?? this.tabs.find((tab) => tab.panel?.webview.id === id)?.panel?.webview;
-	}
-
-	songMessage(id: number, message: unknown): boolean {
-		if (this.songs?.webview !== id) return false;
-		this.songs.receive(message);
-		return true;
-	}
-
-	/** `showTextDocument`: there is no text editor here, so the song opens in the Strudel editor, at the place asked for. */
-	async showDocument(what: TextDocument | Uri, options?: { selection?: Range }) {
-		const uri = what instanceof Uri ? what : what.uri;
-		const document = (await this.open(uri)) ?? (await documents.open(uri));
-		const offset = options?.selection && document.offsetAt(options.selection.start);
-		if (offset !== undefined) void this.active?.panel?.webview.postMessage({ type: 'select', offset });
-		return { document, selection: options?.selection, viewColumn: 1, visibleRanges: [], setDecorations: () => undefined, revealRange: () => undefined, edit: async () => false };
+	/** A message of the page for one of its parts. */
+	receive(id: number, message: unknown): void {
+		if (this.songs?.id === id) return this.songs.receive(message);
+		const view = [...this.views.values()].find(({ page }) => page.id === id);
+		(view?.page ?? this.tabs.find(({ shown }) => shown?.page.id === id)?.shown?.page)?.receive(message);
 	}
 }
 
-const nameOf = (uri: Uri) => uri.path.split('/').pop() ?? uri.path;
-
 export const window = new Window();
-export const OPEN_TABS_KEY = OPEN_TABS;

@@ -1,13 +1,12 @@
 // The tabs of the web editor for the model. It has no text editor: a song is always in the Strudel editor.
-import type { Problems, Tab, Tabs, TextViews } from '../model/tabs';
 import { disposable } from '../model/signal';
-import { documents, type TextDocument } from './documents';
-import { placeOf, uriOf } from './project';
-import { type Tab as Shown, window } from './window';
+import type { Problems, Tab, Tabs, TextViews } from '../model/tabs';
+import { documents } from './documents';
+import { type OpenTab, window } from './window';
 
-const tabOf = (tab: Shown): Tab => ({
-	title: tab.label,
-	...(tab.uri ? { place: placeOf(tab.uri), editor: tab.panel ? ('song' as const) : ('text' as const) } : {}),
+const tabOf = (tab: OpenTab): Tab => ({
+	title: tab.title,
+	...(tab.place ? { place: tab.place, editor: tab.sort.kind === 'song' ? ('song' as const) : ('text' as const) } : {}),
 	unsaved: false,
 	close: async () => window.close(tab),
 });
@@ -19,9 +18,9 @@ export const tabs: Tabs = {
 	get front() {
 		return window.active && tabOf(window.active);
 	},
-	show: async (place) => void (await window.open(uriOf(place))),
-	swap: async (place) => void (await window.open(uriOf(place))),
-	onChange: (listener) => window.tabGroups.onDidChangeTabs(() => listener()),
+	show: (place) => window.open(place),
+	swap: (place) => window.open(place),
+	onChange: window.onChange,
 };
 
 const never = () => disposable(() => undefined);
@@ -29,10 +28,9 @@ const never = () => disposable(() => undefined);
 export const texts: TextViews = {
 	front: undefined,
 	shown: [],
-	open: async (song, at) => {
-		await window.open((song as TextDocument).uri);
-		if (!documents.all.has((song as TextDocument).uri.path)) return;
-		if (at !== undefined) void window.active?.panel?.webview.postMessage({ type: 'select', offset: at });
+	open: async ({ place }, at) => {
+		await window.open(place);
+		if (at !== undefined && documents.at(place)) void window.active?.shown?.page.post({ type: 'select', offset: at });
 	},
 	fold: async () => undefined,
 	onFront: never,

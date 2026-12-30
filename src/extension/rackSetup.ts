@@ -1,6 +1,5 @@
 // The Devices view and its Rack (RackHost) made and wired. The Devices view keeps no page while hidden.
 import type { Disposable } from '#host';
-import * as vscode from 'vscode';
 import { DevicesView } from './devices';
 import type { Parts } from './parts';
 import { RackHost } from './rack';
@@ -9,8 +8,8 @@ import { registerDeviceAnimations } from './deviceAnimations';
 export function setupRack(p: Parts): Disposable[] {
 	const sessions = p.sessions;
 	const animations = registerDeviceAnimations();
-	p.devices = new DevicesView(p.context, p.output, (document) => sessions.evaluateIfPlaying(document));
-	p.rack = new RackHost(p.context, {
+	p.devices = new DevicesView(p.ends, p.output, (document) => sessions.evaluateIfPlaying(document));
+	p.rack = new RackHost(p.ends, {
 		front: () => p.mixer.front(),
 		moveSlider: (_document, index, value) => p.mixer.moveSlider(index, value),
 		evaluate: (document) => sessions.evaluateIfPlaying(document),
@@ -37,5 +36,5 @@ export function setupRack(p: Parts): Disposable[] {
 	// the page loaded again on show asks for it again.
 	p.devices.place.onDidChangeVisible((visible) => visible || p.rack.pageGone());
 	animations.on.onChange(() => p.rack.sendAnimations());
-	return [...animations.disposables, p.midi.onPorts((ports) => p.rack.setMidiPorts(ports)), vscode.window.registerWebviewViewProvider('strdltn.devices', p.devices.place)];
+	return [...animations.disposables, p.midi.onPorts((ports) => p.rack.setMidiPorts(ports)), p.devices.place.fill()];
 }

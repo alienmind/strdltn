@@ -1,5 +1,4 @@
-import { type Disposable, disposable, type Log, project, type Song, songs, tabs, texts } from '#host';
-import * as vscode from 'vscode';
+import { type Disposable, disposable, type Log, type Page, project, type Song, songs, tabs, texts } from '#host';
 import { type Edits, gainEdit, labelEdit, memberToggleEdits, type MixerChain, type MixerModel, readChains, scopeEdit } from '../shared/chains';
 import { controlEdits, isSongControl, type SongControl, songControlsView } from '../shared/controlEdits';
 import { type ClockSnapshot, type ControlsState, type FromControls, isTransportAction, type MachineControl, parseArrangement, type TransportAction } from '../shared/controls';
@@ -73,7 +72,7 @@ const PAUSE = 300;
 /**
  * The Mixer: a page in the bottom panel, or floating in a window of its own, with one strip per chain of the song in
  * front, its sliders as faders, and the sidechain cables. The host reads the model from
- * the text with `readChains`; the webview draws it.
+ * the text with `readChains`; the page draws it.
  *
  * The song in front is the `.strudel` file of the active tab, in either editor. When the
  * focus goes to something else (the Mixer itself, a terminal, a stage) the Mixer keeps the
@@ -81,7 +80,7 @@ const PAUSE = 300;
  */
 export class MixerView implements Surface {
 	/** The Mixer's page, docked or floating. */
-	private webview?: vscode.Webview;
+	private page?: Page;
 	private document?: Song;
 	private model?: MixerModel;
 	private error?: string;
@@ -110,7 +109,7 @@ export class MixerView implements Surface {
 	});
 
 	constructor(
-		private readonly context: vscode.ExtensionContext,
+		ends: Disposable[],
 		private readonly output: Log,
 		private readonly actions: MixerActions,
 	) {
@@ -118,7 +117,7 @@ export class MixerView implements Surface {
 		for (const extra of FADERS_EXTRAS) actions.extras?.[extra].onChange((on) => this.post({ type: 'extra', extra, on }));
 		actions.machine?.onChange(() => (this.sendControls(), this.sendParts()));
 		actions.machine?.mapMode.onChange((on) => this.post({ type: 'mapMode', on }));
-		context.subscriptions.push(
+		ends.push(
 			tabs.onChange(() => this.follow()),
 			texts.onFront(() => this.follow()),
 			songs.onChange((event) => {
@@ -140,13 +139,13 @@ export class MixerView implements Surface {
 	}
 
 	/** Gives the Mixer a page, docked or floating (see `Mount`). It sends the model at once and again on `ready`. */
-	attach(webview: vscode.Webview): Disposable {
-		this.webview = webview;
-		setPage(this.context, webview, 'mixer');
-		const listener = webview.onDidReceiveMessage((message: FromMixer) => this.receive(message));
+	attach(page: Page): Disposable {
+		this.page = page;
+		setPage(page, { name: 'mixer' });
+		const listener = page.hear((message: FromMixer) => this.receive(message));
 		return disposable(() => {
 			listener.dispose();
-			if (this.webview === webview) this.webview = undefined;
+			if (this.page === page) this.page = undefined;
 		});
 	}
 
@@ -598,6 +597,6 @@ export class MixerView implements Surface {
 	}
 
 	post(message: ToMixer): void {
-		void this.webview?.postMessage(message);
+		void this.page?.post(message);
 	}
 }

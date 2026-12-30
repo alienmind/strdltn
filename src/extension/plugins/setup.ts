@@ -14,7 +14,7 @@ const heading = (label: string): Entry => ({ label, heading: true });
 
 export function setupPlugins(p: Parts): Disposable[] {
 	const library = new PluginLibrary(p.output);
-	const windows = new PluginWindows(p.context, library, p.output);
+	const windows = new PluginWindows(library, p.output);
 	p.plugins = new MasterPlugins({ sessions: p.sessions, library, windows, output: p.output });
 	const commands = new PluginCommands(p, library);
 	p.pluginCommands = commands;

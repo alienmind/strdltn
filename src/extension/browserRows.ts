@@ -1,7 +1,6 @@
 // What a row of the Browser does when it is played, inserted, copied or asked for a firmware action. The Browser's host
 // (BrowserView, browser.ts) owns the items and the views; these read them through a RowHost.
-import { desk, disk, type Log, notices, type Place, uriOf } from '#host';
-import * as vscode from 'vscode';
+import { desk, disk, type Log, notices, type Page, type Place } from '#host';
 import type { BrowserPage, FromBrowser, ToBrowser } from '../shared/browser';
 import { type CatalogItem, soundCode } from '../shared/catalog';
 import type { ControlsState } from '../shared/controls';
@@ -18,7 +17,7 @@ export interface RowHost {
 	songs: SongList;
 	extensionUri: Place;
 	item(id: string): CatalogItem | undefined;
-	webview(page: BrowserPage): vscode.Webview | undefined;
+	page(id: BrowserPage): Page | undefined;
 	sounds(): SoundInfo[];
 	controls(): ControlsState | undefined;
 	post(message: ToBrowser, page?: BrowserPage): void;
@@ -56,15 +55,15 @@ async function previewHardware(host: RowHost, item: CatalogItem, duration: numbe
 /** A firmware plays in the Browser's page, in the worklet of its runtime. */
 async function previewFirmware(host: RowHost, item: CatalogItem, page: BrowserPage, bpm: number, duration: number): Promise<void> {
 	const id = firmwareId(item);
-	const webview = host.webview(page);
-	const file = webview ? await host.actions.firmwareFile(id) : undefined;
-	if (!file || !webview) return;
-	const worklet = (name: string) => webview.asWebviewUri(uriOf(host.extensionUri.at('dist', name))).toString();
-	const url = webview.asWebviewUri(uriOf(file)).toString();
+	const shown = host.page(page);
+	const file = shown ? await host.actions.firmwareFile(id) : undefined;
+	if (!file || !shown) return;
+	const worklet = (name: string) => shown.address(host.extensionUri.at('dist', name));
+	const url = shown.address(file);
 	if (item.runtime === 'fwsc') {
 		const emu = await host.actions.emuWasmFile();
 		if (!emu) return;
-		const emuUrl = webview.asWebviewUri(uriOf(emu)).toString();
+		const emuUrl = shown.address(emu);
 		return host.post({ type: 'playPreview', plan: { kind: 'fm1', id, url, emuUrl, workletUrl: worklet('fm1-worklet.js'), bpm, duration } }, page);
 	}
 	return host.post({ type: 'playPreview', plan: { kind: 'firmware', id, url, workletUrl: worklet('vibe-worklet.js'), bpm, duration } }, page);

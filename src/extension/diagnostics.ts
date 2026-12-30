@@ -1,9 +1,8 @@
 // `strdltn: Diagnostics`: one block in the strdltn output channel, also on the clipboard, that a tester pastes into an
 // issue. The editor's facts come from here, each song's page answers for itself (src/webview/diagnose.ts).
-import { actions, desk, type Disposable, type Log, notices } from '#host';
+import { actions, desk, type Disposable, home, type Log, notices } from '#host';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import * as vscode from 'vscode';
 import { diagnosticsReport, type HostFacts, PAGE_PREFIX, type SongFacts } from '../shared/diagnostics';
 import type { MidiBridge } from './midi';
 import type { Session } from './session';
@@ -14,9 +13,9 @@ declare const __BUILD__: string;
 /** How long the pages get to answer. They answer in a few ms; a page that hangs is itself the finding. */
 const PAGE_WAIT_MS = 1000;
 
-/** Which copy runs: the promoted one (extensionMode Production) or the work in progress in a development host. */
-export function identityOf(context: vscode.ExtensionContext): string {
-	return `strdltn ${context.extension.packageJSON.version} (build ${__BUILD__}, ${vscode.ExtensionMode[context.extensionMode].toLowerCase()})`;
+/** Which copy runs: the promoted one (production) or the work in progress in a development host. */
+export function identityOf(): string {
+	return `strdltn ${home.version} (build ${__BUILD__}, ${home.mode})`;
 }
 
 function hostFacts(identity: string, midi: MidiBridge): HostFacts {

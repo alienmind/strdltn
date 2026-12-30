@@ -1,7 +1,6 @@
 // Where a song plays and the commands that drive it: the Strudel editor (a custom editor), the stage of VS Code's text
 // editor (in strdltn::Visuals), and Play, Stop, Record, Render and Render to .mid for the song in front.
-import { actions, type Disposable, notices, Place, project, settings, type Song, songOf, songs, tabs, texts, type TextView } from '#host';
-import * as vscode from 'vscode';
+import { actions, type Disposable, notices, type PageTab, Place, project, settings, type Song, songs, tabs, texts, type TextView, views } from '#host';
 import { DEFAULT_RENDER_CYCLES, renderCycles } from '../shared/render';
 import type { Parts } from './parts';
 import { Session } from './session';
@@ -82,7 +81,7 @@ export class Transport {
 	 */
 	private async openStage(view: TextView): Promise<Session> {
 		const surface = await this.p.visuals.take();
-		const session = new Session(this.p.context, view.song, surface, 'stage', this.p.host);
+		const session = new Session(view.song, surface, 'stage', this.p.host);
 		this.p.sessions.all.add(session);
 		this.p.status.update();
 		await view.focus();
@@ -106,11 +105,11 @@ export class Transport {
 	 * The Strudel editor of a song takes over from the stage of the same song: two engines on one song would play it
 	 * twice. The stage ends and its page is emptied, so a song that played there stops; the new tab plays on Ctrl+Enter.
 	 */
-	private openEditor(document: Song, panel: vscode.WebviewPanel): void {
+	private openEditor(document: Song, tab: PageTab): void {
 		const stage = this.p.sessions.find(document.place, 'stage');
 		if (stage?.started) this.p.output.line(`[engines] ${project.label(document.place)}: opened in the Strudel editor, the stage stops`);
-		stage?.panel.dispose();
-		this.p.sessions.all.add(new Session(this.p.context, document, panel, 'editor', this.p.host));
+		stage?.panel.close();
+		this.p.sessions.all.add(new Session(document, tab, 'editor', this.p.host));
 		this.p.status.update();
 	}
 
@@ -120,22 +119,14 @@ export class Transport {
 		this.tabsTimer = setTimeout(() => {
 			for (const stage of this.p.sessions.stagesWithoutTab()) {
 				this.p.output.line(`[engines] ${project.label(stage.document.place)}: its last tab closed, the stage stops`);
-				stage.panel.dispose();
+				stage.panel.close();
 			}
 		}, TABS_SETTLE_MS);
 	}
 
 	/** The Strudel editor of a `.strudel` file: a page with its own engine. */
 	registerEditor(): Disposable {
-		return vscode.window.registerCustomEditorProvider(
-			'strdltn.editor',
-			{
-				resolveCustomTextEditor: (document, panel) => this.openEditor(songOf(document), panel),
-			},
-			// Without retainContextWhenHidden the webview is destroyed when its tab is
-			// hidden, and the sound stops with it.
-			{ webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: false },
-		);
+		return views.editor((song, tab) => this.openEditor(song, tab));
 	}
 
 	commands(): Disposable[] {

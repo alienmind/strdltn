@@ -1,7 +1,6 @@
 // The WebCLAP plugins in the Library: the installed ones, and the ones a user can install, from the list that comes with
 // strdltn and from our catalog, read once a day.
 import { disk, type Disposable, type Log, type Place } from '#host';
-import * as vscode from 'vscode';
 import { type CatalogPlugin, mergePlugins, PLUGIN_CATALOG, PLUGINS, readPluginCatalog } from '../../shared/pluginCatalog';
 import type { BrowserView } from '../browser';
 import { type FirmwarePreviews, previewKey } from '../previews';
@@ -18,7 +17,7 @@ export class PluginMarket implements Disposable {
 	private wanted = false;
 
 	constructor(
-		private readonly parts: { context: vscode.ExtensionContext; output: Log; library: PluginLibrary; browser: BrowserView; previews: FirmwarePreviews },
+		private readonly parts: { output: Log; library: PluginLibrary; browser: BrowserView; previews: FirmwarePreviews },
 	) {
 		this.file = pluginsFolder().at('catalog.json');
 		this.subscription = parts.library.onDidChange(() => this.push());

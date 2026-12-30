@@ -2,14 +2,13 @@
 // in a worker of their own, and what the MIDI thread does with the ports is done by the page, since a worker has no Web
 // MIDI.
 import type { FromMidiWorker, ToMidiWorker } from '../../../extension/midi-worker';
-import { EventEmitter } from '../basics';
+import { Signal } from '../../model/signal';
 import { files } from '../files';
 import { post } from '../shell';
-import { Uri } from '../uri';
 
 type Answer = (value: never) => void;
 
-export const midiHeard = new EventEmitter<FromMidiWorker>();
+export const midiHeard = new Signal<FromMidiWorker>();
 
 export class Worker {
 	private readonly listeners: { event: string; run: (value: unknown) => void; once: boolean }[] = [];
@@ -18,12 +17,12 @@ export class Worker {
 
 	constructor(path: string, options: { workerData?: unknown } = {}) {
 		if (path.endsWith('midi-worker.cjs')) {
-			this.midi = midiHeard.event((message) => this.emit('message', message));
+			this.midi = midiHeard.on((message) => this.emit('message', message));
 			post({ type: 'midi', message: { type: 'listen', port: '' } });
 			return;
 		}
 		if (!path.endsWith('preview-worker.cjs')) throw new Error('this needs the desktop version');
-		this.thread = new globalThis.Worker(files.webUri(Uri.file(path.replace(/\.cjs$/, '.js'))).toString());
+		this.thread = new globalThis.Worker(files.address(path.replace(/\.cjs$/, '.js')));
 		this.thread.onmessage = ({ data }) => this.emit('message', data);
 		this.thread.onerror = (event) => this.emit('error', new Error(event.message));
 		this.thread.postMessage(options.workerData);

@@ -1,5 +1,4 @@
-import { type Log, notices, project, type Song, songs } from '#host';
-import * as vscode from 'vscode';
+import { type Disposable, type Log, notices, project, type Song, songs } from '#host';
 import { laneKey } from '../shared/arrangement';
 import { type MixerChain, readChains } from '../shared/chains';
 import { type ClipSource, readClipSource, type TextEdit } from '../shared/clip';
@@ -91,7 +90,7 @@ export class ClipEditors {
 	private readonly recorder: ClipRecorder;
 
 	constructor(
-		context: vscode.ExtensionContext,
+		ends: Disposable[],
 		private readonly output: Log,
 		private readonly actions: ClipActions,
 	) {
@@ -108,7 +107,7 @@ export class ClipEditors {
 			armed: (tab) => this.monitor(tab),
 		});
 		for (const setting of [actions.machine.overdub, actions.machine.recordInput]) setting.onChange(() => this.recorder.followSettings());
-		context.subscriptions.push(
+		ends.push(
 			// Recording into a clip hears every open input, and Music Controls list the inputs.
 			actions.midi.onInput((message) => this.recorder.midiIn(message.port, message.bytes, message.at)),
 			actions.midi.onPorts((ports) => this.recorder.setInputs(ports.inputs)),

@@ -3,7 +3,6 @@
 // class passes what they evaluate and their stops on to the page.
 import { type Song, texts } from '#host';
 import type { Disposable, Log } from '#host';
-import * as vscode from 'vscode';
 import { type EngineCommandBody, readPlayResult } from '../shared/engineControl';
 import type { EngineClock } from '../shared/engineEvents';
 import type { ToPlugins } from '../shared/plugins';
@@ -237,7 +236,6 @@ export class RemoteEngine implements Disposable {
 
 /** The song back in front of its group after the engine page opened there, with the focus. */
 function refocus(session: Session): Thenable<unknown> {
-	const panel = session.panel;
-	if (session.mode === 'editor' && 'reveal' in panel && typeof panel.reveal === 'function') return Promise.resolve((panel as vscode.WebviewPanel).reveal(panel.viewColumn, false));
+	if (session.mode === 'editor') return Promise.resolve(session.panel.reveal());
 	return texts.open(session.document);
 }

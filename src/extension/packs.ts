@@ -1,4 +1,4 @@
-import { disk, type Log, notices, type Place, settings, Signal, uriOf } from '#host';
+import { disk, type Log, notices, type Place, settings, Signal } from '#host';
 import { cacheSegments, hasOwnBases, packAddress, packFileUrls, packFiles, relocateMap, remoteFolder, unsafeFile, type PackFile, type PackInfo } from '../shared/packs';
 import { ensureStrdltnDir, listed, strdltnCacheDir } from './workspace';
 import type { PageAddresses } from './pageResources';
@@ -74,7 +74,7 @@ export class PackCache {
 	}
 
 	/** What a webview needs to play `source` from the cache, or only the name when it is not cached yet. */
-	async info(source: string, workspaceFolder: Place, webview: PageAddresses): Promise<PackInfo> {
+	async info(source: string, workspaceFolder: Place, page: PageAddresses): Promise<PackInfo> {
 		const place = PackCache.place(source, workspaceFolder);
 		if (!place) return { source };
 		try {
@@ -84,7 +84,7 @@ export class PackCache {
 			const map = JSON.parse(text) as Record<string, unknown>;
 			delete map._base;
 			this.states.set(place.marker.key, { source, folder: place.folder, files: packFiles(map).length, complete: true });
-			return { source, cached: { map, base: `${webview.asWebviewUri(uriOf(place.folder)).toString()}/` } };
+			return { source, cached: { map, base: `${page.address(place.folder)}/` } };
 		} catch {
 			return { source };
 		}

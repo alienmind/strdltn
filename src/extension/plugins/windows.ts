@@ -1,8 +1,7 @@
 // The windows of the master plugins: an editor tab, or a tab of the user's browser for a plugin that uses the camera or
 // the screen, which VS Code gives to no webview. One window per plugin; it belongs to the song it was opened from.
-import { desk, disk, type Disposable, home, type Log, notices, type Place, uriOf } from '#host';
+import { desk, disk, type Disposable, home, type Log, notices, stores, views } from '#host';
 import { randomBytes } from 'node:crypto';
-import * as vscode from 'vscode';
 import { accessOf, type InstalledPlugin } from '../../shared/plugins';
 import type { FromPluginPanel, ToPluginPanel } from '../../shared/pluginPanel';
 import type { PluginLibrary } from './library';
@@ -24,11 +23,22 @@ export interface PluginWindowEvents {
 
 const ADDRESS_KEY = 'strdltn.plugins.address';
 
+/**
+ * The plugin's page is one file with its script and style inside, and a frame made from text follows the policy of the page
+ * around it: so inline scripts are allowed here, and no address of any kind.
+ */
+const TAB_POLICY = {
+	'script-src': "'self' 'unsafe-inline' blob:",
+	'worker-src': 'blob:',
+	'img-src': 'data: blob:',
+	'media-src': 'data: blob:',
+	'font-src': 'data:',
+};
+
 export class PluginWindows implements Disposable {
 	private server: Promise<PluginPageServer> | undefined;
 
 	constructor(
-		private readonly context: vscode.ExtensionContext,
 		private readonly library: PluginLibrary,
 		private readonly output: Log,
 	) {}
@@ -46,20 +56,19 @@ export class PluginWindows implements Disposable {
 
 	private async inTab(plugin: InstalledPlugin, events: PluginWindowEvents): Promise<PluginWindow> {
 		const html = await disk.text(this.library.page(plugin));
-		const dist = home.tool.at('dist');
-		const panel = vscode.window.createWebviewPanel('strdltn.plugin', plugin.name, vscode.ViewColumn.Beside, { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [uriOf(dist)] });
-		const post = (message: ToPluginPanel) => void panel.webview.postMessage(message);
-		panel.webview.onDidReceiveMessage((message: FromPluginPanel) => {
+		const panel = views.tab({ kind: 'strdltn.plugin', title: plugin.name, beside: true, keep: true });
+		const post = (message: ToPluginPanel) => void panel.page.post(message);
+		panel.page.hear((message: FromPluginPanel) => {
 			if (message.type === 'ready') post({ type: 'open', html });
 			else if (message.type === 'page' && ArrayBuffer.isView(message.data)) events.message(message.data);
 		});
-		panel.onDidDispose(() => events.closed());
-		panel.webview.html = tabHtml(panel.webview, dist);
+		panel.onClose(() => events.closed());
+		panel.page.load({ name: 'plugin-page', body: '', policy: TAB_POLICY });
 		return {
 			plugin,
 			send: (messages) => post({ type: 'messages', messages }),
 			show: () => Promise.resolve(panel.reveal()),
-			close: () => panel.dispose(),
+			close: () => panel.close(),
 		};
 	}
 
@@ -95,10 +104,9 @@ export class PluginWindows implements Disposable {
 	 * own per workspace: the browser keeps the plugin's files and the camera's permission by the port.
 	 */
 	private async startServer(): Promise<PluginPageServer> {
-		const { globalState, workspaceState } = this.context;
-		const kept = globalState.get<{ port: number; token: string }>(ADDRESS_KEY);
+		const kept = stores.user.get<{ port: number; token: string }>(ADDRESS_KEY);
 		const token = kept?.token ?? randomBytes(24).toString('base64url');
-		const own = workspaceState.get<number>(ADDRESS_KEY);
+		const own = stores.project.get<number>(ADDRESS_KEY);
 		const server = new PluginPageServer({
 			ports: [kept?.port, own].filter((port) => port !== undefined),
 			token,
@@ -106,27 +114,9 @@ export class PluginWindows implements Disposable {
 			log: (line) => this.output.line(line),
 		});
 		const port = await server.listen();
-		if (!kept) await globalState.update(ADDRESS_KEY, { port, token });
-		else if (port !== kept.port) await workspaceState.update(ADDRESS_KEY, port);
+		if (!kept) await stores.user.set(ADDRESS_KEY, { port, token });
+		else if (port !== kept.port) await stores.project.set(ADDRESS_KEY, port);
 		this.output.line(`plugins: pages for the browser on 127.0.0.1:${port}`);
 		return server;
 	}
-}
-
-/**
- * The plugin's page is one file with its script and style inside, and a frame made from text follows the policy of the page
- * around it: so inline scripts are allowed here, and no address of any kind.
- */
-function tabHtml(webview: vscode.Webview, dist: Place): string {
-	const file = (name: string) => webview.asWebviewUri(uriOf(dist.at(name)));
-	const csp = [`default-src 'none'`, `script-src ${webview.cspSource} 'unsafe-inline' blob:`, `worker-src blob:`, `style-src ${webview.cspSource} 'unsafe-inline'`, `img-src data: blob:`, `media-src data: blob:`, `font-src data:`].join('; ');
-	return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="${csp}">
-<link rel="stylesheet" href="${file('plugin-page.css')}">
-</head>
-<body><script src="${file('plugin-page.js')}"></script></body>
-</html>`;
 }

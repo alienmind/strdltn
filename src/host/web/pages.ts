@@ -1,59 +1,48 @@
-// The webviews of the extension. In the web editor a webview is an element of the page, not a frame: the page mounts the
-// view the HTML names (its script and the elements around it), and the messages go over the worker's line.
-import { EventEmitter } from './basics';
+// The pages of the tool. In the web editor a page is an element of the one document, not a frame: the document mounts it
+// by its name, and the messages go over the worker's line.
+import type { Place } from '../model/place';
+import type { Page, PageContent } from '../model/views';
+import { type Disposable, Signal } from '../model/signal';
 import { files } from './files';
 import { post } from './shell';
-import type { Uri } from './uri';
-
-export type Place = 'view' | 'panel' | 'song';
-
-/** The script of a page's HTML, and the elements before it that the script looks for. */
-export function readPage(html: string): { script: string; body: string } | undefined {
-	const script = /<script[^>]*\ssrc="[^"]*?([\w-]+)\.js[^"]*"/.exec(html)?.[1];
-	const body = /<body[^>]*>([\s\S]*?)<script/.exec(html)?.[1];
-	return script && body !== undefined ? { script, body } : undefined;
-}
 
 let made = 0;
 
-export class Webview {
+export class MountedPage implements Page {
 	readonly id = ++made;
-	options: unknown = {};
-	readonly cspSource = "'self'";
-	private page = '';
-	private readonly received = new EventEmitter<unknown>();
-	readonly onDidReceiveMessage = this.received.event;
+	readonly gone = false;
+	private readonly received = new Signal<unknown>();
 
 	constructor(
-		private readonly place: Place,
+		private readonly place: 'view' | 'panel' | 'song',
 		private readonly view: string,
 	) {}
 
-	get html(): string {
-		return this.page;
+	load({ name, body = '<div id="app"></div>' }: PageContent): void {
+		post({ type: 'mount', webview: this.id, place: this.place, view: this.view, script: name, body });
 	}
 
-	set html(html: string) {
-		this.page = html;
-		const page = readPage(html);
-		if (page) post({ type: 'mount', webview: this.id, place: this.place, view: this.view, ...page });
-		else post({ type: 'dispose', webview: this.id });
+	empty(_note: string): void {
+		post({ type: 'dispose', webview: this.id });
 	}
 
-	asWebviewUri(uri: Uri): Uri {
-		return files.webUri(uri);
+	address(file: Place): string {
+		return file.onThisDisk ? files.address(file.path) : file.key;
 	}
 
-	postMessage(message: unknown): Promise<boolean> {
+	async post(message: unknown): Promise<void> {
 		post({ type: 'post', webview: this.id, message });
-		return Promise.resolve(true);
+	}
+
+	hear<T>(listener: (message: T) => void): Disposable {
+		return this.received.on((message) => listener(message as T));
 	}
 
 	receive(message: unknown): void {
 		this.received.fire(message);
 	}
 
-	dispose(): void {
+	close(): void {
 		post({ type: 'dispose', webview: this.id });
 		this.received.dispose();
 	}
@@ -71,14 +60,15 @@ const OF_A_SONG = new Set(['push', 'caret', 'cursor', 'state', 'evaluated', 'dev
  * after a reload, and answers with a new `init`.
  */
 export class SongPage {
-	private owner: SongWebview | undefined;
+	private owner: PageShare | undefined;
 	private loaded = false;
 	private late = false;
-	/** The page itself: every song posts to this webview. */
-	private readonly page = new Webview('song', 'strdltn.editor');
+	private mounted = false;
+	/** The page itself: every song posts to it. */
+	private readonly page = new MountedPage('song', 'strdltn.editor');
 
 	constructor() {
-		this.page.onDidReceiveMessage((message) => this.heard(message));
+		this.page.hear((message) => this.heard(message));
 	}
 
 	/**
@@ -97,22 +87,25 @@ export class SongPage {
 
 	/** The owner's `init` went to the page. */
 	opening(): void {
-		this.postMessage({ type: 'askCursor', id: OPENED });
+		this.post({ type: 'askCursor', id: OPENED });
 	}
 
-	get webview(): number {
+	get id(): number {
 		return this.page.id;
 	}
 
-	mount(html: string): void {
-		if (!this.page.html) this.page.html = html;
+	/** Every song brings the same content: the first one mounts it. */
+	load(content: PageContent): void {
+		if (this.mounted) return;
+		this.mounted = true;
+		this.page.load(content);
 	}
 
-	owns(song: SongWebview): boolean {
+	owns(song: PageShare): boolean {
 		return this.owner === song;
 	}
 
-	give(song: SongWebview): void {
+	give(song: PageShare): void {
 		if (this.owner === song) return;
 		this.owner?.lost();
 		this.owner = song;
@@ -121,14 +114,14 @@ export class SongPage {
 	}
 
 	/** The tab of the song closed. */
-	drop(song: SongWebview): void {
+	drop(song: PageShare): void {
 		if (this.owner !== song) return;
 		this.owner = undefined;
-		this.page.postMessage({ type: 'stop' });
+		this.post({ type: 'stop' });
 	}
 
-	postMessage(message: unknown): void {
-		void this.page.postMessage(message);
+	post(message: unknown): void {
+		void this.page.post(message);
 	}
 
 	receive(message: unknown): void {
@@ -140,7 +133,7 @@ export class SongPage {
 const WAKES = new Set(['play', 'render', 'record']);
 
 /** A song's share of the page. */
-export class SongWebview extends Webview {
+export class PageShare extends MountedPage {
 	private waiting: unknown[] = [];
 	/** The view of the song (code, Arrangement, Session), shown again when it gets the page back. */
 	private viewMode: unknown;
@@ -152,19 +145,15 @@ export class SongWebview extends Webview {
 		super('song', 'strdltn.editor');
 	}
 
-	override get html(): string {
-		return super.html;
+	override load(content: PageContent): void {
+		this.shared.load(content);
 	}
 
-	override set html(html: string) {
-		this.shared.mount(html);
-	}
-
-	override postMessage(message: unknown): Promise<boolean> {
+	override async post(message: unknown): Promise<void> {
 		const type = typeOf(message);
 		if (type === 'viewMode') this.viewMode = message;
 		if (this.shared.owns(this)) {
-			this.shared.postMessage(message);
+			this.shared.post(message);
 			if (type === 'init') {
 				this.shared.opening();
 				this.replay();
@@ -173,7 +162,6 @@ export class SongWebview extends Webview {
 			this.waiting.push(message);
 			this.wake();
 		}
-		return Promise.resolve(true);
 	}
 
 	/** Another song has the page: this one does not sound any more. */
@@ -181,12 +169,12 @@ export class SongWebview extends Webview {
 		this.receive({ type: 'state', state: { started: false, audio: 'suspended', needsClick: false } });
 	}
 
-	override dispose(): void {
+	override close(): void {
 		this.shared.drop(this);
 	}
 
 	private replay(): void {
-		if (this.viewMode) this.shared.postMessage(this.viewMode);
-		for (const message of this.waiting.splice(0)) this.shared.postMessage(message);
+		if (this.viewMode) this.shared.post(this.viewMode);
+		for (const message of this.waiting.splice(0)) this.shared.post(message);
 	}
 }

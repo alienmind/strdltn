@@ -1,5 +1,4 @@
-import { notices, project, type Song, songs, tabs, texts } from '#host';
-import * as vscode from 'vscode';
+import { type Disposable, notices, project, type Song, songs, tabs, texts } from '#host';
 import { type Edits, labelEdit, type MixerModel, readChains } from '../shared/chains';
 import type { FromDevices, RackPageState, RackView, ToDevices } from '../shared/devices';
 import { curveReport } from '../shared/filterCurve';
@@ -141,7 +140,7 @@ export class RackHost {
 	private readonly ask: RackAsk;
 
 	constructor(
-		context: vscode.ExtensionContext,
+		ends: Disposable[],
 		private readonly actions: RackActions,
 	) {
 		this.lens = new RackLens({ session: () => this.document && actions.session(this.document), post: (message) => actions.post(message) });
@@ -155,8 +154,8 @@ export class RackHost {
 			const front = this.actions.front();
 			if (front && (front !== this.document || front.version !== this.readVersion)) this.refreshIfSeen();
 		}, POLL_MS);
-		context.subscriptions.push({ dispose: () => clearInterval(poll) });
-		context.subscriptions.push(
+		ends.push({ dispose: () => clearInterval(poll) });
+		ends.push(
 			songs.onChange((event) => {
 				if (event.song !== this.actions.front() || !event.edits.length) return;
 				this.schedule(PAUSE);

@@ -1,8 +1,7 @@
 // What the page of a song loads from the workspace: the samples and firmware folders nearest to the song, the remote
 // packs it names with their cached copies, and the cached firmwares. The page reaches a file by an address the host
 // gives it; `PageAddresses` makes that address, so a page served outside a webview (a browser page) can get its own.
-import { disk, type Place, project, settings, type Song } from '#host';
-import * as vscode from 'vscode';
+import { disk, type Page, type Place, project, settings, type Song } from '#host';
 import { findFirmwareUrls, type FirmwareCacheMap } from '../shared/firmware';
 import { findPackSources, type PackInfo } from '../shared/packs';
 import type { FirmwareInfo, SampleMap, ToWebview } from '../shared/protocol';
@@ -11,8 +10,8 @@ import { type FirmwareCache, scanFirmware } from './firmware';
 import type { PackCache } from './packs';
 import { scanSamples } from './samples';
 
-/** Turns a file of the workspace into an address the page can load. A webview is one. */
-export type PageAddresses = Pick<vscode.Webview, 'asWebviewUri'>;
+/** Turns a file of the workspace into an address the page can load. A page is one. */
+export type PageAddresses = Pick<Page, 'address'>;
 
 export interface PageResourcesDeps {
 	document: Song;

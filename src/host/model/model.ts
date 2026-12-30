@@ -12,6 +12,8 @@ export interface Settings {
 	set(key: string, value: unknown): Promise<void>;
 	/** `touches` answers for a setting or for the start of a name: `strdltn.editor` for all below it. */
 	onChange: On<(touches: string) => boolean>;
+	/** Opens the page where the user changes them, at one of them or at all of the tool's. */
+	show(key?: string): Promise<void>;
 }
 
 /** Named commands: the menus, the keys and the buttons run them. */
@@ -96,6 +98,10 @@ export interface Desk {
 	copy(text: string): Promise<void>;
 	/** Opens an address in the browser. */
 	browse(address: string): Promise<boolean>;
+	/** Shows the user where a file is, in the files of the project or, with `outside`, where the computer keeps it. */
+	showFile(file: Place, options?: { outside?: boolean }): Promise<void>;
+	/** Opens the place where a set of settings and views is imported. */
+	profiles(): Promise<void>;
 	/** For a report of a problem, and for what only works near the user's devices. */
 	readonly about: { app: string; host: string; version: string; ui: 'Desktop' | 'Web'; remote?: string };
 }
@@ -183,6 +189,9 @@ export interface Project {
 
 /** The places of the tool itself. */
 export interface Home {
+	readonly version: string;
+	/** `development` and `test`: started from the sources. */
+	readonly mode: 'production' | 'development' | 'test';
 	/** What the build made, as it was installed. */
 	readonly tool: Place;
 	/** Its own files between visits, for every project. */

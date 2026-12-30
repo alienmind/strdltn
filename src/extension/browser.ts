@@ -1,5 +1,4 @@
-import { actions, desk, disk, type Disposable, home, type Log, notices, type Place, project, settings, songs, stores, tabs, uriOf, views } from '#host';
-import * as vscode from 'vscode';
+import { desk, disk, type Disposable, home, type Log, notices, type Page, type Place, project, settings, songs, stores, tabs, type View, views } from '#host';
 import type { MidiPorts } from '../shared/midi';
 import type { BrowserFilterState, BrowserPage, FromBrowser, HotSwapState, ToBrowser } from '../shared/browser';
 import {
@@ -31,7 +30,7 @@ import { type CatalogPlugin, pluginItems } from '../shared/pluginCatalog';
 import type { InstalledPlugin } from '../shared/plugins';
 import type { BrowserActions } from './browserActions';
 import { DEFAULT_PREVIEW_BPM, firstVariation, previewCycleSeconds, type PreviewPlan, previewPlan } from '../shared/preview';
-import { setPage } from './surface';
+import { PREVIEWS, setPage } from './surface';
 import { copyRow, firmwareRow, insertRow, insertSong, openRow, playRow, type RowHost, uninstallRow } from './browserRows';
 import { ViewTogglesHost } from './viewToggles';
 import { DropRelay } from '../shared/dropRelay';
@@ -58,7 +57,7 @@ const NO_FILTER: BrowserFilterState = { category: 'all', query: '', chips: [] };
  * sends it here, and the host hands it to the others.
  */
 export class BrowserView {
-	private readonly views = new Map<BrowserPage, vscode.WebviewView>();
+	private readonly views = new Map<BrowserPage, View>();
 	/** The previews the pages played themselves, as they reported them. For the integration test. */
 	readonly previews: string[] = [];
 	/** What Results reported last. */
@@ -91,7 +90,7 @@ export class BrowserView {
 			songs: this.songs,
 			extensionUri: home.tool,
 			item: (id) => this.item(id),
-			webview: (page) => this.views.get(page)?.webview,
+			page: (page) => this.views.get(page)?.page,
 			sounds: () => this.sounds,
 			controls: () => this.controls,
 			post: (message, page) => this.post(message, page),
@@ -100,7 +99,6 @@ export class BrowserView {
 	}
 
 	constructor(
-		private readonly context: vscode.ExtensionContext,
 		private readonly snippets: SnippetLibrary,
 		private readonly songs: SongList,
 		private readonly output: Log,
@@ -164,26 +162,14 @@ export class BrowserView {
 		return this.sounds;
 	}
 
-	/** The provider of the Browser's view. `page` is always `library` now: its three panes are one page. */
-	provider(page: BrowserPage): vscode.WebviewViewProvider {
-		return {
-			resolveWebviewView: (view) => {
-				this.views.set(page, view);
-				// The page plays previews itself: sample files, superdough synths/soundfonts and VIBE FM-1 worklets.
-				setPage(this.context, view.webview, 'browser', {
-					roots: [...project.folders.map((folder) => folder.place), this.imageRoot],
-					script: [view.webview.cspSource, 'data:', 'blob:', "'unsafe-eval'"],
-					csp: [
-						`worker-src ${view.webview.cspSource} data: blob:`,
-						`connect-src ${view.webview.cspSource} https: data: blob:`,
-						`media-src ${view.webview.cspSource} https: data: blob:`,
-					],
-				});
-				view.webview.onDidReceiveMessage((message: FromBrowser) => void this.handle(message, page));
-				view.onDidDispose(() => this.views.get(page) === view && this.views.delete(page));
-				view.onDidChangeVisibility(() => view.visible && this.controls && void view.webview.postMessage({ type: 'controls', state: this.controls } satisfies ToBrowser));
-			},
-		};
+	/** The Browser's view is in sight for the first time. `id` is always `library` now: its three panes are one page. */
+	fill(view: View, id: BrowserPage): void {
+		this.views.set(id, view);
+		// The page plays previews itself: sample files, superdough synths/soundfonts and VIBE FM-1 worklets.
+		setPage(view.page, { name: 'browser', reads: [...project.folders.map((folder) => folder.place), this.imageRoot], policy: PREVIEWS });
+		view.page.hear((message: FromBrowser) => void this.handle(message, id));
+		view.onClose(() => this.views.get(id) === view && this.views.delete(id));
+		view.onSight(() => view.visible && this.controls && void view.page.post({ type: 'controls', state: this.controls } satisfies ToBrowser));
 	}
 
 	/** Puts the cursor in the search field, opening the side bar first. */
@@ -233,9 +219,9 @@ export class BrowserView {
 		return this.user;
 	}
 
-	/** Returns all catalog items with firmware preview image URIs resolved for an arbitrary webview (e.g. Synths Gallery). */
-	itemsFor(webview: vscode.Webview): CatalogItem[] {
-		const mapped = Object.fromEntries(Object.entries(this.images).map(([id, uri]) => [id, webview.asWebviewUri(uriOf(uri)).toString()]));
+	/** Returns all catalog items with firmware preview image URIs for another page (e.g. Synths Gallery). */
+	itemsFor(page: Page): CatalogItem[] {
+		const mapped = Object.fromEntries(Object.entries(this.images).map(([id, uri]) => [id, page.address(uri)]));
 		return this.items.map((item) => {
 			if (item.kind !== 'firmware') return item;
 			const id = item.id.slice('firmware:'.length);
@@ -243,8 +229,8 @@ export class BrowserView {
 		});
 	}
 
-	/** Plays an item preview for an external webview (Synths Gallery), returning a PreviewPlan when standalone preview is needed. */
-	async playForWebview(id: string, webview: vscode.Webview, index?: number): Promise<PreviewPlan | undefined> {
+	/** Plays an item preview for another page (Synths Gallery): the plan when that page plays it itself. */
+	async playFor(id: string, page: Page, index?: number): Promise<PreviewPlan | undefined> {
 		const item = this.item(id);
 		if (!item?.sound) return undefined;
 		const variation = index ?? item.index ?? firstVariation(item.urls);
@@ -271,11 +257,11 @@ export class BrowserView {
 			if (item.runtime === 'fwsc') {
 				const emu = await this.actions.emuWasmFile();
 				if (!emu) return undefined;
-				const workletUrl = webview.asWebviewUri(uriOf(home.tool.at('dist', 'fm1-worklet.js'))).toString();
-				return { kind: 'fm1', id: fwId, url: webview.asWebviewUri(uriOf(file)).toString(), emuUrl: webview.asWebviewUri(uriOf(emu)).toString(), workletUrl, bpm, duration };
+				const workletUrl = page.address(home.tool.at('dist', 'fm1-worklet.js'));
+				return { kind: 'fm1', id: fwId, url: page.address(file), emuUrl: page.address(emu), workletUrl, bpm, duration };
 			}
-			const workletUrl = webview.asWebviewUri(uriOf(home.tool.at('dist', 'vibe-worklet.js'))).toString();
-			return { kind: 'firmware', id: fwId, url: webview.asWebviewUri(uriOf(file)).toString(), workletUrl, bpm, duration };
+			const workletUrl = page.address(home.tool.at('dist', 'vibe-worklet.js'));
+			return { kind: 'firmware', id: fwId, url: page.address(file), workletUrl, bpm, duration };
 		}
 		const plan = previewPlan(this.sounds.find((sound) => sound.name === item.sound), variation);
 		if (plan) return { ...plan, duration };
@@ -326,9 +312,9 @@ export class BrowserView {
 		// The engine's order of its firmwares: a row plays by its position, as `vibefm1:3` or `fm1:0` does.
 		const engine = this.sounds.find((sound) => sound.name === 'vibefm1')?.variations ?? [];
 		const fm1Engine = this.sounds.find((sound) => sound.name === 'fm1')?.variations ?? [];
-		// A webview URL is the same for every view of the Browser; without a view yet there are no pictures to show.
-		const webview = [...this.views.values()][0]?.webview;
-		const images = webview ? Object.fromEntries(Object.entries(this.images).map(([id, uri]) => [id, webview.asWebviewUri(uriOf(uri)).toString()])) : {};
+		// A page's address is the same for every view of the Browser; without a view yet there are no pictures to show.
+		const page = [...this.views.values()][0]?.page;
+		const images = page ? Object.fromEntries(Object.entries(this.images).map(([id, uri]) => [id, page.address(uri)])) : {};
 		this.items = [...soundItems(this.sounds), ...firmwareItems(this.firmware, availableFirmware(this.hub, this.firmware), engine, images, fm1Engine), ...pluginItems(this.plugins.installed, this.plugins.catalog, images), ...snippetItems, ...this.songs.all().map(songItem), ...renders, ...midi, ...this.functions.map(functionItem), ...this.tutorial];
 		// A pack loads hundreds of sounds one by one, and each change would send 2000 items.
 		clearTimeout(this.pushTimer);
@@ -353,7 +339,7 @@ export class BrowserView {
 	setControls(state: ControlsState): void {
 		this.controls = state;
 		const view = this.views.get('library');
-		if (view?.visible) void view.webview.postMessage({ type: 'controls', state } satisfies ToBrowser);
+		if (view?.visible) void view.page.post({ type: 'controls', state } satisfies ToBrowser);
 	}
 
 	/**
@@ -364,12 +350,12 @@ export class BrowserView {
 		this.filter = filter;
 		if (filter.category === 'plugins' || parentOf(filter.category) === 'plugins') this.actions.wantFirmware();
 		void stores.project.set(FILTER_KEY, filter);
-		for (const [page, view] of this.views) if (page !== from) void view.webview.postMessage({ type: 'filter', filter, show } satisfies ToBrowser);
+		for (const [page, view] of this.views) if (page !== from) void view.page.post({ type: 'filter', filter, show } satisfies ToBrowser);
 	}
 
 	/** To one view, or to all when no view is named. */
 	private post(message: ToBrowser, page?: BrowserPage): void {
-		for (const [id, view] of this.views) if (!page || id === page) void view.webview.postMessage(message);
+		for (const [id, view] of this.views) if (!page || id === page) void view.page.post(message);
 	}
 
 	private item(id: string): CatalogItem | undefined {
@@ -515,7 +501,7 @@ export class BrowserView {
 				return void (await this.deleteFile(message.id, true));
 			case 'reveal': {
 				const uri = this.fileOf(message.id);
-				if (uri) await actions.run(message.os ? 'revealFileInOS' : 'revealInExplorer', uri);
+				if (uri) await desk.showFile(uri, { outside: message.os });
 				return;
 			}
 			case 'copyPath': {

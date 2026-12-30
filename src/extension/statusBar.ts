@@ -1,5 +1,5 @@
 // The status bar item of the song in front, and `strdltn.showPanels`, the `when` of the panel views.
-import { actions, type Disposable, notices, settings, tabs, texts } from '#host';
+import { type Disposable, notices, settings, tabs, texts, views } from '#host';
 import type { Session } from './session';
 import type { SongSessions } from './songSessions';
 
@@ -74,7 +74,7 @@ export class SongStatus {
 		const strudelInFront = !!tabs.front?.place?.path.endsWith('.strudel');
 		const show = !autoHide || strudelInFront || this.playing.size > 0;
 		this.panelsShown = show;
-		void actions.run('setContext', 'strdltn.showPanels', show);
+		views.flag('strdltn.showPanels', show);
 	}
 
 	/** The item, and both kept current as tabs, editors and the setting change. */

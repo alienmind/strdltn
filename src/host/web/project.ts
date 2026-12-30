@@ -1,40 +1,33 @@
 // The files, the project and the places of the tool on the page: over the browser's storage (files.ts, fileTree.ts).
+import { manifest } from 'strdltn:manifest';
 import type { Disk, Home, Project, Watcher } from '../model/model';
 import { Place } from '../model/place';
-import { type On, Signal, together } from '../model/signal';
-import { DOWNLOAD_SCHEME, EXTENSION, files as kept, FileSystemError, FileType, PICKED, RelativePattern, ROOT, STORAGE } from './files';
+import { type On, Signal } from '../model/signal';
+import { type Change, files, matcher, PICKED, ROOT, STORAGE, TOOL } from './files';
 import type { Upload } from './protocol';
-import { ask } from './shell';
-import { Uri } from './uri';
+import { ask, post } from './shell';
 
-const here = (path: string) => Place.in('file://', path);
-export const placeOf = (uri: Uri): Place => Place.in(uri.authority || uri.scheme === 'file' ? `${uri.scheme}://${uri.authority}` : `${uri.scheme}:`, uri.path);
-export function uriOf({ realm, path }: Place): Uri {
-	const at = realm.indexOf(':');
-	return Uri.from({ scheme: realm.slice(0, at), authority: realm.slice(at + 1).replace(/^\/\//, ''), path });
-}
+/** A file written to this realm goes to the user's downloads. */
+const DOWNLOAD = 'download:';
 
-async function unlessMissing<T>(work: Promise<T>): Promise<T | undefined> {
-	try {
-		return await work;
-	} catch (error) {
-		if (error instanceof FileSystemError && error.code === 'FileNotFound') return undefined;
-		throw error;
-	}
-}
+export const here = (path: string): Place => Place.in('file://', path);
 
 export const disk: Disk = {
-	read: (file) => kept.readFile(uriOf(file)),
-	text: async (file) => new TextDecoder().decode(await kept.readFile(uriOf(file))),
-	write: (file, content) => kept.writeFile(uriOf(file), typeof content === 'string' ? new TextEncoder().encode(content) : content),
-	list: async (folder) => (await unlessMissing(kept.readDirectory(uriOf(folder))))?.map(([name, type]) => ({ name, folder: type === FileType.Directory })),
-	facts: async (place) => {
-		const stat = await unlessMissing(kept.stat(uriOf(place)));
-		return stat && { folder: stat.type === FileType.Directory, size: stat.size, written: stat.mtime };
+	read: (file) => files.read(file.path),
+	text: async (file) => new TextDecoder().decode(await files.read(file.path)),
+	write: async (file, content) => {
+		const bytes = typeof content === 'string' ? new TextEncoder().encode(content) : content;
+		if (file.realm === DOWNLOAD) post({ type: 'download', name: file.name, data: new Blob([bytes.slice()]) });
+		else await files.write(file.path, bytes);
 	},
-	makeFolder: (folder) => kept.createDirectory(uriOf(folder)),
-	move: (from, to, { replace = false } = {}) => kept.rename(uriOf(from), uriOf(to), { overwrite: replace }),
-	remove: (place) => kept.delete(uriOf(place)),
+	list: async (folder) => files.list(folder.path),
+	facts: async (place) => {
+		const facts = files.facts(place.path);
+		return facts && { folder: facts.folder, size: facts.size, written: facts.mtime };
+	},
+	makeFolder: (folder) => files.makeFolder(folder.path),
+	move: (from, to, { replace } = {}) => files.move(from.path, to.path, replace),
+	remove: (place) => files.remove(place.path),
 	ask: async ({ endings, several = false }) => {
 		const accept = Object.values(endings).flat().filter((ending) => ending !== '*').map((ending) => `.${ending}`);
 		const answer = await ask({ kind: 'open', accept, many: several });
@@ -48,7 +41,7 @@ export const disk: Disk = {
 		return picked;
 	},
 	// What is written there becomes a download: the browser asks where it goes, or puts it with the others.
-	askWhere: async (suggested) => Place.in(`${DOWNLOAD_SCHEME}:`, suggested.name),
+	askWhere: async (suggested) => Place.in(DOWNLOAD, suggested.name),
 };
 
 const root = { name: 'strdltn', place: here(ROOT) };
@@ -61,12 +54,19 @@ export const project: Project = {
 		const parts = root.place.below(place);
 		return parts ? [...(withFolder ? [root.name] : []), ...parts].join('/') : place.path;
 	},
-	find: async (glob, { without, most } = {}) => (await kept.find(glob, without, most)).map(placeOf),
+	find: async (glob, { without, most } = {}) => {
+		const [wanted, out] = [matcher(glob), without ? matcher(without) : () => false];
+		return files.paths().filter((path) => wanted(path) && !out(path)).slice(0, most).map(here);
+	},
 	watch: (glob, folder): Watcher => {
-		const watcher = kept.watch(folder ? new RelativePattern(uriOf(folder), glob) : glob);
-		const on = (event: typeof watcher.onDidCreate): On<Place> => (listener) => event((uri) => listener(placeOf(uri)));
-		return { onCreate: on(watcher.onDidCreate), onChange: on(watcher.onDidChange), onRemove: on(watcher.onDidDelete), dispose: () => together(watcher).dispose() };
+		const test = matcher(glob, folder?.path);
+		const heard = { create: new Signal<Place>(), change: new Signal<Place>(), remove: new Signal<Place>() } satisfies Record<Change['kind'], Signal<Place>>;
+		const listening = files.onChange((changes) => {
+			for (const { kind, path } of changes) if (test(path)) heard[kind].fire(here(path));
+		});
+		const on = ({ on: listen }: Signal<Place>): On<Place> => listen;
+		return { onCreate: on(heard.create), onChange: on(heard.change), onRemove: on(heard.remove), dispose: () => listening.dispose() };
 	},
 };
 
-export const home: Home = { tool: here(EXTENSION), kept: here(STORAGE), keptHere: here(`${STORAGE}/project`) };
+export const home: Home = { version: manifest.version, mode: 'production', tool: here(TOOL), kept: here(STORAGE), keptHere: here(`${STORAGE}/project`) };

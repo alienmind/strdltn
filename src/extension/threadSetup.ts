@@ -2,7 +2,6 @@
 // them, and the blocks they add to `strdltn: Diagnostics`.
 import { desk, type Disposable, home, type Log } from '#host';
 import { existsSync } from 'node:fs';
-import * as vscode from 'vscode';
 import { sandboxOf } from '../shared/linuxFacts';
 import { PRIORITY_HELPER } from '../shared/nativeBinaries';
 import { AudioThread } from './audioThread';
@@ -18,7 +17,7 @@ function linuxSandboxed(): boolean {
 	return process.platform === 'linux' && !!sandboxOf(process.env, existsSync('/.flatpak-info'));
 }
 
-export function createAudioThread(context: vscode.ExtensionContext, output: Log, sessions: () => Iterable<Session>, elsewhere: () => boolean): AudioThread {
+export function createAudioThread(output: Log, sessions: () => Iterable<Session>, elsewhere: () => boolean): AudioThread {
 	const helper = process.platform === 'win32' ? bundledBinary(home.tool.at('dist').disk, PRIORITY_HELPER, output) : undefined;
 	return new AudioThread(threadSource(helper, linuxSandboxed()), output, sessions, elsewhere);
 }

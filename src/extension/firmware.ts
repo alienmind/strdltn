@@ -1,4 +1,4 @@
-import { disk, type Disposable, type Log, type Place, placeOf, project, settings, Signal, uriOf } from '#host';
+import { disk, type Disposable, type Log, type Place, project, settings, Signal } from '#host';
 import { createHash } from 'node:crypto';
 import { unzipSync } from 'fflate';
 import { firmwareFileName, firmwareIdFromUrl, type FirmwareRuntime, type HubFirmware, type InstalledFirmware } from '../shared/firmware';
@@ -16,10 +16,10 @@ const ID = /^[A-Za-z0-9._-]+$/;
  * - `<id>/<anything>.wasm` with `firmware.json`, an unzipped package from thefirmwarehub.com.
  * The json gives the name, author, version and license. Without one the id is the name.
  *
- * Like the samples, files are served with `asWebviewUri`, so this works in Codespaces too.
+ * Like the samples, files are served by `address`, so this works in Codespaces too.
  */
-export async function scanFirmware(folder: Place, webview: PageAddresses): Promise<FirmwareInfo[]> {
-	return (await listFolder(folder)).map(({ id, meta, file, runtime }) => info(id, meta, placeOf(webview.asWebviewUri(uriOf(file))), runtime));
+export async function scanFirmware(folder: Place, page: PageAddresses): Promise<FirmwareInfo[]> {
+	return (await listFolder(folder)).map(({ id, meta, file, runtime }) => info(id, meta, page.address(file), runtime));
 }
 
 type Found = { id: string; meta: Record<string, unknown>; file: Place; runtime: FirmwareRuntime };
@@ -58,7 +58,7 @@ async function readJson(uri: Place): Promise<Record<string, unknown>> {
 	}
 }
 
-function info(id: string, meta: Record<string, unknown>, url: Place, runtime: FirmwareRuntime): FirmwareInfo {
+function info(id: string, meta: Record<string, unknown>, url: string, runtime: FirmwareRuntime): FirmwareInfo {
 	const text = (key: string) => (typeof meta[key] === 'string' ? (meta[key] as string) : undefined);
 	return {
 		id: id.toLowerCase(),
@@ -68,7 +68,7 @@ function info(id: string, meta: Record<string, unknown>, url: Place, runtime: Fi
 		license: text('license'),
 		description: text('description'),
 		runtime,
-		url: url.toString(),
+		url,
 	};
 }
 
@@ -275,9 +275,9 @@ export class FirmwareCache {
 	}
 
 	/** The webview URL of the cached copy, or undefined while there is none. */
-	async cached(url: string, workspaceFolder: Place, webview: PageAddresses): Promise<string | undefined> {
+	async cached(url: string, workspaceFolder: Place, page: PageAddresses): Promise<string | undefined> {
 		const file = FirmwareCache.folderOf(url, workspaceFolder).at(firmwareFileName(url));
-		return (await disk.facts(file.at('..', '.complete'))) && webview.asWebviewUri(uriOf(file)).toString();
+		return (await disk.facts(file.at('..', '.complete'))) && page.address(file);
 	}
 
 	/** Downloads a firmware unless it is cached or on its way. Never throws: the webview still fetches it itself. */

@@ -1,54 +1,56 @@
 // What the Files view of the page does with the files of the project.
 import { unzipSync, zipSync } from 'fflate';
-import { runCommand } from './commands';
-import { applyEdit, documents, WorkspaceEdit } from './documents';
-import { files, FileType, ROOT } from './files';
-import { message, showInputBox } from './prompts';
+import type { Place } from '../model/place';
+import { documents, songs } from './documents';
+import { files, ROOT } from './files';
+import { notices } from './notices';
+import { here } from './project';
 import type { FileAction, Upload } from './protocol';
 import { post } from './shell';
-import { Uri } from './uri';
+import { window } from './window';
 
-const at = (path: string) => Uri.joinPath(Uri.file(ROOT), path);
-const there = (uri: Uri) => files.stat(uri).then(() => true, () => false);
-const complain = message('error');
+const at = (path: string) => here(ROOT).at(path);
+const there = (place: Place) => !!files.facts(place.path);
+/** What is wrong with a name, for a file or a folder that would be at `place`. */
+const nameProblem = (value: string, place: Place) => (!value.trim() ? 'It needs a name' : there(place) ? 'That is there already' : undefined);
 
 async function newOne(folder: string, kind: 'newFile' | 'newFolder'): Promise<void> {
 	const isFile = kind === 'newFile';
-	const name = await showInputBox({
+	const name = await notices.line({
 		title: isFile ? 'New file' : 'New folder',
 		value: isFile ? 'New Track.strudel' : 'songs',
-		validateInput: async (value: string) => (!value.trim() ? 'It needs a name' : (await there(at(`${folder}/${value.trim()}`))) ? 'That is there already' : undefined),
+		problem: (value) => nameProblem(value, at(folder).at(value.trim())),
 	});
 	if (!name) return;
-	const uri = at(`${folder}/${name.trim()}`);
-	if (!isFile) return files.createDirectory(uri);
-	await files.writeFile(uri, new Uint8Array());
-	runCommand('vscode.open', uri);
+	const place = at(folder).at(name.trim());
+	if (!isFile) return files.makeFolder(place.path);
+	await files.write(place.path, new Uint8Array());
+	await window.open(place);
 }
 
 /** A zip is unpacked where it lands, everything else is put there as it is. */
 async function upload(folder: string, list: Upload[]): Promise<void> {
 	const all = list.flatMap(({ name, data }) => (/\.zip$/i.test(name) ? Object.entries(unzipSync(data)).map(([path, bytes]) => ({ name: path, data: bytes })) : [{ name, data }]));
-	const taken: string[] = [];
-	for (const { name } of all) if (await there(at(`${folder}/${name}`))) taken.push(name);
-	if (taken.length && (await message('warning')(`Replace ${taken.length === 1 ? taken[0] : `${taken.length} files that are there already`}?`, { modal: true }, 'Replace')) !== 'Replace') return;
-	for (const { name, data } of all) if (!name.endsWith('/')) await files.writeFile(at(`${folder}/${name}`), data);
+	const taken = all.filter(({ name }) => there(at(folder).at(name))).map(({ name }) => name);
+	if (taken.length && !(await notices.confirm({ text: `Replace ${taken.length === 1 ? taken[0] : `${taken.length} files that are there already`}?`, warning: true }, 'Replace'))) return;
+	for (const { name, data } of all) if (!name.endsWith('/')) await files.write(at(folder).at(name).path, data);
 }
 
 async function rename(path: string): Promise<void> {
-	const uri = at(path);
-	const old = path.split('/').pop() ?? '';
-	const name = await showInputBox({ title: `Rename ${old}`, value: old, validateInput: async (value: string) => (!value.trim() ? 'It needs a name' : value !== old && (await there(Uri.joinPath(uri, '..', value))) ? 'That is there already' : undefined) });
+	const place = at(path);
+	const { name: old, folder } = place;
+	const name = await notices.line({ title: `Rename ${old}`, value: old, problem: (value) => (value === old ? undefined : nameProblem(value, folder.at(value.trim()))) });
 	if (!name || name === old) return;
-	const edit = new WorkspaceEdit();
-	edit.renameFile(uri, Uri.joinPath(uri, '..', name.trim()));
-	if (!(await applyEdit(edit))) await complain(`${old} could not be renamed.`);
+	if (!(await songs.rename(place, folder.at(name.trim())))) await notices.fail(`${old} could not be renamed.`);
 }
 
 async function remove(path: string): Promise<void> {
-	const folder = (await files.stat(at(path))).type === FileType.Directory;
-	const answer = await message('warning')(`Delete ${path.split('/').pop()}?`, { modal: true, detail: `${folder ? 'Everything in the folder goes too. ' : ''}There is no trash here: download it first if you may want it back.` }, 'Delete');
-	if (answer === 'Delete') runCommand('strdltn.web.delete', at(path));
+	const place = at(path);
+	const isFolder = files.facts(place.path)?.folder;
+	const detail = `${isFolder ? 'Everything in the folder goes too. ' : ''}There is no trash here: download it first if you may want it back.`;
+	if (!(await notices.confirm({ text: `Delete ${place.name}?`, warning: true, detail }, 'Delete'))) return;
+	window.closeBelow(place);
+	await files.remove(place.path);
 }
 
 function download(name: string, data: Uint8Array): void {
@@ -57,15 +59,14 @@ function download(name: string, data: Uint8Array): void {
 
 async function zip(name: string, paths: string[], from: string): Promise<void> {
 	const all: Record<string, Uint8Array> = {};
-	for (const path of paths) all[path.slice(from.length + 1)] = new Uint8Array(await files.readFile(Uri.file(path)));
+	for (const path of paths) all[path.slice(from.length + 1)] = new Uint8Array(await files.read(path));
 	download(`${name}.zip`, zipSync(all, { level: 6 }));
 }
 
-async function downloadPath(path: string): Promise<void> {
-	const uri = at(path);
-	const name = path.split('/').pop() ?? 'strdltn';
-	if ((await files.stat(uri)).type !== FileType.Directory) return download(name, await files.readFile(uri));
-	await zip(name, (await files.find('**')).map((one) => one.path).filter((one) => one.startsWith(`${uri.path}/`)), uri.path);
+/** A folder comes as a zip. */
+export async function downloadPlace({ path, name }: Place): Promise<void> {
+	if (!files.facts(path)?.folder) return download(name, await files.read(path));
+	await zip(name || 'strdltn', files.paths().filter((one) => one.startsWith(`${path}/`)), path);
 }
 
 export async function fileAction(request: FileAction): Promise<void> {
@@ -73,7 +74,7 @@ export async function fileAction(request: FileAction): Promise<void> {
 	try {
 		switch (request.action) {
 			case 'open':
-				return runCommand('vscode.open', at(request.path));
+				return await window.open(at(request.path));
 			case 'newFile':
 			case 'newFolder':
 				return await newOne(request.folder, request.action);
@@ -84,16 +85,16 @@ export async function fileAction(request: FileAction): Promise<void> {
 			case 'delete':
 				return await remove(request.path);
 			case 'restore':
-				return await files.restore(at(request.path));
+				return await files.restore(at(request.path).path);
 			case 'download':
-				return await downloadPath(request.path);
+				return await downloadPlace(at(request.path));
 			case 'downloadAll': {
 				const own = files.ownPaths();
-				if (!own.length) return void message('info')('Nothing to download yet: every file is still as it came with the page.');
+				if (!own.length) return void notices.tell('Nothing to download yet: every file is still as it came with the page.');
 				return await zip('strdltn', own, ROOT);
 			}
 		}
 	} catch (error) {
-		await complain(`strdltn: ${(error as Error).message}`);
+		await notices.fail(`strdltn: ${(error as Error).message}`);
 	}
 }

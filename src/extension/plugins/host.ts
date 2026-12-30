@@ -1,6 +1,6 @@
 // The master plugins of the open songs: what a song's comments say (src/shared/masterChain.ts) goes to the engine that
 // plays it, a plugin's state goes back into the comments, and the messages of its page go both ways.
-import { actions, type Disposable, type Log, notices, type Song, songs, uriOf } from '#host';
+import { actions, type Disposable, type Log, notices, type Song, songs } from '#host';
 import { type ChainPlugin, nextSlot, readChain, removePluginEdits, setPluginEdits } from '../../shared/masterChain';
 import type { FromPlugins, InstalledPlugin, ToPlugins } from '../../shared/plugins';
 import type { TextEdit } from '../../shared/songHeader';
@@ -77,7 +77,7 @@ export class MasterPlugins implements Disposable {
 			const plugin = this.deps.library.find(entry.id);
 			if (!plugin) return [];
 			const { slot, id, state, off } = entry;
-			return [{ slot, id, url: panel.webview.asWebviewUri(uriOf(this.deps.library.wasm(plugin))).toString(), ...(state ? { state } : {}), ...(off ? { off } : {}) }];
+			return [{ slot, id, url: panel.page.address(this.deps.library.wasm(plugin)), ...(state ? { state } : {}), ...(off ? { off } : {}) }];
 		});
 		const open = [...this.windows.values()].filter((window) => window.document === document).map((window) => window.slot);
 		return { type: 'plugins', chain, open };

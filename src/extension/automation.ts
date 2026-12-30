@@ -1,5 +1,4 @@
 import { type Disposable, type Log, type Place, project, Signal, type Song, songs } from '#host';
-import * as vscode from 'vscode';
 import { type AutoLane, autoWriteEdits, readAutoLanes, reduceForCode } from '../shared/autoCode';
 import { replacedSliders } from '../shared/marks';
 import { type AutomationView, clampValue, copyPoint, CURVE_GRID, gridPoints, MAX_RATE, mergeTake, type Point, SIMPLIFY, sliderKeys, songCycle, type TakeRun } from '../shared/automation';
@@ -98,11 +97,11 @@ export class Automation implements Disposable {
 	takes = 0;
 
 	constructor(
-		context: vscode.ExtensionContext,
+		ends: Disposable[],
 		private readonly output: Log,
 		private readonly actions: AutomationActions,
 	) {
-		context.subscriptions.push(
+		ends.push(
 			songs.onChange((event) => {
 				if (!event.song.place.path.endsWith('.strudel') || !event.edits.length) return;
 				const document = event.song;

@@ -1,7 +1,6 @@
 // The tutorial game and the guided tour made and wired together: the game asks the tour which chapters are open, the
 // tour opens the views its steps need, and their commands. Kept out of activate(), which only calls this.
 import { actions, type Disposable, type Log, notices, type Song, texts, views } from '#host';
-import * as vscode from 'vscode';
 import { Answers } from '../shared/answers';
 import { STAGES } from '../shared/levels';
 import type { FromWebview } from '../shared/protocol';
@@ -18,7 +17,7 @@ import { tourPages } from './tourPages';
 import { TutorialGame } from './tutorial';
 
 export interface TutorialDeps {
-	context: vscode.ExtensionContext;
+	ends: Disposable[];
 	output: Log;
 	sessions: Set<Session>;
 	/** The engine of a song, opened in the Strudel editor when no tab has it. */
@@ -78,7 +77,7 @@ export function setupTutorials(d: TutorialDeps): Tutorials {
 			else session?.stop();
 		},
 	});
-	d.context.subscriptions.push(tutorial, tour, ...registerCommands(d, tutorial, tour));
+	d.ends.push(tutorial, tour, ...registerCommands(d, tutorial, tour));
 	rows();
 	return { tutorial, tour, answers };
 }

@@ -48,7 +48,7 @@ async function buildView([name, entry]) {
 const VIEWS = { webview: 'src/webview/main.ts', browser: 'src/browser/main.ts', mixer: 'src/mixer/main.ts', devices: 'src/devices/main.ts', gallery: 'src/gallery/main.ts', welcome: 'src/welcome/main.ts', screen: 'src/screen/main.ts' };
 const WORKLETS = { 'vibe-worklet': 'src/webview/vibe/worklet.ts', 'fm1-worklet': 'src/webview/fm1/worklet.ts', 'recorder-worklet': 'src/webview/recorderWorklet.ts' };
 
-/** The host code of the extension, with the bridge in the place of `vscode` and of Node. */
+/** The host code of the extension, with src/host/web behind `#host` and stand-ins for what it asks of Node. */
 const hostBuild = (name, entry, extra = {}) =>
 	build({
 		...shared,
@@ -56,7 +56,7 @@ const hostBuild = (name, entry, extra = {}) =>
 		outdir: TOOL,
 		format: 'iife',
 		inject: [node('globals')],
-		alias: { ...nodeAliases, vscode: resolve('src/host/web/vscode.ts'), ...extra },
+		alias: { ...nodeAliases, ...extra },
 		define: { __BUILD__: JSON.stringify(stamp) },
 		plugins: [projectModules(TOOL)],
 	});

@@ -4,11 +4,10 @@
 // Each window has its own server, port and token, so two windows never drive one page. The port and the token are kept
 // in the workspace's state: after a window reload VS Code restores the browser tab at its old address, and the page
 // finds the new server there and goes on (its event stream retries every second).
-import { actions, desk, type Disposable, disposable, home, type Log, notices, Place, placeOf, project, settings, Signal, type Song, stores, uriOf } from '#host';
+import { desk, type Disposable, disposable, home, type Log, notices, Place, project, settings, Signal, type Song, stores, type Tab, tabs, views } from '#host';
 import { randomBytes } from 'node:crypto';
-import * as vscode from 'vscode';
 import { type EngineCommandBody, type EngineSounds, type PageQuestion, type PageReport, type PlayResult, readPlayResult } from '../shared/engineControl';
-import { BROWSER_OPEN_COMMAND, ENGINE_PAGE_TITLE, engineHost, type EngineHostSetting, fileAddress, noBrowserNotice, pageQuery, relativeBelow } from '../shared/enginePage';
+import { ENGINE_PAGE_TITLE, engineHost, type EngineHostSetting, fileAddress, noBrowserNotice, pageQuery, relativeBelow } from '../shared/enginePage';
 import type { ToPage } from '../shared/engineRelay';
 import { LATENCY_SETTING, latencyOf, latencyParam } from '../shared/latency';
 import type { StageCodeView } from '../shared/stageCode';
@@ -27,7 +26,6 @@ const BOOT_MS = 30_000;
 const LOST_GRACE_MS = 2500;
 
 export interface EnginePageDeps {
-	context: vscode.ExtensionContext;
 	output: Log;
 	packs: PackCache;
 	firmwareCache: FirmwareCache;
@@ -189,8 +187,7 @@ export class EnginePage implements Disposable {
 	}
 
 	private async checkBrowser(): Promise<void> {
-		const commands = await actions.names();
-		const has = commands.includes(BROWSER_OPEN_COMMAND);
+		const has = await views.inside.there();
 		if (has === this.hasBrowser) return;
 		this.hasBrowser = has;
 		this.settingChanged();
@@ -244,12 +241,10 @@ export class EnginePage implements Disposable {
 	private async open(server: EngineServer, refocus: () => Thenable<unknown>): Promise<boolean> {
 		this.deps.output.line('engine page: opening in the integrated browser');
 		try {
-			await actions.run(BROWSER_OPEN_COMMAND, server.url + pageQuery(process.env.STRDLTN_ENGINE_QUERY, latencyParam(latencyOf(settings.get(LATENCY_SETTING)))));
+			await views.inside.open(server.url + pageQuery(process.env.STRDLTN_ENGINE_QUERY, latencyParam(latencyOf(settings.get(LATENCY_SETTING)))));
 		} catch (error) {
 			return this.openFailed(`the command failed: ${(error as Error)?.message ?? String(error)}`);
 		}
-		// A preview tab would be replaced by the next file opened with a single click, and the page would close.
-		await actions.run('workbench.action.keepEditor');
 		await refocus();
 		const booted = await server.channel.waitForBoot(BOOT_MS);
 		// The command is there but no page came (a build with the browser turned off, a page that cannot reach 127.0.0.1).
@@ -307,16 +302,15 @@ export class EnginePage implements Disposable {
 	/** Workspace files as the page loads them: `files/<folder index>/<path>` of the server. */
 	private addresses(server: EngineServer): PageAddresses {
 		return {
-			asWebviewUri: (from: vscode.Uri) => {
-				const uri = placeOf(from);
+			address: (uri) => {
 				const roots = this.roots();
 				for (const [index, root] of roots.entries()) {
 					const segments = uri.onThisDisk ? relativeBelow(Place.onDisk(root).path, uri.path) : undefined;
-					if (segments) return vscode.Uri.parse(fileAddress(server.url, index, segments));
+					if (segments) return fileAddress(server.url, index, segments);
 				}
 				// Outside the workspace folders: the page cannot load it. Kept for the test and a bug report.
 				if (this.unmapped.length < 5) this.unmapped.push(`${uri.key} (roots: ${roots.join(', ')})`);
-				return from;
+				return uri.key;
 			},
 		};
 	}
@@ -331,22 +325,21 @@ export class EnginePage implements Disposable {
 		const server = this.server;
 		if (!folder || !server) return undefined;
 		const cached = await this.deps.packs.files(base, files, folder);
-		return cached && `${this.addresses(server).asWebviewUri(uriOf(cached)).toString()}/`;
+		return cached && `${this.addresses(server).address(cached)}/`;
 	}
 }
 
 /** Not modal: a song still plays, in its editor. */
 async function showNoBrowser(text: string): Promise<void> {
 	const open = 'Open Settings';
-	if ((await notices.tell(text, open)) === open) await actions.run('workbench.action.openSettings', ENGINE_HOST_SETTING);
+	if ((await notices.tell(text, open)) === open) await settings.show(ENGINE_HOST_SETTING);
 }
 
 /** The engine pages of this window, found by their tab's label: the browser tab has no input type of its own. */
-export function engineTabs(): vscode.Tab[] {
-	return vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => tab.label === ENGINE_PAGE_TITLE && tab.input === undefined);
+export function engineTabs(): Tab[] {
+	return tabs.all.filter((tab) => tab.title === ENGINE_PAGE_TITLE && !tab.place);
 }
 
 async function closeEngineTabs(): Promise<void> {
-	const tabs = engineTabs();
-	if (tabs.length) await vscode.window.tabGroups.close(tabs, true);
+	await Promise.all(engineTabs().map((tab) => tab.close()));
 }

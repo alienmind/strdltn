@@ -1,5 +1,4 @@
-import { type Disposable, home, stores, uriOf } from '#host';
-import * as vscode from 'vscode';
+import { type Disposable, home, type PageTab, stores, views } from '#host';
 import { type FromWelcome, shouldAutoShowWelcome, type ToWelcome, type WelcomeAction, WELCOME_CARDS } from '../shared/welcome';
 import { setPage } from './surface';
 
@@ -19,12 +18,11 @@ export interface WelcomeHost {
  * it also shows what the performance helper found.
  */
 export class WelcomeScreen implements Disposable {
-	private panel?: vscode.WebviewPanel;
+	private panel?: PageTab;
 	/** The tab opened by itself in this start already. */
 	private started = false;
 
 	constructor(
-		private readonly context: vscode.ExtensionContext,
 		private readonly host: WelcomeHost,
 	) {}
 
@@ -44,7 +42,7 @@ export class WelcomeScreen implements Disposable {
 
 	/** Opens once per start, unless dismissed, and never inside an automated test host. */
 	maybeShowOnStartup(): void {
-		const isTestHost = Boolean(process.env.STRDLTN_TEST_OUT) || this.context.extensionMode === vscode.ExtensionMode.Test;
+		const isTestHost = Boolean(process.env.STRDLTN_TEST_OUT) || home.mode === 'test';
 		this.startup(isTestHost);
 	}
 
@@ -59,19 +57,14 @@ export class WelcomeScreen implements Disposable {
 	/** Opens or reveals the Welcome Screen tab. */
 	open(): void {
 		if (this.panel) {
-			this.panel.reveal(vscode.ViewColumn.Active, false);
+			this.panel.reveal({ here: true });
 			this.sendInit();
 			return;
 		}
-		const panel = vscode.window.createWebviewPanel('strdltn.welcome', 'strdltn: Welcome', vscode.ViewColumn.Active, {
-			retainContextWhenHidden: false,
-		});
-		panel.iconPath = uriOf(home.tool.at('media', 'strdltn.svg'));
-		setPage(this.context, panel.webview, 'welcome', {
-			roots: [home.tool.at('media')],
-		});
-		panel.webview.onDidReceiveMessage((message: FromWelcome) => void this.handle(message));
-		panel.onDidDispose(() => {
+		const panel = views.tab({ kind: 'strdltn.welcome', title: 'strdltn: Welcome' });
+		setPage(panel.page, { name: 'welcome', reads: [home.tool.at('media')] });
+		panel.page.hear((message: FromWelcome) => void this.handle(message));
+		panel.onClose(() => {
 			if (this.panel === panel) this.panel = undefined;
 		});
 		this.panel = panel;
@@ -83,23 +76,23 @@ export class WelcomeScreen implements Disposable {
 	}
 
 	dispose(): void {
-		this.panel?.dispose();
+		this.panel?.close();
 		this.panel = undefined;
 	}
 
 	private sendInit(): void {
 		if (!this.panel) return;
-		const webview = this.panel.webview;
+		const { page } = this.panel;
 		const distWelcome = home.tool.at('dist', 'welcome');
 		const images: Record<string, string> = {};
 		for (const card of WELCOME_CARDS) {
-			images[card.id] = webview.asWebviewUri(uriOf(distWelcome.at(card.imageFile))).toString();
+			images[card.id] = page.address(distWelcome.at(card.imageFile));
 		}
-		const logoUrl = webview.asWebviewUri(uriOf(home.tool.at('media', 'strdltn.svg'))).toString();
+		const logoUrl = page.address(home.tool.at('media', 'strdltn.svg'));
 		const linux = this.host.linux();
 		const message: ToWelcome = {
 			type: 'init',
-			version: String(this.context.extension.packageJSON.version ?? ''),
+			version: home.version,
 			dismissed: this.dismissed,
 			logoUrl,
 			images,
@@ -107,7 +100,7 @@ export class WelcomeScreen implements Disposable {
 			hasProfile: this.host.hasProfile(),
 			...(linux ? { linux } : {}),
 		};
-		void webview.postMessage(message);
+		void page.post(message);
 	}
 
 	private async handle(message: FromWelcome): Promise<void> {

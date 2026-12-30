@@ -1,10 +1,11 @@
-// The settings and what the extension remembers, kept in the browser. The defaults are the ones of package.json.
-import { EventEmitter } from './basics';
+// The settings and what the tool remembers, kept in the browser. The defaults are the ones of package.json.
+import type { Settings, Store, Stores } from '../model/model';
+import { Signal } from '../model/signal';
 import { post } from './shell';
 import { opened } from './store';
 
 const SETTINGS = 'settings';
-/** What VS Code itself would answer, and where a web page differs from it. */
+/** Settings of VS Code itself that the tool reads, and where a web page differs from it. */
 const HERE: Record<string, unknown> = {
 	'editor.fontFamily': "ui-monospace, 'Cascadia Code', Consolas, Menlo, monospace",
 	'editor.fontSize': 14,
@@ -13,91 +14,46 @@ const HERE: Record<string, unknown> = {
 	'strdltn.remoteSamples.cache': false,
 };
 
-export interface ConfigurationEvent {
-	affectsConfiguration(section: string): boolean;
-}
+type Values = Record<string, unknown>;
+const valuesOf = (kept: unknown): Values => (typeof kept === 'object' && kept !== null ? { ...kept } : {});
 
-export class Settings {
-	private defaults: Record<string, unknown> = {};
-	private user: Record<string, unknown> = {};
-	private readonly changed = new EventEmitter<ConfigurationEvent>();
-	readonly onDidChange = this.changed.event;
+let defaults: Values = HERE;
+let user: Values = {};
+const changed = new Signal<(touches: string) => boolean>();
 
-	open(defaults: Record<string, unknown>, user: Record<string, unknown>): void {
-		this.defaults = { ...defaults, ...HERE };
-		this.user = user;
-		this.send();
-	}
+const send = () => post({ type: 'settings', values: { ...defaults, ...user } });
 
-	value(key: string): unknown {
-		return this.user[key] ?? this.defaults[key];
-	}
+export const settings: Settings = {
+	get: <T>(key: string, fallback?: T) => (user[key] ?? defaults[key] ?? fallback) as T,
+	set: async (key, value) => {
+		const { [key]: _old, ...others } = user;
+		user = value === undefined ? others : { ...others, [key]: value };
+		send();
+		changed.fire((name) => key === name || key.startsWith(`${name}.`) || name.startsWith(`${key}.`));
+		await opened.store.put('values', [[SETTINGS, user]]);
+	},
+	onChange: changed.on,
+	show: async () => post({ type: 'openSettings' }),
+};
 
-	/** Undefined goes back to the default. */
-	async set(key: string, value: unknown): Promise<void> {
-		if (value === undefined) delete this.user[key];
-		else this.user[key] = value;
-		this.send();
-		this.changed.fire({ affectsConfiguration: (section) => key === section || key.startsWith(`${section}.`) || section.startsWith(`${key}.`) });
-		await opened.store.put('values', [[SETTINGS, { ...this.user }]]);
-	}
+/** The names the values are kept by in the browser: what a visitor has there stays readable. */
+const STORES = { user: 'globalState', project: 'workspaceState' } as const;
+const remembered: Record<string, Values> = {};
 
-	section(name?: string) {
-		const full = (key: string) => (name ? `${name}.${key}` : key);
-		return {
-			get: (key: string, fallback?: unknown) => this.value(full(key)) ?? fallback,
-			has: (key: string) => this.value(full(key)) !== undefined,
-			inspect: (key: string) => ({ key: full(key), defaultValue: this.defaults[full(key)], globalValue: this.user[full(key)] }),
-			update: (key: string, value: unknown, _target?: unknown) => this.set(full(key), value),
-		};
-	}
+const storeOf = (name: string): Store => ({
+	get: <T>(key: string, fallback?: T) => (remembered[name]?.[key] ?? fallback) as T,
+	set: async (key, value) => {
+		remembered[name] = { ...remembered[name], [key]: value };
+		await opened.store.put('values', [[name, remembered[name]]]);
+	},
+});
 
-	private send(): void {
-		post({ type: 'settings', values: { ...this.defaults, ...this.user } });
-	}
-}
+export const stores: Stores = { user: storeOf(STORES.user), project: storeOf(STORES.project) };
 
-export const settings = new Settings();
-export const SETTINGS_KEY = SETTINGS;
-
-/** `globalState` and `workspaceState`. */
-export class Memory {
-	private values: Record<string, unknown>;
-
-	constructor(
-		private readonly name: string,
-		kept: unknown,
-	) {
-		this.values = typeof kept === 'object' && kept !== null ? { ...kept } : {};
-	}
-
-	get(key: string, fallback?: unknown): unknown {
-		return this.values[key] ?? fallback;
-	}
-
-	keys(): string[] {
-		return Object.keys(this.values);
-	}
-
-	async update(key: string, value: unknown): Promise<void> {
-		this.values = { ...this.values, [key]: value };
-		await opened.store.put('values', [[this.name, this.values]]);
-	}
-
-	setKeysForSync(): void {}
-}
-
-const states = new Map<string, Memory>();
-
-/** One Memory for each name, filled by the worker before the host code starts. */
-export function openState(name: string, kept: unknown): Memory {
-	const state = new Memory(name, kept);
-	states.set(name, state);
-	return state;
-}
-
-export function stateOf(name: string): Memory {
-	const state = states.get(name);
-	if (!state) throw new Error(`${name} is not open yet`);
-	return state;
+/** What was kept at the end of the last visit. Before the tool starts. */
+export function openValues(kept: ReadonlyMap<string, unknown>, given: Values): void {
+	defaults = { ...given, ...HERE };
+	user = valuesOf(kept.get(SETTINGS));
+	for (const name of Object.values(STORES)) remembered[name] = valuesOf(kept.get(name));
+	send();
 }

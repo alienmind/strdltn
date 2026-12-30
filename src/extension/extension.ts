@@ -1,5 +1,4 @@
-import { actions, type Disposable, home, notices, openLog, stores } from '#host';
-import * as vscode from 'vscode';
+import { actions, type Disposable, home, notices, openLog, stores, views } from '#host';
 import { createApi, type ApiDeps, type StrdltnApi } from './api';
 import { setupArrangement } from './arrangementSetup';
 import { registerBrowser, setupBrowser } from './browserSetup';
@@ -39,9 +38,9 @@ import { createAudioThread, setupThreads, threadReport } from './threadSetup';
 
 export type { StrdltnApi };
 
-export function activate(context: vscode.ExtensionContext): StrdltnApi {
-	const p = createCore(context);
-	const subscribe = (disposables: Disposable[]) => context.subscriptions.push(...disposables);
+export function activate(ends: Disposable[]): StrdltnApi {
+	const p = createCore(ends);
+	const subscribe = (disposables: Disposable[]) => ends.push(...disposables);
 	subscribe(setupPlugins(p));
 	subscribe(setupEngine(p));
 	setupBrowser(p);
@@ -58,7 +57,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		...registerBrowser(p),
 		...registerMixer(p),
 		// The stage plays here, so it keeps its page (and its sound) while another tab of the panel is in front.
-		vscode.window.registerWebviewViewProvider(VISUALS_VIEW, p.visuals, { webviewOptions: { retainContextWhenHidden: true } }),
+		views.fill(VISUALS_VIEW, (view) => p.visuals.fill(view), { keep: true }),
 		...p.transport.commands(),
 		...p.edits.commands(),
 		...registerKnobCommands(p),
@@ -77,16 +76,16 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 }
 
 /** The parts that need no other part, and the ones that only hold `p`. The setup steps of activate() add the rest. */
-function createCore(context: vscode.ExtensionContext): Parts {
+function createCore(ends: Disposable[]): Parts {
 	const output = openLog('strdltn');
-	const identity = identityOf(context);
+	const identity = identityOf();
 	output.line(identity);
 	const firmwareCache = new FirmwareCache(output);
-	const midi = createMidi(context, output);
+	const midi = createMidi(output);
 	const sessions = new SongSessions();
 	// Partial until activate() returns: see parts.ts.
 	const p = {
-		context,
+		ends,
 		output,
 		identity,
 		sessions,
@@ -102,20 +101,20 @@ function createCore(context: vscode.ExtensionContext): Parts {
 		sounds: new SoundMemory(output),
 		status: new SongStatus(sessions),
 		// In the engine page the audio thread is real-time already: the helper has nothing to do there.
-		audioThread: createAudioThread(context, output, () => sessions.all, () => !!p.remoteEngine?.active),
+		audioThread: createAudioThread(output, () => sessions.all, () => !!p.remoteEngine?.active),
 	} as Parts;
 	p.edits = new SongEdits(p);
 	p.transport = new Transport(p);
 	p.measureAudio = new MeasureAudio(p);
 	p.host = createSessionHost(p);
-	context.subscriptions.push(output, p.firmwareLibrary, midi, p.songs, p.audioThread);
+	ends.push(output, p.firmwareLibrary, midi, p.songs, p.audioThread);
 	void showSideBarOnFirstOpen();
 	return p;
 }
 
 function setupTutorialParts(p: Parts): void {
 	const { tutorial, tour, answers } = setupTutorials({
-		context: p.context,
+		ends: p.ends,
 		output: p.output,
 		sessions: p.sessions.all,
 		engineFor: (document) => p.transport.engineFor(document),

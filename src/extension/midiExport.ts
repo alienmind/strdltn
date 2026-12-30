@@ -1,7 +1,7 @@
 // Render to .mid (strdltn.renderMidi): asks the song's engine for the haps of its parts over [0, cycles), turns them
 // into a format 1 Standard MIDI File (src/shared/midiRender.ts, src/shared/smf.ts) and writes it next to the song as
 // `<song>.mid`, or `<song>.<part>.mid` for one part. See "MIDI files" in doc/ARCHITECTURE.md.
-import { actions, disk, type Log, notices, Place, project, type Song } from '#host';
+import { desk, disk, type Log, notices, Place, project, type Song } from '#host';
 import { Answers } from '../shared/answers';
 import { songBars, songSections } from '../shared/arrangement';
 import { parseArrangement } from '../shared/controls';
@@ -95,7 +95,7 @@ export class MidiExport {
 		this.output.line(`midi file: ${name}: ${cycles} bars at ${bpm} BPM, ${file.tracks.map((t) => `${t.name} ${t.notes}`).join(', ')}${file.skipped ? `; ${file.skipped} haps without a pitch or a drum sound left out` : ''}`);
 		if (!options.quiet) {
 			void notices.tell(`strdltn: wrote ${target.name}: ${file.tracks.length} track${file.tracks.length === 1 ? '' : 's'}, ${notes} notes, ${cycles} bars at ${bpm} BPM`, 'Reveal').then((choice) => {
-				if (choice === 'Reveal') void actions.run('revealInExplorer', target);
+				if (choice === 'Reveal') void desk.showFile(target);
 			});
 		}
 		return { file: target.key, cycles, bpm, tracks: file.tracks, skipped: file.skipped, bytes: file.bytes.length };

@@ -13,7 +13,7 @@ export function setupClips(p: Parts): Disposable[] {
 	const sessions = p.sessions;
 	p.clipAnswers = new Answers<ClipHap[]>();
 	p.clipSlot = new ClipSlot();
-	p.clips = new ClipEditors(p.context, p.output, {
+	p.clips = new ClipEditors(p.ends, p.output, {
 		query: (document, label, from, cycles) => {
 			const session = sessions.ready(document);
 			return p.clipAnswers.ask((id) => !!session?.clipQuery(id, label, from, cycles), 3000);

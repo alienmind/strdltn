@@ -1,5 +1,5 @@
 // The Welcome tab and what its buttons do: play the demo song, start the tutorial or the tour, show a view.
-import { actions, desk, type Disposable, notices, type Place, project, songs, tabs, texts, views } from '#host';
+import { actions, desk, type Disposable, notices, type Place, project, settings, songs, tabs, texts, views } from '#host';
 import { BROWSER_VIEW } from '../shared/browser';
 import { DEMO_FILES, findDemo, type WelcomeAction } from '../shared/welcome';
 import type { Parts } from './parts';
@@ -21,19 +21,14 @@ const STARTER_SONG = [
 	'',
 ].join('\n');
 
-/** The Settings editor filtered to strdltn: the gear of the Browser and of a song's title bar. */
-function openSettings(): Thenable<unknown> {
-	return actions.run('workbench.action.openSettings', '@ext:alienmind.strdltn');
-}
-
 export function setupWelcome(p: Parts): Disposable[] {
-	p.welcome = new WelcomeScreen(p.context, {
+	p.welcome = new WelcomeScreen({
 		hasDemo: () => findDemo(p.songs.all()) !== undefined,
 		hasProfile: () => Boolean(project.folders.length),
 		linux: () => linuxRow(p),
 		runAction: (action) => runAction(p, action),
 	});
-	return [p.welcome, actions.register('strdltn.openWelcome', () => p.welcome.open()), actions.register('strdltn.openSettings', openSettings), ...(p.linux ? [p.linux.onChanged(() => p.welcome.refresh())] : [])];
+	return [p.welcome, actions.register('strdltn.openWelcome', () => p.welcome.open()), actions.register('strdltn.openSettings', () => settings.show()), ...(p.linux ? [p.linux.onChanged(() => p.welcome.refresh())] : [])];
 }
 
 /** The Linux row of the Welcome tab: the last report, or that it is still being made. Undefined off Linux. */
@@ -119,6 +114,6 @@ async function tryRender(p: Parts): Promise<void> {
 async function importProfile(): Promise<void> {
 	const [file] = await project.find('strdltn.code-profile', { most: 1 });
 	if (file) await desk.copy(file.key);
-	await actions.run('workbench.profiles.actions.manageProfiles');
+	await desk.profiles();
 	void notices.tell(`strdltn: click the arrow next to New Profile, Import Profile..., then ${file ? 'Ctrl+V (the address of strdltn.code-profile is in the clipboard) and Enter' : 'Select File... and pick strdltn.code-profile in your music folder'}; then Create at the bottom of the editor.`);
 }

@@ -26,7 +26,7 @@ export const project: Project = {
 	},
 };
 
-type Homes = Pick<vscode.ExtensionContext, 'extensionUri' | 'globalStorageUri' | 'storageUri'>;
+type Homes = Pick<vscode.ExtensionContext, 'extension' | 'extensionMode' | 'extensionUri' | 'globalStorageUri' | 'storageUri'>;
 let context: Homes | undefined;
 
 export function openHome(from: Homes): void {
@@ -38,7 +38,15 @@ function opened(): Homes {
 	return context;
 }
 
+const MODES = { [vscode.ExtensionMode.Production]: 'production', [vscode.ExtensionMode.Development]: 'development', [vscode.ExtensionMode.Test]: 'test' } as const;
+
 export const home: Home = {
+	get version() {
+		return String((opened().extension.packageJSON as { version?: unknown }).version ?? '');
+	},
+	get mode() {
+		return MODES[opened().extensionMode];
+	},
 	get tool() {
 		return placeOf(opened().extensionUri);
 	},

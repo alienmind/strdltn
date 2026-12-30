@@ -1,5 +1,4 @@
-import { type Log, notices, type Place, project, settings, type Song, songs, tabs, texts } from '#host';
-import * as vscode from 'vscode';
+import { type Disposable, type Log, notices, type Place, project, settings, type Song, songs, tabs, texts } from '#host';
 import { type ActivityReport, type ArrangementMode, songBars, type FromArrangement, type JumpState, type Lane, laneKey, songSections, type ToArrangement } from '../shared/arrangement';
 import type { AutomationView, Point } from '../shared/automation';
 import { memberToggleEdits, readChains } from '../shared/chains';
@@ -88,11 +87,11 @@ export class ArrangementView {
 	pages = 0;
 
 	constructor(
-		context: vscode.ExtensionContext,
+		ends: Disposable[],
 		private readonly output: Log,
 		private readonly actions: ArrangementActions,
 	) {
-		context.subscriptions.push(
+		ends.push(
 			tabs.onChange(() => this.follow()),
 			texts.onFront(() => this.follow()),
 			songs.onChange((event) => {

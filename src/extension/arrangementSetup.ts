@@ -23,7 +23,7 @@ function textEditorParts(p: Parts): Disposable[] {
 export function setupArrangement(p: Parts): Disposable[] {
 	const sessions = p.sessions;
 	p.clipMidi = new ClipMidi(p.output, p.midiExport, (document) => sessions.evaluateIfPlaying(document));
-	p.arrangement = new ArrangementView(p.context, p.output, {
+	p.arrangement = new ArrangementView(p.ends, p.output, {
 		want: (on) => sessions.wantActivity(on),
 		show: (mode) => p.viewModes.show(mode),
 		seek: (document, cycle) => sessions.ready(document)?.seek(cycle),

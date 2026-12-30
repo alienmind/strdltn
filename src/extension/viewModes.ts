@@ -1,4 +1,4 @@
-import { actions as commands, type Disposable, notices, Place, type Song, songs, tabs, texts } from '#host';
+import { actions as commands, type Disposable, notices, Place, type Song, songs, tabs, texts, views } from '#host';
 import type { ToArrangement } from '../shared/arrangement';
 import { parseArrangement } from '../shared/controls';
 import { lineColumn, offsetAt } from '../shared/sync';
@@ -79,7 +79,7 @@ export class ViewModes implements Disposable {
 	/** The front tab changed, or its mode: the lit button follows, and the place goes into the history. */
 	follow(): void {
 		const mode = this.mode();
-		void commands.run('setContext', 'strdltn.viewMode', mode ?? '');
+		views.flag('strdltn.viewMode', mode ?? '');
 		const uri = this.songUri();
 		if (mode && uri && !this.walking) this.history = visit(this.history, { uri: uri.key, mode, ...this.line(mode) });
 	}
@@ -133,7 +133,7 @@ export class ViewModes implements Disposable {
 	jumped(document: Song, offset: number): void {
 		const line = lineColumn(document.text, offset).line;
 		this.history = visit(this.history, { uri: document.key, mode: 'strudel', line });
-		void commands.run('setContext', 'strdltn.viewMode', this.mode() ?? '');
+		views.flag('strdltn.viewMode', this.mode() ?? '');
 	}
 
 	private async walk(by: -1 | 1): Promise<void> {
@@ -145,7 +145,7 @@ export class ViewModes implements Disposable {
 			await this.go(place);
 		} finally {
 			this.walking = false;
-			void commands.run('setContext', 'strdltn.viewMode', this.mode() ?? '');
+			views.flag('strdltn.viewMode', this.mode() ?? '');
 		}
 	}
 

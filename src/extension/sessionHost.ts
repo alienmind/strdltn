@@ -1,6 +1,6 @@
 // What every engine (a Session: a Strudel editor tab or a stage) reports to, and where each report goes: the views that
 // follow the clock, the clip editors, the Arrangement, the tutorial, the Devices view.
-import { actions, notices, project } from '#host';
+import { desk, notices, project, tabs } from '#host';
 import { findFunction } from '../shared/functionHelp';
 import { removeMapping } from './mappings';
 import { metersWanted } from './meterFollow';
@@ -108,7 +108,7 @@ function pageReports(p: Parts): Partial<SessionHost> {
 		onReady: (session) => {
 			p.plugins.ready(session);
 			if (session.mode === 'editor') p.tutorial.pageReady(session.document);
-			if (session.mode === 'editor') tourPages.attach('editor', session.panel.webview, session.document.place);
+			if (session.mode === 'editor') tourPages.attach('editor', session.panel.page, session.document.place);
 			p.clipSlot.pageReady(session);
 		},
 		onDrop: (document, offset, info) => p.edits.dropOntoDocument(document, offset, info),
@@ -177,8 +177,9 @@ async function audioCameBack(p: Parts, session: Session, kind: 'record' | 'rende
 		void p.songs.refresh();
 		const name = files[0]?.path.split('/').pop();
 		void notices.tell(`strdltn: ${kind === 'render' ? 'rendered' : 'recorded'} ${name} and its .mp3 (${info.seconds.toFixed(1)} s${clipped})`, 'Play', 'Reveal').then((choice) => {
-			if (choice === 'Play') void actions.run('vscode.open', files[0]);
-			if (choice === 'Reveal') void actions.run('revealInExplorer', files[0]);
+			if (!files[0]) return;
+			if (choice === 'Play') void tabs.show(files[0]);
+			if (choice === 'Reveal') void desk.showFile(files[0]);
 		});
 	} catch (error) {
 		void notices.fail(`strdltn: could not write the ${kind === 'render' ? 'render' : 'recording'}: ${(error as Error).message}`);

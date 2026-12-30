@@ -34,7 +34,7 @@ function resumeElsewhere(p: Parts, document: Song, gone: Session): boolean {
 }
 
 export function setupEngine(p: Parts): Disposable[] {
-	const page = new EnginePage({ context: p.context, output: p.output, packs: p.packs, firmwareCache: p.firmwareCache, firmwareStore: p.firmwareStore, emuWasm: () => emuWasm(p) });
+	const page = new EnginePage({ output: p.output, packs: p.packs, firmwareCache: p.firmwareCache, firmwareStore: p.firmwareStore, emuWasm: () => emuWasm(p) });
 	// The key on the stage writes the user setting, as the Browser's chip does.
 	const showCode = (on: boolean) => void settings.set(`strdltn.${SHOW_CODE_SETTING}`, on);
 	p.remoteEngine = new RemoteEngine(page, p.output, { midi: () => p.midi, limiterOn: () => p.limiter.on, plugins: (session) => p.plugins.messageFor(session), showCode, resume: (document, gone) => resumeElsewhere(p, document, gone) });

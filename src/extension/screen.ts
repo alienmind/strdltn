@@ -1,5 +1,4 @@
-import { home, type Log, notices, type Place, project, uriOf } from '#host';
-import * as vscode from 'vscode';
+import { home, type Log, notices, type PageTab, type Place, project, views } from '#host';
 import type { FromScreen, ScreenFirmware, ToScreen } from '../shared/screen';
 import { setPage } from './surface';
 
@@ -9,14 +8,13 @@ import { setPage } from './surface';
  * doc/ARCHITECTURE.md.
  */
 export class FirmwareScreen {
-	private panel?: vscode.WebviewPanel;
+	private panel?: PageTab;
 	/** The firmware shown. The page does not live while the tab is hidden: a new page says `ready` and gets it again. */
 	private shown?: ScreenFirmware;
 	/** What the page reported last. For the integration test. */
 	private lastState?: Extract<FromScreen, { type: 'state' }>;
 
 	constructor(
-		private readonly context: vscode.ExtensionContext,
 		private readonly source: (id: string) => Promise<{ firmware: Omit<ScreenFirmware, 'url'>; file: Place } | undefined>,
 		private readonly output: Log,
 		private readonly insert: (id: string) => void,
@@ -34,24 +32,23 @@ export class FirmwareScreen {
 		const { firmware: fw, file } = found;
 		if (!this.panel) {
 			// Beside the song and without the focus, so typing goes on in the editor.
-			const panel = vscode.window.createWebviewPanel('strdltn.firmwareScreen', fw.name, { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true });
-			panel.iconPath = uriOf(home.tool.at('media', 'strdltn.svg'));
-			setPage(this.context, panel.webview, 'screen', {
+			const panel = views.tab({ kind: 'strdltn.firmwareScreen', title: fw.name, beside: true, quietly: true });
+			setPage(panel.page, {
+				name: 'screen',
 				// The project, and global storage: an Available firmware runs from the copy downloaded for its picture.
-				roots: [...project.folders.map((folder) => folder.place), home.kept],
+				reads: [...project.folders.map((folder) => folder.place), home.kept],
 				// The page compiles the firmware: WebAssembly needs 'wasm-unsafe-eval', and fetch needs connect-src.
-				script: ["'wasm-unsafe-eval'"],
-				csp: [`connect-src ${panel.webview.cspSource}`],
+				policy: { 'script-src': "'wasm-unsafe-eval'", 'connect-src': "'self'" },
 			});
-			panel.webview.onDidReceiveMessage((message: FromScreen) => this.handle(message));
-			panel.onDidDispose(() => {
+			panel.page.hear((message: FromScreen) => this.handle(message));
+			panel.onClose(() => {
 				if (this.panel !== panel) return;
 				this.panel = undefined;
 				this.shown = undefined;
 			});
 			this.panel = panel;
 		} else {
-			this.panel.reveal(undefined, true);
+			this.panel.reveal({ quietly: true });
 		}
 		this.panel.title = fw.name;
 		const firmware: ScreenFirmware = {
@@ -62,7 +59,7 @@ export class FirmwareScreen {
 			license: fw.license,
 			description: fw.description,
 			available: fw.available,
-			url: this.panel.webview.asWebviewUri(uriOf(file)).toString(),
+			url: this.panel.page.address(file),
 		};
 		this.lastState = undefined;
 		this.shown = firmware;
@@ -75,11 +72,11 @@ export class FirmwareScreen {
 	}
 
 	close(): void {
-		this.panel?.dispose();
+		this.panel?.close();
 	}
 
 	private post(firmware: ScreenFirmware): void {
-		void this.panel?.webview.postMessage({ type: 'firmware', firmware } satisfies ToScreen);
+		void this.panel?.page.post({ type: 'firmware', firmware } satisfies ToScreen);
 	}
 
 	private handle(message: FromScreen): void {

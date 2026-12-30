@@ -1,5 +1,4 @@
-import { type Choice, desk, disk, type Disposable, type Log, notices, type Place, project, settings } from '#host';
-import * as vscode from 'vscode';
+import { type Choice, desk, disk, type Disposable, home, type Log, notices, type Place, project, settings } from '#host';
 import { availableFirmware, firmwareThumbnailUrl, HARDWARE_FM1_PROFILES, type HubFirmware } from '../shared/firmware';
 import type { ScreenFirmware } from '../shared/screen';
 import type { BrowserView } from './browser';
@@ -21,14 +20,13 @@ export class FirmwareMarket implements Disposable {
 	readonly installed: string[] = [];
 
 	constructor(
-		context: vscode.ExtensionContext,
 		private readonly library: FirmwareLibrary,
 		private readonly browser: BrowserView,
 		private readonly output: Log,
 	) {
 		// Says who reads, as the hub asks of apps. No user data in it.
-		const agent = `strdltn/${context.extension.packageJSON.version} (VS Code extension; +https://github.com/alienmind/strdltn)`;
-		this.hub = new HubCatalog(context, output, agent);
+		const agent = `strdltn/${home.version} (VS Code extension; +https://github.com/alienmind/strdltn)`;
+		this.hub = new HubCatalog(output, agent);
 		this.previews = new FirmwarePreviews(output, agent);
 		this.disposables.push(
 			this.hub,

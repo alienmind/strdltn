@@ -12,20 +12,20 @@ import { FirmwareScreen } from './screen';
 const flashEnabled = () => settings.get<boolean>('strdltn.experimental.fm1Flash', false);
 
 export function setupFirmware(p: Parts): Disposable[] {
-	const { context, output, browser, firmwareLibrary } = p;
-	p.market = new FirmwareMarket(context, firmwareLibrary, browser, output);
+	const { output, browser, firmwareLibrary } = p;
+	p.market = new FirmwareMarket(firmwareLibrary, browser, output);
 	// The plugins' pictures are kept with the firmwares'.
-	p.pluginMarket = new PluginMarket({ context, output, browser, library: p.pluginLibrary, previews: p.market.previews });
+	p.pluginMarket = new PluginMarket({ output, browser, library: p.pluginLibrary, previews: p.market.previews });
 	p.nativeFm1 = new NativeFm1Host(firmwareLibrary, p.market, output);
 	p.fm1Flasher = new Fm1Flasher(home.tool.at('dist').disk, firmwareLibrary, p.market, p.midi, output);
 	let nativeRunningIds: string[] = [];
-	p.gallery = new SynthsGallery(context, output, {
-		itemsFor: (webview) => browser.itemsFor(webview),
+	p.gallery = new SynthsGallery(output, {
+		itemsFor: (page) => browser.itemsFor(page),
 		user: () => browser.userIndex(),
 		nativeRunning: () => nativeRunningIds,
 		flashEnabled,
 		wantFirmware: () => p.market.want(),
-		playForWebview: (id, webview) => browser.playForWebview(id, webview),
+		playFor: (id, page) => browser.playFor(id, page),
 		insert: (id) => browser.handle({ type: 'insert', id }),
 		copy: (id) => browser.handle({ type: 'copy', id }),
 		install: (id) => browser.handle({ type: 'install', id }),
@@ -38,7 +38,6 @@ export function setupFirmware(p: Parts): Disposable[] {
 	});
 	// The popup's Insert does what the Library row's does.
 	p.screen = new FirmwareScreen(
-		context,
 		(id) => p.market.screenSource(id),
 		output,
 		(id) => void browser.handle({ type: 'insert', id: `firmware:${id}` }),

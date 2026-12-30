@@ -15,6 +15,8 @@ import { applyEdits } from './textEdits';
 export interface ClipWriterActions {
 	lanes(song: Song): Lane[];
 	evaluate(song: Song): void;
+	/** Says something on the page of the song, without a question. */
+	notice(song: Song, text: string): void;
 }
 
 /** The slot of a clip that was copied alone. */
@@ -43,8 +45,12 @@ export class ClipWriter {
 			if (gesture.op === 'copy') return this.copy(song, chain, gesture);
 			const result = partGesture(text, chain, gesture, this.style, this.pasted(song).get(ALONE), this.shown(song, chain), scenes);
 			this.output.line(`arrangement: ${gesture.op} on part ${chain}: ${'refused' in result ? result.refused : 'written'}`);
-			if ('refused' in result) return void (await applyEdits(song, result));
+			if ('refused' in result) {
+				this.actions.notice(song, `Not done: ${result.refused}`);
+				return void (await applyEdits(song, result));
+			}
 			await this.write(song, scenes ? keepScenes(text, result.code) : result.code);
+			if (result.notice) this.actions.notice(song, result.notice);
 		});
 	}
 
@@ -52,11 +58,12 @@ export class ClipWriter {
 	block(song: Song, gestures: BlockGesture[], keep = false): Promise<void> {
 		return this.queue(`${gestures.length} gestures`, async () => {
 			if (!gestures.every(({ chain, part }) => this.isStill(song, chain, part))) return;
-			const { code, board, refused } = blockGestures(song.text, gestures, this.style, this.pasted(song), (chain) => this.shown(song, chain));
+			const { code, board, refused, changed } = blockGestures(song.text, gestures, this.style, this.pasted(song), (chain) => this.shown(song, chain));
 			// The first clip is also there for a paste of one clip.
 			if (keep) this.board = { uri: song.key, clips: new Map([[ALONE, [...board.values()][0]!] as const, ...board].filter(([, clip]) => clip)) };
 			if (refused.length) void notices.hint(`strdltn: some cells were left as they are: ${refused.join('; ')}`, 6000);
 			await this.write(song, code);
+			if (changed.length) this.actions.notice(song, changed.join('. '));
 		});
 	}
 

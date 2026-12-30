@@ -12,8 +12,8 @@ function sourceOf(clip: Clip, before: readonly Clip[], now: readonly Clip[]): Cl
 		same.find((old) => !stayed(old)) ??
 		same[0] ??
 		before.find((old) => old.start === clip.start && old.bars === clip.bars) ??
-		// The first edit of a part gives its clips their names.
-		before.find((old) => old.key === undefined && old.bars === clip.bars && !stayed(old))
+		// The first edit of a part gives its clips other names.
+		before.find((old) => old.bars === clip.bars && !now.some((c) => c.key === old.key))
 	);
 }
 
@@ -33,8 +33,9 @@ function pictureOf(clip: Clip, source: Clip): Clip {
 
 /** `lanes` of the text now, with the pictures of `sampled`, the lanes of the text that the engine sampled. */
 export function keepPreviews(lanes: readonly Lane[], sampled: readonly Lane[]): Lane[] {
-	return lanes.map((lane) => {
-		const before = sampled.find((s) => laneKey(s.chain) === laneKey(lane.chain));
+	return lanes.map((lane, index) => {
+		// The voices of a stack that became parts have other names and the same places.
+		const before = sampled.find((s) => laneKey(s.chain) === laneKey(lane.chain)) ?? (lanes.length === sampled.length ? sampled[index] : undefined);
 		if (!before) return lane;
 		const clips = lane.clips.map((clip) => {
 			const source = sourceOf(clip, before.clips, lane.clips);

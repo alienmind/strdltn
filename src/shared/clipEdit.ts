@@ -53,7 +53,7 @@ export interface CopiedClip {
 }
 
 /** The song after a gesture, and the clip it made or acted on; or why it was not done. */
-export type ClipEditResult = { code: string; key?: string } | { refused: string };
+export type ClipEditResult = { code: string; key?: string; /** The part is written in another form now: said to the user. */ notice?: string } | { refused: string };
 
 /** One edit that turns `before` into `after`: the text between their common start and their common end. */
 export function singleEdit(before: string, after: string): TextEdit {

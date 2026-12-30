@@ -358,6 +358,8 @@ export type ToArrangement =
 	| { type: 'rings'; rings: RingView[] }
 	/** The answer to `clipMidi` `drag`: the clip at these bars as a .mid file, base64. */
 	| { type: 'clipFile'; chain: number; start: number; bars: number; name: string; data: string }
+	/** A line for the user over the view. It takes no focus and goes away by itself. */
+	| { type: 'notice'; text: string }
 	/** Asks the page for a `state` report. For the integration test. */
 	| { type: 'report' }
 	/** Scroll the timeline so this bar is at its left (a section picked from the list). */

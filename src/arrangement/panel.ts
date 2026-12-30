@@ -44,7 +44,7 @@ export class ArrangementPanel {
 	private readonly pane: TimelinePane;
 	private readonly grid: SessionGrid;
 	private sessionFrame = 0;
-	/** A line for a moment in the toolbar: why a gesture was not done. */
+	/** A line for a moment: why a gesture was not done, or what it changed. It takes no focus and no click. */
 	private said: string | undefined;
 	private sayTimer: ReturnType<typeof setTimeout> | undefined;
 	private disposed = false;
@@ -60,6 +60,8 @@ export class ArrangementPanel {
 		const bar = this.element.appendChild(el('div', 'bar'));
 		this.songName = bar.appendChild(el('span', 'song'));
 		this.note = bar.appendChild(el('span', 'note'));
+		// Read out by a screen reader when it has finished what it says.
+		this.note.setAttribute('role', 'status');
 		bar.appendChild(el('span', 'spacer'));
 		this.readout = bar.appendChild(el('span', 'readout', ''));
 		this.readout.title = 'Bar and beat of the song while it plays';
@@ -132,6 +134,8 @@ export class ArrangementPanel {
 			case 'clipFile':
 				takeMidiFile(state, message);
 				return;
+			case 'notice':
+				return this.say(message.text);
 			case 'showBar':
 				return this.pane.showBar(message.bar);
 			case 'clock':

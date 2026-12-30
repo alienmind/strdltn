@@ -3110,6 +3110,14 @@ author's form.
   selector `"<~@8 0@4 1@4>".pickRestart([...])`, a selector at the head of the part, a selector held in a `const` shared
   by parts, stacked steps `[0,1]@12`, and masks of 0 and 1 runs `.mask("<0!3 1 0!12>")`. A step that is a sequence of
   its own (`[~@3 1]`) is not a run, and the part has no form we edit. Our own form stays with `partClips.ts`.
+- **A moved clip takes its level and modulation along** (`src/shared/carriedMove.ts`, `src/shared/stackSplit.ts`). It is for
+  the gestures that play a clip at other bars: move, copy, duplicate and a drop on a scene. A voice of a `stack(...)`
+  becomes a part of its own first, as all voices of that stack do, each with the calls after the stack. That is only done when every such call does the
+  same to a stack as to each member (`PER_VOICE`); else the voice is moved inside the stack, or, when a call after it changes from bar to bar,
+  the move is refused with the reason. A part with a mask that also changes from bar to bar (`steady.ts`) gets blocks,
+  `arrange([12, silence], [8, bass.ribbon(0, 8)])`, instead of its mask. The first time a part gets blocks its old code stays above it
+  as a comment, and the page says so (`notice`, the line of `ArrangementPanel.say`). Not carried: the calls after a
+  `pickRestart` of named clips, whose clips keep their editors, and automation lanes. The tests compare with what upstream plays.
 - **Edits in the author's form** (`src/shared/runGestures.ts`). Move, resize, delete, duplicate and draw rewrite only
   the selector string: a run keeps `@` or `!` as written (`A!3` restarts the clip every bar, `A@3` plays it once over
   three, so the style is part of what plays), a rest keeps `~` or `-`, `/N` stays, the spaces and line breaks between

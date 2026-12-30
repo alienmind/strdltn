@@ -106,7 +106,7 @@ export class ArrangementView {
 		private readonly output: Log,
 		private readonly actions: ArrangementActions,
 	) {
-		this.writer = new ClipWriter(output, { lanes: (song) => this.partLanes(song).lanes, evaluate: (song) => actions.evaluate(song) });
+		this.writer = new ClipWriter(output, { lanes: (song) => this.partLanes(song).lanes, evaluate: (song) => actions.evaluate(song), notice: (song, text) => this.post({ type: 'notice', text }, song) });
 		ends.push(
 			tabs.onChange(() => this.follow()),
 			texts.onFront(() => this.follow()),

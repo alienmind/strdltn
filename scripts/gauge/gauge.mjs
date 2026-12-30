@@ -1,4 +1,4 @@
-// The gauge: starts the extension's engine server (src/extension/engineServer.ts, run by Node as TypeScript), opens the
+// The gauge: starts the extension's engine server (src/desktop/engineServer.ts, run by Node as TypeScript), opens the
 // engine page in an installed Chrome as an app window, plays a song, optionally measures it with the audio probe, prints
 // one JSON result, and ends every process it started.
 //
@@ -13,7 +13,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { closeBrowser, findBrowser, launchBrowser, makeProfile, rendererThreads, screenshot } from './browser.mjs';
-import { EngineServer } from '../../src/extension/engineServer.ts';
+import { EngineServer } from '../../src/desktop/engineServer.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const DEFAULT_PORT = 8801;

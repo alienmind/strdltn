@@ -1,17 +1,16 @@
 // Extension-host coordinator for flashing real .fwsc firmwares directly onto an M-VAVE FM-1 over USB-MIDI SysEx.
 // Suspends Strudel's MidiBridge during flashing so exclusive WinMM ports are free, probes the hardware first,
 // requires explicit modal user confirmation, streams progress, and resumes MidiBridge when finished.
-import { desk, disk, type Log, notices, Place, settings, stores } from '#host';
-import { createHash } from 'node:crypto';
+import { desk, disk, type Log, notices, Place, settings, stores, threads } from '#host';
 import { existsSync } from 'node:fs';
 import * as path from 'node:path';
-import { Worker } from 'node:worker_threads';
 import { isShrubFileName } from '../shared/nativeFm1';
 import { type Fm1Identity, sameHardwareModel, unwrapFwsc } from '../shared/fm1Flash';
-import type { FirmwareLibrary } from './firmware';
-import type { FirmwareMarket } from './market';
-import type { MidiBridge } from './midi';
+import type { FirmwareLibrary } from '../extension/firmware';
+import type { FirmwareMarket } from '../extension/market';
+import type { MidiBridge } from '../extension/midi';
 import type { FlashWorkerInput, FlashWorkerMessage } from './fm1-flash-worker';
+import { sha256Hex } from '../shared/sha256';
 
 const SHRUB_PATH_KEY = 'strdltn.shrub.fwscPath';
 export const FLASH_SETTING = 'experimental.fm1Flash';
@@ -20,7 +19,6 @@ export class Fm1Flasher {
 	private busy = false;
 
 	constructor(
-		private readonly dist: string,
 		private readonly library: FirmwareLibrary,
 		private readonly market: FirmwareMarket,
 		private readonly midi: MidiBridge,
@@ -166,7 +164,7 @@ export class Fm1Flasher {
 			}
 			const bytes = await notices.during({ title: `Downloading ${avail.name} (.fwsc)...` }, async () => new Uint8Array(await disk.read(await this.market.previews.hubFile(avail.url))));
 			if (avail.sha256) {
-				const got = createHash('sha256').update(bytes).digest('hex');
+				const got = sha256Hex(bytes);
 				if (got.toLowerCase() !== avail.sha256.toLowerCase()) {
 					throw new Error(`SHA-256 mismatch for ${avail.name}: expected ${avail.sha256.slice(0, 12)}, got ${got.slice(0, 12)}`);
 				}
@@ -188,9 +186,10 @@ export class Fm1Flasher {
 		onEvent?: (msg: FlashWorkerMessage) => void,
 	): Promise<{ device?: { port: string; identity: Fm1Identity }; inputs: string[]; done?: { identity: Fm1Identity; expected: string } }> {
 		return new Promise((resolve, reject) => {
-			const worker = new Worker(path.join(this.dist, 'fm1-flash-worker.cjs'), { workerData: input, env: this.midi.workerEnv() });
+			const worker = threads.start('fm1-flash-worker', { data: input, variables: this.midi.workerEnv() });
 			let settled = false;
-			worker.on('message', (msg: FlashWorkerMessage) => {
+			worker.onMessage((message) => {
+				const msg = message as FlashWorkerMessage;
 				if (msg.type === 'log') {
 					this.output.line(`[fm1-flash] ${msg.message}`);
 					return;
@@ -207,13 +206,13 @@ export class Fm1Flasher {
 					reject(new Error(msg.message));
 				}
 			});
-			worker.on('error', (error) => {
+			worker.onFail((error) => {
 				if (!settled) {
 					settled = true;
 					reject(error);
 				}
 			});
-			worker.on('exit', (code) => {
+			worker.onEnd((code) => {
 				if (!settled) {
 					settled = true;
 					reject(new Error(`Flash worker exited unexpectedly (code ${code})`));

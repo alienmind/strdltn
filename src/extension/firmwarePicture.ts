@@ -1,7 +1,7 @@
-// A worker thread that runs one firmware for a moment, without sound, and gives back a PNG of its display: the picture
-// on a row of the Library's FM-1 Synths. A thread of its own, because a firmware is somebody else's code: one that loops
-// for ever or eats memory must not stop the extension host. FirmwarePreviews ends the thread when it takes too long.
-import { parentPort, workerData } from 'node:worker_threads';
+// Runs one firmware for a moment, without sound, for a PNG of its display: the picture on a row of the Library's FM-1
+// Synths. In a thread of its own (src/desktop/preview-worker.ts, src/host/web/previewWorker.ts), because a firmware is
+// somebody else's code: one that loops for ever or eats memory must not stop the host. FirmwarePreviews ends a thread
+// that takes too long.
 import { unzipSync } from 'fflate';
 import { VIBE_SCREEN, VibeCore } from '../webview/vibe/core';
 import { rgb565ToPng } from './png';
@@ -25,7 +25,7 @@ function wasmOf(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
 /** A frame of one colour only is a screen not drawn yet. */
 const flat = (px: Uint16Array) => px.every((v) => v === px[0]);
 
-async function picture(bytes: Uint8Array): Promise<Uint8Array> {
+export async function firmwarePicture(bytes: Uint8Array): Promise<Uint8Array> {
 	const module = await WebAssembly.compile(wasmOf(bytes));
 	const core = new VibeCore(module, RATE);
 	const left = new Float32Array(BLOCK);
@@ -42,8 +42,3 @@ async function picture(bytes: Uint8Array): Promise<Uint8Array> {
 	if (!best) throw new Error('the display stayed empty');
 	return rgb565ToPng(best, VIBE_SCREEN.w, VIBE_SCREEN.h);
 }
-
-picture(workerData as Uint8Array).then(
-	(png) => parentPort!.postMessage({ png }),
-	(error: Error) => parentPort!.postMessage({ error: error.message }),
-);

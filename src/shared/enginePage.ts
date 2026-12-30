@@ -1,4 +1,4 @@
-// The pure rules of the engine page (src/engine/) and its server (src/extension/engineServer.ts): where the song's
+// The pure rules of the engine page (src/engine/) and its server (src/desktop/engineServer.ts): where the song's
 // sound runs, which request the server answers, and the addresses of the files it serves.
 
 /** `strdltn.experimental.engineHost`: the song's own webview, or a page of VS Code's integrated browser. */

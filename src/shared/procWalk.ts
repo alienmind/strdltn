@@ -1,6 +1,6 @@
-// The walk through `/proc` of the Linux ThreadHost (src/extension/linuxThreads.ts), over an injected reader, so every
+// The walk through `/proc` of the Linux ThreadHost (src/desktop/linuxThreads.ts), over an injected reader, so every
 // step is tested on Windows with fixtures of a real machine. The reader is plain Node `fs` on Linux
-// (src/extension/linuxSystem.ts); it throws on a failed read, and the walk sorts the failures:
+// (src/desktop/linuxSystem.ts); it throws on a failed read, and the walk sorts the failures:
 //
 // - A process that ends during the walk makes its files fail with ENOENT or ESRCH. That is normal and only counted.
 // - Any other failure (EACCES, EPERM, EIO...) is counted with the text of the first one, for the Output line.

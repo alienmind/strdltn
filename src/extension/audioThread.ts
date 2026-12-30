@@ -2,8 +2,8 @@
 // page has it in Chromium and a webview has not, and its main thread, where the scheduler runs, above the other
 // pages. Why, and what it measured: src/shared/audioThread.ts.
 //
-// The OS part is a ThreadHost: on Windows the priority helper (src/extension/windowsThreads.ts), on Linux `/proc` and
-// `chrt` (src/extension/linuxThreads.ts). Without one a song plays as before. The threads live as long as the page's
+// The OS part is a ThreadHost: on Windows the priority helper (src/desktop/windowsThreads.ts), on Linux `/proc` and
+// `chrt` (src/desktop/linuxThreads.ts). Without one a song plays as before. The threads live as long as the page's
 // AudioContext, so a song is done once; a page loaded again has new threads and is done again on its next play.
 // Nothing happens in a remote window: the renderer is on another machine than this extension host.
 import { desk, type Disposable, type Log, settings, Signal } from '#host';

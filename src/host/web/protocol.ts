@@ -1,5 +1,5 @@
 // What the page of the web editor (src/web/) and the worker with the extension's host code say to each other.
-import type { FromMidiWorker, ToMidiWorker } from '../../extension/midi-worker';
+import type { FromMidiWorker, ToMidiWorker } from '../../desktop/midi-worker';
 
 export interface TabInfo {
 	id: number;

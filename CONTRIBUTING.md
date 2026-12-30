@@ -22,8 +22,10 @@ for `content/snippets/` and `content/examples/` goes out under CC0 (`content/LIC
 |---|---|
 | `pnpm typecheck`, `pnpm lint`, `pnpm test:unit` | Fast checks. Run them before a pull request |
 | `pnpm web` | Builds the web editor and serves it on http://localhost:4190 |
-| `pnpm test:smoke` | The main areas in a real VS Code window, about 2 minutes |
-| `pnpm test:vscode` | The whole integration test in a real window, about 14 minutes |
+| `pnpm test:lanes rack,rackMore` | Named steps of the integration test in a real VS Code window, to work on one that fails |
+
+The end-to-end tests run on GitHub for every pull request: the whole integration test in VS Code windows, and the web editor in
+Chrome (`.github/workflows/e2e.yml`). You do not need to run them on your computer.
 
 How everything works is in [doc/ARCHITECTURE.md](doc/ARCHITECTURE.md).
 

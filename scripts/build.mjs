@@ -23,11 +23,11 @@ try {
 const watch = process.argv.includes('--watch');
 const production = process.argv.includes('--production');
 
-/** In the MIDI workers, @julusian/midi loads its binary from the path the host gives (src/extension/midiLoader.ts). */
+/** In the MIDI workers, @julusian/midi loads its binary from the path the host gives (src/desktop/midiLoader.ts). */
 const midiLoader = {
 	name: 'midi-loader',
 	setup(build) {
-		build.onResolve({ filter: /load-native\.js$/ }, (args) => (/[\\/]@julusian[\\/]midi[\\/]/.test(args.importer) ? { path: resolve('src/extension/midiLoader.ts') } : undefined));
+		build.onResolve({ filter: /load-native\.js$/ }, (args) => (/[\\/]@julusian[\\/]midi[\\/]/.test(args.importer) ? { path: resolve('src/desktop/midiLoader.ts') } : undefined));
 	},
 };
 
@@ -57,7 +57,7 @@ const builds = [
 		...shared,
 		// The thread that owns the MIDI ports (src/extension/midi.ts). The JavaScript of @julusian/midi is bundled; its
 		// binary is dist/native/midi-<platform>-<arch>.node, from the fork's release (scripts/native.mjs).
-		entryPoints: ['src/extension/midi-worker.ts'],
+		entryPoints: ['src/desktop/midi-worker.ts'],
 		outfile: 'dist/midi-worker.cjs',
 		platform: 'node',
 		format: 'cjs',
@@ -67,7 +67,7 @@ const builds = [
 	{
 		...shared,
 		// Worker thread for flashing .fwsc firmware to M-VAVE FM-1 hardware over USB-MIDI SysEx.
-		entryPoints: ['src/extension/fm1-flash-worker.ts'],
+		entryPoints: ['src/desktop/fm1-flash-worker.ts'],
 		outfile: 'dist/fm1-flash-worker.cjs',
 		platform: 'node',
 		format: 'cjs',
@@ -77,7 +77,7 @@ const builds = [
 	{
 		...shared,
 		// The thread that runs a firmware for the picture of its display (src/extension/previews.ts).
-		entryPoints: ['src/extension/preview-worker.ts'],
+		entryPoints: ['src/desktop/preview-worker.ts'],
 		outfile: 'dist/preview-worker.cjs',
 		platform: 'node',
 		format: 'cjs',
@@ -94,7 +94,7 @@ const builds = [
 	},
 	{
 		...shared,
-		// The engine page, served by the extension host to VS Code's integrated browser (src/extension/engineServer.ts).
+		// The engine page, served by the extension host to VS Code's integrated browser (src/desktop/engineServer.ts).
 		// Its CSS is imported by main.ts and lands in dist/engine.css.
 		entryPoints: ['src/engine/main.ts'],
 		outfile: 'dist/engine.js',
@@ -206,7 +206,7 @@ const builds = [
 	{
 		...shared,
 		// The thread that reads what a plugin's file holds before it is installed (src/extension/plugins/library.ts).
-		entryPoints: ['src/extension/plugins/inspect-worker.ts'],
+		entryPoints: ['src/desktop/inspect-worker.ts'],
 		outfile: 'dist/plugin-worker.cjs',
 		platform: 'node',
 		format: 'cjs',

@@ -3,6 +3,9 @@
 // connection or in the browser.
 import { desk } from '#host';
 import { execFile, spawn } from 'node:child_process';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const TIMEOUT = 15000;
@@ -35,7 +38,7 @@ const powershell = (script: string, env?: Record<string, string>) => run('powers
 const wayland = () => !!process.env.WAYLAND_DISPLAY;
 
 /** Puts one file on the clipboard, so a paste in a file browser makes a copy of it. */
-export async function copyFile(path: string): Promise<void> {
+async function copyFile(path: string): Promise<void> {
 	// The path goes in as data (an environment variable, an argument), never as part of a script.
 	if (process.platform === 'win32') await powershell('Set-Clipboard -LiteralPath $env:STRDLTN_FILE', { STRDLTN_FILE: path });
 	else if (process.platform === 'darwin') await run('osascript', ['-e', 'on run argv', '-e', 'set the clipboard to (POSIX file (item 1 of argv))', '-e', 'end run', path]);
@@ -44,6 +47,18 @@ export async function copyFile(path: string): Promise<void> {
 		if (wayland()) await feed('wl-copy', ['--type', 'text/uri-list'], uri);
 		else await feed('xclip', ['-selection', 'clipboard', '-t', 'text/uri-list', '-i'], uri);
 	}
+}
+
+/**
+ * A new file on the clipboard. The clipboard holds the file's path, not its bytes: the file stays for the system to
+ * clean up.
+ */
+export async function copyAsFile(name: string, bytes: Uint8Array): Promise<void> {
+	const folder = join(tmpdir(), 'strdltn-midi');
+	await mkdir(folder, { recursive: true });
+	const path = join(folder, name);
+	await writeFile(path, bytes);
+	await copyFile(path);
 }
 
 /** The files on the clipboard; none when it holds something else. */

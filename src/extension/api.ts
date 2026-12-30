@@ -1,6 +1,6 @@
 // The test API of the extension: what `activate()` returns, for the integration test (src/test/m0.ts) and the probes.
 // It reads the parts of the extension and drives them as a hand would. Nothing in the extension calls it.
-import { disk, Place, type Song, songs, stores, views } from '#host';
+import { actions, disk, Place, project, settings, type Song, songs, stores, views } from '#host';
 import { BROWSER_VIEW, type BrowserFilterState, type FromBrowser } from '../shared/browser';
 import { CATEGORIES } from '../shared/catalog';
 import type { FromWebview, SoundInfo } from '../shared/protocol';
@@ -52,6 +52,8 @@ import type { VisualsView } from './visuals';
 
 /** What `activate` returns. Only the integration test in `src/test/` uses it. */
 export interface StrdltnApi extends TutorialApi, EngineApi, SurfaceApi, PluginApi {
+	/** The model as the extension uses it, for the contract of the hosts (src/test/contract/). */
+	host: { actions: typeof actions; disk: typeof disk; project: typeof project; settings: typeof settings; songs: typeof songs; stores: typeof stores };
 	sessions(): { mode: string; uri: string; started: boolean; error?: string; logs: string[] }[];
 	/** The threads of playing engine pages raised by the priority helper (Windows) or /proc (Linux), each with its renderer process. */
 	audioThreads(): { pid: number; tid: number; kind: 'audio' | 'main' }[];
@@ -338,6 +340,7 @@ async function songDocument(song: string | Place): Promise<Song> {
 
 export function createApi(d: ApiDeps): StrdltnApi {
 	return {
+		host: { actions, disk, project, settings, songs, stores },
 		...sessionApi(d),
 		...midiApi(d),
 		...browserApi(d),

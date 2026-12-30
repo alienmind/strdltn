@@ -1,6 +1,6 @@
 // The page around a master plugin's own page: it carries the messages between the plugin's page, in a frame, and the
 // extension host. In an editor tab over postMessage; in a browser, for a plugin that uses the camera or the screen, over
-// the plugin page server (src/extension/plugins/pageServer.ts). It knows nothing of the plugin.
+// the plugin page server (src/desktop/pageServer.ts). It knows nothing of the plugin.
 import './page.css';
 import { frame as framed, Unframer } from '../shared/framing';
 import type { FromPluginPanel, ToPluginPanel } from '../shared/pluginPanel';

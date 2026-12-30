@@ -1,9 +1,7 @@
-import { disk, type Disposable, home, type Log, type Place, Signal } from '#host';
-import { createHash } from 'node:crypto';
-import { join } from 'node:path';
-import { Worker } from 'node:worker_threads';
+import { disk, type Disposable, home, type Log, type Place, Signal, threads } from '#host';
 import { FM1_EMU_WASM_URL } from '../shared/firmware';
 import { listed } from './workspace';
+import { sha256Hex } from '../shared/sha256';
 
 /**
  * A picture to make for a Library firmware row.
@@ -27,7 +25,7 @@ const IMAGE_PARALLEL = 8;
 
 const IMAGE_EXTS = ['.webp', '.png', '.jpg'] as const;
 
-export const previewKey = (text: string): string => createHash('sha256').update(text).digest('hex').slice(0, 16);
+export const previewKey = (text: string): string => sha256Hex(text).slice(0, 16);
 
 /**
  * The pictures of the firmwares in the Library: fast pre-loaded screen thumbnails from The Firmware Hub
@@ -245,18 +243,19 @@ export class FirmwarePreviews implements Disposable {
 
 	private run(bytes: Uint8Array): Promise<Uint8Array> {
 		return new Promise((resolve, reject) => {
-			const worker = new Worker(join(home.tool.disk, 'dist', 'preview-worker.cjs'), { workerData: bytes });
+			const worker = threads.start('preview-worker', { data: bytes });
 			const timer = setTimeout(() => {
-				void worker.terminate();
+				void worker.end();
 				reject(new Error(`no picture after ${TIMEOUT_MS / 1000} s`));
 			}, TIMEOUT_MS);
-			worker.once('message', (message: { png?: Uint8Array; error?: string }) => {
+			worker.onMessage((answer) => {
+				const message = answer as { png?: Uint8Array; error?: string };
 				clearTimeout(timer);
-				void worker.terminate();
+				void worker.end();
 				if (message.png) resolve(new Uint8Array(message.png));
 				else reject(new Error(message.error ?? 'no picture'));
 			});
-			worker.once('error', (error) => {
+			worker.onFail((error) => {
 				clearTimeout(timer);
 				reject(error);
 			});

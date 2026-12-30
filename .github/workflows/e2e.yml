@@ -1,0 +1,64 @@
+# The end-to-end tests: strdltn in a real VS Code window, and the web editor in Chrome. They take over a screen for a
+# quarter of an hour, so they run here and not on the computer of whoever works on the code. The parts are in
+# scripts/e2e.mjs, a machine each.
+name: e2e
+
+on:
+  push:
+    branches: [main, 'feature/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push makes the run of the older one pointless.
+concurrency:
+  group: e2e-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parts:
+    # A pull request from a feature branch of this repository was tested by its push.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'feature/')
+    runs-on: ubuntu-latest
+    outputs:
+      parts: ${{ steps.parts.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - id: parts
+        run: echo "parts=$(node scripts/e2e.mjs)" >> "$GITHUB_OUTPUT"
+
+  part:
+    needs: parts
+    name: ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.parts.outputs.parts) }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The runner's screen is 1024 by 768: the views of a song do not fit beside each other.
+      - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+        shell: powershell
+        continue-on-error: true
+      - run: node scripts/e2e.mjs ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-${{ matrix.part }}
+          path: .strdltn/tmp/shots
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7

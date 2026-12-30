@@ -1,4 +1,4 @@
-// The engine page: a top-level page that plays the song, served by the extension host (src/extension/engineServer.ts)
+// The engine page: a top-level page that plays the song, served by the extension host (src/desktop/engineServer.ts)
 // and opened in VS Code's integrated browser. A webview is an iframe, and Chromium gives the audio thread real-time
 // priority only in a top-level page. The page is also the stage: Hydra and the painters draw on it while it is in
 // sight. `?visuals=0` keeps them from drawing; they draw at most 30 frames a second (`?fps=60` or `?fps=15` for

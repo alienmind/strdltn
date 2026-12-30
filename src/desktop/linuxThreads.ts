@@ -12,7 +12,7 @@ import type { EngineThread } from '../shared/engineThreads';
 import { parseLimits, parseStat, schedLabel, type ThreadLimits, type ThreadSched } from '../shared/linuxFacts';
 import { findVsCode, type HostIdentity, type ProcessScan, scanLine, type VsCodeProcess } from '../shared/linuxProcesses';
 import { linuxRaise, raiseCommand, type RaiseTools, reached } from '../shared/linuxRaise';
-import type { RaiseResult, ThreadHost } from './audioThread';
+import type { RaiseResult, ThreadHost } from '../extension/audioThread';
 import { scanReport, walkProc, type WalkCount } from '../shared/procWalk';
 import { exists, list, procReader, readText, run, which } from './linuxSystem';
 

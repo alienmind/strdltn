@@ -638,10 +638,9 @@ are in `content/`.
 |---|---|
 | `pnpm watch` | Rebuild on every change |
 | `pnpm typecheck` | Type check without building |
-| `pnpm test:unit` | Run the unit tests, for now the rules that name things in the stage |
+| `pnpm test:unit` | Run the unit tests |
 | `pnpm smoke` | Serve the editor in a plain browser, muted, to test without VS Code |
-| `pnpm test:quick` | The integration test for a small change: silent, about 75 seconds |
-| `pnpm test:vscode` | The full integration test inside a real VS Code. Plays sound, about ten minutes |
+| `pnpm test:vscode` | The full integration test inside a real VS Code, silent, about 14 minutes. GitHub runs it on every pull request |
 | `pnpm package` | Build a `.vsix` |
 | `pnpm promote` | Build a release copy into `.bin/` and install it in your own VS Code |
 

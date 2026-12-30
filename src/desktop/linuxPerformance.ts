@@ -7,7 +7,7 @@ import { desk, type Disposable, type Log, notices, settings, Signal, stores } fr
 import { latencyLabel, latencyOf, LATENCY_SETTING } from '../shared/latency';
 import { type LinuxAction, type LinuxAdvice, type LinuxFacts, linuxAdvice } from '../shared/linuxAdvice';
 import { copyText } from '../shared/linuxSetup';
-import { type AudioThread, HIGH_PRIORITY_SETTING } from './audioThread';
+import { type AudioThread, HIGH_PRIORITY_SETTING } from '../extension/audioThread';
 import { gatherLinuxFacts } from './linuxGather';
 import { run, which } from './linuxSystem';
 import { LinuxThreads } from './linuxThreads';

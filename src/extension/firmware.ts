@@ -1,11 +1,11 @@
 import { disk, type Disposable, home, type Log, type Place, project, settings, Signal } from '#host';
-import { createHash } from 'node:crypto';
 import { unzipSync } from 'fflate';
 import { firmwareFileName, firmwareIdFromUrl, type FirmwareRuntime, type HubFirmware, type InstalledFirmware } from '../shared/firmware';
 import type { FirmwareInfo } from '../shared/protocol';
 import { STRDLTN_EXCLUDE_GLOB } from '../shared/workspace';
 import { cacheFolders, ensureStrdltnDir, listed, strdltnCacheDir } from './workspace';
 import type { PageAddresses } from './pageResources';
+import { sha256Hex } from '../shared/sha256';
 
 /** The firmwares the user installed, for every project and for songs without one. */
 export const installedFolder = (): Place => home.kept.at('firmware', 'installed');
@@ -129,7 +129,7 @@ export class FirmwareLibrary implements Disposable {
 	 */
 	async install(fw: HubFirmware, bytes: Uint8Array, refresh = true): Promise<Place> {
 		if (fw.sha256) {
-			const actual = createHash('sha256').update(bytes).digest('hex');
+			const actual = sha256Hex(bytes);
 			if (actual.toLowerCase() !== fw.sha256.toLowerCase()) {
 				throw new Error(`SHA-256 mismatch for ${fw.name}`);
 			}
@@ -293,7 +293,7 @@ export class FirmwareCache {
 
 	/** `<workspace>/.strdltn/cache/firmware/<16 hex digits of the address' SHA-256>/`. */
 	private static folderOf(url: string, workspaceFolder: Place): Place {
-		const hash = createHash('sha256').update(url).digest('hex').slice(0, 16);
+		const hash = sha256Hex(url).slice(0, 16);
 		return strdltnCacheDir(workspaceFolder, 'firmware', hash);
 	}
 

@@ -1,3 +1,4 @@
+import { desktop } from '#desktop';
 import { actions, type Disposable, home, notices, openLog, stores, views } from '#host';
 import { createApi, type ApiDeps, type StrdltnApi } from './api';
 import { setupArrangement } from './arrangementSetup';
@@ -16,7 +17,6 @@ import { hotSwapAtCursor, setupHotSwap } from './hotSwapSetup';
 import { registerKnobCommands } from './knobCommands';
 import { MachineControls } from './machine';
 import { MeasureAudio } from './measureAudio';
-import { removeOldDownloads } from './nativeBinaries';
 import { createMidi } from './midiNative';
 import { registerMixer, setupMixer } from './mixerSetup';
 import { PackCache } from './packs';
@@ -140,7 +140,7 @@ function start(p: Parts): void {
 	void Promise.all([p.snippets.refresh(), p.songs.refresh(), p.builtIn.load()]).then(() => p.browser.start()).then(() => p.rack.refresh());
 	void p.sounds.recall(() => p.browser.allSounds().length > 0, (list) => p.browser.setSounds(list));
 	p.welcome.maybeShowOnStartup();
-	void removeOldDownloads(home.kept.disk, p.output);
+	void desktop?.removeOldDownloads(home.kept.disk, p.output);
 }
 
 function apiDeps(p: Parts): ApiDeps {

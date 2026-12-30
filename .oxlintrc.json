@@ -4,7 +4,8 @@
 	"categories": { "correctness": "error" },
 	"rules": {
 		"typescript/no-explicit-any": "error",
-		"no-restricted-imports": ["error", { "paths": [{ "name": "vscode", "message": "Only src/host/vscode/ names it. Ask the model (#host)." }] }],
+		"no-restricted-imports": ["error", { "paths": [{ "name": "vscode", "message": "Only src/host/vscode/ names it. Ask the model (#host)." }], "patterns": [{ "group": ["node:*"], "message": "The web has no Node. Ask the model (#host), or put it into src/desktop/." }] }],
+		"no-restricted-globals": ["error", { "name": "process", "message": "The web has no Node. Ask `machine` (#host)." }, { "name": "Buffer", "message": "The web has no Node. See src/shared/bytesJson.ts." }],
 		"no-empty": ["error", { "allowEmptyCatch": false }],
 		"max-lines-per-function": ["warn", { "max": 60, "skipBlankLines": true, "skipComments": true }],
 		"max-lines": ["warn", { "max": 600, "skipBlankLines": true, "skipComments": true }]
@@ -12,7 +13,15 @@
 	"overrides": [
 		{
 			"files": ["src/host/vscode/**", "src/test/**"],
-			"rules": { "no-restricted-imports": "off" }
+			"rules": { "no-restricted-imports": "off", "no-restricted-globals": "off" }
+		},
+		{
+			"files": ["src/desktop/**"],
+			"rules": { "no-restricted-imports": ["error", { "paths": [{ "name": "vscode", "message": "Only src/host/vscode/ names it. Ask the model (#host)." }] }], "no-restricted-globals": "off" }
+		},
+		{
+			"files": ["src/**/*.test.ts", "scripts/**"],
+			"rules": { "no-restricted-imports": "off", "no-restricted-globals": "off" }
 		},
 		{
 			"files": ["src/webview/main.ts", "src/webview/midi.ts", "src/webview/vibe/**", "src/webview/fm1/**", "src/browser/preview.ts"],

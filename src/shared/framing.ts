@@ -1,5 +1,5 @@
 // Binary messages in a stream of bytes between a plugin's page in the browser and the extension host: the length as 32
-// bits, little endian, then the bytes. A length of 0 is a sign of its own (src/extension/plugins/pageServer.ts).
+// bits, little endian, then the bytes. A length of 0 is a sign of its own (src/desktop/pageServer.ts).
 
 export function frame(message: Uint8Array): Uint8Array<ArrayBuffer> {
 	const out = new Uint8Array(4 + message.length);

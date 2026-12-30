@@ -1,17 +1,15 @@
 // `strdltn: Performance check` (also `strdltn.linuxPerformance`, its name before it covered every OS): gathers what
 // decides whether a song plays without breaking up and shows it as rows with a mark (src/shared/performanceCheck.ts),
-// in a modal with Copy and, on Linux, the action buttons of src/extension/linuxPerformance.ts. The same rows are the
+// in a modal with Copy and, on Linux, the action buttons of src/desktop/linuxPerformance.ts. The same rows are the
 // "performance check" block of Diagnostics.
-import { actions, desk, type Disposable, notices, settings } from '#host';
-import * as os from 'node:os';
+import { desktop } from '#desktop';
+import { actions, desk, type Disposable, machine, notices, settings } from '#host';
 import { pagePerf } from '../shared/diagnostics';
 import { enginePerf, type EngineState } from '../shared/engineControl';
 import { latencyLabel, latencyOf, LATENCY_SETTING } from '../shared/latency';
 import type { LinuxAdvice, LinuxFacts } from '../shared/linuxAdvice';
 import { type CheckFacts, checkLines, type CheckRow, checkRows, checkSummary, checkText } from '../shared/performanceCheck';
-import { parseActiveScheme } from '../shared/windowsPower';
 import { songFacts } from './diagnostics';
-import { run } from './linuxSystem';
 import { viewsInSight } from './measureAudio';
 import type { Parts } from './parts';
 
@@ -84,8 +82,6 @@ export class PerformanceCheck {
 	}
 
 	private async facts(linux: LinuxFacts | undefined): Promise<CheckFacts> {
-		const versions = process.versions as NodeJS.ProcessVersions & { electron?: string; chrome?: string };
-		const cpus = os.cpus();
 		const page = await this.page();
 		const browser = this.p.remoteEngine.active;
 		const pageThread = browser ? await this.p.audioThread.pageThread() : undefined;
@@ -94,17 +90,17 @@ export class PerformanceCheck {
 			at: new Date().toISOString(),
 			app: desk.about.app,
 			vscode: desk.about.version,
-			electron: versions.electron,
-			chrome: versions.chrome,
-			platform: process.platform,
-			arch: process.arch,
-			os: linux ? linux.distro.name : process.platform === 'win32' ? `${os.version()} ${os.release()}` : `${os.type()} ${os.release()}`,
-			kernel: { release: os.release(), ...(linux ? { realtime: linux.kernel.realtime } : {}) },
-			cpu: linux?.cpu ?? { model: cpus[0]?.model.trim() ?? 'unknown', threads: cpus.length },
-			power: linux ? linux.power : await this.windowsPlan(),
+			electron: machine.versions.electron,
+			chrome: machine.versions.chrome,
+			platform: machine.system,
+			arch: machine.arch,
+			os: linux?.distro.name ?? machine.name,
+			kernel: { release: machine.release, ...(linux ? { realtime: linux.kernel.realtime } : {}) },
+			cpu: linux?.cpu ?? machine.cpu,
+			power: linux ? linux.power : await desktop?.windowsPlan(this.p.output),
 			threads: this.p.audioThread.status(),
 			...(linux ? { linux } : {}),
-			exe: process.execPath,
+			exe: machine.program,
 			engine: { host: browser ? 'browser' : 'webview', latency: latencyLabel(latencyOf(settings.get(LATENCY_SETTING))), ...(page ? { page } : {}), ...(pageThread ? { pageThread } : {}) },
 			views: viewsInSight(this.p),
 		};
@@ -122,17 +118,5 @@ export class PerformanceCheck {
 		if (!session?.ready) return undefined;
 		const [song] = await songFacts([session]);
 		return song && { song: song.file, ...pagePerf(song.page) };
-	}
-
-	/** Windows' active power plan; powercfg answers in some tens of ms. */
-	private async windowsPlan(): Promise<CheckFacts['power']> {
-		if (process.platform !== 'win32') return undefined;
-		try {
-			const profile = parseActiveScheme(await run('powercfg', ['/getactivescheme']));
-			return profile ? { profile, source: 'powercfg' } : undefined;
-		} catch (error) {
-			this.p.output.line(`performance check: powercfg failed (${String(error)})`);
-			return undefined;
-		}
 	}
 }

@@ -1,6 +1,4 @@
-import { disk, type Entry, home, Place, project, type Song, songs } from '#host';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { disk, type Entry, home, machine, Place, project, type Song, songs } from '#host';
 import { STRDLTN_DIR, STRDLTN_GITIGNORE, type StrdltnKind, strdltnSegments } from '../shared/workspace';
 
 /** Whether a place is a song: a `.strudel` file, or a song that has no file yet. */
@@ -27,7 +25,7 @@ export const cacheFolders = (): Place[] => [...project.folders.map(({ place }) =
 export async function besideSong(song: Song, name: string, endings: Record<string, string[]>): Promise<Place | undefined> {
 	if (!song.unsaved) return song.place.folder.at(name);
 	const folder = project.folders[0]?.place;
-	return folder ? folder.at(name) : disk.askWhere(Place.onDisk(join(homedir(), name)), endings);
+	return folder ? folder.at(name) : disk.askWhere(machine.userHome.at(name), endings);
 }
 
 /** `<workspace>/.strdltn/cache[/...sub]`. */

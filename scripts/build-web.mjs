@@ -3,7 +3,6 @@
 // plays a song (src/web/play). `pnpm build` does not run it, and nothing of it goes into the .vsix.
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { build } from 'esbuild';
 import { DEMO, writeContent } from './content.mjs';
 import { writeFunctions } from './functions.mjs';
@@ -14,9 +13,6 @@ import { scopeCss, wrapScript } from './web/scope.mjs';
 const TOOL = 'dist-web';
 const PLAY = 'dist-play';
 const stamp = execFileSync('git', ['describe', '--tags', '--always', '--dirty'], { encoding: 'utf8' }).trim();
-const node = (name) => resolve(`src/host/web/node/${name}.ts`);
-const NODE = { path: 'path', os: 'system', fs: 'system', 'fs/promises': 'system', child_process: 'system', http: 'system', url: 'system', crypto: 'crypto', zlib: 'zlib', worker_threads: 'threads' };
-const nodeAliases = Object.fromEntries(Object.entries(NODE).map(([name, file]) => [`node:${name}`, node(file)]));
 
 const shared = {
 	bundle: true,
@@ -49,15 +45,13 @@ async function buildView([name, entry]) {
 const VIEWS = { webview: 'src/webview/main.ts', browser: 'src/browser/main.ts', mixer: 'src/mixer/main.ts', devices: 'src/devices/main.ts', gallery: 'src/gallery/main.ts', welcome: 'src/welcome/main.ts', screen: 'src/screen/main.ts' };
 const WORKLETS = { 'vibe-worklet': 'src/webview/vibe/worklet.ts', 'fm1-worklet': 'src/webview/fm1/worklet.ts', 'recorder-worklet': 'src/webview/recorderWorklet.ts' };
 
-/** The host code of the extension, with src/host/web behind `#host` and stand-ins for what it asks of Node. */
-const hostBuild = (name, entry, extra = {}) =>
+/** The host code of the extension, with src/host/web behind `#host` and nothing behind `#desktop`. */
+const hostBuild = (name, entry) =>
 	build({
 		...shared,
 		entryPoints: { [name]: entry },
 		outdir: TOOL,
 		format: 'iife',
-		inject: [node('globals')],
-		alias: { ...nodeAliases, ...extra },
 		define: { __BUILD__: JSON.stringify(stamp) },
 		plugins: [projectModules(TOOL)],
 	});
@@ -66,7 +60,7 @@ await Promise.all([
 	...Object.entries(VIEWS).map(buildView),
 	build({ ...shared, entryPoints: WORKLETS, outdir: TOOL, format: 'iife' }),
 	hostBuild('worker', 'src/host/web/worker.ts'),
-	hostBuild('preview-worker', 'src/host/web/previewWorker.ts', { 'node:worker_threads': node('thread') }),
+	hostBuild('preview-worker', 'src/host/web/previewWorker.ts'),
 	build({ ...shared, entryPoints: { editor: 'src/web/main.ts' }, outdir: TOOL, plugins: [projectModules(TOOL)] }),
 	build({ ...shared, entryPoints: { editor: 'src/web/play/main.ts' }, outdir: PLAY }),
 	writeFunctions(TOOL),

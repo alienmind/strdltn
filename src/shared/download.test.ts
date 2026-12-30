@@ -3,7 +3,7 @@ import test from 'node:test';
 import { consentDetail } from './download.ts';
 import { FM1_NATIVE_VERSION, nativeTargetFor } from './nativeFm1.ts';
 
-// The offer as src/extension/nativeFm1.ts builds it. It lives in vscode code, so the test repeats its `what` and
+// The offer as src/desktop/nativeFm1.ts builds it. It lives in vscode code, so the test repeats its `what` and
 // `origin`; a change there should change these lines too.
 
 test('N6: the FM-1 emulator warning names fm1-live, Joakim Eriksson, MIT and the fm1-emu release URL', () => {

@@ -20,7 +20,7 @@ export type ToPage =
 	| ToPlugins;
 
 /**
- * Up, page to host. `frame` comes by its own binary POST (src/extension/engineServer.ts), not through `readFromPage`.
+ * Up, page to host. `frame` comes by its own binary POST (src/desktop/engineServer.ts), not through `readFromPage`.
  * `showCode` is the key on the stage that hides or shows the code (`strdltn.stage.showCode`).
  */
 export type FromPage =

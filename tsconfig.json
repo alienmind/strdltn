@@ -9,7 +9,7 @@
 		"noEmit": true,
 		"allowImportingTsExtensions": true,
 		"skipLibCheck": true,
-		"paths": { "#host": ["./src/host/vscode/index.ts"] },
+		"paths": { "#host": ["./src/host/vscode/index.ts"], "#desktop": ["./src/desktop/index.ts"] },
 		"verbatimModuleSyntax": true,
 		"noUnusedLocals": true,
 		"noUncheckedIndexedAccess": true

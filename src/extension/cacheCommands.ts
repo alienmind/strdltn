@@ -49,7 +49,7 @@ export async function clearFirmwareCache(p: Parts, ask: boolean): Promise<{ befo
 		const answer = await notices.confirm({ text: 'Delete the firmware cache?', detail: `${formatBytes(before.bytes)} in ${before.files} files: firmwares downloaded from the repositories, their pictures, the fm1-live runner and the flash files, in the extension's global storage. Firmwares installed in a project (firmware/) and the copies in .strdltn/cache/firmware/ stay. What is deleted is downloaded again when it is needed.`, warning: true }, 'Delete');
 		if (answer !== 'Delete') return { before, after: before, kept: [] };
 	}
-	p.nativeFm1.stopAll();
+	p.nativeFm1?.stopAll();
 	const { kept, after } = await p.market.clearCache();
 	p.output.line(`firmware cache: ${formatBytes(before.bytes)} deleted${kept.length ? `, kept ${kept.join(', ')}` : ''}`);
 	if (ask) void notices.tell(`Firmware cache deleted: ${formatBytes(before.bytes - after.bytes)}.${kept.length ? ` Not deleted: ${kept.join(', ')}.` : ''}`);

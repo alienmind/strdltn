@@ -1,12 +1,16 @@
 // The ThreadHost of this machine for src/extension/audioThread.ts: Windows through the priority helper in dist/native/,
 // Linux through `/proc`, `os.setPriority` and `chrt`. macOS has none: no process may raise a thread of another
 // without its task port.
-import { desk } from '#host';
+import { existsSync } from 'node:fs';
+import { desk, home, type Log } from '#host';
 import type { NamedThread, ThreadLift } from '../shared/audioThread';
 import { priorityName } from '../shared/engineThreads';
-import type { RaiseResult, ThreadHost, ThreadSource } from './audioThread';
+import type { RaiseResult, ThreadHost, ThreadSource } from '../extension/audioThread';
 import { LinuxThreads } from './linuxThreads';
 import { WindowsThreads } from './windowsThreads';
+import { sandboxOf } from '../shared/linuxFacts';
+import { PRIORITY_HELPER } from '../shared/nativeBinaries';
+import { bundledBinary } from './nativeBinaries';
 
 /**
  * The helper as a ThreadHost: the renderers are the children of VS Code's main process, this host's parent. The helper
@@ -56,12 +60,12 @@ function linuxSource(sandboxed: boolean): ThreadSource {
 
 const NONE: ThreadSource = { available: false, load: () => undefined, missing: () => `engine threads: not listed, strdltn cannot raise threads on ${process.platform}` };
 
-/**
- * The source for this platform. `helper`: the priority helper's binary on Windows, undefined where the build has none
- * or in a remote window. `sandboxed`: VS Code in a Flatpak or Snap on Linux.
- */
-export function threadSource(helper: string | undefined, sandboxed: boolean): ThreadSource {
-	if (process.platform === 'win32') return windowsSource(helper);
-	if (process.platform === 'linux') return linuxSource(sandboxed);
+/** VS Code in a Flatpak or a Snap on Linux: its renderers are not ours to raise. */
+const sandboxed = () => !!sandboxOf(process.env, existsSync('/.flatpak-info'));
+
+/** The source for this computer: on Windows with the priority helper, which a build or a remote window may not have. */
+export function localThreads(output: Log): ThreadSource {
+	if (process.platform === 'win32') return windowsSource(bundledBinary(home.tool.at('dist').disk, PRIORITY_HELPER, output));
+	if (process.platform === 'linux') return linuxSource(sandboxed());
 	return NONE;
 }

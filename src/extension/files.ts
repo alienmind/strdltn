@@ -1,4 +1,4 @@
-import { type Disposable, Place, project, settings, Signal } from '#host';
+import { type Disposable, machine, Place, project, settings, Signal } from '#host';
 import { gitIgnored } from './ignored';
 import { songOfAudio } from '../shared/render';
 import { placeLabels } from '../shared/songFiles';
@@ -150,8 +150,7 @@ function places(): SongPlace[] {
 	const resolved = wanted.flatMap((setting) => {
 		const absolute = /^([A-Za-z]:[\\/]|[\\/]|~[\\/])/.test(setting);
 		if (absolute) {
-			const userHome = process.env.USERPROFILE ?? process.env.HOME ?? '';
-			return [{ setting, uri: Place.onDisk(setting.startsWith('~') ? userHome + setting.slice(1) : setting) }];
+			return [{ setting, uri: setting.startsWith('~') ? machine.userHome.at(...setting.slice(2).split(/[\\/]/)) : Place.onDisk(setting) }];
 		}
 		return root ? [{ setting, uri: root.at(setting) }] : [];
 	});

@@ -1,8 +1,6 @@
 // `strdltn: Diagnostics`: one block in the strdltn output channel, also on the clipboard, that a tester pastes into an
 // issue. The editor's facts come from here, each song's page answers for itself (src/webview/diagnose.ts).
-import { actions, desk, type Disposable, home, type Log, notices } from '#host';
-import * as os from 'node:os';
-import * as path from 'node:path';
+import { actions, desk, type Disposable, home, type Log, machine, notices } from '#host';
 import { diagnosticsReport, type HostFacts, PAGE_PREFIX, type SongFacts } from '../shared/diagnostics';
 import type { MidiBridge } from './midi';
 import type { Session } from './session';
@@ -19,8 +17,6 @@ export function identityOf(): string {
 }
 
 function hostFacts(identity: string, midi: MidiBridge): HostFacts {
-	const versions = process.versions as NodeJS.ProcessVersions & { electron?: string; chrome?: string };
-	const sandbox = process.env.FLATPAK_ID ? `Flatpak ${process.env.FLATPAK_ID}` : process.env.SNAP_NAME ? `Snap ${process.env.SNAP_NAME}` : undefined;
 	const inputs = midi.knownInputs();
 	return {
 		identity,
@@ -29,13 +25,12 @@ function hostFacts(identity: string, midi: MidiBridge): HostFacts {
 		appHost: desk.about.host,
 		uiKind: desk.about.ui,
 		remote: desk.about.remote,
-		electron: versions.electron,
-		chrome: versions.chrome,
-		node: versions.node,
-		platform: process.platform,
-		arch: process.arch,
-		osRelease: os.release(),
-		sandbox,
+		...machine.versions,
+		node: machine.versions.node ?? '-',
+		platform: machine.system,
+		arch: machine.arch,
+		osRelease: machine.release,
+		sandbox: machine.sandbox,
 		midi: midi.workerEnv() ? `available, ${inputs.length} input${inputs.length === 1 ? '' : 's'}` : 'not available',
 	};
 }
@@ -49,7 +44,7 @@ export async function songFacts(sessions: readonly Session[]): Promise<SongFacts
 	});
 	if (asked.some(Boolean)) await new Promise((resolve) => setTimeout(resolve, PAGE_WAIT_MS));
 	return sessions.map((session, i) => ({
-		file: path.basename(session.document.place.path),
+		file: session.document.place.name,
 		mode: session.mode,
 		ready: session.ready,
 		started: session.started,

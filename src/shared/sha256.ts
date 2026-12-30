@@ -1,4 +1,4 @@
-// SHA-256 in one call: the browser's own answers with a promise, and the extension's code asks for it as Node gives it.
+// SHA-256 in one call, the same on every host: the browser's own answers with a promise.
 const K = new Uint32Array(64);
 const START = new Uint32Array(8);
 let primes = 0;
@@ -42,3 +42,6 @@ export function sha256(bytes: Uint8Array): Uint8Array {
 	state.forEach((value, i) => out.setUint32(i * 4, value));
 	return new Uint8Array(out.buffer);
 }
+
+/** In hex, as catalogs write it. A text counts as UTF-8. */
+export const sha256Hex = (data: string | Uint8Array): string => Array.from(sha256(typeof data === 'string' ? new TextEncoder().encode(data) : data), (byte) => byte.toString(16).padStart(2, '0')).join('');

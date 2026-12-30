@@ -1,6 +1,6 @@
 // MIDI for the host's code, which runs in a worker and has none: the ports of the page's Web MIDI. The browser asks the
 // user before it gives them, so nothing is asked until the user clicks for it, unless they said yes on an earlier visit.
-import type { ToMidiWorker } from '../extension/midi-worker';
+import type { ToMidiWorker } from '../desktop/midi-worker';
 import { findPort, type MidiOut, type MidiPorts } from '../shared/midi';
 import type { Host } from './host';
 

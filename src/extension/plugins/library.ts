@@ -2,10 +2,10 @@
 // hash, and plugins.json, which says what they are. A song names a plugin by its id only, so what it loads was put here
 // by the user.
 import { disk, type Disposable, home, type Log, type Place, Signal } from '#host';
-import { createHash } from 'node:crypto';
 import { isPluginId } from '../../shared/masterChain';
 import type { InstalledPlugin } from '../../shared/plugins';
 import { inspectPlugin } from './inspect';
+import { sha256Hex } from '../../shared/sha256';
 
 const MAX_BYTES = 64 * 1024 * 1024;
 const FETCH_MS = 60_000;
@@ -73,7 +73,7 @@ export class PluginLibrary implements Disposable {
 		if (!response.ok) throw new Error(`HTTP ${response.status}`);
 		if (Number(response.headers.get('content-length')) > MAX_BYTES) throw new Error(`it is larger than ${MAX_BYTES >> 20} MB`);
 		const bytes = new Uint8Array(await response.arrayBuffer());
-		if (sha256 && createHash('sha256').update(bytes).digest('hex') !== sha256) throw new Error('the file is not the one of the catalog (its SHA-256 differs)');
+		if (sha256 && sha256Hex(bytes) !== sha256) throw new Error('the file is not the one of the catalog (its SHA-256 differs)');
 		return this.add(bytes, address);
 	}
 
@@ -100,9 +100,9 @@ export class PluginLibrary implements Disposable {
 
 	private async add(bytes: Uint8Array, from: string): Promise<InstalledPlugin> {
 		if (bytes.length > MAX_BYTES) throw new Error(`it is larger than ${MAX_BYTES >> 20} MB`);
-		const { descriptor, page } = await inspectPlugin(home.tool.at('dist/plugin-worker.cjs').disk, bytes);
+		const { descriptor, page } = await inspectPlugin(bytes);
 		await this.refresh();
-		const file = createHash('sha256').update(bytes).digest('hex');
+		const file = sha256Hex(bytes);
 		const old = this.find(descriptor.id);
 		// The same build keeps what the user allowed it; another build asks again.
 		const plugin: InstalledPlugin = { ...descriptor, file, hasPage: !!page, from, ...(old?.file === file && old.trusted ? { trusted: true } : {}) };

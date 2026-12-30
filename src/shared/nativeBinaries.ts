@@ -2,8 +2,8 @@
 // hardware MIDI, and the priority helper that raises the threads of a playing song on Windows. native.json at the repo
 // root names each release and the sha256 of each archive and of the `.node` inside it; scripts/native.mjs fetches the
 // archives, checks both sums and copies the binaries to dist/native/. The extension loads them from there
-// (src/extension/nativeBinaries.ts). Pure, so the names, the plan and the checks are tested without a download.
-import { createHash } from 'node:crypto';
+// (src/desktop/nativeBinaries.ts). Pure, so the names, the plan and the checks are tested without a download.
+import { sha256Hex } from './sha256.ts';
 
 /** The folder under dist/ that holds the binaries. */
 export const NATIVE_DIR = 'native';
@@ -15,7 +15,7 @@ export const NAPI_BINARY = 'node-napi-v7.node';
 export const MIDI = 'midi';
 export const PRIORITY_HELPER = 'priority-helper';
 
-/** The environment variable that gives a MIDI worker thread the binary's path (src/extension/midiLoader.ts). */
+/** The environment variable that gives a MIDI worker thread the binary's path (src/desktop/midiLoader.ts). */
 export const MIDI_BINARY_ENV = 'STRDLTN_MIDI_BINARY';
 
 /** The sha256 (hex) of a release archive and of the binary inside it. */
@@ -132,7 +132,7 @@ export function nativePlan(manifest: NativeManifest): NativeFile[] {
 }
 
 export function sha256(bytes: Uint8Array): string {
-	return createHash('sha256').update(bytes).digest('hex');
+	return sha256Hex(bytes);
 }
 
 /** Throws when `bytes` do not have the sum `expected`. */

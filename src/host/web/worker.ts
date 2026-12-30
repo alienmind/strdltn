@@ -9,7 +9,7 @@ import { documents } from './documents';
 import { fileAction } from './fileActions';
 import { files } from './files';
 import type { OwnEntry } from './fileTree';
-import { midiHeard } from './node/threads';
+import { midiHeard } from './machine';
 import { cancelTask, say } from './notices';
 import type { FromShell } from './protocol';
 import { openValues, settings, stores } from './settings';

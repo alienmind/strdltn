@@ -6,6 +6,7 @@ import { BrowserView } from './browser';
 import type { BrowserActions } from './browserActions';
 import { hotSwapAtCursor } from './hotSwapSetup';
 import type { Parts } from './parts';
+import { flashFm1, toggleNativeFm1 } from './firmwareSetup';
 
 export function setupBrowser(p: Parts): void {
 	p.browser = new BrowserView({ snippets: p.snippets, songs: p.songs, builtIn: p.builtIn }, p.output, { ...songActions(p), ...firmwareActions(p), ...pluginActions(p) });
@@ -43,10 +44,10 @@ function firmwareActions(p: Parts) {
 		showScreen: (id: string) => void p.screen.show(id),
 		openEditor: (id: string) => p.market.openEditor(id),
 		runNative: async (id: string) => {
-			await p.nativeFm1.toggle(id);
+			await toggleNativeFm1(p, id);
 		},
 		manageRepos: () => p.market.manageRepos(),
-		flashHardware: (id: string) => p.fm1Flasher.flash(id),
+		flashHardware: (id: string) => flashFm1(p, id),
 		install: async (id: string) => {
 			await p.market.install(id);
 			await refreshFirmware(p);

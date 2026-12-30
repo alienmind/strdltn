@@ -2,9 +2,8 @@
 // dropped notes, audio thread underruns, main thread stalls), and writes the report to the output channel, the
 // clipboard and a JSON file. `strdltn: Copy the audio probe for the browser` gives the same probe for upstream's page,
 // so the two compare. The measuring is in the page: src/webview/audioProbe.ts.
-import { actions, desk, disk, type Disposable, home, notices, type Place, project, settings, texts } from '#host';
+import { actions, desk, disk, type Disposable, home, machine, notices, type Place, project, settings, texts } from '#host';
 import { homeOf } from './workspace';
-import * as os from 'node:os';
 import { Answers } from '../shared/answers';
 import { type AudioReport, audioReportLines, checkMeasurement, type HostAudioFacts } from '../shared/audioReport';
 import { latencyLabel, latencyOf } from '../shared/latency';
@@ -93,17 +92,15 @@ export class MeasureAudio {
 	}
 
 	private hostFacts(session: Session): HostAudioFacts {
-		const versions = process.versions as NodeJS.ProcessVersions & { electron?: string; chrome?: string };
-		const cpus = os.cpus();
 		return {
 			at: new Date().toISOString(),
 			identity: this.p.identity,
 			vscode: desk.about.version,
-			electron: versions.electron,
-			chrome: versions.chrome,
-			platform: `${process.platform} ${process.arch} ${os.release()}`,
-			cpus: cpus.length,
-			cpuModel: cpus[0]?.model.trim() ?? '?',
+			electron: machine.versions.electron,
+			chrome: machine.versions.chrome,
+			platform: `${machine.system} ${machine.arch} ${machine.release}`,
+			cpus: machine.cpu.threads,
+			cpuModel: machine.cpu.model,
 			song: `${session.document.name} (${session.mode})`,
 			views: viewsInSight(this.p),
 			settings: { highPriority: settings.get('strdltn.engine.highPriority'), frameRate: settings.get('strdltn.visuals.frameRate'), visualsInEditor: settings.get('strdltn.visuals.inEditor'), engineHost: this.p.remoteEngine.active ? 'browser' : 'webview', latency: latencyLabel(latencyOf(settings.get('strdltn.engine.latency'))) },

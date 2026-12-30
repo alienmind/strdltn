@@ -72,7 +72,7 @@ extension host (Node, may be remote)          webview (browser)
 | `src/browser/main.ts` | The page of the Browser. Built as `dist/browser.js` |
 | `src/extension/mixer.ts` | The Mixer in the bottom panel: follows the song in front and sends its model. See "Mixer" |
 | `src/shared/chains.ts`, `chainSliders.ts`, `chainWalk.ts`, `mixer.ts` | The model of a song for the Mixer (chains, sliders, duck cables), read with acorn, and the messages. `chainSliders.ts` reads the sliders, their constants and their uses; `chainWalk.ts` holds the walker and the node helpers. `chains.test.ts` holds the cases |
-| `src/engine/`, `src/extension/enginePage.ts`, `engineServer.ts`, `remoteEngine.ts` | The engine page in VS Code's integrated browser and its server on 127.0.0.1, with `strdltn.experimental.engineHost` set to `browser`. Built as `dist/engine.js`. See "Engine page" |
+| `src/engine/`, `src/extension/enginePage.ts`, `remoteEngine.ts`, `src/desktop/engineServer.ts` | The engine page in VS Code's integrated browser and its server on 127.0.0.1, with `strdltn.experimental.engineHost` set to `browser`. Built as `dist/engine.js`. See "Engine page" |
 | `src/mixer/main.ts`, `cables.ts` | The page of the Mixer and its cables. Built as `dist/mixer.js`. Its pieces: `stripDrop.ts` (a Browser item dropped on the strips), `colorPopover.ts` (the track color picker), `cableDrag.ts` (duck cables in the hand), `chainStrip.ts` (the strip of one chain), `levels.ts` (meters, cable pulses and pump scopes from the engine's levels) |
 | `src/extension/devices.ts` | The Devices view in the bottom panel: the firmware copies per engine, frames to the view, requests back. See "Devices" |
 | `src/devices/main.ts` | The page of the Devices view: a panel per firmware copy with its display, F1 to F6 and its parameters. Built as `dist/devices.js` |
@@ -91,10 +91,10 @@ extension host (Node, may be remote)          webview (browser)
 | `src/webview/launches.ts`, `src/webview/evalSwitch.ts` | What waits for the quantization where the song sounds (the song's webview and the engine page): the clip and scene launches, and an evaluation of the playing song. See "Global launch quantization" |
 | `src/browser/quantizeControl.ts` | The Quantization menu of Music Controls |
 | `src/extension/firmware.ts` | Lists workspace firmwares (`firmware/`), installs `.wasm`/`.fwsc` packages, and caches URL-loaded firmwares. See "Firmware" |
-| `src/extension/nativeFm1.ts` | Runs `.fwsc` firmwares in the native `fm1-live` JIT emulator as a child process, after the user downloaded it ("Native binaries") |
-| `src/extension/download.ts` | `askAndDownload`: the modal warning before the download of fm1-live, then the download and its check. See "Native binaries" |
-| `src/extension/midiNative.ts`, `midiLoader.ts`, `nativeBinaries.ts` | The bundled native binaries: the path of MIDI's and the priority helper's binary for this machine under `dist/native/`, the loader the MIDI workers use, and the removal of the copies older versions downloaded. Pure parts in `src/shared/nativeBinaries.ts` and `tar.ts`, tests beside them; the build step is `scripts/native.mjs` |
-| `src/extension/fm1Flasher.ts`, `fm1-flash-worker.ts` | Experimental USB-MIDI SysEx firmware flasher for M-VAVE FM-1 hardware (`strdltn.experimental.fm1Flash`, off by default) |
+| `src/desktop/nativeFm1.ts` | Runs `.fwsc` firmwares in the native `fm1-live` JIT emulator as a child process, after the user downloaded it ("Native binaries") |
+| `src/desktop/download.ts` | `askAndDownload`: the modal warning before the download of fm1-live, then the download and its check. See "Native binaries" |
+| `src/extension/midiNative.ts`, `src/desktop/midiLoader.ts`, `nativeBinaries.ts` | The bundled native binaries: the path of MIDI's and the priority helper's binary for this machine under `dist/native/`, the loader the MIDI workers use, and the removal of the copies older versions downloaded. Pure parts in `src/shared/nativeBinaries.ts` and `tar.ts`, tests beside them; the build step is `scripts/native.mjs` |
+| `src/desktop/fm1Flasher.ts`, `fm1-flash-worker.ts` | Experimental USB-MIDI SysEx firmware flasher for M-VAVE FM-1 hardware (`strdltn.experimental.fm1Flash`, off by default) |
 | `src/shared/lineActions.ts` | Shared `M` / `S` / `C` line-control model aligned across both the Strudel editor gutter and the native VS Code editor, and the clip button of a melody or drum part |
 | `src/extension/clips.ts`, `clipSlot.ts`, `clipOpener.ts`, `src/clip/` | The clip editor of one part, the piano roll or the step sequencer, in a popup over the song tab. Pure logic in `src/shared/clip.ts`, `mini.ts`, `euclid.ts`, `pianoroll.ts`, `steps.ts`. Bundled into the editor's `dist/webview.js`. See "Clip editors" |
 | `src/ui/` | Page pieces shared by every view: `dom.ts`, `knob.ts`, `canvas.ts`, `popover.ts`, `menu.ts`. See "Shared page pieces" |
@@ -138,14 +138,24 @@ comes in when a second caller needs it.
 |---|---|
 | `src/host/model/` | The interfaces, and the few classes that need no host: `Place` (an address), `Signal` (an event) |
 | `src/host/vscode/` | The model over the VS Code API. The only folder that may import `vscode`: `no-restricted-imports` in `.oxlintrc.json` fails the lint elsewhere. `main.ts` is the extension's entry |
-| `src/host/web/` | The model over a Web Worker, IndexedDB and the page. Its `node/` has stand-ins for the parts of Node that the host classes import (`crypto`, `path`, `zlib`, threads) |
+| `src/host/web/` | The model over a Web Worker, IndexedDB and the page |
+| `src/desktop/` | What needs a computer around it: the engine's server, the native binaries, the workers for MIDI and the flasher, `/proc`, the clipboard with files. `#desktop` gives its parts in the extension, and `undefined` on the web page |
 
 `#host` is a path of the compiler and of esbuild: `tsconfig.json` and `scripts/build.mjs` point it at `src/host/vscode/index.ts`,
 `tsconfig.web.json` and `scripts/build-web.mjs` at `src/host/web/index.ts`. `pnpm typecheck` runs both, so a member that one host
-lacks is an error of the build.
+lacks is an error of the build. `#desktop` works the same way.
+
+Only `src/desktop/` and `src/host/vscode/` may name Node (`node:*`, `process`, `Buffer`); the lint fails elsewhere. A class in
+`src/extension/` asks `machine` for the system it runs on and `threads` for a worker, and calls a part of the computer as
+`desktop?.engineServer`: on the page the answer is `undefined`, and the caller goes on without or says so.
 
 Two rules keep the hosts alike. An offset is always of the text with `\n` line ends, as the Strudel editor holds it; the VS Code
 side turns it into a position of the document. And an edit goes through `song.edit`, which answers whether it was applied.
+
+**The contract.** `src/test/contract/cases.ts` holds what every host promises: files and folders, searches, watchers, edits, two
+edits that cross, `\r\n` files, renames, unsaved songs, settings, stores, commands. The same cases run on both:
+`scripts/host-contract.test.mjs` runs them on the web side with a store in memory, as part of `pnpm test:unit`, and the step
+`hostContract` of the integration test runs them in VS Code. A new member of the model gets its case there.
 
 ## Layouts
 
@@ -1228,7 +1238,6 @@ Rules for what goes in:
 - A snippet or example goes in when it has been played: a function or a sound name has to exist in the pinned Strudel
   version.
 
-
 ## Starting audio
 
 A webview does not start an `AudioContext` without a real click inside it. Measured in
@@ -1353,7 +1362,7 @@ its sound off and no scheduler ticks of its own: it draws in the page's time.
 | Part | What |
 |---|---|
 | `src/engine/` | The page: `main.ts` (`EnginePage`: commands, state, a status line), `engine.ts` (upstream's `repl` with superdough), `control.ts` (its end of the channel), `stage.ts` (Hydra and the painters, capped at 30 fps, lower on underruns through `src/webview/soundGovernor.ts`, see "Drawing"), `stageCode.ts` (Code on stage, below), `audioStart.ts` (the click overlay for a browser that wants one), `pageScope.ts` (MIDI from the webview's module), `pageAudio.ts` (the firmwares, the meters and the spectrum, below), `clockReport.ts` (the page's clock up to the host), `pageClock.ts` (the scheduler's clock and timers), `songControls.ts` (the moves of a playing song, below), `pageTakes.ts` (Record and Render, below). Built to `dist/engine.js` and `dist/engine.css`; the firmwares' worklets `dist/vibe-worklet.js` and `dist/fm1-worklet.js` are served beside it |
-| `src/extension/engineServer.ts`, `engineChannel.ts`, `engineFiles.ts` | The server: Node `http` on `127.0.0.1`, no dependency and no `vscode` import, so Node runs it as TypeScript for the gauge (`scripts/gauge/gauge.mjs`) and its unit test |
+| `src/desktop/engineServer.ts`, `engineChannel.ts`, `engineFiles.ts` | The server: Node `http` on `127.0.0.1`, no dependency and no `vscode` import, so Node runs it as TypeScript for the gauge (`scripts/gauge/gauge.mjs`) and its unit test |
 | `src/extension/enginePage.ts` | `EnginePage`, the host class of one window: the server's lifetime, the tab, the song's sounds for the page, the fallback |
 | `src/extension/remoteEngine.ts` | `RemoteEngine`: what the page plays, from the webviews' reports (`remoteStep` in `src/shared/remoteEngine.ts`), and the page's clock to the song it plays |
 | `src/extension/pageTakes.ts` | `PageTakes`: Record and Render of a song as commands of the page, each take numbered and mapped to its song |
@@ -1871,7 +1880,7 @@ others under Available. `FirmwareMarket` (`src/extension/market.ts`) keeps the i
 | `HubCatalog` | Reads `index.json` of the Playground (VIBE `.wasm` builds), `thefirmwarehub.com/catalog.json` (real FM-1 `.fwsc` packages), and configured `strdltn.firmware.repositories` (defaulting to `shrub-audio` with direct `SHRUB (WASM)` at `https://shrub.audio/sim/shrub_sim.wasm` and `SHRUB.fwsc` at `https://shrub.audio/editor/firmware/SHRUB.fwsc`), at most once a day with User-Agent `strdltn/<version> (VS Code extension; +https://github.com/alienmind/strdltn)`, kept in global storage for offline use. `mergeHubFirmwares` joins them so lightweight VIBE `.wasm` wins when both exist and `.fwsc` fills in the rest |
 | `FirmwarePreviews` | Preloads lightweight Hub/SHRUB screen thumbnails for every firmware without downloading its binary: the `card` of the hub's `catalog.json` when it has one (239 of 346 on 2026-11-29), else `img/w160/<id>.webp`, which is a 404 for many `.fwsc` firmwares (a22, abyss, adrift) and left them without a picture; centered in the Browser card; also generates local PNGs for VIBE `.wasm` firmwares via `dist/preview-worker.cjs` and downloads/caches `fm1_web.wasm` (`FM1_EMU_WASM_URL`, MIT, `fm1-emu`) on demand into `firmware/files/` so no firmware or emulator binary is bundled in the universal `.vsix` |
 | Install & Batch Download | A double click, Enter, row Install button, Screen popup Install, or batch **Download all (N)** (`strdltn.installAllFirmwares`): `FirmwareLibrary.install` downloads directly in Node (no browser window) and writes `firmware/installed/<id>/<id>.wasm` in global storage (or `<id>.fwsc`, verifying SHA-256 when provided) plus `firmware.json`. Songs play `.wasm` as `vibefm1:<id>` (including `vibefm1:shrub-wasm`, auto-detected via `ss_*` exports in `VibeCore` with ~48 ms boot fast-forward and ~0.4% CPU, upscaling its 240x240 RGB565 `ss_lcd()` into 480x320) or `.fwsc` as `fm1:<id>` (pre-compiled `fm1_web.wasm`, sliced boot budget, real-time overload circuit breaker, NaN clamping, and `pruneFm1()` on eval/stop so a heavy `.fwsc` can never stall or mute Strudel audio) or via native `fm1-live` (`Run Native`). An installed firmware is the user's and every project finds it (`installedFolder`). One in the project's own firmware folder wins over it. The row's menu has "Copy into this project", for a firmware that has to travel with the songs, and "Uninstall" |
-| Hardware MIDI profiles & Experimental Flash | `HARDWARE_FM1_PROFILES` (`src/shared/firmware.ts`) lists real FM-1 hardware firmwares played over desktop MIDI: SHRUB (Xfer Records, cutoff CC 74 + macros CC 16-19, `shrub.audio/editor/`) and M-VAVE FM-1 Stock (cutoff CC 2). Inserting or dropping auto-detects a connected FM-1 MIDI output port (`MidiBridge.findOutput`), adds `midimaps(...)` via `midimapLoadEdit`, and inserts `$<id>: note(...).midi('<port>').midimap('<id>')`. Clicking "Editor..." opens the companion editor URL externally. Direct USB-MIDI SysEx hardware flashing (`src/extension/fm1Flasher.ts`) is gated off by default behind `strdltn.experimental.fm1Flash` |
+| Hardware MIDI profiles & Experimental Flash | `HARDWARE_FM1_PROFILES` (`src/shared/firmware.ts`) lists real FM-1 hardware firmwares played over desktop MIDI: SHRUB (Xfer Records, cutoff CC 74 + macros CC 16-19, `shrub.audio/editor/`) and M-VAVE FM-1 Stock (cutoff CC 2). Inserting or dropping auto-detects a connected FM-1 MIDI output port (`MidiBridge.findOutput`), adds `midimaps(...)` via `midimapLoadEdit`, and inserts `$<id>: note(...).midi('<port>').midimap('<id>')`. Clicking "Editor..." opens the companion editor URL externally. Direct USB-MIDI SysEx hardware flashing (`src/desktop/fm1Flasher.ts`) is gated off by default behind `strdltn.experimental.fm1Flash` |
 
 Measured on 2026-11-24 in `pnpm test:quick` (VS Code 1.147, Windows 11): the list had 44 firmwares; all 44
 pictures were made, none failed, in the time the test waits (under 3 minutes, with the downloads). The first rows of
@@ -3401,7 +3410,7 @@ made by code gives what it plays.
 | Piece | Where | What |
 |---|---|---|
 | Notes | `src/shared/midiClip.ts`, `clipNotes` | The haps that start inside the clip, from its first bar. A part without `velocity` has its gain as one, which is its place in the mix: those are raised together until the loudest is 100 |
-| Out | `clipFile`, `src/extension/fileClipboard.ts` | A file in the system's temp folder, then on the clipboard as a file: VS Code's clipboard holds only text, so this runs `Set-Clipboard -LiteralPath` (Windows), `osascript` (macOS), `wl-copy` or `xclip` (Linux). Refused when the extension host is remote. Only the read of the Windows clipboard's list is simple to check from a terminal; the macOS and Linux commands are not tested |
+| Out | `clipFile`, `src/desktop/fileClipboard.ts` | A file in the system's temp folder, then on the clipboard as a file: VS Code's clipboard holds only text, so this runs `Set-Clipboard -LiteralPath` (Windows), `osascript` (macOS), `wl-copy` or `xclip` (Linux). Refused when the extension host is remote. Only the read of the Windows clipboard's list is simple to check from a terminal; the macOS and Linux commands are not tested |
 | Drag | `src/arrangement/midiDrag.ts` | The `.mid` chip: `DownloadURL` with the file as a data URL. The file is asked for when the pointer enters the chip, since a drag must have its data at its start. Expected to work in a VS Code webview, not tested |
 | In | `midiInstruments`, `clipText`, `src/shared/midiPaste.ts` | One instrument per track and channel; channel 10 is drums. Times snap to the coarsest grid that fits (4 to 48 steps a bar). It goes in with the clip editor's paste when the part can take it, else as a new part `$name: note("<~@38 A@8 ~@46>".pickRestart({ A: "..." })).s("triangle")` |
 
@@ -3605,7 +3614,7 @@ engine plays it without an error, the override, Re-enable, and that no side file
 The tutorial game (`#6d`, built 2026-11-30) is a game in short stages, in the spirit of `rustlings` for Rust: a stage
 is a `.strudel` file with comments that say what to write, a HUD in the Strudel editor checks the code against the
 real engine, says what is wrong in plain words, and keeps a score. The reading tutorial
-(`strdltn-template/reference/strudel-tutorial.md`, from `pnpm tutorial`) stays as it is. The levels are our own text: nothing of
+is the one on strudel.cc. The levels are our own text: nothing of
 upstream's AGPL docs is copied into them.
 
 ### Parts
@@ -4160,10 +4169,10 @@ AboveNormal (9), as our webview does.
 
 `AudioThread` (`src/extension/audioThread.ts`) gives both threads back what a browser tab has, from the extension host,
 while a song plays. Setting `strdltn.engine.highPriority`, default on, Windows and Linux. The OS part is a `ThreadHost`
-(`src/extension/threadSources.ts`): on Windows the priority helper below, on Linux `/proc` and `chrt` ("Linux" below). On
+(`src/desktop/threadSources.ts`): on Windows the priority helper below, on Linux `/proc` and `chrt` ("Linux" below). On
 Windows the audio thread goes to TimeCritical, as Chromium sets it for a top-level page, and the main thread to Highest:
 
-- `WindowsThreads` (`src/extension/windowsThreads.ts`) calls the priority helper, a Node-API addon of 122 lines of C
+- `WindowsThreads` (`src/desktop/windowsThreads.ts`) calls the priority helper, a Node-API addon of 122 lines of C
   (`alienmind/strdltn-priority-helper`, MIT) loaded with `require` from `dist/native/` ("Native binaries"):
   `children(pid)` lists the processes whose parent is VS Code's main process (the extension host's parent) with a
   Toolhelp snapshot, `threads(pid)` their threads with the name `GetThreadDescription` reads, `setPriority(tid, p)`
@@ -4226,7 +4235,7 @@ slower hardware). The cost is the extra buffer on every sound, felt by a MIDI ke
 #### Linux
 
 Built from Chromium's and the kernel's source and docs and from tests on slower hardware, below. Every decision is a pure function with unit tests over sample files and tool outputs; the thin
-host classes (`src/extension/linuxThreads.ts`, `linuxGather.ts`, `linuxSystem.ts`, `linuxPerformance.ts`) ran
+host classes (`src/desktop/linuxThreads.ts`, `linuxGather.ts`, `linuxSystem.ts`, `linuxPerformance.ts`) ran
 on Linux once, in beta6, and found no renderer (below); the fix is expected to work, not tested.
 
 - Threads: `LinuxThreads` walks `/proc` and `src/shared/linuxProcesses.ts` decides. A renderer of this VS Code is a
@@ -4246,7 +4255,7 @@ on Linux once, in beta6, and found no renderer (below); the fix is expected to w
   Chromium's source, not from the machine: the build with this fix never got that far, as its walk read no process
   ("Walk" below). Names come from `/proc/<pid>/task/<tid>/comm`, cut to 15 characters: `Semi-Realtime A` (webview)
   and `Realtime AudioW` (top-level page); the main thread keeps the process's name.
-- Walk (`walkProc`, `src/shared/procWalk.ts`, over `procReader` of `src/extension/linuxSystem.ts`): plain Node `fs` on
+- Walk (`walkProc`, `src/shared/procWalk.ts`, over `procReader` of `src/desktop/linuxSystem.ts`): plain Node `fs` on
   `/proc`, each file read with a loop until a read gives 0 bytes, as `stat` reports size 0 for every `/proc` file. The
   names of `/proc` are kept when they are all digits. A read that fails with ENOENT or ESRCH is a process that ended
   during the walk and is only counted; any other failure is counted with the text of the first one. The pid filter of
@@ -4612,6 +4621,11 @@ throwaway profile. The test drives the extension through its commands and reads 
 of the webviews through the object that `activate` returns. It records facts instead of
 asserting them and prints them as JSON.
 
+**It runs on GitHub**, not on the computer of whoever works on the code: `.github/workflows/e2e.yml` runs on a push to a
+`feature/` branch and to `main`, for a pull request, and on demand. `scripts/e2e.mjs` holds its parts, a Windows machine each: slices
+of the steps in their order, the window without a folder, and the tests of the web page. `scripts/e2e.test.mjs` fails when a new
+step is in no part. The pictures of a run are its artifacts. `node scripts/e2e.mjs rack` runs one part here.
+
 `pnpm test:lanes "a,b" c` (`scripts/test-lanes.mjs`) runs named steps in windows side by side, a lane per argument, each
 with its own profile and its own copy of the build and the workspace (`--isolated`). Two windows at a time by default.
 A window that takes long to close after the last result was written is ended, and the run reports.
@@ -4890,7 +4904,7 @@ stop -> midiPanic                  -> panic(engine)              -> notes off of
   `dist/fm1-flash-worker.cjs`. Both bundle the JavaScript of `@julusian/midi` (the npm package 3.9.0, kept as a dev
   dependency for that and its types) but not its binary:
   an esbuild plugin in `scripts/build.mjs` swaps the package's `load-native.js` (which looks
-  for `prebuilds/` beside the bundle) for `src/extension/midiLoader.ts`, which `require`s the
+  for `prebuilds/` beside the bundle) for `src/desktop/midiLoader.ts`, which `require`s the
   path in the worker's environment variable `STRDLTN_MIDI_BINARY`. The host sets it when it
   starts a worker, from `dist/native/midi-<platform>-<arch>.node` ("Native binaries"). Where the
   build has none (musl Linux, a remote window) the host does not start the worker: `MidiBridge.start()` returns false,
@@ -5126,7 +5140,7 @@ libraries' source, and loads the one for its OS and CPU. Nothing native is downl
 
 | Binary | Fork, tag | Platforms | Under `dist/native/` | Used by |
 |---|---|---|---|---|
-| node-midi 3.9.0 with RtMidi 6.1.0 (MIT; RtMidi's license is MIT with a non-binding request to send changes upstream) | `alienmind/strdltn-node-midi` `strdltn-v3.9.0-1`, whose submodule is `alienmind/strdltn-rtmidi` `strdltn-6.1.0-7e31b5b` (upstream's 6.1.0) | win32, darwin, linux; x64 and arm64 | `midi-<platform>-<arch>.node` | The MIDI worker and the FM-1 flasher (`src/extension/midiLoader.ts`) |
+| node-midi 3.9.0 with RtMidi 6.1.0 (MIT; RtMidi's license is MIT with a non-binding request to send changes upstream) | `alienmind/strdltn-node-midi` `strdltn-v3.9.0-1`, whose submodule is `alienmind/strdltn-rtmidi` `strdltn-6.1.0-7e31b5b` (upstream's 6.1.0) | win32, darwin, linux; x64 and arm64 | `midi-<platform>-<arch>.node` | The MIDI worker and the FM-1 flasher (`src/desktop/midiLoader.ts`) |
 | strdltn-priority-helper 1.0.0 (MIT, ours) | `alienmind/strdltn-priority-helper` `v1.0.0` | win32 x64 and arm64 | `priority-helper-win32-<arch>.node` | `WindowsThreads` ("Audio thread of the engine") |
 
 - `native.json` at the root is the one place that names them: per binary the fork, the tag, the workflow that signs
@@ -5142,7 +5156,7 @@ libraries' source, and loads the one for its OS and CPU. Nothing native is downl
   `THIRD-PARTY-NOTICES.txt`, fails the build. With a filled cache it builds offline. `--attest` (the
   `package-universal` job of `ci.yml`, with `GH_TOKEN`) also runs `gh attestation verify <archive> --repo <repo>
   --signer-workflow <repo>/<signer>` on each archive.
-- At run time `bundledBinary` (`src/extension/nativeBinaries.ts`) returns `dist/native/<name>-<key>.node` when it
+- At run time `bundledBinary` (`src/desktop/nativeBinaries.ts`) returns `dist/native/<name>-<key>.node` when it
   exists, where the key is `process.platform`-`process.arch`, and `-musl` on Linux without
   `glibcVersionRuntime` in `process.report` (no binary has that key: the builds need glibc 2.14 on x64, 2.17 on
   arm64, `GLIBCXX_3.4.21` and `libasound.so.2`). Else it logs one line, `[native] this build has no <name> binary
@@ -5169,7 +5183,7 @@ libraries' source, and loads the one for its OS and CPU. Nothing native is downl
 ### fm1-live
 
 `fm1-live` (Joakim Eriksson's fm1-emu, MIT) is somebody else's release, so it stays a download on request, after a
-modal warning (`askAndDownload` in `src/extension/download.ts`). The warning names what it is, its author and
+modal warning (`askAndDownload` in `src/desktop/download.ts`). The warning names what it is, its author and
 license, the exact URL and the folder it goes to, and says to accept only if you trust that URL. Its buttons are
 Download and Cancel; nothing is fetched before the click, and the choice is logged to Output > strdltn
 (`[download] ...`).
@@ -5200,9 +5214,9 @@ elements of the one page, and a song that plays costs one audio context and one 
 | The app | `src/web/app/` | What makes the page installable and lets it start without a network |
 
 **The worker.** `scripts/build-web.mjs` bundles `src/host/web/worker.ts`, which starts the same `activate()` as the extension,
-with `#host` at the web side of the model and `node:*` at the files in `src/host/web/node/`. So a feature is written once. The
+with `#host` at the web side of the model and nothing behind `#desktop`. So a feature is written once. The
 messages between the worker and the page are in `src/host/web/protocol.ts`. What a browser cannot do (the native FM-1, the
-flasher, the priority helper, the cache of remote packs, a text editor beside ours) has an empty module there, and its
+flasher, the priority helper, the cache of remote packs, a text editor beside ours) is not in the bundle, and its
 commands and settings are hidden (`DESKTOP_ONLY` in `src/web/actions.ts`).
 
 **The views in one page.** A view's bundle is written for a page of its own: it asks `document` for its elements and listens on
@@ -5266,7 +5280,7 @@ Work between releases is committed without changing the version and without a ta
 
 1. Set the new version in `package.json`. Update `doc/ABOUT.md` and `README.md` when a
    user can do something new.
-2. `pnpm typecheck`, `pnpm test:unit` and `pnpm test:vscode` pass.
+2. `pnpm typecheck` and `pnpm test:unit` pass here, and the workflows `ci` and `e2e` on GitHub.
 3. Commit and push the feature branch, and open a pull request. Once it is merged, tag `v<version>` on `main` and push the tag. The pipeline builds the GitHub
    release.
 4. `pnpm promote`, to get the same build into your own VS Code. It warns when

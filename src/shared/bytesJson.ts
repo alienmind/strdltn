@@ -1,4 +1,4 @@
-// Bytes in JSON, for the engine page's channel (src/engine/control.ts, src/extension/engineServer.ts): a webview's
+// Bytes in JSON, for the engine page's channel (src/engine/control.ts, src/desktop/engineServer.ts): a webview's
 // postMessage carries a Uint8Array as it is, a POST body and an event stream carry text, and `JSON.stringify` turns a
 // Uint8Array into an object with one key per byte, about 10 characters a byte. Base64 is 1.33.
 

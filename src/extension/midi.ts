@@ -3,15 +3,13 @@
 // (midi-worker.ts). The worker starts with the first MIDI message of a song, so a song
 // without MIDI never loads the native module. The module comes with the extension for the
 // platforms in native.json (midiNative.ts); on another the worker does not start.
-import { actions, desk, type Disposable, type Log, notices, settings, Signal } from '#host';
-import * as path from 'node:path';
-import { Worker } from 'node:worker_threads';
+import { desktop } from '#desktop';
+import { actions, desk, type Disposable, type Log, notices, settings, Signal, type Thread, threads } from '#host';
 import { describeMidi, epochNow, type MidiOut, type MidiPorts } from '../shared/midi';
 import { ANY_INPUT } from '../shared/midiIn';
 import { MIDI_BINARY_ENV } from '../shared/nativeBinaries';
 import type { FromWebview, ToWebview } from '../shared/protocol';
-import type { FromMidiWorker, ToMidiWorker } from './midi-worker';
-import { changePriority, PRIORITY_HIGH } from './processPriority';
+import type { FromMidiWorker, ToMidiWorker } from '../desktop/midi-worker';
 
 type MidiMessage = Extract<FromWebview, { type: 'midiPing' | 'midiOut' | 'midiListen' | 'midiPanic' }>;
 
@@ -25,7 +23,7 @@ interface Client {
 }
 
 export class MidiBridge implements Disposable {
-	private worker: Worker | undefined;
+	private worker: Thread | undefined;
 	private readonly clients = new Map<string, Client>();
 	private ports: MidiPorts | undefined;
 	private readonly portsChanged = new Signal<MidiPorts>();
@@ -53,7 +51,6 @@ export class MidiBridge implements Disposable {
 	private readonly disposables: Disposable[] = [];
 
 	constructor(
-		private readonly dist: string,
 		private readonly output: Log,
 		/** node-midi's binary for this machine; undefined where there is none, and in a remote window. */
 		private readonly binary: string | undefined,
@@ -86,10 +83,10 @@ export class MidiBridge implements Disposable {
 		const want = !!this.worker && settings.get<boolean>('strdltn.midi.highPriority', false);
 		try {
 			if (want && this.priorityBefore === undefined) {
-				this.priorityBefore = changePriority(undefined, PRIORITY_HIGH);
+				this.priorityBefore = desktop?.changePriority(undefined, desktop.PRIORITY_HIGH);
 				this.output.line('[midi] the extension host runs at high priority');
 			} else if (!want && this.priorityBefore !== undefined) {
-				changePriority(undefined, this.priorityBefore);
+				desktop?.changePriority(undefined, this.priorityBefore);
 				this.priorityBefore = undefined;
 				this.output.line('[midi] the extension host is back to its own priority');
 			}
@@ -303,7 +300,7 @@ export class MidiBridge implements Disposable {
 		this.send({ type: 'panic' });
 		this.worker = undefined;
 		await new Promise((r) => setTimeout(r, 60));
-		await worker.terminate().catch(() => undefined);
+		await worker.end().catch(() => undefined);
 		this.applyPriority();
 		await new Promise((r) => setTimeout(r, 120));
 		this.output.line('[midi] bridge suspended for hardware firmware flashing');
@@ -356,7 +353,7 @@ export class MidiBridge implements Disposable {
 		const worker = this.worker;
 		this.worker = undefined;
 		// The panic needs a moment to go out before the thread ends.
-		setTimeout(() => void worker?.terminate(), 50);
+		setTimeout(() => void worker?.end(), 50);
 		this.applyPriority();
 		this.portsChanged.dispose();
 		this.inputHeard.dispose();
@@ -364,22 +361,22 @@ export class MidiBridge implements Disposable {
 	}
 
 	/**
-	 * The environment of a thread that loads @julusian/midi: the path of the binary. Undefined where MIDI is not
+	 * The variables of a thread that loads @julusian/midi: the path of the binary. Undefined where MIDI is not
 	 * available (a remote window, a platform without the binary).
 	 */
-	workerEnv(): NodeJS.ProcessEnv | undefined {
-		return this.binary ? { ...process.env, [MIDI_BINARY_ENV]: this.binary } : undefined;
+	workerEnv(): Record<string, string> | undefined {
+		return this.binary ? { [MIDI_BINARY_ENV]: this.binary } : undefined;
 	}
 
 	private start(): boolean {
 		if (this.worker) return true;
-		const env = this.workerEnv();
-		if (!env) return false;
+		const variables = this.workerEnv();
+		if (!variables) return false;
 		try {
-			const worker = new Worker(path.join(this.dist, 'midi-worker.cjs'), { env });
-			worker.on('message', (message: FromMidiWorker) => this.fromWorker(message));
-			worker.on('error', (error) => this.output.line(`[midi] error: ${error.message}`));
-			worker.on('exit', (code) => {
+			const worker = threads.start('midi-worker', { variables });
+			worker.onMessage((message) => this.fromWorker(message as FromMidiWorker));
+			worker.onFail((error) => this.output.line(`[midi] error: ${error.message}`));
+			worker.onEnd((code) => {
 				if (this.worker === worker) {
 					this.worker = undefined;
 					this.surfaces.clear();
@@ -408,7 +405,7 @@ export class MidiBridge implements Disposable {
 	}
 
 	private send(message: ToMidiWorker): void {
-		this.worker?.postMessage(message);
+		this.worker?.post(message);
 	}
 
 	private fromWorker(message: FromMidiWorker): void {

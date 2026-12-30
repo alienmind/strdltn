@@ -1,4 +1,4 @@
-// The page's end of the control channel (src/extension/engineChannel.ts): commands arrive on the event stream, answers
+// The page's end of the control channel (src/desktop/engineChannel.ts): commands arrive on the event stream, answers
 // and states go back with POST report, questions with POST ask. The addresses are relative: they stay below the
 // session's token, which is the folder of this page.
 import { bytesReplacer } from '../shared/bytesJson';

@@ -4,9 +4,9 @@
 // with the plugin's messages, up go POSTs, both framed (src/shared/framing.ts). No `vscode` import.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { join } from 'node:path';
-import { loopbackRequest, pathBelowToken } from '../../shared/enginePage';
-import { frame, Unframer } from '../../shared/framing';
-import { readRaw, sendFile, sendJson, sendText } from '../engineFiles';
+import { loopbackRequest, pathBelowToken } from '../shared/enginePage';
+import { frame, Unframer } from '../shared/framing';
+import { readRaw, sendFile, sendJson, sendText } from './engineFiles';
 
 const MAX_UP = 4 * 1024 * 1024;
 /** A tab the browser froze reads nothing: past this many bytes on their way, messages are left out. */

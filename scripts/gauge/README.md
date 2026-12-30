@@ -5,7 +5,7 @@ page real-time priority only when the page is the outermost frame ("Realtime Aud
 11 with Chrome 158). In a VS Code webview (an iframe) the thread is "Semi-Realtime" and the sound breaks up under load.
 
 The page and its server are part of the extension now: `src/engine/` (the page, built to `dist/engine.js` by
-`pnpm build`) and `src/extension/engineServer.ts` (the server, which the extension host runs with
+`pnpm build`) and `src/desktop/engineServer.ts` (the server, which the extension host runs with
 `strdltn.experimental.engineHost` set to `browser`; "Engine page" in `doc/ARCHITECTURE.md`). This folder keeps the gauge, which
 runs the same server from Node.
 
@@ -15,7 +15,7 @@ runs the same server from Node.
 |---|---|
 | `gauge.mjs` | Plays a song in the engine page and prints one JSON result |
 | `browser.mjs` | Starts and ends Chrome (or Edge) for the gauge, reads thread names, takes a screenshot through DevTools |
-| `../../src/extension/engineServer.ts` | The server, run by Node as TypeScript (type stripping): the page, workspace files, the control channel |
+| `../../src/desktop/engineServer.ts` | The server, run by Node as TypeScript (type stripping): the page, workspace files, the control channel |
 | `../../src/engine/` | The page: upstream `repl` from `@strudel/core` with superdough, set up by the same modules as the song webview |
 
 ## Run
@@ -111,7 +111,7 @@ AudioWorklet thread", TimeCritical.
 
     pnpm typecheck
     pnpm lint
-    node --test src/extension/engineServer.test.ts src/shared/enginePage.test.ts src/shared/engineControl.test.ts src/shared/stageBudget.test.ts
+    node --test src/desktop/engineServer.test.ts src/shared/enginePage.test.ts src/shared/engineControl.test.ts src/shared/stageBudget.test.ts
 
 ## Differences from the song webview
 

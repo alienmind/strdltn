@@ -1,4 +1,4 @@
-import { type Disposable, home, type PageTab, stores, views } from '#host';
+import { type Disposable, home, machine, type PageTab, stores, views } from '#host';
 import { type FromWelcome, shouldAutoShowWelcome, type ToWelcome, type WelcomeAction, WELCOME_CARDS } from '../shared/welcome';
 import { setPage } from './surface';
 
@@ -40,7 +40,7 @@ export class WelcomeScreen implements Disposable {
 
 	/** Opens once per start, unless dismissed, and never inside an automated test host. */
 	maybeShowOnStartup(): void {
-		const isTestHost = Boolean(process.env.STRDLTN_TEST_OUT) || home.mode === 'test';
+		const isTestHost = !!machine.variable('STRDLTN_TEST_OUT') || home.mode === 'test';
 		this.startup(isTestHost);
 	}
 

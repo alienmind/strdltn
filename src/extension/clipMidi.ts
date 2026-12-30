@@ -1,11 +1,9 @@
 // The MIDI menu of a clip in the Arrangement: the clip as a .mid file on the system clipboard, in a file or in a drag
 // out of the page, and a .mid file from the clipboard or a dialog put into the song. The notes come from the engine, so
 // a clip made by code gives what it plays. See "MIDI clips" in doc/ARCHITECTURE.md.
+import { desktop } from '#desktop';
 import { disk, type Log, notices, Place, type Song } from '#host';
 import { workFolder } from './workspace';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
 import { songBars, songSections } from '../shared/arrangement';
 import { singleEdit } from '../shared/clipEdit';
 import { parseArrangement } from '../shared/controls';
@@ -13,9 +11,9 @@ import { clipFile, clipFileName, clipNotes, type MidiInstrument, midiInstruments
 import { pasteInstrument } from '../shared/midiPaste';
 import { partName } from '../shared/midiRender';
 import type { ClipFileMessage, ClipMidiMessage } from './arrangement';
-import { copiedFiles, copyFile, noFileClipboard } from './fileClipboard';
 import type { MidiExport } from './midiExport';
 import { applyEdits } from './textEdits';
+import { toBase64 } from '../shared/bytesJson';
 
 type Part = { label: string; chain: number } | undefined;
 type OutMessage = Extract<ClipMidiMessage, { bars: number }>;
@@ -41,7 +39,7 @@ export class ClipMidi {
 					return void (await this.export(document, part, message));
 				case 'drag': {
 					const { name, bytes } = await this.file(document, part, message);
-					return { type: 'clipFile', chain: message.chain, start: message.start, bars: message.bars, name, data: Buffer.from(bytes).toString('base64') };
+					return { type: 'clipFile', chain: message.chain, start: message.start, bars: message.bars, name, data: toBase64(bytes) };
 				}
 				case 'paste':
 					return void (await this.paste(document, part?.chain, message.start));
@@ -64,19 +62,14 @@ export class ClipMidi {
 		if (!haps || !('cps' in answer)) throw new Error(`the engine has no part ${part.label}: play the song once`);
 		const notes = clipNotes(haps, start, bars);
 		if (!notes.length) throw new Error('the clip has no notes and no drum sounds a MIDI file can hold');
-		return { name: clipFileName(basename(document.place.path), part.label, start), bytes: clipFile(partName(part.label), answer.cps, bars, notes), notes: notes.length };
+		return { name: clipFileName(document.place.name, part.label, start), bytes: clipFile(partName(part.label), answer.cps, bars, notes), notes: notes.length };
 	}
 
 	private async copy(document: Song, part: Part, message: OutMessage): Promise<void> {
 		const none = noFileClipboard();
-		if (none) throw new Error(`the clip cannot be copied as a file: ${none}. Use Export as .mid`);
+		if (none !== undefined) throw new Error(`the clip cannot be copied as a file: ${none}. Use Export as .mid`);
 		const { name, bytes, notes } = await this.file(document, part, message);
-		// The clipboard holds the file's path, not its bytes: the file stays for the system to clean up.
-		const folder = join(tmpdir(), 'strdltn-midi');
-		await mkdir(folder, { recursive: true });
-		const path = join(folder, name);
-		await writeFile(path, bytes);
-		await copyFile(path);
+		await desktop?.copyAsFile(name, bytes);
 		this.say(`copied ${name} (${plural(notes, 'note')}): paste it in a file browser`);
 	}
 
@@ -85,13 +78,13 @@ export class ClipMidi {
 		const target = await disk.askWhere((document.unsaved ? workFolder() : document.place.folder).at(name), FILTERS);
 		if (!target) return;
 		await disk.write(target, bytes);
-		this.say(`wrote ${basename(target.path)} (${plural(notes, 'note')})`);
+		this.say(`wrote ${target.name} (${plural(notes, 'note')})`);
 	}
 
 	private async paste(document: Song, chain: number | undefined, start: number): Promise<void> {
 		const none = noFileClipboard();
 		if (none) throw new Error(`a file cannot be pasted: ${none}. Use Import .mid`);
-		const path = (await copiedFiles()).find((file) => /\.midi?$/i.test(file));
+		const path = (await desktop?.copiedFiles())?.find((file) => /\.midi?$/i.test(file));
 		if (!path) throw new Error('there is no .mid file on the clipboard: copy one in a file browser first');
 		await this.put(document, chain, start, Place.onDisk(path));
 	}
@@ -103,7 +96,7 @@ export class ClipMidi {
 
 	/** The instruments of a file into the song as one edit: one goes into the part clicked, several get a part each. */
 	private async put(document: Song, chain: number | undefined, start: number, uri: Place): Promise<void> {
-		const instruments = await pickInstruments(basename(uri.path), readInstruments(basename(uri.path), await disk.read(uri)));
+		const instruments = await pickInstruments(uri.name, readInstruments(uri.name, await disk.read(uri)));
 		if (!instruments?.length) return;
 		const text = document.text;
 		const total = songBars(songSections(parseArrangement(text).sections));
@@ -120,7 +113,7 @@ export class ClipMidi {
 		if (!(await applyEdits(document, { edits: [singleEdit(text, code)] }))) return;
 		this.evaluate(document);
 		const where = parts.length ? `new ${parts.length === 1 ? 'track' : 'tracks'} ${parts.join(', ')}` : 'a new clip';
-		this.say(`${basename(uri.path)}: ${where} at bar ${start + 1}${cut ? `, ${plural(cut, 'bar')} cut at the end of the song` : ''}`);
+		this.say(`${uri.name}: ${where} at bar ${start + 1}${cut ? `, ${plural(cut, 'bar')} cut at the end of the song` : ''}`);
 	}
 
 	private say(text: string): void {
@@ -128,6 +121,9 @@ export class ClipMidi {
 		void notices.hint(`strdltn: ${text}`, 8000);
 	}
 }
+
+/** Why there is no file clipboard here, or undefined. */
+const noFileClipboard = () => (desktop ? desktop.noFileClipboard() : 'a web page has no files of your computer');
 
 function readInstruments(name: string, bytes: Uint8Array): MidiInstrument[] {
 	try {

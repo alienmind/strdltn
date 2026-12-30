@@ -1,5 +1,4 @@
 import { disk, type Disposable, home, type Log, type Place, settings, Signal } from '#host';
-import { createHash } from 'node:crypto';
 import {
 	DEFAULT_FIRMWARE_REPOS,
 	type FirmwareRepo,
@@ -8,6 +7,7 @@ import {
 	parseCustomRepos,
 	parseRepoPayload,
 } from '../shared/firmware';
+import { sha256Hex } from '../shared/sha256';
 
 /** Remote JSON repositories are refreshed at most once a day, as The Firmware Hub asks (kb/#catalog). */
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -81,7 +81,7 @@ export class HubCatalog implements Disposable {
 	}
 
 	private cacheFileFor(url: string): Place {
-		const key = createHash('sha256').update(url).digest('hex').slice(0, 16);
+		const key = sha256Hex(url).slice(0, 16);
 		return this.repoDir.at(`${key}.json`);
 	}
 

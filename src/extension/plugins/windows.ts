@@ -1,11 +1,12 @@
 // The windows of the master plugins: an editor tab, or a tab of the user's browser for a plugin that uses the camera or
 // the screen, which VS Code gives to no webview. One window per plugin; it belongs to the song it was opened from.
+import { desktop } from '#desktop';
 import { desk, disk, type Disposable, home, type Log, notices, stores, views } from '#host';
-import { randomBytes } from 'node:crypto';
 import { accessOf, type InstalledPlugin } from '../../shared/plugins';
 import type { FromPluginPanel, ToPluginPanel } from '../../shared/pluginPanel';
 import type { PluginLibrary } from './library';
-import { PluginPageServer } from './pageServer';
+import type { PluginPageServer } from '../../desktop/pageServer';
+import { newToken } from '../../shared/token';
 
 export interface PluginWindow {
 	readonly plugin: InstalledPlugin;
@@ -104,10 +105,11 @@ export class PluginWindows implements Disposable {
 	 * own per workspace: the browser keeps the plugin's files and the camera's permission by the port.
 	 */
 	private async startServer(): Promise<PluginPageServer> {
+		if (!desktop) throw new Error('a plugin that uses the camera or the screen needs the desktop version');
 		const kept = stores.user.get<{ port: number; token: string }>(ADDRESS_KEY);
-		const token = kept?.token ?? randomBytes(24).toString('base64url');
+		const token = kept?.token ?? newToken();
 		const own = stores.project.get<number>(ADDRESS_KEY);
-		const server = new PluginPageServer({
+		const server = new desktop.PluginPageServer({
 			ports: [kept?.port, own].filter((port) => port !== undefined),
 			token,
 			dist: home.tool.at('dist').disk,

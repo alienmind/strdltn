@@ -85,15 +85,19 @@ export class Files {
 
 	async remove(path: string): Promise<void> {
 		if (!this.tree.stat(path)) throw missing(path);
-		await this.keep(this.tree.remove(path), 'remove');
+		const gone = this.tree.remove(path);
+		// A folder is there because of what is in it: the one above stays, also when this was the last of it.
+		const above = this.tree.makeFolder(path.slice(0, path.lastIndexOf('/')));
+		await Promise.all([this.keep(gone, 'remove'), this.store(above)]);
 	}
 
 	async move(from: string, to: string, replace = false): Promise<void> {
 		if (this.tree.stat(to) && !replace) throw new Error(`${to} is there already`);
-		const inside = this.tree.paths().filter((path) => path === from || path.startsWith(`${from}/`));
-		if (!inside.length && !this.tree.stat(from)) throw missing(from);
-		for (const path of inside) await this.writeOnly(to + path.slice(from.length), await this.read(path));
-		if (!inside.length) await this.makeFolder(to);
+		if (!this.tree.stat(from)) throw missing(from);
+		const inside = (path: string) => path === from || path.startsWith(`${from}/`);
+		const there = (path: string) => to + path.slice(from.length);
+		for (const path of this.tree.folders().filter(inside)) await this.makeFolder(there(path));
+		for (const path of this.tree.paths().filter(inside)) await this.writeOnly(there(path), await this.read(path));
 		await this.remove(from);
 	}
 
@@ -129,6 +133,10 @@ export class Files {
 		if (!paths.length) return;
 		this.changes.fire(paths.map((path) => ({ kind, path })));
 		this.sendListSoon();
+		await this.store(paths);
+	}
+
+	private async store(paths: string[]): Promise<void> {
 		const own = paths.filter(kept);
 		if (own.length) await opened.store.put('files', own.map((path) => [path, this.tree.entry(path)]));
 	}

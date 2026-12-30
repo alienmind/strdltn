@@ -11,8 +11,8 @@ import { SHRUB_FWSC_URL } from '../shared/firmware';
 import { findZipBinaryEntry, FM1_NATIVE_VERSION, isShrubFileName, nativeFm1Args, type NativeFm1Target, nativeTargetFor } from '../shared/nativeFm1';
 import { readTar } from '../shared/tar';
 import { askAndDownload } from './download';
-import type { FirmwareLibrary } from './firmware';
-import type { FirmwareMarket } from './market';
+import type { FirmwareLibrary } from '../extension/firmware';
+import type { FirmwareMarket } from '../extension/market';
 
 const SHRUB_PATH_KEY = 'strdltn.shrub.fwscPath';
 

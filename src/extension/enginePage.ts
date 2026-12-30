@@ -4,21 +4,22 @@
 // Each window has its own server, port and token, so two windows never drive one page. The port and the token are kept
 // in the workspace's state: after a window reload VS Code restores the browser tab at its old address, and the page
 // finds the new server there and goes on (its event stream retries every second).
-import { desk, type Disposable, disposable, home, type Log, notices, Place, settings, Signal, type Song, stores, type Tab, tabs, views } from '#host';
+import { desktop } from '#desktop';
+import { desk, type Disposable, disposable, home, type Log, machine, notices, Place, settings, Signal, type Song, stores, type Tab, tabs, views } from '#host';
 import { installedFolder } from './firmware';
 import { cacheFolders, homeOf } from './workspace';
-import { randomBytes } from 'node:crypto';
 import { type EngineCommandBody, type EngineSounds, type PageQuestion, type PageReport, type PlayResult, readPlayResult } from '../shared/engineControl';
 import { ENGINE_PAGE_TITLE, engineHost, type EngineHostSetting, fileAddress, noBrowserNotice, pageQuery, relativeBelow } from '../shared/enginePage';
 import type { ToPage } from '../shared/engineRelay';
 import { LATENCY_SETTING, latencyOf, latencyParam } from '../shared/latency';
 import type { StageCodeView } from '../shared/stageCode';
-import { EngineServer } from './engineServer';
+import type { EngineServer } from '../desktop/engineServer';
 import type { FirmwareCache } from './firmware';
 import type { FirmwareStore } from './firmwareStore';
 import { pluginsFolder } from './plugins/library';
 import { type PageAddresses, PageResources } from './pageResources';
 import type { PackCache } from './packs';
+import { newToken } from '../shared/token';
 
 export const ENGINE_HOST_SETTING = 'strdltn.experimental.engineHost';
 const STATE_KEY = 'strdltn.engine.server';
@@ -204,11 +205,12 @@ export class EnginePage implements Disposable {
 	}
 
 	private async startServer(): Promise<EngineServer> {
+		if (!desktop) throw new Error('there is no server for the engine page here');
 		const { output } = this.deps;
 		const kept = stores.project.get<{ port?: unknown; token?: unknown }>(STATE_KEY);
 		const keptPort = typeof kept?.port === 'number' ? kept.port : 0;
-		const token = typeof kept?.token === 'string' && kept.token.length >= 32 ? kept.token : randomBytes(24).toString('base64url');
-		const server = new EngineServer({
+		const token = typeof kept?.token === 'string' && kept.token.length >= 32 ? kept.token : newToken();
+		const server = new desktop.EngineServer({
 			port: keptPort,
 			token,
 			pageDir: home.tool.at('dist').disk,
@@ -243,7 +245,7 @@ export class EnginePage implements Disposable {
 	private async open(server: EngineServer, refocus: () => Thenable<unknown>): Promise<boolean> {
 		this.deps.output.line('engine page: opening in the integrated browser');
 		try {
-			await views.inside.open(server.url + pageQuery(process.env.STRDLTN_ENGINE_QUERY, latencyParam(latencyOf(settings.get(LATENCY_SETTING)))));
+			await views.inside.open(server.url + pageQuery(machine.variable('STRDLTN_ENGINE_QUERY'), latencyParam(latencyOf(settings.get(LATENCY_SETTING)))));
 		} catch (error) {
 			return this.openFailed(`the command failed: ${(error as Error)?.message ?? String(error)}`);
 		}

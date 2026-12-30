@@ -1,4 +1,4 @@
-// What the Linux performance helper reads about the machine (src/extension/linuxSystem.ts), as pure parsers over the
+// What the Linux performance helper reads about the machine (src/desktop/linuxSystem.ts), as pure parsers over the
 // text of `/proc`, `/sys`, `/etc` files and the output of a few standard tools, so every one is tested on Windows.
 // What the helper decides from these facts is src/shared/linuxAdvice.ts.
 //

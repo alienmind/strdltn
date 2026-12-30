@@ -1,6 +1,6 @@
 // A long press of a finger is the right click of the page: every menu of the views opens on `contextmenu`. Android sends
 // one itself, an iPhone does not, so one is made there. The click that ends the press is taken away, else the button
-// under the finger would act too.
+// under the finger would act too, and so is the double click of a press that comes soon after a tap.
 const HOLD_MS = 550;
 /** Further than this the finger drags or scrolls. */
 const STILL = 10;
@@ -11,6 +11,8 @@ export function longPressMenus(root: HTMLElement): void {
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let from: { x: number; y: number } | undefined;
 	let menuShown = false;
+	/** The finger that is down, or was last, opened a menu. */
+	let pressed = false;
 	const stop = () => {
 		clearTimeout(timer);
 		from = undefined;
@@ -19,7 +21,7 @@ export function longPressMenus(root: HTMLElement): void {
 		'pointerdown',
 		(event) => {
 			stop();
-			menuShown = false;
+			menuShown = pressed = false;
 			const target = event.target as Element;
 			if (event.pointerType !== 'touch' || !event.isPrimary || target.closest(TEXT)) return;
 			const { clientX, clientY } = event;
@@ -34,7 +36,7 @@ export function longPressMenus(root: HTMLElement): void {
 	for (const type of ['pointerup', 'pointercancel'] as const) root.addEventListener(type, stop, true);
 	root.addEventListener('contextmenu', (event) => {
 		// Only a menu of ours, which prevents the browser's, takes the click.
-		if (event.defaultPrevented) menuShown = true;
+		if (event.defaultPrevented) menuShown = pressed = true;
 	});
 	root.addEventListener(
 		'click',
@@ -46,4 +48,5 @@ export function longPressMenus(root: HTMLElement): void {
 		},
 		true,
 	);
+	root.addEventListener('dblclick', (event) => pressed && event.stopPropagation(), true);
 }

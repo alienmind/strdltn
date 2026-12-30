@@ -32,7 +32,7 @@ const VIEWS: readonly { mode: PageMode; icon: 'session' | 'arrangement' | 'code'
 export class Strip {
 	/** The tools of the view in sight go in here. */
 	readonly tools = el('div', 'strip-tools');
-	/** Back to Arrangement goes in here: at the end of the row, where it moves nothing when it comes and goes. */
+	/** Back to Arrangement goes in here: at the end of the row, where it moves nothing when it comes and goes. On a phone in the menu: the row is full. */
 	readonly back = el('div', 'strip-back');
 	private readonly root = el('div', 'strip');
 	private readonly row = this.root.appendChild(el('div', 'strip-row'));
@@ -78,6 +78,8 @@ export class Strip {
 		closePopover();
 		this.phone = phone;
 		this.root.classList.toggle('phone', phone);
+		if (phone) this.folded.append(this.back);
+		else this.row.insertBefore(this.back, this.nextIn(this.row, this.back));
 		into.prepend(this.root);
 		// The page of the song makes room for a strip of its own.
 		document.body.classList.toggle('with-strip', into === document.body);

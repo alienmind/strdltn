@@ -30,6 +30,12 @@ export async function testDock({ js, click, shot, press, mouse }, { replaceText,
 	await js(`document.querySelector('.pane[data-view="session"] .slot.filled').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
 	check('a double click on a clip opens it too', await shows('the window', `!!document.querySelector('.clip-window:not([hidden]) .clip-editor')`));
 	await click('.clip-window-close');
+	await replaceText('// @length 4\nconst turns = (...clips) => arrange(...clips.map((clip) => [2, clip]))\n$made: s(turns("bd ~ ~ ~", "bd*4")).bank("RolandTR909")\n');
+	await shows('the part made by code', `document.querySelector('.pane[data-view="session"] .title:not(.scenes-title)')?.textContent.includes('made') && !!document.querySelector('.pane[data-view="session"] .slot.filled')`);
+	await js(`document.querySelector('.pane[data-view="session"] .slot.filled').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
+	check('a drum part made by code opens with its steps, not empty', await shows('the steps', `!!document.querySelector('.clip-window:not([hidden]) .clip-editor')`));
+	await click('.clip-window-close');
+	await replaceText(SONG);
 
 	await layout('Reset to the default');
 	const [x, y] = await middle('.panel-name[data-view="strdltn.mixer"]');

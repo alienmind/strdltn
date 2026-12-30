@@ -30,6 +30,8 @@ export interface ArrangementPanelOptions {
 	mode: ArrangementMode;
 	/** Where the tools go. Without it the panel has a bar of its own for them, the song's name and the position. */
 	tools?: HTMLElement;
+	/** Where Back to Arrangement goes, when the tools are not in the panel's own bar. */
+	back?: HTMLElement;
 }
 
 export class ArrangementPanel {
@@ -76,7 +78,8 @@ export class ArrangementPanel {
 		this.pane = new TimelinePane(host, this.element);
 		(options.tools ?? bar).appendChild(this.pane.tools);
 		this.back = new BackButton(() => this.post({ type: 'release' }));
-		(options.tools ?? bar).before(this.back.root);
+		if (options.back) options.back.append(this.back.root);
+		else bar.before(this.back.root);
 		if (options.tools) {
 			// The strip says the song's position, and its tab the name.
 			this.element.classList.add('bare');

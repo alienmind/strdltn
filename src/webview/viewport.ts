@@ -75,7 +75,7 @@ export class Viewport {
 			return;
 		}
 		if (!this.panel) {
-			this.panel = new ArrangementPanel({ root: this.box, post: (message) => this.fromPanel(message, this.mode === 'session' ? 'session' : 'arrangement'), state: this.options.state, mode, tools: this.strip.tools });
+			this.panel = new ArrangementPanel({ root: this.box, post: (message) => this.fromPanel(message, this.mode === 'session' ? 'session' : 'arrangement'), state: this.options.state, mode, tools: this.strip.tools, back: this.strip.back });
 			this.fromPanel({ type: 'ready' }, mode);
 		} else this.panel.setMode(mode);
 		this.strip.setMode(mode);

@@ -8,7 +8,8 @@ import { type ClockSnapshot, parseArrangement } from '../shared/controls';
 import { type ClipLaunch, type ClipLaunchView, launchSpan } from '../shared/clipLaunch';
 import { soloClipCode } from '../shared/clipEdit';
 import type { SampleFile, SamplePlace } from '../shared/sampleClip';
-import { loopRuns, partForm, partForms, placeRuns } from '../shared/partClips';
+import { clipFacts } from '../shared/clipFacts';
+import { loopRuns, partForm, placeRuns } from '../shared/partClips';
 import { partLanes, type PartLanes } from '../shared/partLanes';
 import type { RingView } from '../shared/controlSurface/ring';
 import type { SurfaceSession } from '../shared/controlSurface/sessionPads';
@@ -139,7 +140,9 @@ export class ArrangementView {
 		else this.pageSurfaces.delete(key);
 		this.wantActivity();
 		if (!post) return;
-		this.sendTo(key);
+		// What was launched or stopped while the page showed the code.
+		if (key === this.document?.key) this.greet();
+		else this.sendTo(key);
 	}
 
 	/**
@@ -373,8 +376,8 @@ export class ArrangementView {
 	/** A page that just opened gets the song and what plays in it. */
 	private greet(): void {
 		this.send();
-		if (this.launches.length) this.post({ type: 'clipLaunches', launches: this.launches, rows: [...this.launchRows] });
-		if (this.held !== undefined) this.postHeld();
+		this.post({ type: 'clipLaunches', launches: this.launches, rows: [...this.launchRows] });
+		this.postHeld();
 		if (this.document) this.tellTime(this.document);
 	}
 
@@ -477,7 +480,8 @@ export class ArrangementView {
 		const text = document.text;
 		const part = this.partLanes().parts[chain];
 		if (!part) return;
-		if (part.member === undefined && partForms(text)[part.chain]?.form !== 'other') return this.actions.openClip(document, part.chain, bar, clip);
+		// The page asks for an editor by the same reading. A part made by code may still have one, which shows what plays.
+		if (clipFacts(text, chain, { clip, bar })?.editor) return this.actions.openClip(document, part.chain, bar, clip);
 		this.actions.reveal(document, part.from);
 	}
 

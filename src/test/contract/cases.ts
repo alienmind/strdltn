@@ -75,7 +75,7 @@ async function movesAndRemoves({ host: { disk }, folder, check }: Contract): Pro
 	await disk.write(folder.at('moved', 'c', 'd.txt'), 'd');
 	await disk.remove(folder.at('moved'));
 	check('a folder goes with all that is in it', await disk.facts(folder.at('moved', 'c', 'd.txt')), undefined);
-	check('the removal of a missing file fails', await fails(disk.remove(folder.at('moved'))), true);
+	check('what is gone already is removed without an error', [await fails(disk.remove(folder.at('moved'))), await fails(disk.remove(folder.at('none.txt')))], [false, false]);
 }
 
 async function finds({ host: { disk, project }, folder, check }: Contract): Promise<void> {

@@ -130,7 +130,7 @@ export interface FileFacts {
 	written: number;
 }
 
-/** The files, wherever a place is. What is not there makes `read`, `move` and `remove` fail; `list` and `facts` say it. */
+/** The files, wherever a place is. What is not there makes `read` and `move` fail; `list` and `facts` say it. */
 export interface Disk {
 	read(file: Place): Promise<Uint8Array>;
 	text(file: Place): Promise<string>;
@@ -142,7 +142,7 @@ export interface Disk {
 	facts(place: Place): Promise<FileFacts | undefined>;
 	makeFolder(folder: Place): Promise<void>;
 	move(from: Place, to: Place, options?: { replace?: boolean }): Promise<void>;
-	/** A folder goes with all that is in it. */
+	/** A folder goes with all that is in it. What is gone already is no error. */
 	remove(place: Place, options?: { trash?: boolean }): Promise<void>;
 	/** The files the user picks, or none. */
 	ask(options: AskFiles): Promise<Place[]>;

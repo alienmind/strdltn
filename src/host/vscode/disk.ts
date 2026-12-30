@@ -26,7 +26,7 @@ export const disk: Disk = {
 	},
 	makeFolder: async (folder) => vscode.workspace.fs.createDirectory(uriOf(folder)),
 	move: async (from, to, { replace = false } = {}) => vscode.workspace.fs.rename(uriOf(from), uriOf(to), { overwrite: replace }),
-	remove: async (place, { trash = false } = {}) => vscode.workspace.fs.delete(uriOf(place), { recursive: true, useTrash: trash }),
+	remove: async (place, { trash = false } = {}) => unlessMissing(vscode.workspace.fs.delete(uriOf(place), { recursive: true, useTrash: trash })),
 	ask: async ({ title, button, endings, from, several }): Promise<Place[]> =>
 		((await vscode.window.showOpenDialog({ title, openLabel: button, filters: endings, canSelectMany: several, defaultUri: from && uriOf(from) })) ?? []).map(placeOf),
 	askWhere: async (suggested, endings) => {

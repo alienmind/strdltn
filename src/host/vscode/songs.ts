@@ -51,6 +51,8 @@ class DocumentSong implements Song {
 	}
 
 	async edit(edits: readonly SongEdit[]): Promise<boolean> {
+		// VS Code calls an edit with nothing in it a failure.
+		if (!edits.length) return true;
 		const edit = new vscode.WorkspaceEdit();
 		for (const { from, to, insert } of edits) edit.replace(this.document.uri, rangeIn(this.text, from, to), insert);
 		return vscode.workspace.applyEdit(edit);

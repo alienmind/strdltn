@@ -26,11 +26,12 @@ export async function firmwareDrop(t: Ctx): Promise<Results> {
 	const file = vscode.Uri.joinPath(folder, 'zz-firmware-drop.strudel');
 	const song = 'setcps(0.5)\n$bass: note("c2 eb2 g2 bb2").lpf(800)\n$kick: s("bd*4")\n';
 	const out: Results = {};
+	// The first drop installs the firmware: seconds of a download.
 	const dropAt = async (needle: string) => {
 		const at = (await textLf(file)).indexOf(needle) + 2;
 		await api.browserMessage({ type: 'dragItem', id: 'firmware:obervave' });
 		await api.browserMessage({ type: 'dragEnd', outside: true });
-		return (await changes(() => textLf(file), () => api.editorMessage(placeOf(file), { type: 'pointerEnter', offset: at }), 4000)).split('\n');
+		return (await changes(() => textLf(file), () => api.editorMessage(placeOf(file), { type: 'pointerEnter', offset: at }), 20000)).split('\n');
 	};
 	try {
 		await openSong(file, song, false);

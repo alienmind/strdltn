@@ -84,7 +84,7 @@ export class Files {
 	}
 
 	async remove(path: string): Promise<void> {
-		if (!this.tree.stat(path)) throw missing(path);
+		if (!this.tree.stat(path)) return;
 		const gone = this.tree.remove(path);
 		// A folder is there because of what is in it: the one above stays, also when this was the last of it.
 		const above = this.tree.makeFolder(path.slice(0, path.lastIndexOf('/')));

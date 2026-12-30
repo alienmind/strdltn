@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main, 'feature/**']
+    branches: [main, 'feature/**', 'release/**']
     tags: ['v*']
   pull_request:
   # On demand: the same jobs without a release.

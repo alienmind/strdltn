@@ -5,7 +5,7 @@ name: e2e
 
 on:
   push:
-    branches: [main, 'feature/**']
+    branches: [main, 'feature/**', 'release/**']
   pull_request:
   workflow_dispatch:
 
@@ -20,7 +20,7 @@ concurrency:
 jobs:
   parts:
     # A pull request from a feature branch of this repository was tested by its push.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'feature/')
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork || !(startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'release/'))
     runs-on: ubuntu-latest
     outputs:
       parts: ${{ steps.parts.outputs.parts }}

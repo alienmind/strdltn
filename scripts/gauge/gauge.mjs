@@ -1,10 +1,9 @@
-// The gauge: starts the extension's engine server (src/extension/engineServer.ts, run by Node as TypeScript), opens the engine page in an installed Chrome as an app window (or in the
-// standalone app's Electron with --host=electron), plays a song, optionally measures it with the audio probe, prints
+// The gauge: starts the extension's engine server (src/extension/engineServer.ts, run by Node as TypeScript), opens the
+// engine page in an installed Chrome as an app window, plays a song, optionally measures it with the audio probe, prints
 // one JSON result, and ends every process it started.
 //
-//   node standalone/engine/gauge.mjs <song.strudel> [--bars=64] [--seconds=8] [--visuals=0|1] [--threads]
+//   node scripts/gauge/gauge.mjs <song.strudel> [--bars=64] [--seconds=8] [--visuals=0|1] [--threads]
 //        [--screenshot=<file.png>] [--debug-port=9333] [--port=8801] [--browser=<chrome.exe>] [--build]
-//        [--host=chrome|electron]
 //
 // Meant to run under `start /affinity <mask>`: the browser inherits the affinity of this process.
 import { execFileSync } from 'node:child_process';
@@ -13,8 +12,6 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ensureElectron } from '../app/fetch.mjs';
-import { startElectron } from '../app/launch.mjs';
 import { closeBrowser, findBrowser, launchBrowser, makeProfile, rendererThreads, screenshot } from './browser.mjs';
 import { EngineServer } from '../../src/extension/engineServer.ts';
 
@@ -25,14 +22,13 @@ const BOOT_TIMEOUT_MS = 90_000;
 const THREADS_AFTER_MS = 3000;
 
 function parseArgs(argv) {
-	const options = { host: 'chrome', song: undefined, wait: 0, flags: [], profile: undefined, query: '', bars: 0, seconds: 8, visuals: true, threads: false, screenshot: undefined, debugPort: 0, port: DEFAULT_PORT, browser: undefined, build: false };
+	const options = { song: undefined, wait: 0, flags: [], profile: undefined, query: '', bars: 0, seconds: 8, visuals: true, threads: false, screenshot: undefined, debugPort: 0, port: DEFAULT_PORT, browser: undefined, build: false };
 	for (const arg of argv) {
 		const [key, value = ''] = arg.startsWith('--') ? arg.slice(2).split(/=(.*)/s) : ['', arg];
 		if (!key) options.song = value;
 		// Commas, not ampersands: `cmd /c` would split the line at an ampersand.
 		else if (key === 'query') options.query = value.replaceAll(',', '&');
 		else if (key === 'profile') options.profile = resolve(value);
-		else if (key === 'host') options.host = value;
 		else if (key === 'flag') options.flags.push(value);
 		else if (key === 'wait') options.wait = Number(value);
 		else if (key === 'bars') options.bars = Number(value);
@@ -46,9 +42,8 @@ function parseArgs(argv) {
 		else if (key === 'build') options.build = true;
 		else throw new Error(`unknown option --${key}`);
 	}
-	if (!options.song) throw new Error('usage: node standalone/engine/gauge.mjs <song.strudel> [--bars=N] [--visuals=0|1] ...');
+	if (!options.song) throw new Error('usage: node scripts/gauge/gauge.mjs <song.strudel> [--bars=N] [--visuals=0|1] ...');
 	if (options.screenshot && !options.debugPort) options.debugPort = 9333;
-	if (!['chrome', 'electron'].includes(options.host)) throw new Error(`--host is chrome or electron, not ${options.host}`);
 	return options;
 }
 
@@ -91,12 +86,6 @@ async function play(run, options, result) {
 	}
 }
 
-/** Chrome as an app window, or Electron with only the engine window, as the standalone app opens it. */
-async function openPage(options, profile, url) {
-	if (options.host === 'chrome') return launchBrowser({ path: findBrowser(options.browser), profile, url, debugPort: options.debugPort, flags: options.flags });
-	return startElectron(await ensureElectron(), { engine: url, userData: profile, debug: options.debugPort || false });
-}
-
 async function gauge(run, options) {
 	if (options.build || !existsSync(resolve(ROOT, 'dist/engine.js'))) execFileSync(process.execPath, [resolve(ROOT, 'scripts/build.mjs')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
 	// No workspace files: the song's packs come from GitHub, as for anybody who pastes the song elsewhere.
@@ -107,9 +96,9 @@ async function gauge(run, options) {
 	run.profile = await makeProfile(origin, options.profile);
 	const url = `${page}?visuals=${options.visuals ? 1 : 0}${options.query ? `&${options.query}` : ''}`;
 	const started = Date.now();
-	run.browser = await openPage(options, run.profile, url);
+	run.browser = await launchBrowser({ path: findBrowser(options.browser), profile: run.profile, url, debugPort: options.debugPort, flags: options.flags });
 	if (!(await run.server.channel.waitForBoot(BOOT_TIMEOUT_MS))) throw new Error(`no engine page booted in ${BOOT_TIMEOUT_MS} ms`);
-	const result = { song: resolve(options.song), host: options.host, visuals: options.visuals, bootMs: Date.now() - started };
+	const result = { song: resolve(options.song), visuals: options.visuals, bootMs: Date.now() - started };
 	await play(run, options, result);
 	result.state = await run.server.state();
 	await run.server.stop();

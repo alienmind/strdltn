@@ -1340,7 +1340,7 @@ its sound off and no scheduler ticks of its own: it draws in the page's time.
 | Part | What |
 |---|---|
 | `src/engine/` | The page: `main.ts` (`EnginePage`: commands, state, a status line), `engine.ts` (upstream's `repl` with superdough), `control.ts` (its end of the channel), `stage.ts` (Hydra and the painters, capped at 30 fps, lower on underruns through `src/webview/soundGovernor.ts`, see "Drawing"), `stageCode.ts` (Code on stage, below), `audioStart.ts` (the click overlay for a browser that wants one), `pageScope.ts` (MIDI from the webview's module), `pageAudio.ts` (the firmwares, the meters and the spectrum, below), `clockReport.ts` (the page's clock up to the host), `pageClock.ts` (the scheduler's clock and timers), `songControls.ts` (the moves of a playing song, below), `pageTakes.ts` (Record and Render, below). Built to `dist/engine.js` and `dist/engine.css`; the firmwares' worklets `dist/vibe-worklet.js` and `dist/fm1-worklet.js` are served beside it |
-| `src/extension/engineServer.ts`, `engineChannel.ts`, `engineFiles.ts` | The server: Node `http` on `127.0.0.1`, no dependency and no `vscode` import, so Node runs it as TypeScript for the gauge (`standalone/engine/gauge.mjs`) and its unit test |
+| `src/extension/engineServer.ts`, `engineChannel.ts`, `engineFiles.ts` | The server: Node `http` on `127.0.0.1`, no dependency and no `vscode` import, so Node runs it as TypeScript for the gauge (`scripts/gauge/gauge.mjs`) and its unit test |
 | `src/extension/enginePage.ts` | `EnginePage`, the host class of one window: the server's lifetime, the tab, the song's sounds for the page, the fallback |
 | `src/extension/remoteEngine.ts` | `RemoteEngine`: what the page plays, from the webviews' reports (`remoteStep` in `src/shared/remoteEngine.ts`), and the page's clock to the song it plays |
 | `src/extension/pageTakes.ts` | `PageTakes`: Record and Render of a song as commands of the page, each take numbered and mapped to its song |
@@ -1513,8 +1513,6 @@ Lifecycle:
 - The page's governor (`SoundGovernor` given the scheduler) counts the slots the scheduler drops as trouble, as it
   counts underruns: the page's audio thread does not underrun on a busy machine, its scheduler drops slots instead.
   `?drops=0` in the page's address turns that off, for a measurement.
-- The standalone app (`standalone/app/`) gives the port and token in `STRDLTN_ENGINE_URL`; the extension then serves
-  the page there and opens no tab.
 
 Checked by the integration step `enginePage` (`src/test/m0/enginePage.ts`, muted, about 24 s, not in the smoke list
 for that): the page opens behind the song, plays `examples/12-video.strudel`, the
@@ -4353,7 +4351,7 @@ environment, so `STRDLTN_TEST_ONLY=audio` measures any song as a gauge.
 ### Integrated browser as the engine's page
 
 The experiment behind "Engine page" (under "Engine"). Measured on 2026-12-04 with VS Code 1.149.0 (Electron 43.8.13,
-Chrome 150) on Windows; `standalone/README.md` has every run.
+Chrome 150) on Windows; `scripts/gauge/README.md` has the runs.
 
 - A page in VS Code's integrated browser is an Electron `WebContentsView`: its own CDP target of type `page`,
   `window.top === window`. Its audio thread is the "Realtime AudioWorklet thread" at TimeCritical, also after the
@@ -5259,15 +5257,3 @@ page with its images inlined (`marked`) and prints it with the runner's Chrome. 
 and no LaTeX. The Library links to `releases/latest/download/strdltn-manual.pdf`. Measured
 locally on 2026-11-22 with Chrome on Windows: 19 pages, 680 KB.
 
-The experimental standalone app goes along as four more assets, `strdltn-standalone-<target>.zip` for `win32-x64`,
-`linux-x64`, `darwin-arm64` and `darwin-x64`. It is never in the `.vsix`, and the extension does not depend on it.
-`ci.yml` job `package-standalone` runs on tags and on a manual run (`workflow_dispatch`, where the zips stay
-artifacts of the run), after `package-universal`, one runner per OS (both macOS targets on `macos-latest`). It
-checks out the template submodule, takes the `.vsix` artifact and runs `scripts/standalone-package.mjs`
-(`pnpm standalone:package`), which needs only Node, no `pnpm install`. Each target is zipped on its own OS so the
-zip keeps Unix file modes and links, and macOS signs the `.app` ad hoc. A failed zip does not stop the release: the
-`release` job waits for the job but needs only `package-universal` to have passed, and attaches the zips there
-are. A beta still publishes nowhere. The layout of a zip and how the packaged app starts are in
-`standalone/README.md` ("Packaged app"). Measured on 2026-12-05 on Windows: the zip for `win32-x64` is 231 MB and
-plays a song; the Linux and macOS zips were built on Windows for a look at their contents only (205 and 196 MB) and
-have not been started. The job has not run in CI yet.

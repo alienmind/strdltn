@@ -4,7 +4,7 @@
 // neither drive the engine nor read the workspace through it. The host class is src/extension/enginePage.ts.
 //
 // POST play, stop, measure and GET state are the same calls for a tool outside VS Code (the gauge in
-// standalone/engine/). No `vscode` import and only erasable TypeScript: Node runs this file as it is.
+// scripts/gauge/). No `vscode` import and only erasable TypeScript: Node runs this file as it is.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { type EngineCommandBody, type EngineState, type PageQuestion, readQuestion } from '../shared/engineControl.ts';

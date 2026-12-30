@@ -11,7 +11,6 @@ import { type EngineCommandBody, type EngineSounds, type PageQuestion, type Page
 import { BROWSER_OPEN_COMMAND, ENGINE_PAGE_TITLE, engineHost, type EngineHostSetting, fileAddress, noBrowserNotice, pageQuery, relativeBelow } from '../shared/enginePage';
 import type { ToPage } from '../shared/engineRelay';
 import { LATENCY_SETTING, latencyOf, latencyParam } from '../shared/latency';
-import { externalEngine } from '../shared/remoteEngine';
 import type { StageCodeView } from '../shared/stageCode';
 import { EngineServer } from './engineServer';
 import type { FirmwareCache } from './firmware';
@@ -60,7 +59,6 @@ export class EnginePage implements Disposable {
 	private readonly unmapped: string[] = [];
 	/** fm1-emu's wasm on disk, once the page asked for it. */
 	private emuWasmPath: string | undefined;
-	private readonly external = externalEngine(process.env);
 	private readonly lostListeners = new Set<() => void>();
 	private readonly reported = new Signal<PageReport>();
 	/** Every report of the page: its answers, its state, its clock. */
@@ -81,7 +79,6 @@ export class EnginePage implements Disposable {
 
 	/** True when the songs sound in the engine page; their webviews are then silent. */
 	get browser(): boolean {
-		if (this.external) return true;
 		const choice = engineHost({
 			setting: settings.get(ENGINE_HOST_SETTING),
 			hasBrowser: this.hasBrowser,
@@ -211,9 +208,9 @@ export class EnginePage implements Disposable {
 		const { output } = this.deps;
 		const kept = stores.project.get<{ port?: unknown; token?: unknown }>(STATE_KEY);
 		const keptPort = typeof kept?.port === 'number' ? kept.port : 0;
-		const token = this.external?.token ?? (typeof kept?.token === 'string' && kept.token.length >= 32 ? kept.token : randomBytes(24).toString('base64url'));
+		const token = typeof kept?.token === 'string' && kept.token.length >= 32 ? kept.token : randomBytes(24).toString('base64url');
 		const server = new EngineServer({
-			port: this.external?.port ?? keptPort,
+			port: keptPort,
 			token,
 			pageDir: home.tool.at('dist').disk,
 			roots: () => this.roots(),
@@ -222,7 +219,7 @@ export class EnginePage implements Disposable {
 			log: (line) => output.line(`engine server: ${line}`),
 		});
 		await server.listen();
-		if (!this.external) await stores.project.set(STATE_KEY, { port: server.port, token });
+		await stores.project.set(STATE_KEY, { port: server.port, token });
 		// A tab restored at an address this window could not take again is a dead page.
 		if (keptPort && server.port !== keptPort) await closeEngineTabs();
 		server.channel.onConnection((connected) => this.connectionChanged(connected));
@@ -234,7 +231,7 @@ export class EnginePage implements Disposable {
 
 	/** Opens the page in the integrated browser when no page is connected, and waits for its sounds. */
 	private ensureOpen(server: EngineServer, refocus: () => Thenable<unknown>): Promise<boolean> {
-		if (server.channel.connected || this.external) return server.channel.waitForBoot(BOOT_MS);
+		if (server.channel.connected) return server.channel.waitForBoot(BOOT_MS);
 		this.opening ??= this.open(server, refocus).finally(() => (this.opening = undefined));
 		return this.opening;
 	}

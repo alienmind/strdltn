@@ -1,29 +1,5 @@
 // The song plays in the engine page (src/engine/) instead of its webview: the pure decisions of
-// src/extension/remoteEngine.ts, and the address a launcher may give for an engine page it opens itself.
-
-/** The variable the standalone launcher sets for the Code-OSS server, and so for the extension host. */
-export const ENGINE_URL_VARIABLE = 'STRDLTN_ENGINE_URL';
-
-/**
- * An engine page that a launcher opens itself (standalone/app/): `http://127.0.0.1:<port>/<token>/`, the address the
- * extension's engine server then takes. Anything else is ignored, so a stray value cannot move the server off the
- * loopback address or give it a guessable token.
- */
-export function externalEngine(env: Record<string, string | undefined>): { port: number; token: string } | undefined {
-	const value = env[ENGINE_URL_VARIABLE]?.trim();
-	if (!value) return undefined;
-	let url: URL;
-	try {
-		url = new URL(value);
-	} catch {
-		// Not an address: the same as no variable.
-		return undefined;
-	}
-	const token = /^\/([A-Za-z0-9_-]{16,})\/?$/.exec(url.pathname)?.[1];
-	const port = Number(url.port);
-	if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || !token || !Number.isInteger(port) || port <= 0) return undefined;
-	return { port, token };
-}
+// src/extension/remoteEngine.ts.
 
 import type { EvalTiming } from './quantize.ts';
 

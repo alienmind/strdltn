@@ -71,7 +71,7 @@ export interface EditorSettings {
 	frameRate: number;
 	/** "Visuals in editor" (`strdltn.visuals.inEditor`): off, the song's tab draws no Hydra, no painters and no highlight. */
 	visualsInEditor: boolean;
-	/** The song sounds in the engine page of the standalone app, not here: the page evaluates and draws but makes no sound. */
+	/** The song sounds in the engine page, not here: the page evaluates and draws but makes no sound. */
 	silent?: boolean;
 	/** The output buffer of the page's AudioContext (`strdltn.engine.latency`), taken when the page makes it. */
 	latency: LatencyHint;

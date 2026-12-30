@@ -21,7 +21,7 @@ runs the same server from Node.
 ## Run
 
     pnpm build
-    node standalone/engine/gauge.mjs .strdltn/demo-vanilla.strudel --seconds=30
+    node scripts/gauge/gauge.mjs .strdltn/demo-vanilla.strudel --seconds=30
 
 The gauge starts the server on `127.0.0.1:8801` with a random token and opens `http://127.0.0.1:8801/<token>/`.
 Started by the gauge, Chrome has `--autoplay-policy=no-user-gesture-required` and the sound starts with no click. In an
@@ -50,9 +50,9 @@ it from its pack cache).
 
 ## Gauge
 
-    node standalone/engine/gauge.mjs <song.strudel> [--bars=64] [--seconds=8] [--visuals=0|1] [--threads]
+    node scripts/gauge/gauge.mjs <song.strudel> [--bars=64] [--seconds=8] [--visuals=0|1] [--threads]
         [--screenshot=<file.png>] [--debug-port=9333] [--port=8801] [--browser=<chrome.exe>] [--build]
-        [--wait=<s>] [--query=fps=60,adapt=0] [--flag=<chrome flag>]... [--profile=<dir>] [--host=chrome|electron]
+        [--wait=<s>] [--query=fps=60,adapt=0] [--flag=<chrome flag>]... [--profile=<dir>]
 
 It builds the extension when `dist/engine.js` is missing (or with `--build`), starts the server, starts Chrome as an app
 window with its own temp profile and the flags `--autoplay-policy=no-user-gesture-required
@@ -65,11 +65,6 @@ measurement.
 The profile's preferences allow WebMIDI with SysEx for the engine's origin (the page no longer asks for it; kept for a
 song that does).
 
-`--host=electron` opens the page in the standalone app's Electron instead (`standalone/app/`, downloaded on first use),
-with only the engine window, the same window size, the same permission and autoplay settings as `pnpm standalone`, and
-the same probe; `--flag` and `--browser` do not apply there. Electron's own output (the line with
-the renderer's process id) comes before the JSON on stdout.
-
 `--wait` waits that long between the boot and the play (to play after Chrome's own work after a launch, see below).
 `--query` adds parameters to the page's address, with commas for `&` (`cmd /c` splits a line at `&`). `--flag` adds
 a Chrome flag, once per flag. `--profile` uses that folder as the profile and keeps it, for a second launch on the
@@ -77,7 +72,7 @@ same profile.
 
 To pin cores, start it with `start /affinity <mask>` from `cmd`; Chrome inherits the affinity:
 
-    start /affinity 0xF /wait node standalone/engine/gauge.mjs .strdltn/demo-vanilla.strudel --bars=64
+    start /affinity 0xF /wait node scripts/gauge/gauge.mjs .strdltn/demo-vanilla.strudel --bars=64
 
 On the Core Ultra 7 258V , cores 0-3 are performance cores and 4-7 efficiency cores (efficiency class
 from `GetSystemCpuSetInformation`): `0xF` is four P-cores, `0xF0` four E-cores, `0xC0` two E-cores.
@@ -107,10 +102,10 @@ Measured on 2026-12-04 with the gauge, 64 bars of `.strdltn/demo-vanilla.strudel
 
 ## In Electron
 
-The same page in the standalone app's Electron 45.6.1 (Chromium 156), 64 bars straight after launch, measured on
+The same page in a plain Electron 45.6.1 window (Chromium 156), 64 bars straight after launch, measured on
 2026-12-04: 0 underruns in every run, on `0xC0` (3 runs with visuals, 2 without), `0xF0` (2) and all cores (1); a
 Chrome 158 control run on `0xC0` the same night gave 78, in bars 33-35. The audio thread is the same "Realtime
-AudioWorklet thread", TimeCritical. Details and the whole app in `standalone/README.md`.
+AudioWorklet thread", TimeCritical.
 
 ## Checks
 

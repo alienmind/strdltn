@@ -1274,8 +1274,6 @@
 		"surface:page": "node scripts/surface/serve.mjs",
 		"surface:probe": "node scripts/surface/probe.mjs",
 		"smoke": "node scripts/build.mjs && node scripts/smoke/serve.mjs",
-		"standalone": "node standalone/app/launch.mjs",
-		"standalone:package": "node scripts/standalone-package.mjs",
 		"package": "node scripts/build.mjs --production && vsce package --no-dependencies",
 		"promote": "node scripts/promote.mjs",
 		"manual": "node scripts/manual-pdf.mjs",

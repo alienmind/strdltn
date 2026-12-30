@@ -5,7 +5,6 @@ dist-play/
 .strdltn/
 tmp/
 *.vsix
-strdltn-standalone-*.zip
 *.tsbuildinfo
 .vscode-test/
 .bin/

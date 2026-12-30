@@ -6,6 +6,9 @@ import { type PaletteEntry, paletteIndex } from './palette.ts';
 
 /** The first note of each row of pads in Session mode, on channel 1. */
 const PAD_ROWS = [96, 112] as const;
+/** The pots above the pads: 21 to 28 on channel 16, in every mode of theirs but the custom ones. */
+const FIRST_POT = 21;
+const POTS = 8;
 const FIRST_FADER = 53;
 const FADERS = 8;
 /** The buttons under the faders. The ninth (45, Arm/Select) belongs to the master fader. */
@@ -82,6 +85,10 @@ function read(bytes: readonly number[]): SurfaceAction | undefined {
 	return readButton(channel, data, value);
 }
 
+function forSong([status = 0, data = 0]: readonly number[]): boolean {
+	return status === (0xb0 | CHANNEL_16) && data >= FIRST_POT && data < FIRST_POT + POTS;
+}
+
 function light(target: LightTarget, color: LightColor): number[][] {
 	const index = paletteIndex(color, LAUNCHKEY_PALETTE, WHITE);
 	switch (target.kind) {
@@ -109,6 +116,7 @@ export const LAUNCHKEY_MK3: SurfaceProfile = {
 	enter: [noteOn(CHANNEL_16, 12, 127)],
 	leave: [...sysex(0x06), noteOn(CHANNEL_16, 12, 0)],
 	read,
+	forSong,
 	light,
 	screen: (lines) => lines.flatMap((line, row) => sysex(0x04, row, ...text(line))),
 	levelText: (index, name, value) => [...sysex(0x07, 0x50 + index, ...text(name)), ...sysex(0x08, 0x50 + index, ...text(value))],

@@ -4953,10 +4953,13 @@ devices can blink by themselves, but only to a MIDI clock, so we do it.
 | Stop every part | Shift and Arm/Select | Shift and Stop Clip |
 | Gains | Faders 1 to 8, with pickup | The 8 encoders above the display |
 | Play, stop | Play, Stop | Play |
+| Left to the song | The 8 pots, CC 21 to 28 on channel 16 | Nothing |
 | Screen | The parts and scenes of the frame; a level while it moves | Not used |
 
 **Ports.** `MidiBridge.openSurface` opens both ports in the MIDI worker and answers when they are open. What the device
-sends goes to its controller alone, so its pads are never recorded as notes nor learned as a knob. `direct` sends
+sends goes to its controller alone, so its pads are never recorded as notes nor learned as a knob. A control the surface
+has no use for (`forSong` of the profile) goes on as any input does: `.knob(21)` to `.knob(28)`, `.midiin()` and MIDI
+learn hear the pots of a Launchkey. `direct` sends
 bytes beside the queue, which would take a light for a note to end. A device whose port does not open is tried again
 every 5 seconds. The bridge gives every device back (lights off, mode off) before its worker ends. In a remote window the
 devices are at another computer, so the setting does nothing there.

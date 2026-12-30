@@ -169,6 +169,17 @@ test('Launchkey: transport, stop buttons and stop all with Shift', () => {
 	assert.deepEqual(host.taken(), ['say open a song first']);
 });
 
+test('Launchkey: the pots are left to the song, and nothing else is', () => {
+	const device = new SimulatedLaunchkey();
+	const { host, controller } = connect(device);
+	const left = (messages: number[][]) => messages.filter((m) => !controller.receive(m));
+	const pots = Array.from({ length: 8 }, (_, i) => [0xbf, 21 + i, 64]);
+	assert.deepEqual(left(pots), pots);
+	assert.deepEqual(host.taken(), []);
+	const aftertouch = [0xa0, 96, 40];
+	assert.deepEqual(left([...device.press(0, 0), aftertouch, ...device.level(0, 64), ...device.button(37), [0xb0, 21, 64], [0xbf, 20, 64], [0xbf, 29, 64]]), []);
+});
+
 test('the device is given back dark', () => {
 	const device = new SimulatedLaunchkey();
 	const { controller } = connect(device);

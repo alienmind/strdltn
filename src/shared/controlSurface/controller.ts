@@ -101,10 +101,12 @@ export class SurfaceController {
 		return this.profile.screen(lines);
 	}
 
-	/** A message of the device. */
-	receive(bytes: readonly number[]): void {
+	/** A message of the device. False: it is not for the surface but for the song. */
+	receive(bytes: readonly number[]): boolean {
+		if (this.profile.forSong?.(bytes)) return false;
 		const action = this.profile.read(bytes);
 		if (action) this.act(action);
+		return true;
 	}
 
 	private act(action: SurfaceAction): void {

@@ -22,7 +22,7 @@ export class WebSurfaceMidi implements SurfaceMidi {
 		return () => this.access.removeEventListener('statechange', listener);
 	}
 
-	async open(inputName: string, outputName: string, receive: (bytes: number[]) => void, farewell: () => number[][]): Promise<SurfacePort> {
+	async open(inputName: string, outputName: string, receive: (bytes: number[]) => boolean, farewell: () => number[][]): Promise<SurfacePort> {
 		const input = [...this.access.inputs.values()].find((port) => port.name === inputName);
 		const output = [...this.access.outputs.values()].find((port) => port.name === outputName);
 		if (!input || !output) throw new Error('the port is gone');

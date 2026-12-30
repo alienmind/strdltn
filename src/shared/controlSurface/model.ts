@@ -48,6 +48,8 @@ export interface SurfaceProfile {
 	enter: readonly number[][];
 	leave: readonly number[][];
 	read(bytes: readonly number[]): SurfaceAction | undefined;
+	/** A control the surface has no use for, left to the song: `.knob(cc)`, `.midiin()` and MIDI learn hear it. */
+	forSong?(bytes: readonly number[]): boolean;
 	/** The messages of a light; none for a button without one. */
 	light(target: LightTarget, color: LightColor): number[][];
 	/** The text of the device's screen, for a device whose screen takes text over MIDI. */

@@ -127,7 +127,7 @@ export class SimulatedMidi implements SurfaceMidi {
 		return () => this.listeners.delete(listener);
 	}
 
-	async open(input: string, output: string, receive: (bytes: number[]) => void): Promise<SurfacePort> {
+	async open(input: string, output: string, receive: (bytes: number[]) => boolean): Promise<SurfacePort> {
 		const device = this.devices.find((d) => d.input === input && d.output === output);
 		if (!device || this.held.has(input)) throw new Error('already open');
 		this.receivers.set(input, receive);

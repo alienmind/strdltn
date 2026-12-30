@@ -40,7 +40,7 @@ export class MidiBridge implements vscode.Disposable {
 	/** The views were told once that MIDI is not available here. */
 	private missingSaid = false;
 	/** The open control surfaces, by input. */
-	private readonly surfaces = new Map<string, { output: string; receive(bytes: number[]): void; farewell(): number[][]; opened(error?: string): void }>();
+	private readonly surfaces = new Map<string, { output: string; receive(bytes: number[]): boolean; farewell(): number[][]; opened(error?: string): void }>();
 	private readonly surfacesLost = new vscode.EventEmitter<void>();
 	/** The worker ended with the ports of the control surfaces. The next list of ports is the time to open them again. */
 	readonly onSurfacesLost = this.surfacesLost.event;
@@ -312,9 +312,10 @@ export class MidiBridge implements vscode.Disposable {
 
 	/**
 	 * Opens the ports of a control surface for it alone: what its pads and faders send is no note of a keyboard, so
-	 * recording, `.midiin('all')` and MIDI learn do not hear it. `farewell` goes out when the bridge ends first.
+	 * recording, `.midiin('all')` and MIDI learn do not hear it. Only what `receive` answers false to (the pots of a
+	 * Launchkey) goes on as the input of a controller does. `farewell` goes out when the bridge ends first.
 	 */
-	async openSurface(input: string, output: string, receive: (bytes: number[]) => void, farewell: () => number[][]): Promise<void> {
+	async openSurface(input: string, output: string, receive: (bytes: number[]) => boolean, farewell: () => number[][]): Promise<void> {
 		if (!(await this.listPorts())) throw new Error('MIDI is not available here');
 		this.surfaces.get(input)?.opened('opened again');
 		const error = await new Promise<string | undefined>((opened) => {
@@ -398,13 +399,13 @@ export class MidiBridge implements vscode.Disposable {
 		}
 	}
 
-	/** A message of a control surface goes to it alone. */
+	/** A message of a control surface goes to it alone. False: it goes on to the song. */
 	private surfaceInput({ port, bytes }: Extract<FromMidiWorker, { type: 'input' }>): boolean {
 		const surface = this.surfaces.get(port);
 		if (!surface) return false;
-		if (this.debug) this.output.appendLine(`[midi] in <- ${port}: ${describeMidi(bytes)}   (control surface)`);
-		surface.receive(bytes);
-		return true;
+		const taken = surface.receive(bytes);
+		if (taken && this.debug) this.output.appendLine(`[midi] in <- ${port}: ${describeMidi(bytes)}   (control surface)`);
+		return taken;
 	}
 
 	private send(message: ToMidiWorker): void {

@@ -19,6 +19,7 @@ export interface SurfaceMidi {
 	/**
 	 * Opens an input and an output as one port. Rejects when the device cannot be opened, for example while another
 	 * program holds it. `farewell`: what the device gets when the back end ends before `close`.
+	 * `receive` answers false for a message the surface leaves to the song, which the back end then treats as any input.
 	 */
-	open(input: string, output: string, receive: (bytes: number[]) => void, farewell: () => number[][]): Promise<SurfacePort>;
+	open(input: string, output: string, receive: (bytes: number[]) => boolean, farewell: () => number[][]): Promise<SurfacePort>;
 }

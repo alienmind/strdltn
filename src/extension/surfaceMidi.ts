@@ -29,7 +29,7 @@ export class BridgeSurfaceMidi implements SurfaceMidi {
 		};
 	}
 
-	async open(input: string, output: string, receive: (bytes: number[]) => void, farewell: () => number[][]): Promise<SurfacePort> {
+	async open(input: string, output: string, receive: (bytes: number[]) => boolean, farewell: () => number[][]): Promise<SurfacePort> {
 		await this.midi.openSurface(input, output, receive, farewell);
 		return {
 			send: (messages) => this.midi.direct(output, messages),

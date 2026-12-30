@@ -107,7 +107,7 @@ export class ArrangementView {
 		private readonly output: Log,
 		private readonly actions: ArrangementActions,
 	) {
-		this.writer = new ClipWriter(output, { lanes: (song) => this.partLanes(song).lanes, evaluate: (song) => actions.evaluate(song), notice: (song, text) => this.post({ type: 'notice', text }, song) });
+		this.writer = new ClipWriter(output, { lanes: (song) => this.partLanes(song).lanes, evaluate: (song) => actions.evaluate(song), notice: (song, text) => this.post({ type: 'notice', text }, song), columns: (song, order) => this.moveRows(song, order) });
 		ends.push(
 			tabs.onChange(() => this.follow()),
 			texts.onFront(() => this.follow()),
@@ -334,12 +334,12 @@ export class ArrangementView {
 				return this.launchClip(message.chain, message.section, message.clip, message.row);
 			case 'clipEdit':
 			case 'clipBlock':
+			case 'partEdit':
 			case 'sceneEdit':
 			case 'timeEdit':
 			case 'clipLength':
 			case 'clipRename':
-				if (this.document) this.edit(this.document, message);
-				return;
+				return void (this.document && this.edit(this.document, message));
 			case 'dropSamples': {
 				const part = message.chain === undefined ? undefined : this.partLanes().parts[message.chain];
 				const chain = part && part.member === undefined ? part.chain : undefined;
@@ -424,13 +424,26 @@ export class ArrangementView {
 	}
 
 	/** What the hand does to the clips and the scenes, written into the song. */
-	private edit(song: Song, message: Extract<FromArrangement, { type: 'clipEdit' | 'clipBlock' | 'sceneEdit' | 'timeEdit' | 'clipLength' | 'clipRename' }>): void {
+	private edit(song: Song, message: Extract<FromArrangement, { type: 'clipEdit' | 'clipBlock' | 'partEdit' | 'sceneEdit' | 'timeEdit' | 'clipLength' | 'clipRename' }>): void {
 		if (message.type === 'clipEdit') void this.writer.gesture(song, message.chain, message.gesture, message.part, message.scenes);
 		else if (message.type === 'clipBlock') void this.writer.block(song, message.gestures, message.keep);
+		else if (message.type === 'partEdit') void this.writer.part(song, message);
 		else if (message.type === 'sceneEdit') void this.writer.scenes(song, message);
 		else if (message.type === 'timeEdit') void this.writer.time(song, message);
 		else if (message.type === 'clipLength') void this.writer.length(song, message);
 		else void this.writer.rename(song, message.chain, message.key);
+	}
+
+	/** The columns changed places: the cell a part was launched from is in its column of now. */
+	private moveRows(song: Song, order: readonly (number | undefined)[]): void {
+		if (song !== this.document) return;
+		const rows = new Map(this.launchRows);
+		this.launchRows.clear();
+		order.forEach((old, column) => {
+			const row = old === undefined ? undefined : rows.get(old);
+			if (row !== undefined) this.launchRows.set(column, row);
+		});
+		this.post({ type: 'clipLaunches', launches: this.launches, rows: [...this.launchRows] });
 	}
 
 	private showDevices(part: number): void {

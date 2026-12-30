@@ -20,6 +20,8 @@ export interface EditedGrid {
 	addSamples(place: CellPlace): void;
 	rename(place: CellPlace, key: string): void;
 	renameScene(row: number): void;
+	/** The titles, which know whether a whole part was copied last. */
+	readonly heads: { holdsPart: boolean; paste(before: number): void };
 	/** A copy or a cut was made of the selection. */
 	copied(): void;
 }
@@ -64,6 +66,8 @@ export class GridEdits {
 	private apply(edit: GridEdit): void {
 		const block = this.grid.block();
 		const columns = this.grid.song.tracks.length;
+		if (edit === 'paste' && this.grid.heads.holdsPart) return this.grid.heads.paste(block.left === 0 && block.right >= columns ? columns : block.left);
+		if (edit === 'cut' || edit === 'copy') this.grid.heads.holdsPart = false;
 		if (block.right >= columns && (edit === 'duplicate' || edit === 'delete')) return this.scenes(edit, block);
 		const cells = blockCells(block, columns);
 		if (edit === 'duplicate') return this.duplicate(block, cells);
@@ -185,7 +189,7 @@ export class GridEdits {
 			{ label: 'Add a sample...', run: () => this.grid.addSamples(place) },
 			{ label: 'Devices', run: () => this.post({ type: 'devices', chain: column }) },
 		];
-		if (cell.kind === 'code') return [{ label: 'Show the code', run: () => this.post({ type: 'openClip', chain: column, bar, generated: true }) }, ...more];
+		if (cell.kind === 'code') return [...(this.grid.heads.holdsPart ? [this.entry('Paste part here', 'paste')] : []), { label: 'Show the code', run: () => this.post({ type: 'openClip', chain: column, bar, generated: true }) }, ...more];
 		if (!isFilled(cell)) return [{ label: 'New empty clip', run: () => this.grid.addClip(place) }, this.entry('Paste', 'paste'), 'separator', ...more];
 		const length: MenuEntry[] = section ? [{ label: 'Length...', run: () => this.askLength(place, section) }] : [];
 		const clip: MenuEntry[] =

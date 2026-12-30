@@ -3068,6 +3068,17 @@ of scenes. A shorter pattern loops on and is left. A run over the edited bars st
 result is read back, and refused when its scenes are not the ones asked for (scenes made by code). A plain number equal to the old
 length (`t % 176`) cannot be followed: it is counted, and the user is told.
 
+**Columns.** `PartHeads` (`src/arrangement/partHeads.ts`) holds the titles of the parts: focus, keys, menu and a second `CellDrag`, whose
+places are the titles as row -1. It sends `partEdit`, and `ClipWriter.part` writes it with `src/shared/partMove.ts`. A part is its
+labeled statement with the comment lines above it, down from the last tag that is the song's (`@title`, `@length`). A move permutes these blocks over
+their places, so the empty lines and the code between them stay. When a part would then stand above a `const`, a function or a
+`register` that it reads, the blocks it passes are written after it at its old place instead: the order of the columns is the same and nothing is
+read before it is declared. `copyPart` keeps those declarations with the part, and `pastePart` adds the ones the song does not have. A copy
+of a part whose name is taken gets a copy of its clips object too. A color that came from the place in the song is written as
+`// @color` when the place changes. The launches of the engine are kept by label, so they stay with their part; the rows they were launched
+from are kept by column and are moved (`moveRows` in `src/extension/arrangement.ts`). The clipboard holds a part or clips, the last copied: a paste of
+clips while it holds a part puts in the part.
+
 **The keys of the Session.** `SessionGrid` keeps the selected cell (`picked`) over every redraw, and gives the focus back to its new
 button. Arrow keys move it; Ctrl+C, Ctrl+X, Ctrl+V and Delete become gestures in `src/shared/sessionEdit.ts`. A cell is one scene, so
 `clear` empties the bars of that scene only, and takes the clip out of the object when no selector plays it any more; a paste takes the

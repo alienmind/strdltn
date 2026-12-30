@@ -123,6 +123,12 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
+	.title.part { cursor: grab; }
+	.title.part:focus { outline: 2px solid var(--vscode-focusBorder, var(--strdltn-blue)); outline-offset: -2px; }
+	.title.lifted { opacity: .6; }
+	/* Where a dragged column goes. */
+	.title.drop-left { box-shadow: inset 4px 0 0 var(--strdltn-cyan); }
+	.title.drop-right { box-shadow: inset -4px 0 0 var(--strdltn-cyan); }
 	.title.muted { opacity: .42; }
 	.title.scenes-title { border-top-color: transparent; color: var(--vscode-descriptionForeground); font-size: 11px; }
 	.scene-tool { float: right; width: 20px; height: 18px; margin-left: 3px; padding: 0; border: 0; border-radius: 3px; font: inherit; font-size: 14px; line-height: 1; color: var(--vscode-foreground); background: var(--strdltn-neutral-faint); cursor: pointer; }

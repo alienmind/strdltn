@@ -4,7 +4,7 @@
 // clip it plays there, and its clips that no scene plays in rows below the scenes (src/shared/sessionGrid.ts): a click
 // launches that clip, a double click opens its window, and on an empty cell adds one in that scene, Ctrl+R renames one, and a right click
 // (a long press of a finger) lists these. The arrow keys go from cell to cell, and with Shift (or a click with Shift) they select
-// several; Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D and Delete act on the selection, and on whole scenes from their buttons (gridEdit.ts). A drag moves a clip or a scene (cellDrag.ts). A tap on a part's title shows its devices. A part made by
+// several; Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D and Delete act on the selection, and on whole scenes from their buttons (gridEdit.ts). A drag moves a clip or a scene (cellDrag.ts). A part's title takes the keys and a drag for the whole part (partHeads.ts), and a tap of a finger on it shows its devices. A part made by
 // code has a read-only cell where it plays, whose double click goes to its code. The grid is DOM: few cells, each takes
 // focus and a tooltip.
 import { type ArrangementTrack, type FromArrangement, type Lane, sectionAt, songPosition, textOnTint } from '../shared/arrangement.ts';
@@ -25,6 +25,7 @@ import { isTouch } from '../ui/touch.ts';
 import { CellDrag } from './cellDrag.ts';
 import { type EditedGrid, GridEdits } from './gridEdit.ts';
 import { HandBar } from './handBar.ts';
+import { type HeadedGrid, PartHeads } from './partHeads.ts';
 import { GridMoves, type MovedGrid } from './gridMoves.ts';
 import { RingFrames } from './rings.ts';
 
@@ -50,7 +51,7 @@ export interface GridTime {
 	lands?: number | undefined;
 }
 
-export class SessionGrid implements EditedGrid, MovedGrid {
+export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 	readonly root = el('div', 'session');
 	readonly hand = new HandBar();
 	/** After Copy or Cut under a finger: a tap on a cell puts the clip there. `scenes`: whole scenes were copied. */
@@ -76,6 +77,7 @@ export class SessionGrid implements EditedGrid, MovedGrid {
 	private anchor: CellPlace = this.picked;
 	private readonly edits: GridEdits;
 	private readonly moves: GridMoves;
+	readonly heads: PartHeads;
 
 	constructor(
 		private readonly post: (message: FromArrangement) => void,
@@ -83,6 +85,7 @@ export class SessionGrid implements EditedGrid, MovedGrid {
 		private readonly say: (text: string) => void,
 	) {
 		this.edits = new GridEdits(this, post, say);
+		this.heads = new PartHeads(this, post);
 		this.moves = new GridMoves(this, this.edits, post, say);
 		new CellDrag(this.root, {
 			cellOf: (target) => this.cellOf(target),
@@ -123,12 +126,17 @@ export class SessionGrid implements EditedGrid, MovedGrid {
 		(this.button(this.picked) ?? this.root).focus();
 	}
 
+	/** The keys go from a title down to the first cell of its column. */
+	enter(column: number): void {
+		this.select({ row: 0, column }, { row: 0, column });
+	}
+
 	private button({ row, column }: { row: number; column: number }): HTMLButtonElement | undefined {
 		return column === this.song.tracks.length ? this.sceneButtons[row] : this.slotCells[row]?.[column];
 	}
 
 	/** The cell or the scene button that holds an element. */
-	private cellOf(target: EventTarget | null): { row: number; column: number } | undefined {
+	cellOf(target: EventTarget | null): { row: number; column: number } | undefined {
 		const button = target instanceof Element ? target.closest('button') : null;
 		for (const [row, cells] of this.slotCells.entries()) {
 			const column = [...cells, this.sceneButtons[row]].findIndex((one) => one === button);
@@ -286,17 +294,12 @@ export class SessionGrid implements EditedGrid, MovedGrid {
 		const { tracks, sections, lanes } = song;
 		// The new cells take the place of the one that has the keys.
 		const focused = this.root.contains(document.activeElement);
+		const onTitle = this.heads.focused;
 		this.rows = sessionRows(sections, lanes);
 		this.cells = tracks.map((_, column) => columnCells(lanes[column], sections, this.rows));
 		this.grid.replaceChildren();
 		this.grid.style.gridTemplateColumns = `${tracks.map(() => 'var(--col)').join(' ')} var(--scenes)`;
-		tracks.forEach((track, column) => {
-			const title = this.grid.appendChild(el('div', `title${track.muted ? ' muted' : ''}`, track.name || '(song)'));
-			title.title = track.label;
-			// A phone has no cursor in sight that would choose the part of the Devices.
-			if (isTouch()) title.addEventListener('click', () => this.post({ type: 'devices', chain: column }));
-			if (track.color) title.style.setProperty('--track-color', track.color);
-		});
+		this.heads.draw(this.grid);
 		const scenes = this.grid.appendChild(el('div', 'title scenes-title sticky-right', 'Scenes'));
 		this.waitCount = scenes.appendChild(el('span', 'count'));
 		this.waitCount.title = "Bars and beats until the launch or the edit that waits lands, on the song's Quantization";
@@ -316,7 +319,8 @@ export class SessionGrid implements EditedGrid, MovedGrid {
 		this.tick(time);
 		const within = ({ row, column }: CellPlace) => ({ row: Math.min(row, Math.max(0, this.rows.length - 1)), column: Math.min(column, tracks.length) });
 		[this.picked, this.anchor] = [within(this.picked), within(this.anchor)];
-		if (focused) this.focus();
+		if (onTitle) this.heads.select();
+		else if (focused) this.focus();
 		else this.markPicked();
 	}
 
@@ -477,6 +481,7 @@ export class SessionGrid implements EditedGrid, MovedGrid {
 		const move = moves[event.key];
 		if (!move) return;
 		event.preventDefault();
+		if (event.key === 'ArrowUp' && !event.shiftKey && !this.picked.row && this.picked.column < this.song.tracks.length) return this.heads.select(this.picked.column);
 		const to = {
 			row: Math.min(this.slotCells.length - 1, Math.max(0, this.picked.row + move[0])),
 			column: Math.min(this.song.tracks.length, Math.max(0, this.picked.column + move[1])),

@@ -535,6 +535,13 @@ move it, and a right click also has **Length...**. Ctrl+Shift+I makes a new scen
 bars after it move in every part, in the automation and in everything else that lasts the whole song. Code that counts the bars of
 the song as a number cannot be moved: a notice says so.
 
+A whole part is edited on its title, at the top of its column. Drag the title to move the part left or right, with Ctrl for a copy.
+Click it, then Ctrl+X, Ctrl+C, Ctrl+D and Delete cut, copy, duplicate and delete the part, and Ctrl+Left and Ctrl+Right move it. After a
+cut or a copy, Ctrl+V on a title or a cell, or **Paste** in the menu of a right click, puts the part in front of that column; beside the
+cells it goes last. In the code the part moves with the comments above it. It never goes above a `const` that it reads. A pasted copy gets a name that is free, and clips
+of its own; in another song it brings the `const` lines it needs. A voice of a `stack(...)` moves inside its stack, and becomes a part of
+its own when you drag it out.
+
 **How long a clip is.** In the Arrangement drag its right edge, or right-click it and pick **Length...**. In the Session a clip is as
 long as its scene: **Length...** in its menu makes it stop earlier, and the scene's own makes the scene longer.
 
@@ -869,6 +876,8 @@ The Arrangement, the Session and the piano roll take the keys of Ableton Live, w
 | Ctrl+I, Ctrl+Shift+I | A new empty scene; a new scene of what plays |
 | Ctrl+Shift+M | A new empty clip |
 | Ctrl+Up, Ctrl+Down | On a scene: move it |
+| Arrow up from the first row | Go to the title of the part. Ctrl+X, C, V, D and Delete act on the whole part there |
+| Ctrl+Left, Ctrl+Right | On a title: move the part |
 
 | Key | In the piano roll |
 |---|---|

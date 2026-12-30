@@ -394,6 +394,11 @@ export type FromArrangement =
 	| { type: 'clipEdit'; chain: number; part?: string; gesture: ClipGesture; scenes?: boolean }
 	/** Gestures on several cells of the Session, written as one edit. `keep`: what they copy stays for a later paste. */
 	| { type: 'clipBlock'; gestures: BlockGesture[]; keep?: boolean }
+	/**
+	 * The part of a column of the Session: `move`, `paste` and `duplicate` put it in front of column `before`. `part`: as of
+	 * `clipEdit`; a paste names no part.
+	 */
+	| { type: 'partEdit'; op: 'move' | 'cut' | 'copy' | 'paste' | 'duplicate' | 'delete'; column: number; before?: number; part?: string }
 	/** Whole scenes of the song: again, taken out, or longer and shorter; without `bars` the host asks how long. */
 	| { type: 'sceneEdit'; op: 'duplicate' | 'delete' | 'length' | 'insert' | 'move' | 'rename'; first: number; last: number; bars?: number; /** `move`: the bar the scenes go in front of. */ at?: number; /** `rename`. */ label?: string }
 	/** A time command: bars of all parts again, elsewhere, or taken out, or silent bars put in (without `bars` the host asks how many). */

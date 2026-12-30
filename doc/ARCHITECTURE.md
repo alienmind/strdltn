@@ -64,7 +64,7 @@ extension host (Node, may be remote)          webview (browser)
 | `src/extension/*Setup.ts`, `knobCommands.ts`, `cacheCommands.ts`, `watchers.ts` | One setup step each: the Browser, firmware, Mixer, Rack, hot-swap, clips, Arrangement, tutorial and Welcome parts made and wired with their commands; the knob and line commands; the cache commands; the file watchers |
 | `src/extension/session.ts` | Binds one webview to one document. Text sync, sample scan, problems, HTML and CSP. |
 | `src/extension/samples.ts` | Turns the samples folder into the map upstream `samples()` accepts. |
-| `src/extension/browser.ts` | The Browser: three views in the side bar (Library, Reference, Results), one host for all three, with one search, colors and tags. See "Browser" |
+| `src/extension/browser.ts` | The host of the Browser: the items, one filter, colors and tags. See "Browser" |
 | `src/extension/surface.ts` | `setPage` fills any of our webviews with its page. `Place` shows a page docked in a view or floating in an editor tab. See "Dock and float" |
 | `src/extension/snippets.ts` | Reads the `.strudel` files under `lib/`, the snippets of the Browser. |
 | `src/extension/files.ts` | Lists every `.strudel` file of the workspace, the songs of the Browser. |
@@ -285,59 +285,52 @@ One run without retries lost every pack until the window was closed.
 
 ## Browser
 
-The side bar is the browser of Ableton Live: one webview view, `strdltn.browser`, named Browser, with four panes.
-It replaced four other views: the logo, Files, Sounds and Snippets. A tree cannot draw color squares, chips or a
-search field, and a webview between trees looked out of place, so
-the side bar is webviews only now.
+The side bar is the browser of Ableton Live: one webview view, `strdltn.browser`, named Browser, with one list. A tree of VS Code
+cannot draw color squares, chips or a search field, so the side bar is a webview only.
 
-**Four panes.** From the top:
+From the top:
 
-| Pane | Shows |
-|---|---|
-| Search (`controls` in the code) | Open by default, collapsible by its header, never auto-folded: Back and Forward history buttons beside the search field and the preview toggle; one row with the seven colors and the Built-in button |
-| Library | Collections with the saved searches, when there are any; the Library tree: All, Sounds, Drums, Samples, Plugins (with FM-1 Synths under it), Render, MIDI, Songs, Snippets; the link to the manual |
-| Contents | What the trees pick, as a flat list: the result bar, the rows and the details pane. Its header says Results while a search is typed, else Contents, with the number of rows |
-| Reference | The Reference tree: All, Functions, Tutorial (the stages of the tutorial game, "Tutorial game") |
+| Piece | Shows | File |
+|---|---|---|
+| Search | Back, the field, the Filter button with the number of filters that are on | `head.ts` |
+| Place row | Where the list is (All > Drums > Roland TR-909), each step a button, with the count; in a search the kinds it found with their numbers; in a hot-swap its Keep and Undo. The `...` menu at its end | `head.ts`, `pageMenu.ts` |
+| Pills | The filters that are on; a click takes one off | `filterPop.ts` |
+| Picks | On the first screen and in Drums: Recent, Find and Kits, one line of buttons each | `picks.ts`, `src/shared/picks.ts` |
+| List | Places to walk into, or items | `list.ts`, `rowView.ts` |
+| Details | Over the lower half of the list when open: what the picked row is, its code, the waveform with its trim, tags, colors | `details.ts` |
+| Player | The picked row: Play or Stop, its waveform, the star, one large button (Add, Install, Open...) | `player.ts` |
 
-Each pane has a header drawn as VS Code draws the sections of a side bar, and folds by it. The rules: Controls stays open at the top so transport, history, search and quick filters remain reachable after a
-tree collapses; a click on a row of a tree shows Contents alone below Controls, at full height (Library and Reference
-fold); opening Reference folds Library and Contents, so it gets the height; Ctrl+F opens Controls if it was folded and
-focuses the search; typing a search opens Contents under it. Controls keeps its compact height; another open pane that
-is not the growing one keeps at most half the view and scrolls. VS Code gives an extension
-no way to fold a view of its own, so these rules need one page.
+**Places** (`src/shared/places.ts`, pure). `placesIn` says which places are inside the place the filter names, or that the list
+shows items there: the first screen has Favorites, the categories and the saved searches; a category with children, or with more than 40
+items in two groups or more, shows those first, with "All of ..." on top. `kindsOf` has the kinds of a search, `emptyOf` what an empty list
+says and offers. From 440 px of width and 400 px of height the places stand in a tree beside the list (`tree.ts`,
+`splitter.ts`), and the list then shows items only.
 
-**History.** Back and Forward buttons sit to the left of the search field (`Alt+Left` / `Alt+Right`, or mouse side
-buttons 3 and 4). `BrowserHistory` in `src/shared/history.ts` keeps up to 50 stops in webview state across reloads:
-the active filter (search, category, group, scope, color, built-in, chips), which panes are open, which tree categories
-are unfolded, and which Library sections are open. Consecutive keystrokes while typing one search query within 1.2 s
-replace the current stop so Back returns to the state before the search.
+**The page.** `page.ts` makes the parts and is the `App` they know of each other (`app.ts`); `model.ts` holds the items, the filter, what it
+found and the way back, with no DOM; `itemMenu.ts` has the main action of an item, which Add, Enter and the row's button all do, and its menu. The
+page object owns its state, so it can be mounted twice.
 
-**Trees.** A category with children (Plugins > FM-1 Synths), or whose items fall in two or more groups, has an arrow,
-and unfolds when it is picked. Under it are its groups: Installed and Available, Synths and Soundfonts, the banks of
-Drums (with the `.bank("...")` button on hover), the packs of Samples, the folders of Songs. A group is the filter's
-`group`; Contents shows only its rows. A click on the row that is picked goes one level up. Contents has no headings:
-the groups are in the trees, and a row says its group as dim text when no group is picked. "All" of a tree picks
-everything of that tree (the filter's `scope`).
+**History.** Back is `Alt+Left`, forward `Alt+Right`, or the side buttons of a mouse. `BrowserHistory` in `src/shared/history.ts` keeps up to 50
+stops in the webview's state across reloads: the filter and the unfolded places. Letters typed within 1.2 s are one stop.
 
 **One filter.** One page (`dist/browser.js`) and one host object, `BrowserView`. The host keeps the filter (search
 text, category, group, scope, color, built-in, chips) and stores it per workspace. The page sends each change to the
-host; a filter the host sets (a command, the integration test) comes with `show`, and the page then shows Contents
-alone and unfolds the tree to it, as a click would. Colors, tags and saved searches come from the one user file.
+host; a filter the host sets (a command, the integration test) comes with `show`, and the page then goes there,
+as a click would. Colors, tags and saved searches come from the one user file.
 
 **What is listed.** Songs, audio and snippets in a folder that a `.gitignore` of the workspace leaves out (`tmp/`, `dist/`)
 are scratch and not listed (`src/extension/ignored.ts` with the pure matcher `src/shared/gitignore.ts`: comments, `!`,
 folder rules, anchors, `*`, `?`, `**`; every `.gitignore` for its own folder). Firmware is not filtered: installed
 firmware lives in the ignored `firmware/` folder on purpose.
 
-**How a search matches** (`matchesQuery` in `src/shared/search.ts`). Every word must be in an item's name, text or a tag.
-A firmware is different: outside Plugins only its exact name finds it (`dark-1`, `DARK 1`), so a hub firmware whose long
-description says "techno" or "demonic" does not crowd a search for sounds and snippets. In Plugins and FM-1 Synths its
-name matches fuzzily (`drk1` finds DARK-1) and its description, author and tags match as for any item.
+**How a search matches** (`searchItems` in `src/shared/search.ts`, with `phrase.ts` and `searchWords.ts`). Every word must be in an
+item's name, text or a tag. `searchWords.ts` holds other words for a sound, so "hats" finds `hh`. The results are ranked by how well the
+name fits; with equal fits what comes first in the order of the categories. A firmware is different: outside Plugins only its exact name finds it (`dark-1`,
+`DARK 1`), so a hub firmware whose long description says "techno" does not crowd a search for sounds. In Plugins
+its name matches fuzzily (`drk1` finds DARK-1).
 
-**Built-in.** Where an item comes from is one more condition, so the Library has one button under the colors
-that goes round three states: everything, only what comes with Strudel ("Built-in"),
-and only what does not ("Not built-in": the project and the packs it loads). It is the
-filter's `builtin`, read by `filterItems` from the item's `place`.
+**Built-in and Mine.** Where an item comes from is one more condition in the Filter: only what comes with Strudel, or only the
+project and the packs it loads. It is the filter's `builtin`, read by `filterItems` from the item's `place`.
 
 **Previews without a song, and disposal.** When no song is playing (including with no `.strudel` file open), the Browser page plays every preview itself (`src/browser/preview.ts`): the click on the row is a user gesture inside that webview, so audio starts without opening a song. The host builds the plan (`previewPlan` in `src/shared/preview.ts` and `firmwareFile` for FM-1 firmwares):
 
@@ -373,14 +366,14 @@ Whether VS Code lets a drag of a file from outside reach the page is not tested;
 
 **Song Undo and Redo.** Music Controls holds Undo and Redo buttons backed by a per-document `UndoStack` (`src/shared/undo.ts`), kept by `SongHistory` (`src/extension/songHistory.ts`) for `MixerView`. It tracks all document changes (typing, Mixer toggles, cables, inserts, drops), coalesces rapid small typing edits within 600 ms, syncs with native VS Code undo/redo reasons, applies minimal `diffText` edits without stealing focus from the Browser, and re-evaluates when the song plays and the restored text parses cleanly.
 
-**Full-Screen Synths Gallery Tab.** Clicking the pop-out button on **Sounds**, **Plugins**, or **FM-1 Synths** in the Browser tree (or in `.resultbar`), or running `strdltn: Open Synths Gallery`, opens an optional, closable editor-area `WebviewPanel` (`strdltn.synthsGallery`, hosted by `SynthsGallery` in `src/extension/gallery.ts`, page bundle `dist/gallery.js` + `dist/gallery.css`, shared filtering in `src/shared/gallery.ts`). It renders all FM-1 firmwares (Installed and Available) plus built-in Strudel synths, wavetables, and soundfonts in a responsive multi-column card grid with centered 3:2 screen previews (or SVG waveform/piano art for built-in synths), runtime/status badges (`WASM`, `FWSC`, `MIDI`, `EXT`), section pill tabs (`All`, `FM-1 Synths`, `Installed`, `Available`, `Built-in Synths`, `Soundfonts`), dynamic `Runtime/...` / `Repo/...` / `Type/...` filter chips, single-click audio audition (reusing `src/browser/preview.ts` or routing to a playing song engine), **Install** / **Download all**, **Insert**, **Screen**, **Run Native**, **Editor**, and **Repositories...** actions. Closing the tab leaves playback and the sidebar Browser untouched.
+**Full-Screen Synths Gallery Tab.** **Synths gallery** in the Browser's `...` menu, or `strdltn: Open Synths Gallery`, opens an optional, closable editor-area `WebviewPanel` (`strdltn.synthsGallery`, hosted by `SynthsGallery` in `src/extension/gallery.ts`, page bundle `dist/gallery.js` + `dist/gallery.css`, shared filtering in `src/shared/gallery.ts`). It renders all FM-1 firmwares (Installed and Available) plus built-in Strudel synths, wavetables, and soundfonts in a responsive multi-column card grid with centered 3:2 screen previews (or SVG waveform/piano art for built-in synths), runtime/status badges (`WASM`, `FWSC`, `MIDI`, `EXT`), section pill tabs (`All`, `FM-1 Synths`, `Installed`, `Available`, `Built-in Synths`, `Soundfonts`), dynamic `Runtime/...` / `Repo/...` / `Type/...` filter chips, single-click audio audition (reusing `src/browser/preview.ts` or routing to a playing song engine), **Install** / **Download all**, **Insert**, **Screen**, **Run Native**, **Editor**, and **Repositories...** actions. Closing the tab leaves playback and the sidebar Browser untouched.
 
 **Clean profile and panels that step aside.** VS Code has no API to hide its own panel tabs (Ports, Comments, Debug Console) per file type, so a profile does that part: `strdltn.code-profile` in the music folder is the "strdltn" profile (the extension, autosave off for `.strudel` and Markdown, those tabs unpinned, Faders, Devices and Visuals first). The Welcome tab opens the Profiles editor (`workbench.profiles.actions.manageProfiles`) with the file's URI in the clipboard, for its Import Profile... box: VS Code has no command that imports a profile (measured on VS Code 1.10x: the profile commands are create, createFromCurrentProfile, createTemporaryProfile, delete, export, switch, manage, help, newWindowWithProfile, cleanup, resetWorkspaces; `workbench.profiles.actions.importProfile` is not one, and Import is only in the editor), and a new profile is saved only by Create in that editor; the user manual documents `code --profile "strdltn" <folder>` and a Windows file association with `code --profile "strdltn" "%1"`. A profile installs the extension from the Marketplace and cannot choose the active side bar, which VS Code keeps per workspace: so the extension activates on `workspaceContains:strdltn.code-profile` or a top-level `.strudel`, and the first time a music folder opens it puts the strdltn side bar in front (`src/extension/firstOpen.ts`, once per workspace). Our own tabs hide themselves: the context key `strdltn.showPanels` is the `when` of the Faders, Devices and Visuals views, true while a `.strudel` file is the active tab (custom or text editor; `activeTextEditor` is undefined in the Strudel editor, so the active tab decides) or a song plays, false otherwise, unless `strdltn.panels.autoHide` is off. It follows `tabGroups.onDidChangeTabs`, `onDidChangeTabGroups`, the active editor, the setting and every play and stop. The integration test opens a Markdown file with nothing playing and reads `api.panelsShown()` (`panelsAutoHide`).
 
 **First-Install Welcome Screen Tab.** `WelcomeScreen` (`src/extension/welcome.ts`, shared helpers in `src/shared/welcome.ts`, page bundle `dist/welcome.js` + `dist/welcome.css`) opens an onboarding `WebviewPanel` titled `Welcome to [str]dltn Live[code]` once on each start of the extension (suppressed when `strdltn.welcomeDismissed` is `true` in `globalState` or when running inside an automated test host) and can be reopened anytime via `strdltn: Open Welcome Screen`. `scripts/build.mjs` copies the six existing onboarding screenshots from `doc/` into `dist/welcome/` so they ship inside the `.vsix` under `dist/`. The page presents a hero header with a **Play the demo song** button (opens `demo.strudel` or creates a starter `.strudel` beat and plays it), six color-accented feature cards (**Play**, **Find**, **Mix**, **Devices & FM-1 Synths**, **MIDI**, **Render**) wired to real extension commands, on Linux an **Optional setup** strip under the header with the "Linux performance" row ("Audio thread of the engine"; its Details... opens the performance check), an **Import clean DAW Profile** banner, and a persisted **Do not show me this again** checkbox. It opens by itself on every start until that box is ticked, once per start (`WelcomeScreen.started`): the extension activates only in a music folder, so a window for other code does not get it. A home button in the title bar of the [str]dltn Live[code] side bar (`view/title`, `strdltn.openWelcome`) brings it back.
 
 **Sound hot-swap.** As the hot-swap of Ableton Live: `strdltn.hotSwap` (Ctrl+Alt+H in either
-editor, or the Hot-swap button beside the search) locks the Browser to the sound under the cursor, and Up and Down put the
+editor, or Hot-swap in the menu of a sound) locks the Browser to the sound under the cursor, and Up and Down put the
 next sound of the same kind into the playing song. The rules are pure, in `src/shared/hotSwap.ts` (`hotSwap.test.ts`):
 `swapTokenAt` finds the token on the part's lines (the line of the cursor and the lines of its chain that start with
 `.`): the word of `s("...")` or `sound("...")` under the cursor (a `:3` after it is kept out of the word), or the name of
@@ -398,14 +391,14 @@ Enter keeps, Escape writes the original names back. The steps are one group of M
 (`beginGroup` / `endGroup` in `src/shared/undo.ts`): every edit of the group is one undo stop, and an edit back to the
 text where the group began truncates it, so after Escape there is no step left. VS Code's own undo of the document still
 has one stop per WorkspaceEdit: an extension cannot merge or drop them (expected, not measured). The Browser page gets
-`hotSwap {swap}` with the ids in order and the current one: Contents shows only those, a badge "Hot-swap: bd (Enter
+`hotSwap {swap}` with the ids in order and the current one: the list shows only those, a badge "Hot-swap: bd (Enter
 keeps, Esc reverts)" stands where the count is, with keep and revert buttons, and the Browser comes to the front with
 the keys in the list. The page sends `hotSwapStep {delta}`, `hotSwapPick {id}` (a click on a row) and `hotSwapEnd
 {keep}`; a pick in a tree while locked keeps the sound. The list needs the engine's sound list: before a song was played
 once, there may be no kicks to step through.
 
 **Songs as files and Places (`#5`, built 2026-11-30).** The Songs category works like the Explorer for `.strudel`
-files. `strdltn.newTrack` (`+` on the Songs row of the tree, "New track" on the result bar while Songs shows, `$(add)` in
+files. `strdltn.newTrack` (`+` in the place row while Songs shows, "New track" in the `...` menu, `$(add)` in
 the Browser's title bar) writes `New Track.strudel` (`New Track 2.strudel` and on, `uniqueTrackName`) into the folder
 picked under Songs (`SongList.folderOf(group)`), else the root of the first workspace folder, with a starter beat
 (`starterTrack`: `// @title`, `setcpm(120/4)`, `$kick: s("bd*4")`; the lead chose a beat over an empty file on
@@ -425,13 +418,6 @@ find, under the Place's name (`placeLabels`: the last folder, with its parent wh
 its own. A Place inside `.strdltn/` works too, as the workspace search skips that folder. Pure parts in
 `src/shared/songFiles.ts` (`songFiles.test.ts`).
 
-**Heights.** VS Code gives the views of a side bar equal heights unless `initialSize`
-says otherwise, and with four views the Library's categories were cut off under the logo
-(seen in the screenshot of the integration test). `package.json` sets 4, 2 and 6 for
-Library, Reference and Results.
-VS Code only uses these the first time; a window that has shown the views before keeps
-the sizes it had, until "View: Reset View Locations".
-
 **Parts.**
 
 | File | Job |
@@ -439,7 +425,8 @@ the sizes it had, until "View: Reset View Locations".
 | `src/shared/catalog.ts` | The item of the Browser (`CatalogItem`), the categories and places, how sounds, snippets, songs and functions become items, and the project file `strdltn.index.json` |
 | `src/shared/tags.ts` | The rules that tag an item from its name. `tags.test.ts` holds the cases |
 | `src/shared/search.ts` | Search, chips, the grouping under headings. Used by the webview and by the host for the test. `search.test.ts` holds the cases |
-| `src/shared/history.ts` | Browser Back/Forward history stack over filter, pane fold states, unfolded trees and sections. `history.test.ts` holds the cases |
+| `src/shared/history.ts` | Back and forward of the Browser over the filter and the unfolded places. `history.test.ts` holds the cases |
+| `src/shared/places.ts`, `src/shared/picks.ts` | The places of the Browser, and the buttons over the first screen. Tests beside them |
 | `src/shared/undo.ts` | Per-song Undo/Redo text stack for Music Controls. `undo.test.ts` holds the cases |
 | `src/shared/drop.ts` | Drag-and-drop line generation and placement (`dropLine`, `dropEdit`) for Browser items. `drop.test.ts` holds the cases |
 | `src/shared/hotSwap.ts`, `src/extension/hotSwap.ts` | The sound hot-swap: the token, the list, the edits (pure), and the lock in the host |
@@ -447,7 +434,7 @@ the sizes it had, until "View: Reset View Locations".
 | `src/shared/browser.ts` | The messages between the host and the Browser |
 | `src/extension/browser.ts` | `BrowserView`: builds the items, keeps the project file, does what a row asks |
 | `src/extension/snippets.ts`, `src/extension/files.ts` | `SnippetLibrary` and `SongList`: the files under `lib/` and every `.strudel` file |
-| `src/browser/main.ts`, `preview.ts` (with `previewLoad.ts`, `previewSources.ts`), `browser.css`, `icons.ts` | The page and standalone preview engine: plain DOM and CSS with the `--vscode-*` theme variables, no framework. Built to `dist/browser.js` and `dist/browser.css` |
+| `src/browser/page.ts` and the parts it makes, `preview.ts` (with `previewLoad.ts`, `previewSources.ts`), `browser.css`, `icons.ts` | The page and standalone preview engine: plain DOM and CSS with the `--vscode-*` theme variables, no framework. Built to `dist/browser.js` and `dist/browser.css` |
 
 **Items.** The host builds them from four sources and sends them all at once, 150 ms
 after the last change (a pack registers hundreds of sounds one by one): the engine's
@@ -481,7 +468,9 @@ Tag, and `@by` and `@credits` as Creator. Measured on a list of 1649
 sounds: every drum machine sound has a Drums tag, and 20 other sounds have neither a
 Drums nor a Sounds tag (`ka`, `dhin` and the other tabla syllables, `jazz`, `metal`).
 
-**Filter popup.** The chips live in a popup, not over Results: a Filter button at the end of the colorbar (with the count of picked tags) opens it under the top bar, with every tag group, Clear and a close button; Escape or a click outside closes it. Only the picked tags stay on screen, as pills under the colors, and a click takes one off. Every tag group over Results would take half the view. The page reports `filterOpen` and `activeTags` for the integration test.
+**Filter.** The tags live in a panel over the list, opened by the button beside the search: the colors by name, Built-in or Mine, and the
+tag groups. The groups that mean something in the place come first (`FITS` in `filterPop.ts`), the others are behind a button. Only the picked
+ones stay on screen, as pills. The page reports `filterOpen` and `activeTags` for the integration test.
 
 **Search and chips.** The search is split into words, and every word must match the
 name, the item's text (bank, folder, description, the start of a snippet's code) or a
@@ -499,32 +488,17 @@ snippet go into its own header instead (`setSnippetTags` in `src/shared/snippet.
 replaces or adds the `// @tags` line), so they travel with the file; only free tags
 (`Tag/...`) go there.
 
-**The page.** Controls stays pinned across the top. Below it, `.browser-columns` uses an
-Ableton-style two-column layout whenever the sidebar is at least 280 px wide (`ResizeObserver`):
-Library and collapsible Reference sit on the left column, separated by a draggable vertical
-splitter (persisted ratio, double-click resets) from Contents/Results + Details on the right
-column. Narrowing the sidebar below 280 px falls back cleanly to a stacked accordion layout.
-Results are a virtual list: only the rows in sight exist, 22 pixels each,
-because 2000 rows made every keystroke slow. A heading opens by itself when it is the
-only one, or when there are at most 600 results and at most 24 headings or a filter is
-set; Drums with its 139 banks starts closed. What the user opened or closed is kept until
-the search changes. Filters, open sections and headings are kept in the webview state, so
-they survive a reload of the window. `retainContextWhenHidden` keeps the page while
-another side bar is shown.
+**The list** is virtual: only the rows in sight exist, because 2000 rows made every keystroke slow. The place, the filter, the unfolded places, the
+sounds added last and the width of the tree are kept in the webview's state, so they survive a reload of the window.
+`retainContextWhenHidden` keeps the page while another side bar is shown.
 
-**Keys and mouse.** In the results: arrows move, Right and Left open and close, Enter
-inserts (a song opens), a double click does the same except that a snippet opens its file
-in the Strudel editor too, Space plays, 1 to 7 toggle a color on the selected
-rows and 0 clears them, Ctrl+click and Shift+click select several. Ctrl+F in the page and
-`strdltn.focusSearch` (Ctrl+Alt+F) put the cursor in the search field. A right click
-gives colors, play, insert, copy, open and "Edit tags...". The same colors and "Edit
-tags..." are behind a tag button on every row, and the details pane has the seven dots
-and a "Tags..." button: with only the keys and the right click, nothing on screen says how to put a sound in a collection. A click on a row never types:
-a click selects, or selects and previews, and putting text into the code is Enter, a
-double click or the insert button. Until the Sounds view had that rule, a click on a
-sound typed its name, and it did so into any file that had the focus.
+**Keys and mouse.** In the list: arrows move, Right and Left open and close a sound's variations, Enter does the main action, a double click too, Space
+plays, 1 to 7 give a color and 0 takes it off, Ctrl+click and Shift+click pick several. Ctrl+F in the page and
+`strdltn.focusSearch` (Ctrl+Alt+F) put the cursor in the search field. A click on a row never types: it picks, and plays
+with "Listen on click" on. Until the Sounds view had that rule, a click on a sound typed its name into any file that had the focus. On a touch screen
+Enter in the search only puts the keyboard away.
 
-**Preview, waveform, trim handles, and breadcrumbs.** With preview on (the speaker beside the search, kept in `globalState`), a
+**Preview, waveform, trim handles, and breadcrumbs.** With "Listen on click" on (the `...` menu, kept in `globalState`), a
 click on a sound plays it once through `superdough()`, with the note `a3` for anything
 that is not a plain sample list, as the sounds tab of strudel.cc does. While the song
 plays, the preview starts on the next beat of the song and lasts one beat: the webview
@@ -537,8 +511,7 @@ The row currently previewing shows a 3-bar animated mini-EQ indicator (`.mini-eq
 and drum sounds (`CatalogItem.urls`), the Details pane renders a 40px zoomable waveform
 `<canvas>` (`src/browser/waveform.ts`) reusing `preview.ts`'s `AudioBuffer` cache, with live
 playhead, duration, sample rate, draggable `.begin()`/`.end()` trim handles (auditioning the
-trimmed slice on release), and an **Insert trimmed** button. `.resultbar` displays a removable
-category/group breadcrumb pill (`Drums > RolandTR909 x`).
+trimmed slice on release), and an **Insert trimmed** button.
 
 **Insert as code.** A sound is inserted as the code that plays it (`soundCode` in
 `src/shared/catalog.ts`): `s("bd")`, `s("bd:3")`, `s("bd").bank("RolandTR909")` for a
@@ -573,8 +546,8 @@ of a running engine always replaces the kept one. Preview needs an engine and sa
 **Screenshots.** The pictures in `doc/` (`screenshot-*.png`, for the README and `doc/ABOUT.md`) and in `doc/manual/`
 (for `doc/USERMANUAL.md`) come from one run of `pnpm test:vscode`. Step 9 plays `demo.strudel` with the cursor on `$hh` (so the
 chains from `$kick` show with their scopes and sliders), the Browser on Drums > TR-909 and the Mixer with growl unfolded
-(`doc-overview`); step 9b uses `browserStage` to open the panes and select a row for the details: the Browser
-(`manual-browser`), Reference > Functions on `lpf` (`manual-reference`) and FM-1 Synths with SHRUB selected
+(`doc-overview`); step 9b uses `browserStage` to go to a place and pick a row for the details: the Browser
+(`manual-browser`), Functions on `lpf` (`manual-reference`) and FM-1 Synths with SHRUB selected
 (`manual-fm1`). The stage and Devices shots come from their own steps of the full run, the Hydra shot from the step `hydra`, which runs only when named. Every shot first clears
 the notifications, because a toast of an earlier step sat over the Mixer in every later picture. The files are then cut
 with Pillow: whole window for overview, stage and Hydra; the side bar for the Browser, Reference and FM-1 Synths; the
@@ -3716,7 +3689,7 @@ upstream's AGPL docs is copied into them.
 A stage is `tutorial/<chapter>-<stage>.strudel` in the first workspace folder (`tutorial/1-2.strudel`), made from its
 starter when it is missing. The file is kept, so the work shows next time; Retry writes the starter back (through the
 open document, so both editors follow). A file is a stage when its path matches `stageIdOfPath` and it is inside a
-workspace folder; the page of any other file never gets a HUD. Stages open from Reference > Tutorial in the Browser
+workspace folder; the page of any other file never gets a HUD. Stages open from Tutorial in the Browser
 (category `tutorial`, a group per chapter, one row per stage with its stars as `***` or `**-` in the detail; Play, Enter
 or a double click open it), from `strdltn.tutorial.open` (a quick pick without an argument), and from "Play the
 tutorial" on the Welcome tab (the first stage not passed yet).
@@ -5351,6 +5324,16 @@ gesture and `(pointer: coarse)` the sizes, so nothing changes for a mouse:
 | Knob (`src/ui/knob.ts`) | Up and down anywhere on its cell, with the value above the finger (`knobBubble.ts`). Sideways scrolls the view, two taps give the default, and a finger more than 70 px to the side turns finely |
 | Filter curve, envelope, bars, sample handles | A touch on a handle holds it (`holdTouch`), one beside it scrolls. The handles reach twice as far |
 
+**A track without a keyboard.** On a coarse pointer the gestures that need a key or a right click have buttons too:
+
+| Where | What |
+|---|---|
+| Clips view (`src/arrangement/handBar.ts`, `handButtons` in `gridEdit.ts`) | A tapped clip, empty cell or scene stays picked and gets a row of buttons: Edit, its bars, Copy, Delete; New clip, Paste; Name, bars, Duplicate. After Copy each tapped cell takes a copy until Done |
+| Dragging a clip (`cellDrag.ts`, `lift` in `touchPan.ts`) | A finger that rests 280 ms (`LIFT_MS` in `src/ui/touch.ts`) lifts the clip; the drop asks Move here or Copy here. Before that the finger scrolls |
+| Tempo and bars (`src/ui/nudge.ts`) | - and + around the number. The value is sent 350 ms after the last tap: the answer of the host came between two taps and lost some |
+| Piano roll (`src/clip/rollHand.ts`) | Delete, Duplicate, Lower, Higher; a drag on the keys scrolls. The rows are a fixed range, so they do not move after an edit |
+| Step editor (`clip.css`, `stepDrag.ts`) | Eight steps to a line in a narrow window. A mouse keeps one line and scrolls it |
+
 `src/web/longPress.ts` makes the long press a `contextmenu` event, since an iPhone sends none. On a finger's screen the M, S and clip buttons of a part
 lie over its line number (`src/webview/page.css`), so they take no width. The line numbers scroll away
 with the code there: the gutters are clear for the visuals behind them, and the code ran through the numbers.
@@ -5368,7 +5351,18 @@ click does the same. Chrome lets the old service worker go only when it is idle:
 test that took a second, in some about 35 (measured in Chrome 159), and a message to the old one in between only makes it later.
 So the status line says "Restarting..." and the songs are saved once more before the page loads again. A page behind a sign-in must still get to that sign-in, so the first
 request of a visit asks the server and goes by its answer only when that is a redirect or a refusal; else the kept page
-opens. Sounds of other addresses are not kept by it.
+opens. 
+
+**Sounds without a network.** The service worker (`src/web/app/worker.ts`) keeps every sound file the page fetches from another address in one
+cache, `strdltn-sounds`, which outlives the versions of the editor. `keptAs` in `src/shared/offlineSounds.ts` says what an address is: a sound file hardly
+ever changes, so the kept copy answers first, and one older than a day is fetched again behind it for the next time; the `.json` list of a pack is asked from the network first and the kept one answers without it. "Keep the
+sounds of the song offline" and "Keep these N sounds offline" in the Browser's `...` menu fetch into the same cache (`src/host/web/offline.ts`, six
+at a time, can be stopped). For a song that is every variation of every sound its strings name (`songSoundUrls`), since `n` may pick any. Soundfonts load from a
+script per instrument that no list names, so they are kept only once heard. Measured in a headless Chrome: the kept copy is
+what `fetch` returns; 43 files of a song with a TR-909 hat and a break were 3.6 MB.
+
+**Will the browser keep it.** A page's storage may be cleared when the disk is full unless the browser granted `persist()`. The page asks once there is
+a file or an unsaved song, and the note under Files says what it got (`navigator.storage.persisted`) and how much is used (`filesView.ts`).
 
 **Buttons that are drawn again.** The host repeats the lists of files, tabs and buttons whenever something changes. A button
 that is replaced between the press and the release loses the click, so `src/web/redraw.ts` leaves the ones that look the same.

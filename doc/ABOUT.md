@@ -83,7 +83,7 @@ has the details.
 
 - A browser starts no sound without a click, so the page may ask for one the first time.
 - The default sounds are downloaded when a song uses them. Offline, the synths, your own samples and packs you
-  already played still work.
+  already played still work. The web page keeps every sound you heard, and can fetch all sounds of a song before you leave.
 - What the extension does not do yet is in the [README](https://github.com/alienmind/strdltn#readme).
 
 ## Thanks

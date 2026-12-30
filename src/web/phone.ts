@@ -6,6 +6,7 @@ import type { Actions } from './actions';
 import type { Host } from './host';
 import { type PartChoice, PARTS_MODES, type PartsView } from '../shared/partChoice';
 import { iconHtml } from './icons';
+import { PHONE_ICONS } from './phoneIcons';
 import type { Prompts } from './prompts';
 import { RotateHint } from './rotateHint';
 import type { StatusBar } from './statusBar';
@@ -16,10 +17,10 @@ type SongView = 'session' | 'arrangement' | 'code';
 export type PhonePart = 'song' | 'devices' | 'mixer' | 'visuals' | 'output' | 'browser' | 'files';
 type Item = { label: string; detail?: string; run: () => void };
 
-const SONG_VIEWS: [SongView, string, string][] = [
-	['session', 'Clips', 'media/modes/session-dark.svg'],
-	['arrangement', 'Arrange', 'media/modes/arrangement-dark.svg'],
-	['code', 'Code', 'media/modes/strudel-dark.svg'],
+const SONG_VIEWS: [SongView, string][] = [
+	['session', 'Clips'],
+	['arrangement', 'Arrange'],
+	['code', 'Code'],
 ];
 
 export interface PhoneParts {
@@ -89,18 +90,18 @@ export class Phone {
 	private views(): HTMLElement {
 		const bar = el('nav', 'phone-views');
 		bar.setAttribute('aria-label', 'Views');
-		const add = (id: string, label: string, icon: string, run: () => void) => {
+		const add = (id: keyof typeof PHONE_ICONS, label: string, run: () => void) => {
 			const button = bar.appendChild(el('button', 'phone-view'));
-			button.innerHTML = iconHtml(icon);
-			button.append(el('span', undefined, label));
+			button.innerHTML = PHONE_ICONS[id];
+			button.append(el('span', 'label', label));
 			button.dataset.view = id;
 			button.addEventListener('click', run);
 			this.targets.set(id, button);
 		};
-		add('browser', 'Browser', 'media/strdltn.svg', () => this.parts.show('browser'));
-		for (const [view, label, icon] of SONG_VIEWS) add(view, label, icon, () => this.songView(view));
-		add('devices', 'Devices', 'knobs', () => this.parts.show('devices'));
-		add('mixer', 'Faders', 'faders', () => this.parts.show('mixer'));
+		add('browser', 'Browser', () => this.parts.show('browser'));
+		for (const [view, label] of SONG_VIEWS) add(view, label, () => this.songView(view));
+		add('devices', 'Devices', () => this.parts.show('devices'));
+		add('mixer', 'Faders', () => this.parts.show('mixer'));
 		return bar;
 	}
 

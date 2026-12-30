@@ -45,6 +45,13 @@
 	--strdltn-ring-1: #ff8a3d;
 	--strdltn-ring-2: #4fd6e0;
 	--strdltn-ring-3: #d48cff;
+	/* The views in a phone's bar (src/web/phone.css), a neon color each. */
+	--strdltn-view-browser: #4fd6ff;
+	--strdltn-view-session: #5dff9b;
+	--strdltn-view-arrangement: #b58cff;
+	--strdltn-view-code: #5aa2ff;
+	--strdltn-view-devices: #ffb454;
+	--strdltn-view-mixer: #ff6fb5;
 	/* A sample's waveform (src/ui/waveform.css): its begin and end handles, the loop, the bars outside the part that plays. */
 	--strdltn-trim: var(--strdltn-amber);
 	--strdltn-trim-hot: #ffd166;

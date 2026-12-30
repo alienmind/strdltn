@@ -60,6 +60,12 @@ export async function runNoFolder(t: Ctx): Promise<void> {
 	await closeAll();
 	await api.browserMessage({ type: 'open', id: songId('02-acid-techno') });
 	expectTrue('NF9', 'an example opens', await until(() => drafts().length === 1 && t.started(drafts()[0]!) === false, 20000));
+	// It fails now and then on a runner only: what was open says whether a tab was missing, one too many, or playing.
+	t.steps.example = {
+		tabs: vscode.window.tabGroups.all.flatMap(({ tabs }) => tabs).map(({ label }) => label),
+		drafts: drafts().map((uri) => ({ uri: uri.toString(), started: t.started(uri) })),
+		documents: vscode.workspace.textDocuments.map(({ uri, isClosed }) => `${uri.toString()}${isClosed ? ' closed' : ''}`),
+	};
 	await closeAll();
 	const stage = await api.tutorialOpen(STAGES[0]!.id);
 	expectTrue('NF10', 'the tutorial opens a stage', stage?.text.includes('Tutorial 1.1') === true && tabCount() === 1);

@@ -4,7 +4,7 @@
 
 # [str]dltn Live[code]
 
-**Write music as code. See it and play it as a DAW.** Say "Stroo-del-ton".
+**Write music as code. See it and play it as a DAW.**
 
 [Strudel](https://strudel.cc) is a language for making music with code. strdltn puts the real Strudel in an editor and adds
 faders, devices, clips, a piano roll and a sound browser around it.

@@ -145,6 +145,8 @@ export async function runEnginePage(t: Ctx): Promise<void> {
 		results.active = await until(() => api.enginePage().active, 3000);
 		await vscode.commands.executeCommand('vscode.openWith', song, EDITOR);
 		await until(() => has('editor', song, 'local samples'), 30000);
+		// The page hears of the cache on Play. On a new machine the pack is still on its way.
+		results.packCached = await until(() => has('editor', song, 'github:alienmind/strdltn-template/main/samples (cached): registered'), 60000);
 		await playAndRead(t, song, results);
 		await t.shot('engine-page-playing');
 		await switchSong(t, song, other, results);

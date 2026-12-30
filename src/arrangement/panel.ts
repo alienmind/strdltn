@@ -82,7 +82,7 @@ export class ArrangementPanel {
 		}
 		this.element.appendChild(this.pane.root);
 		this.grid = new SessionGrid(this.post, (text) => this.say(text));
-		this.element.appendChild(this.grid.root);
+		this.element.append(this.grid.root, this.grid.hand.root);
 		for (const { root } of [this.pane, this.grid]) listenSongKeys(root, (key) => this.songKey(key));
 		this.setMode(this.state.mode);
 	}
@@ -91,7 +91,7 @@ export class ArrangementPanel {
 	setMode(mode: ArrangementMode): void {
 		this.state.mode = mode;
 		this.pane.root.hidden = mode !== 'arrangement';
-		this.grid.root.hidden = mode !== 'session';
+		this.grid.root.hidden = this.grid.hand.root.hidden = mode !== 'session';
 		this.pane.tools.hidden = mode !== 'arrangement';
 		this.render();
 	}

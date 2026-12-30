@@ -1,5 +1,6 @@
-// Fingers on the timeline: one scrolls it, two zoom it, and a tap is a click. What is picked can be dragged, so a clip
-// moves with a tap and then a drag, and a finger that scrolls never moves one by mistake.
+// Fingers on the timeline: one scrolls it, two zoom it, and a tap is a click. What is picked can be dragged at once, and
+// anything else after the finger held it still, so a finger that scrolls never moves a clip by mistake.
+import { LIFT_MS } from '../ui/touch.ts';
 
 /** Further than this a press is no tap any more. */
 const STILL = 8;
@@ -12,12 +13,15 @@ export interface TouchActions {
 	zoom(factor: number, x: number): void;
 	/** A tap: a press and a release at one place. */
 	tap(event: PointerEvent): void;
+	/** A finger held still: true when it took hold of something, and the pane's own drag has it from now on. */
+	lift(event: PointerEvent): boolean;
 }
 
 export class TouchPan {
 	private readonly fingers = new Map<number, { x: number; y: number }>();
 	private moved = false;
 	private from = { x: 0, y: 0 };
+	private timer: ReturnType<typeof setTimeout> | undefined;
 
 	constructor(private readonly actions: TouchActions) {}
 
@@ -29,6 +33,8 @@ export class TouchPan {
 		if (!this.fingers.size) {
 			this.moved = false;
 			this.from = { x, y };
+			clearTimeout(this.timer);
+			this.timer = setTimeout(() => this.fingers.size === 1 && !this.moved && this.actions.lift(event) && this.fingers.delete(pointerId), LIFT_MS);
 		} else this.moved = true;
 		this.fingers.set(pointerId, { x, y });
 		return true;
@@ -54,6 +60,7 @@ export class TouchPan {
 	/** `cancelled`: a menu or the system took the finger. */
 	up(event: PointerEvent, cancelled = false): boolean {
 		if (!this.fingers.delete(event.pointerId)) return false;
+		clearTimeout(this.timer);
 		if (!this.moved && !cancelled) this.actions.tap(event);
 		return true;
 	}

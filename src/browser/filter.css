@@ -92,3 +92,11 @@
 .plugin-popover p { margin: 0 0 4px; }
 .plugin-popover code { font-family: var(--vscode-editor-font-family, monospace); font-size: 10.5px; }
 .plugin-popover .pop-foot { display: flex; justify-content: flex-end; margin-top: 8px; }
+
+/* The buttons over the first screen: a line each, scrolled sideways. */
+.picks { flex: none; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.pick-line { display: flex; align-items: center; gap: 4px; padding: 2px 8px; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+.pick-line > * { flex: none; }
+/* The kinds all in sight: they are what a new part starts with. */
+.pick-line.kinds { flex-wrap: wrap; }
+.pick-line .group-name { position: sticky; left: 0; z-index: 1; width: 44px; background: var(--vscode-sideBar-background); }

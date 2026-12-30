@@ -257,11 +257,6 @@ export function runLane(chain: string, runs: readonly PlacedRun[], sections: Arr
 	return { chain, clips, ...(range.low <= range.high ? { low: range.low, high: range.high } : {}) };
 }
 
-/** Whether a lane plays anywhere in a section: a filled cell of the Session grid. */
-export function playsIn(lane: Lane | undefined, section: number): boolean {
-	return !!lane?.clips.some((clip) => clip.section === section);
-}
-
 /** Where the song is, in bars from its start: the scheduler counts on past the end, and `arrange()` loops. */
 export function songPosition(cycle: number, sections: ArrangementSection[]): number {
 	const length = songBars(sections);
@@ -420,6 +415,8 @@ export type FromArrangement =
 	| { type: 'openClip'; chain: number; bar: number; clip?: string; generated?: boolean }
 	/** The title of a part in the Session: the Devices view shows that part. */
 	| { type: 'devices'; chain: number }
+	/** A sound for a new part: the Browser. */
+	| { type: 'addPart' }
 	/** A lane after an edit of its breakpoints (sent on mouse-up). No points: the lane is taken out. */
 	| { type: 'automationPoints'; key: string; points: Point[] }
 	/** The LED of a lane. */

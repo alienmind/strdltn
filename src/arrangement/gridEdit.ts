@@ -5,8 +5,9 @@ import type { ArrangementSection } from '../shared/controls.ts';
 import { blockCells, type BlockGesture, type CellBlock, type CellPlace, slotOf } from '../shared/sessionBlock.ts';
 import { type CellEdit, cellEditOf, cellGestures, type GridEdit } from '../shared/sessionEdit.ts';
 import { isFilled, type SessionCell, type SessionRow } from '../shared/sessionGrid.ts';
-import type { MenuEntry } from '../ui/menu.ts';
+import { type MenuEntry, showMenuUnder } from '../ui/menu.ts';
 import type { GridSong } from './grid.ts';
+import type { HandButton } from './handBar.ts';
 
 /** What the edits need of the grid. */
 export interface EditedGrid {
@@ -19,6 +20,8 @@ export interface EditedGrid {
 	addSamples(place: CellPlace): void;
 	rename(place: CellPlace, key: string): void;
 	renameScene(row: number): void;
+	/** A copy or a cut was made of the selection. */
+	copied(): void;
 }
 
 /** What a copied block looked like: which slots held a clip, and which of those a part of one plain string. */
@@ -52,6 +55,13 @@ export class GridEdits {
 	}
 
 	run(edit: GridEdit): void {
+		const { top, left } = this.grid.block();
+		const held = left === this.grid.song.tracks.length || isFilled(this.grid.cellAt({ row: top, column: left }));
+		this.apply(edit);
+		if (held && (edit === 'copy' || edit === 'cut')) this.grid.copied();
+	}
+
+	private apply(edit: GridEdit): void {
 		const block = this.grid.block();
 		const columns = this.grid.song.tracks.length;
 		if (block.right >= columns && (edit === 'duplicate' || edit === 'delete')) return this.scenes(edit, block);
@@ -177,15 +187,18 @@ export class GridEdits {
 		];
 		if (cell.kind === 'code') return [{ label: 'Show the code', run: () => this.post({ type: 'openClip', chain: column, bar, generated: true }) }, ...more];
 		if (!isFilled(cell)) return [{ label: 'New empty clip', run: () => this.grid.addClip(place) }, this.entry('Paste', 'paste'), 'separator', ...more];
+		const length: MenuEntry[] = section ? [{ label: 'Length...', run: () => this.askLength(place, section) }] : [];
 		const clip: MenuEntry[] =
 			cell.kind === 'clip'
 				? [
 						{ label: 'Edit the clip', run: () => this.post({ type: 'openClip', chain: column, bar, clip: cell.key }) },
 						{ label: 'Rename', run: () => this.grid.rename(place, cell.key) },
-						...(section ? [{ label: 'Length...', run: () => this.askLength(place, section) }] : []),
+						...length,
 						'separator',
 					]
-				: [];
+				: cell.kind === 'section' && this.grid.song.lanes[column]?.form
+					? [{ label: 'Edit the clip', run: () => this.post({ type: 'openClip', chain: column, bar }) }, ...length, 'separator']
+					: [];
 		return [...clip, ...this.editEntries(), 'separator', ...more];
 	}
 
@@ -204,11 +217,46 @@ export class GridEdits {
 		];
 	}
 
-	/** The clip's bars from the scene's first one: it stays inside its scene. */
-	private askLength({ column }: CellPlace, { start, cycles }: ArrangementSection): void {
-		const lane = this.grid.song.lanes[column];
-		const run = lane?.clips.find((clip) => clip.start <= start && start < clip.start + clip.bars);
-		if (!lane || !run) return this.say(`This part is ${CODE}`);
-		this.post({ type: 'clipLength', chain: column, part: lane.chain, start, bars: Math.min(cycles, run.start + run.bars - start), max: cycles, scenes: true });
+	/** The bars the clip of a cell plays from its scene's first one: it stays inside its scene. */
+	private barsOf({ column }: CellPlace, { start, cycles }: ArrangementSection): number | undefined {
+		const run = this.grid.song.lanes[column]?.clips.find((clip) => clip.start <= start && start < clip.start + clip.bars);
+		return run && Math.min(cycles, run.start + run.bars - start);
+	}
+
+	private askLength(place: CellPlace, section: ArrangementSection): void {
+		const lane = this.grid.song.lanes[place.column];
+		const bars = this.barsOf(place, section);
+		if (!lane || !bars) return this.say(`This part is ${CODE}`);
+		this.post({ type: 'clipLength', chain: place.column, part: lane.chain, start: section.start, bars, max: section.cycles, scenes: true });
+	}
+
+	/** The name of what is picked, and what a finger does with it most. The rest is in the menu of the last button. */
+	handButtons(place: CellPlace): [name: string, buttons: HandButton[]] {
+		const { row, column } = place;
+		const section = this.sectionOf(row);
+		const track = this.grid.song.tracks[column];
+		const edit = (label: string, title: string, what: GridEdit): HandButton => ({ label, title, run: () => this.run(what) });
+		const menu = (entries: () => MenuEntry[]): HandButton => ({ label: '...', title: 'More', run: (button) => showMenuUnder(button.getBoundingClientRect(), entries(), 'end') });
+		const copies = [edit('Copy', 'Copy, then tap where it goes', 'copy'), edit('Delete', 'Delete', 'delete')];
+		if (!track) {
+			if (!section) return ['', []];
+			const length: HandButton = { label: `${section.cycles} bars`, title: 'Length of the scene', run: () => this.post({ type: 'sceneEdit', op: 'length', first: row, last: row }) };
+			return [section.label, [{ label: 'Name', title: 'Name of the scene', run: () => this.grid.renameScene(row) }, length, edit('Duplicate', 'The scene again below itself', 'duplicate'), ...copies, menu(() => this.sceneMenu(row))]];
+		}
+		const cell = this.grid.cellAt(place);
+		const more = menu(() => this.cellMenu(place));
+		if (cell?.kind === 'code') return [track.name, [more]];
+		if (!isFilled(cell)) return [track.name, [{ label: 'New clip', title: 'A new empty clip here', run: () => this.grid.addClip(place) }, edit('Paste', 'Put the copied clip here', 'paste'), more]];
+		const bars = section && this.barsOf(place, section);
+		const open = { type: 'openClip' as const, chain: column, bar: section?.start ?? 0, ...(cell?.kind === 'clip' ? { clip: cell.key } : {}) };
+		return [
+			cell?.kind === 'clip' ? cell.key : track.name,
+			[
+				{ label: 'Edit', title: 'Edit the notes or steps', run: () => this.post(open) },
+				...(section && bars ? [{ label: `${bars} ${bars === 1 ? 'bar' : 'bars'}`, title: 'How long the clip plays in this scene', run: () => this.askLength(place, section) }] : []),
+				...copies,
+				more,
+			],
+		];
 	}
 }

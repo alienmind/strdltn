@@ -14,6 +14,8 @@ export interface Saved {
 	splitRatio?: number;
 	/** The details under the list are open. */
 	details?: boolean;
+	/** The ids of the sounds added last, the newest first. */
+	recent?: string[];
 }
 
 export interface ModelHooks {

@@ -3,6 +3,9 @@
 /** Whether the main pointer is a finger: targets are larger there and nothing depends on a hover. */
 export const isTouch = (): boolean => matchMedia('(pointer: coarse)').matches;
 
+/** A finger held still this long lifts what is under it, so it can be dragged; the menu of a long press comes later. */
+export const LIFT_MS = 280;
+
 /**
  * A finger that starts on a handle of `element` holds it; one that starts beside a handle scrolls, as everywhere. The
  * browser decides at the start of the touch, so `touch-action` in the CSS cannot say it: a canvas has its handles inside.

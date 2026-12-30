@@ -47,6 +47,8 @@ export interface LineOptions {
 	hint?: string;
 	/** What is wrong with the value, or nothing. */
 	problem?(value: string): string | undefined;
+	/** The usual answers, as buttons where the host has room for them. */
+	quick?: string[];
 }
 
 export interface Task {

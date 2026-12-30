@@ -12,7 +12,8 @@ import type { ClipGesture } from '../shared/clipEdit.ts';
 import { clipName, NO_NAME } from '../shared/clipName.ts';
 import { clipsIn, nextLine, splitsAt, wholeClips } from '../shared/clipSpan.ts';
 import { pickAudio, readSamples, takeAudioDrops } from '../ui/audioFiles.ts';
-import { showMenu } from '../ui/menu.ts';
+import { closeMenu, showMenu } from '../ui/menu.ts';
+import { isTouch } from '../ui/touch.ts';
 import { nameBox } from '../ui/nameBox.ts';
 import { type ClipSpot, type PaneHost } from './state.ts';
 import { clearScene, overClipsButton, sceneUnder } from './sceneDrop.ts';
@@ -81,6 +82,10 @@ export class ClipEditor {
 		return lane >= 0 && lane < state.tracks.length ? lane : undefined;
 	}
 
+	hasClip(lane: number | undefined, x: number): boolean {
+		return lane !== undefined && !!this.clipAt(lane, this.barAt(x));
+	}
+
 	/** Whether the clip at `x` of a lane is the one picked. */
 	isPicked(lane: number | undefined, x: number): boolean {
 		const pick = this.host.state.clipPick;
@@ -137,6 +142,7 @@ export class ClipEditor {
 		const state = this.host.state;
 		const x = event.clientX - this.surface.getBoundingClientRect().left;
 		if (!state.zoom || (!drag.moved && Math.abs(x - drag.x0) < 3)) return;
+		if (!drag.moved && event.pointerType === 'touch') closeMenu();
 		drag.moved = true;
 		const total = songBars(state.sections);
 		const delta = this.snap((x - drag.x0) / state.zoom, event);
@@ -222,7 +228,8 @@ export class ClipEditor {
 	/** A right click on a part lane: what the keys do, and the clip as a MIDI file. `start` has picked the clip there. */
 	menu(event: MouseEvent, lane: number, x: number): void {
 		const state = this.host.state;
-		const pick = state.clipPick?.lane === lane ? state.clipPick : undefined;
+		// A long press on empty bars picks nothing: the clip picked before is not the one under the finger.
+		const pick = state.clipPick?.lane === lane && (!isTouch() || this.isPicked(lane, x)) ? state.clipPick : undefined;
 		const bar = pick?.start ?? Math.max(0, Math.floor(this.barAt(x)));
 		if (bar >= songBars(state.sections)) return;
 		if (!pick) state.marker = { lane, bar };

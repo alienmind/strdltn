@@ -12,7 +12,7 @@ import { sortEdits } from './marks.ts';
 import { litCode, selectorBounds } from './partClips.ts';
 import { songSelectors } from './partRuns.ts';
 import { fitSelector, mergeRuns, parseSelector, placeSelector, repeatRuns, resized, type Selector, type SelectorRun, writeSelector } from './runSelector.ts';
-import { sceneListEdit, writeScenes } from './scenes.ts';
+import { sceneListEdit, scenesComment, writeScenes } from './scenes.ts';
 import { headerEdits, type TextEdit } from './songHeader.ts';
 
 export type SceneEdit =
@@ -36,6 +36,9 @@ export type TimeEdit =
 
 /** `counted`: how often the code still says the old length as a plain number (`t % 176`), which no edit can follow. */
 export type SceneEditResult = { code: string; counted: number } | { refused: string };
+
+/** The bars of the scenes a song without any gets. */
+const FIRST_SCENE = 4;
 
 /** The new time line, as stretches of the old one. */
 interface Retime {
@@ -154,6 +157,14 @@ function arrangeEdit(code: string, node: Node, retime: Retime): TextEdit[] {
 	return [{ from: args[0].start, to: args.at(-1).end, insert: text.join('') }];
 }
 
+/** Calls whose number is a time in bars. The number of any other call, as `.penv(12)`, sets the sound. */
+const BAR_CALLS = new Set(['slow', 'fast', 'early', 'late', 'ribbon', 'rib', 'linger', 'inside', 'outside', 'every', 'firstOf', 'lastOf', 'iter', 'chunk', 'compress', 'zoom']);
+
+function countsBars(parent: Node | undefined): boolean {
+	if (parent?.type !== 'CallExpression') return true;
+	return BAR_CALLS.has(parent.callee?.property?.name ?? parent.callee?.name);
+}
+
 /** The edits of the parts' strings and calls, and the plain numbers that are the song's length. */
 function partEdits(code: string, retime: Retime): { edits: TextEdit[]; counted: number } {
 	const program: Node = parseSong(code);
@@ -167,7 +178,7 @@ function partEdits(code: string, retime: Retime): { edits: TextEdit[]; counted: 
 			lists.push(node);
 			edits.push(...arrangeEdit(code, node, retime));
 		}
-		if (node.type === 'Literal' && node.value === retime.total && retime.total > 1) counted++;
+		if (node.type === 'Literal' && node.value === retime.total && retime.total > 1 && countsBars(parents.at(-1))) counted++;
 		const literal = node.type === 'Literal' || node.type === 'TemplateLiteral' ? miniOf(code, node) : undefined;
 		const selector = literal && parseSelector(literal.text);
 		if (!literal || !selector) return;
@@ -232,9 +243,19 @@ export function timeEdit(song: string, edit: TimeEdit): SceneEditResult {
 /** The song after `edit`, or why its scenes cannot be edited. */
 export function sceneEdit(song: string, edit: SceneEdit): SceneEditResult {
 	const { sections } = parseArrangement(song);
+	if (!sections.length && edit.op !== 'delete') return firstScenes(song);
 	const retime = retimeOf(edit, sections);
 	if ('refused' in retime) return retime;
 	return write(song, retime, sectionsAfter(edit, sections));
+}
+
+/** A song that only loops has no scenes: its loop becomes the first one, and a second one starts out the same. */
+function firstScenes(song: string): SceneEditResult {
+	const wanted = [1, 2].map((number, i) => ({ label: `S${number}`, start: i * FIRST_SCENE, cycles: FIRST_SCENE }));
+	const length = String(2 * FIRST_SCENE);
+	const [header] = headerEdits(song, LENGTH_HEADER, length, `// @length ${length}\n${scenesComment(wanted)}`);
+	const code = header ? song.slice(0, header.from) + header.insert + song.slice(header.to) : song;
+	return sameScenes(parseArrangement(code).sections, wanted) ? { code, counted: 0 } : { refused: 'the scenes of this song are made by code: change them there' };
 }
 
 /** Scene `index` under another name; the list of scenes is where a song keeps them. */

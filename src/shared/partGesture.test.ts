@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseArrangement } from './controls.ts';
-import { blockGestures } from './partGesture.ts';
+import { blockGestures, partGesture } from './partGesture.ts';
 
 const SONG = `const BASS = { Low: "c2*4", High: "c3*4" }
 const HATS = { Hats: "hh*8" }
@@ -27,4 +27,11 @@ test('a part that cannot be copied is said once, and the others are done', () =>
 	const { board, refused } = blockGestures(SONG, [{ chain: 0, slot: 'a', gesture }, { chain: 2, slot: 'b', gesture }, { chain: 3, slot: 'c', gesture }], 'arrange', new Map());
 	assert.deepEqual([...board.keys()], ['a']);
 	assert.equal(refused.length, 1);
+});
+
+test('a cell of a plain part taken out of a scene leaves clips with names, and the scenes', () => {
+	const song = '// @length 8\n// INTRO 4, DROP 4 = 8 bars\n\n$kick: s("bd*4").gain(.8)\n';
+	const result = partGesture(song, 0, { op: 'delete', start: 0, bars: 4 }, 'arrange', undefined, undefined, true);
+	assert.ok('code' in result);
+	assert.equal(result.code, '// @length 8\n// INTRO 4, DROP 4 = 8 bars\n\nconst KICK = { A: "bd*4" }\n$kick: s("<~@4 A@4>".pickRestart(KICK)).gain(.8)\n');
 });

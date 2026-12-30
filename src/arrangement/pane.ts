@@ -58,6 +58,13 @@ export class TimelinePane {
 			this.onPointerDown(event);
 			this.release(event);
 		},
+		lift: (event) => {
+			const box = this.timeline.getBoundingClientRect();
+			const [x, y] = [event.clientX - box.left, event.clientY - box.top];
+			if (y < RULER || y >= this.height - OVERVIEW || autoAt(this.host.state, y, this.height, x) || !this.clips.hasClip(this.clips.laneAt(y), x)) return false;
+			this.onPointerDown(event);
+			return this.clips.dragging;
+		},
 	});
 	private layerDirty = true;
 	/** A bar to scroll to at the next draw, when the timeline has its width. */

@@ -37,9 +37,9 @@ export const notices: Notices = {
 	},
 	pick: async (choices, options) => (await choose(choices, false, options))?.[0],
 	pickMany: (choices, options) => choose(choices, true, options),
-	line: async ({ title, prompt, value, hint, problem }) => {
+	line: async ({ title, prompt, value, hint, problem, quick }) => {
 		for (let shown = value, wrong: string | undefined; ; ) {
-			const answer = await ask({ kind: 'input', title, prompt, placeHolder: hint, value: shown, problem: wrong });
+			const answer = await ask({ kind: 'input', title, prompt, placeHolder: hint, value: shown, problem: wrong, ...(quick ? { quick } : {}) });
 			if (typeof answer !== 'string') return undefined;
 			wrong = problem?.(answer);
 			if (!wrong) return answer;

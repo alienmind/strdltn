@@ -38,6 +38,8 @@ export interface ArrangementActions {
 	isPlaying(document: Song): boolean;
 	/** A double click on a clip: its part's clip editor, from the clip's first bar, on clip `clip` of a part in clip form. */
 	openClip(document: Song, chain: number, bar: number, clip?: string): void;
+	/** The Browser on its first screen, to pick a sound for a new part. */
+	addPart(): void;
 	/** The Devices view on a part: a click on its title in the Session. */
 	devices(chain: number): void;
 	/** Shows the code at `offset` in the song's editor: a double click on a clip of a part made by code. */
@@ -315,8 +317,7 @@ export class ArrangementView {
 				this.pages++;
 				return this.greet();
 			case 'seek':
-				if (this.document) this.actions.seek(this.document, message.cycle);
-				return;
+				return this.document && this.actions.seek(this.document, message.cycle);
 			case 'play':
 				return this.playFrom(message.cycle);
 			case 'loop':
@@ -324,8 +325,7 @@ export class ArrangementView {
 			case 'launch':
 				return this.launchScene(message.section);
 			case 'release':
-				if (this.document) this.actions.launch(this.document, message);
-				return;
+				return void (this.document && this.actions.launch(this.document, message));
 			case 'launchClip':
 				if (message.row !== undefined) this.launchRows.set(message.chain, message.row);
 				return this.launchClip(message.chain, message.section, message.clip, message.row);
@@ -351,6 +351,8 @@ export class ArrangementView {
 				return void this.toggle(message.chain, message.button);
 			case 'openClip':
 				return this.openClip(message.chain, message.bar, message.clip);
+			case 'addPart':
+				return this.actions.addPart();
 			case 'devices':
 				return this.showDevices(message.chain);
 			case 'automationPoints':

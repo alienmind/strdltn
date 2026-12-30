@@ -3,9 +3,12 @@
 // not interrupted by the clock's ticks.
 import { type ControlsState, DEFAULT_BPM, type FromControls, tapTempoBpm } from '../shared/controls.ts';
 import { el } from '../ui/dom.ts';
+import { addNudges } from '../ui/nudge.ts';
 
 /** How far a drag moves before it is a drag and not a click into the number, in pixels. */
 const DRAG_START = 4;
+
+const within = (bpm: number): number => Math.max(30, Math.min(300, bpm));
 
 class BpmControl {
 	readonly input = el('input');
@@ -18,7 +21,8 @@ class BpmControl {
 		private readonly post: (message: FromControls) => void,
 		private readonly state: () => ControlsState,
 	) {
-		const box = into.appendChild(el('div', 'bpm'));
+		const nudged = into.appendChild(el('div', 'nudged'));
+		const box = nudged.appendChild(el('div', 'bpm'));
 		this.tap = box.appendChild(el('button', 'tap-btn', 'BPM'));
 		this.tap.title = 'Tap 4 times for Tap Tempo';
 		this.tap.addEventListener('click', () => this.tapped());
@@ -35,6 +39,12 @@ class BpmControl {
 		});
 		bpm.addEventListener('change', () => this.typed());
 		bpm.addEventListener('blur', () => this.show());
+		addNudges(nudged, 'Tempo', {
+			now: () => (bpm.disabled ? undefined : (state().tempo?.bpm ?? DEFAULT_BPM)),
+			next: (value, by) => within(Math.round(value) + by),
+			show: (value) => (bpm.value = String(value)),
+			send: (value) => post({ type: 'tempo', bpm: value }),
+		});
 		bpm.addEventListener('dblclick', () => {
 			bpm.blur();
 			if (this.state().tempo) post({ type: 'tempo' });
@@ -80,7 +90,7 @@ class BpmControl {
 				document.body.style.cursor = 'ns-resize';
 			}
 			const step = e.shiftKey ? 0.1 : 1;
-			const next = Math.max(30, Math.min(300, Math.round((startBpm + (dy / 3) * step) * 10) / 10));
+			const next = within(Math.round((startBpm + (dy / 3) * step) * 10) / 10);
 			if (next === current) return;
 			current = next;
 			bpm.value = String(next);

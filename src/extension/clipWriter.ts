@@ -41,7 +41,7 @@ export class ClipWriter {
 			const text = song.text;
 			if (!this.isStill(song, chain, name)) return;
 			if (gesture.op === 'copy') return this.copy(song, chain, gesture);
-			const result = partGesture(text, chain, gesture, this.style, this.pasted(song).get(ALONE), this.shown(song, chain));
+			const result = partGesture(text, chain, gesture, this.style, this.pasted(song).get(ALONE), this.shown(song, chain), scenes);
 			this.output.line(`arrangement: ${gesture.op} on part ${chain}: ${'refused' in result ? result.refused : 'written'}`);
 			if ('refused' in result) return void (await applyEdits(song, result));
 			await this.write(song, scenes ? keepScenes(text, result.code) : result.code);
@@ -106,7 +106,7 @@ export class ClipWriter {
 	}
 
 	private async askBars(title: string, now: number, max: number): Promise<number | undefined> {
-		const answer = await notices.line({ title, value: String(now), problem: isBars(max) });
+		const answer = await notices.line({ title, value: String(now), problem: isBars(max), quick: ['1', '2', '4', '8', '16', '32'].filter((bars) => Number(bars) <= max) });
 		return answer ? Number(answer) : undefined;
 	}
 

@@ -156,7 +156,7 @@ export class Prompts {
 		rows.focus();
 	}
 
-	private input({ title, prompt, value: first = '', placeHolder, problem }: Of<'input'>, answer: (value: unknown) => void): void {
+	private input({ title, prompt, value: first = '', placeHolder, problem, quick }: Of<'input'>, answer: (value: unknown) => void): void {
 		let value: string | undefined;
 		const dialog = openDialog(title ?? prompt ?? '', 'input', () => answer(value));
 		const form = el('form');
@@ -167,7 +167,18 @@ export class Prompts {
 			value = field.value;
 			dialog.close();
 		});
+		if (quick) {
+			const row = this.buttons(quick, (i) => {
+				value = quick[i];
+				dialog.close();
+			});
+			row.classList.add('quick');
+			[...row.children].forEach((button, i) => button.classList.toggle('first', quick[i] === first));
+			dialog.body.append(row);
+		}
 		dialog.body.append(form);
+		// The usual answers are there to tap: the field would cover them with the keyboard.
+		if (quick && isTouch()) return field.blur();
 		field.focus();
 		// The name without its ending, as when a file is renamed.
 		field.setSelectionRange(0, first.replace(/\.\w+$/, '').length);

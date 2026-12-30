@@ -7,6 +7,8 @@ import { fitBar, type Picked } from '../shared/noteEdit.ts';
 import { scaleFlats } from '../shared/scaleLock.ts';
 import { cssContext, fitCanvas, roundRect } from '../ui/canvas.ts';
 import { el } from '../ui/dom.ts';
+import { handTools, KeysDrag, ROW_TOUCH } from './rollHand.ts';
+import { isTouch } from '../ui/touch.ts';
 import { type KeyedRoll, RollKeys } from './rollKeys.ts';
 import { drawPlayhead, drawRuler, RULER } from './rollLanes.ts';
 import { scaleButton } from './scaleButton.ts';
@@ -17,6 +19,9 @@ const KEYS = 56;
 const VEL_MAX = 64;
 const VEL_MIN = 28;
 const BLACK = new Set([1, 3, 6, 8, 10]);
+/** The rows there are to scroll through: c0 to c8, or three octaves of a scale up and down. */
+const PITCH_ROWS = [12, 108] as const;
+const DEGREE_ROWS = [-21, 28] as const;
 const CHANCES = [1, 0.75, 0.5, 0.25];
 
 type Drag =
@@ -41,7 +46,7 @@ export class PianoRoll implements KeyedRoll {
 	snap = 16;
 	private snapChosen = false;
 	private fold = false;
-	private rowH = 12;
+	private rowH = isTouch() ? ROW_TOUCH : 12;
 	/** The first row shown (rows scroll when they do not fit). */
 	private scrollRow = 0;
 	private scrolled = false;
@@ -49,6 +54,7 @@ export class PianoRoll implements KeyedRoll {
 	private velocityTouched = false;
 	private drag: Drag | undefined;
 	readonly keys: RollKeys;
+	private readonly keysDrag = new KeysDrag(this);
 	/** A canvas does not read CSS variables: the theme's font, as the page has it. */
 	private readonly font = getComputedStyle(document.body).fontFamily || 'sans-serif';
 
@@ -58,11 +64,14 @@ export class PianoRoll implements KeyedRoll {
 		this.canvas.addEventListener('contextmenu', (event) => event.preventDefault());
 		this.canvas.addEventListener('pointerdown', (event) => this.pointerDown(event));
 		this.canvas.addEventListener('pointermove', (event) => this.pointerMove(event));
-		this.canvas.addEventListener('pointerup', () => {
-			const done = this.drag;
-			this.drag = undefined;
-			if (done?.changed) this.commit();
-		});
+		for (const end of ['pointerup', 'pointercancel'])
+			this.canvas.addEventListener(end, () => {
+				const done = this.drag;
+				this.drag = undefined;
+				this.keysDrag.end();
+				if (done?.changed) this.commit();
+				if (isTouch()) this.host.refreshBar();
+			});
 		this.canvas.addEventListener('wheel', (event) => this.wheel(event), { passive: false });
 		this.root.addEventListener('keydown', (event) => host.state.model?.melody && host.state.model.editable && this.keys.press(event));
 	}
@@ -101,6 +110,7 @@ export class PianoRoll implements KeyedRoll {
 			),
 			scaleButton(this.host),
 			toolButton('Fold', 'Only the rows that have notes (F)', this.fold, () => this.toggleFold()),
+			...handTools(this),
 		];
 	}
 
@@ -209,13 +219,10 @@ export class PianoRoll implements KeyedRoll {
 	private rows(): number[] {
 		const values = [...this.notes.map((n) => Math.round(n.pitch)), ...this.playedRows().map((p) => p.row), ...this.host.state.record.notes.map((n) => Math.round(n.pitch))];
 		if (this.fold && values.length) return [...new Set(values)].sort((a, b) => b - a);
-		const span = Math.max(this.degrees() ? 15 : 25, this.visibleRows());
-		let lo = values.length ? Math.min(...values) - 2 : this.degrees() ? 0 : 48;
-		let hi = values.length ? Math.max(...values) + 2 : lo + span - 1;
-		while (hi - lo + 1 < span) {
-			hi++;
-			if (hi - lo + 1 < span) lo--;
-		}
+		// The same rows whatever the notes are: a new note must not move the others under the hand.
+		const [low, high] = this.degrees() ? DEGREE_ROWS : PITCH_ROWS;
+		const lo = Math.min(low, ...values);
+		const hi = Math.max(high, ...values);
 		const out: number[] = [];
 		for (let v = hi; v >= lo; v--) out.push(v);
 		return out;
@@ -287,7 +294,7 @@ export class PianoRoll implements KeyedRoll {
 		if (!this.scrolled) {
 			// Centre the notes the first time, and when the rows change by a fold.
 			const values = this.notes.map((n) => list.indexOf(Math.round(n.pitch))).filter((i) => i >= 0);
-			const middle = values.length ? (Math.min(...values) + Math.max(...values)) / 2 : list.length / 2;
+			const middle = values.length ? (Math.min(...values) + Math.max(...values)) / 2 : list.indexOf(this.degrees() ? 4 : 54);
 			this.scrollRow = Math.max(0, Math.min(list.length - shown, Math.round(middle - shown / 2)));
 			this.scrolled = true;
 		}
@@ -460,7 +467,11 @@ export class PianoRoll implements KeyedRoll {
 		if (!model?.melody || !model.editable) return;
 		const { x, y } = this.local(event);
 		if (y > RULER + this.gridH()) return this.grabVelocity(event, x, y);
-		if (y < RULER || x < KEYS) return;
+		if (y < RULER) return;
+		if (x < KEYS) {
+			this.canvas.setPointerCapture(event.pointerId);
+			return this.keysDrag.start(y);
+		}
 		const list = this.rows();
 		const hit = this.noteAt(x, y, list);
 		if (event.button === 2) return this.cycleChance(hit);
@@ -523,6 +534,7 @@ export class PianoRoll implements KeyedRoll {
 	private pointerMove(event: PointerEvent): void {
 		const { x, y } = this.local(event);
 		const drag = this.drag;
+		if (this.keysDrag.move(y, this.rowH)) return;
 		if (!drag) return this.hover(x, y);
 		if (drag.kind === 'velocity') return this.setVelocity(y);
 		if (drag.kind === 'resize') {

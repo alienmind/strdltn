@@ -103,6 +103,6 @@ export function registerBrowser(p: Parts): Disposable[] {
 			Promise.all([browser.refresh(), ...[...p.sessions.all].flatMap((s) => [s.refreshSamples(), s.refreshFirmware()])]),
 		),
 		project.onFolders(() => browser.refresh()),
-		actions.register('strdltn.newTrack', (arg?: { group?: string }) => browser.newTrack(typeof arg?.group === 'string' ? arg.group : undefined)),
+		actions.register('strdltn.newTrack', (arg?: { group?: string; rename?: boolean }) => browser.newTrack(typeof arg?.group === 'string' ? arg.group : undefined, arg?.rename !== false)),
 	];
 }

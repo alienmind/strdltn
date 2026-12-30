@@ -58,7 +58,7 @@
 
 	/* Piano roll: one canvas. */
 	.roll { flex: 1; min-width: 0; position: relative; outline: none; }
-	.roll canvas { position: absolute; inset: 0; display: block; }
+	.roll canvas { position: absolute; inset: 0; display: block; touch-action: none; }
 
 	/* Step sequencer: rows of cells and the ring beside them (under them when narrow). */
 	/* One height for both: the editor's, or the ring panel's where that is higher. */
@@ -143,7 +143,18 @@
 	.pill.on { background: var(--track-color); color: var(--strdltn-on-accent); border-color: transparent; }
 
 	@container (max-width: 520px) {
-		.seq { grid-template-columns: max-content; grid-auto-rows: auto; }
+		.seq { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; gap: 8px; padding: 6px; }
+		.grid { padding: 4px; }
+		/* The part's name over its rows, and eight steps a line, as wide as the window gives. */
+		.part { flex-direction: column; gap: 4px; }
+		.part.lanes { display: none; }
+		.part-head { width: auto; flex-direction: row; align-items: center; gap: 8px; }
+		.part-tools { margin: 0 0 0 auto; }
+		.row { align-items: stretch; gap: 6px; }
+		.row .head { width: 52px; height: auto; padding: 0 4px; }
+		.cells { flex: 1; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
+		.cell { width: auto; height: 34px; }
+		.cell.group { margin-left: 0; }
 	}
 
 	/* Colors the canvas reads (a computed color is a plain rgb()). */

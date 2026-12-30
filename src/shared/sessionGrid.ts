@@ -2,7 +2,7 @@
 // is section i of the song, and each part's cell in it is what that part plays in that section. A part in clip form
 // (src/shared/partClips.ts) shows the key of its run there, so a clip that lasts several sections shows in each of
 // their rows; its clips that no section plays get rows of their own below the scenes, one per key, still launchable.
-import { type Lane, playsIn } from './arrangement.ts';
+import type { Lane } from './arrangement.ts';
 import type { ArrangementSection } from './controls.ts';
 import type { ColumnState } from './sessionColumn.ts';
 
@@ -63,7 +63,7 @@ export function sessionRows(sections: readonly ArrangementSection[], lanes: read
 	return [...sections.map((section, index) => ({ label: section.label, section: index })), ...extra.map((label) => ({ label }))];
 }
 
-/** Whether a part made by code plays anywhere in a section: a clip of its lane overlaps it. */
+/** Whether a part plays anywhere in a section: a clip of its lane overlaps it. */
 function overlaps(lane: Lane, section: ArrangementSection): boolean {
 	return lane.clips.some((clip) => clip.start < section.start + section.cycles && clip.start + clip.bars > section.start);
 }
@@ -75,8 +75,10 @@ export function cellOf(lane: Lane | undefined, sections: readonly ArrangementSec
 		return key === undefined ? EMPTY : { kind: 'clip', key };
 	}
 	if (!section || row.section === undefined) return EMPTY;
-	if (lane?.generated) return overlaps(lane, section) ? { kind: 'code' } : EMPTY;
-	return { kind: 'section', filled: playsIn(lane, row.section) };
+	// By its bars: before the engine has sampled the part, one clip lasts over all the scenes it plays in.
+	const filled = !!lane && overlaps(lane, section);
+	if (lane?.generated) return filled ? { kind: 'code' } : EMPTY;
+	return { kind: 'section', filled };
 }
 
 /** The cells of one part's column, by row. */

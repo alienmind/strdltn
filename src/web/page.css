@@ -237,6 +237,7 @@ body {
 .notice.warning { border-left-color: var(--strdltn-yellow); }
 .notice.error { border-left-color: var(--strdltn-red); }
 .notice p { margin: 0; overflow-wrap: anywhere; }
+.buttons.quick { justify-content: flex-start; margin-bottom: 10px; }
 .notice .buttons { grid-column: 1 / -1; }
 
 .starting { position: fixed; inset: auto 0 45%; margin: 0; text-align: center; }

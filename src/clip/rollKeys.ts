@@ -71,6 +71,11 @@ export class RollKeys {
 		return this.edit((picked) => changePicked(picked, change));
 	}
 
+	/** What a key does, for a button. */
+	act(name: string, ctrl = false): void {
+		(ctrl ? this.ctrlKey(name, { shiftKey: false, altKey: false }) : this.plainKey(name, false))?.();
+	}
+
 	private plainKey(name: string, shift: boolean): (() => void) | undefined {
 		const { roll } = this;
 		const step = 1 / roll.snap;
@@ -110,7 +115,7 @@ export class RollKeys {
 		};
 	}
 
-	private ctrlKey(name: string, { shiftKey, altKey }: KeyboardEvent): (() => void) | undefined {
+	private ctrlKey(name: string, { shiftKey, altKey }: Pick<KeyboardEvent, 'shiftKey' | 'altKey'>): (() => void) | undefined {
 		const { roll } = this;
 		const all = () => roll.picked.notes.map((_, i) => i);
 		if (name === 'arrowup' || name === 'arrowdown') return altKey ? this.chance(name === 'arrowup' ? 0.1 : -0.1) : this.louder(name === 'arrowup' ? LOUDER : -LOUDER);

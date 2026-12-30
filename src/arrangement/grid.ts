@@ -19,13 +19,17 @@ import { columnCells, isFilled, pressCell, type SessionCell, type SessionRow, se
 import type { SamplePlace } from '../shared/sampleClip.ts';
 import { pickAudio, readSamples, takeAudioDrops } from '../ui/audioFiles.ts';
 import { el } from '../ui/dom.ts';
-import { showMenu } from '../ui/menu.ts';
+import { type MenuEntry, showMenu, showMenuUnder } from '../ui/menu.ts';
 import { nameBox } from '../ui/nameBox.ts';
 import { isTouch } from '../ui/touch.ts';
 import { CellDrag } from './cellDrag.ts';
 import { type EditedGrid, GridEdits } from './gridEdit.ts';
+import { HandBar } from './handBar.ts';
 import { GridMoves, type MovedGrid } from './gridMoves.ts';
 import { RingFrames } from './rings.ts';
+
+/** The usual parts of a track, to name a scene without typing. */
+const SCENE_NAMES = ['INTRO', 'VERSE', 'BUILD', 'DROP', 'BREAK', 'DOWN', 'PEAK', 'CHORUS', 'OUTRO'];
 
 export interface GridSong {
 	tracks: ArrangementTrack[];
@@ -48,6 +52,9 @@ export interface GridTime {
 
 export class SessionGrid implements EditedGrid, MovedGrid {
 	readonly root = el('div', 'session');
+	readonly hand = new HandBar();
+	/** After Copy or Cut under a finger: a tap on a cell puts the clip there. `scenes`: whole scenes were copied. */
+	private placing: { scenes: boolean } | undefined;
 	private readonly grid = this.root.appendChild(el('div', 'grid'));
 	song: GridSong = { tracks: [], sections: [], lanes: [] };
 	private launches = new Map<number, ClipLaunchView>();
@@ -81,6 +88,10 @@ export class SessionGrid implements EditedGrid, MovedGrid {
 			cellOf: (target) => this.cellOf(target),
 			canDrag: ({ row, column }) => (column === this.song.tracks.length ? this.rows[row]?.section !== undefined : isFilled(this.cells[column]?.[row]) && this.cells[column]?.[row]?.kind !== 'code'),
 			markDrop: (place) => this.markDrop(place),
+			markLifted: (place) => {
+				this.grid.querySelector('.lifted')?.classList.remove('lifted');
+				if (place) this.button(place)?.classList.add('lifted');
+			},
 			drop: (from, to, copy) => this.drop(from, to, copy),
 		});
 		this.root.tabIndex = -1;
@@ -93,10 +104,11 @@ export class SessionGrid implements EditedGrid, MovedGrid {
 		});
 		// In the capture phase: a click with Shift selects and launches nothing.
 		this.root.addEventListener('click', (event) => {
-			const place = event.shiftKey ? this.cellOf(event.target) : undefined;
+			const place = event.shiftKey || this.placing ? this.cellOf(event.target) : undefined;
 			if (!place) return;
 			event.stopPropagation();
-			this.select(this.anchor, place);
+			if (this.placing) this.putAt(place, this.placing.scenes);
+			else this.select(this.anchor, place);
 		}, true);
 		takeAudioDrops(
 			this.root,
@@ -144,6 +156,30 @@ export class SessionGrid implements EditedGrid, MovedGrid {
 		return blockOf(this.anchor, this.picked, this.song.tracks.length);
 	}
 
+	copied(): void {
+		if (!isTouch()) return;
+		this.placing = { scenes: this.block().right >= this.song.tracks.length };
+		this.showHand();
+	}
+
+	private putAt(place: CellPlace, scenes: boolean): void {
+		const to = scenes ? { row: place.row, column: this.song.tracks.length } : place;
+		if (to.column === this.song.tracks.length && !scenes) return this.say('A clip goes into a cell of a part');
+		this.select(to, to);
+		this.edits.run('paste');
+	}
+
+	/** What the picked cell can do, for a finger. */
+	private showHand(): void {
+		if (!isTouch() || !this.rows.length) return this.hand.root.replaceChildren();
+		if (!this.placing) return this.hand.show(...this.edits.handButtons(this.picked));
+		const done = () => {
+			this.placing = undefined;
+			this.showHand();
+		};
+		this.hand.show(this.placing.scenes ? 'Tap the scene to put it in' : 'Tap the cell to put it in', [{ label: 'Done', title: 'Taps launch clips again', run: done }]);
+	}
+
 	private selectsMany(): boolean {
 		const { top, bottom, left, right } = this.block();
 		return top !== bottom || left !== right;
@@ -168,21 +204,34 @@ export class SessionGrid implements EditedGrid, MovedGrid {
 	}
 
 	/** A dragged clip lands in another cell, a dragged scene in the place of another. */
-	private drop(from: CellPlace, to: CellPlace, copy: boolean): void {
+	private drop(from: CellPlace, to: CellPlace, copy: boolean | undefined): void {
 		const scenes = this.song.tracks.length;
+		const button = this.button(to);
+		if (copy === undefined && button && (from.column === scenes || to.column !== scenes)) {
+			showMenuUnder(button.getBoundingClientRect(), [{ label: 'Move here', run: () => this.drop(from, to, false) }, { label: 'Copy here', run: () => this.drop(from, to, true) }]);
+			return;
+		}
 		if (from.column === scenes) {
-			if (this.rows[to.row]?.section !== undefined) this.moves.moveTo(from.row, from.row, to.row > from.row ? to.row + 1 : to.row, copy);
+			if (this.rows[to.row]?.section !== undefined) this.moves.moveTo(from.row, from.row, to.row > from.row ? to.row + 1 : to.row, !!copy);
 			return;
 		}
 		if (to.column === scenes) return;
 		this.select(from, from);
 		this.edits.run(copy ? 'copy' : 'cut');
+		this.placing = undefined;
 		this.select(to, to);
 		this.edits.run('paste');
 	}
 
-	/** The name of a scene, typed in its button. */
+	/** The name of a scene, typed in its button; under a finger from a list, which can lead to typing. */
 	renameScene(row: number): void {
+		const button = this.sceneButtons[row];
+		if (!button || !isTouch()) return this.typeSceneName(row);
+		const name = (label: string): MenuEntry => ({ label, run: () => this.post({ type: 'sceneEdit', op: 'rename', first: row, last: row, label }) });
+		showMenuUnder(button.getBoundingClientRect(), [...SCENE_NAMES.map(name), 'separator', { label: 'Another name...', run: () => this.typeSceneName(row) }], 'end');
+	}
+
+	private typeSceneName(row: number): void {
 		const button = this.sceneButtons[row];
 		const label = this.song.sections[row]?.label;
 		if (!button || label === undefined || this.rows[row]?.section === undefined) return;
@@ -224,6 +273,7 @@ export class SessionGrid implements EditedGrid, MovedGrid {
 	private markPicked(): void {
 		this.grid.querySelector('.picked')?.classList.remove('picked');
 		this.button(this.picked)?.classList.add('picked');
+		this.showHand();
 		const block = this.selectsMany() ? this.block() : undefined;
 		this.rows.forEach((_, row) => {
 			for (let column = 0; column <= this.song.tracks.length; column++) this.button({ row, column })?.classList.toggle('selected', !!block && inBlock(block, { row, column }));
@@ -258,7 +308,10 @@ export class SessionGrid implements EditedGrid, MovedGrid {
 			this.sceneButtons.push(this.grid.appendChild(this.scene(this.rows[row], row)));
 		});
 		tracks.forEach((track, index) => this.grid.appendChild(this.status(track, index)));
-		this.grid.appendChild(el('div', 'status sticky-right'));
+		const last = this.grid.appendChild(el('div', 'status sticky-right'));
+		const add = last.appendChild(el('button', 'badge add-part', '+ Part'));
+		add.title = 'Add a part: pick a sound in the Browser';
+		add.addEventListener('click', () => this.post({ type: 'addPart' }));
 		this.rings.draw(this.grid, tracks.length, this.rows.length);
 		this.tick(time);
 		const within = ({ row, column }: CellPlace) => ({ row: Math.min(row, Math.max(0, this.rows.length - 1)), column: Math.min(column, tracks.length) });
@@ -345,6 +398,8 @@ export class SessionGrid implements EditedGrid, MovedGrid {
 			// Safari gives a clicked button no focus.
 			scene.focus();
 			this.post({ type: 'launch', section: row });
+			// A finger has no Enter: the buttons below are for the scene it tapped.
+			if (isTouch()) return;
 			// As in Live the next scene is selected, so Enter goes on through the song.
 			const next = { row: row + 1, column: this.song.tracks.length };
 			if (this.rows[next.row]?.section !== undefined) this.select(next, next);

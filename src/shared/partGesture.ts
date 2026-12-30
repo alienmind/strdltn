@@ -11,14 +11,21 @@ import { partRunGesture, placeInTime } from './runGestures.ts';
 import type { BlockGesture } from './sessionBlock.ts';
 import { songParts } from './songParts.ts';
 
-/** `shown`: the clips the views show for the part, which the first cut of a part with no form in time starts from. */
-export function partGesture(code: string, index: number, gesture: ClipGesture, style: ArrangementStyle, clipboard?: CopiedClip, shown?: readonly { start: number; bars: number }[]): ClipEditResult {
+/** The gestures that make the string of a plain part its first clip: they need clips with names. */
+const NAMED: ReadonlySet<ClipGesture['op']> = new Set(['paste', 'rename']);
+
+/**
+ * `shown`: the clips the views show for the part, which the first cut of a part with no form in time starts from.
+ * `session`: the gesture is on a cell, whose part has clips with names from then on, whatever the setting says for the
+ * Arrangement: cells are filled, copied and edited as clips.
+ */
+export function partGesture(code: string, index: number, gesture: ClipGesture, style: ArrangementStyle, clipboard?: CopiedClip, shown?: readonly { start: number; bars: number }[], session = false): ClipEditResult {
 	const part = songParts(code)[index];
 	if (!part) return { refused: 'the code does not parse right now' };
 	const total = songBars(songSections(parseArrangement(code).sections));
 	const form = part.member === undefined ? partForms(code)[part.chain]?.form : undefined;
 	// A paste into a part of one plain string makes that string its first clip, and what is pasted the second.
-	if (form === 'clips' || ((gesture.op === 'paste' || gesture.op === 'rename') && form === 'plain')) return clipGesture(code, part.chain, gesture, total, clipboard);
+	if (form === 'clips' || ((session || NAMED.has(gesture.op)) && form === 'plain')) return clipGesture(code, part.chain, gesture, total, clipboard);
 	const span = partSpan(code, part);
 	// A clip gets its name in the part's entry: a part with no form in time gets that form first, and then plays the same.
 	if (span && gesture.op === 'rename' && !partRuns(code, span.expression) && !arrangeForm(code, span.expression)) {
@@ -58,7 +65,7 @@ export function blockGestures(code: string, gestures: readonly BlockGesture[], s
 		const clip = gesture.op === 'paste' ? (board.get(slot) ?? clipboard.get(slot)) : undefined;
 		// Its copy was refused, which has been said.
 		if (gesture.op === 'paste' && !clip) continue;
-		const result = partGesture(after, chain, gesture, style, clip, shown?.(chain));
+		const result = partGesture(after, chain, gesture, style, clip, shown?.(chain), true);
 		if ('refused' in result) refused.add(result.refused);
 		else after = keepScenes(after, result.code);
 	}

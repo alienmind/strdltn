@@ -190,8 +190,16 @@ export class Phone {
 					host.post({ type: 'tab', tab: tab.id, action: 'show' });
 				},
 			})),
+			{ label: '$(add) New track', run: () => this.newTrack() },
 			{ label: '$(files) All files...', run: () => this.parts.show('files') },
 		]);
+	}
+
+	/** It opens on its clips, with no name asked for. */
+	private newTrack(): void {
+		this.parts.show('song');
+		this.wanted = 'session';
+		this.parts.host.run('strdltn.newTrack', { rename: false });
 	}
 
 	private more(): Promise<void> {

@@ -113,7 +113,8 @@
 	position: fixed;
 	z-index: 40;
 	right: 8px;
-	bottom: 72px;
+	/* Over the buttons of the picked clip (src/arrangement/handBar.ts) and the Browser's player. */
+	bottom: 138px;
 	left: 8px;
 	flex-wrap: wrap;
 	justify-content: center;
@@ -121,6 +122,7 @@
 	border: 0;
 	pointer-events: none;
 }
+.small .notices { bottom: 138px; }
 .small .status-item { display: none; }
 /* Over the song its own message says the same, with Jump to error. */
 .small:not([data-part='song']) .status-item.error { display: flex; height: 30px; border-radius: var(--strdltn-radius-sm); }

@@ -28,6 +28,15 @@ test('a scene again right after itself, in every part', () => {
 	assert.match(code, /pan\("<0 1>"\)/);
 });
 
+test('a song that only loops gets its first two scenes, which play the same', () => {
+	const loop = '// @title New\n// @by\n\nsetcpm(120/4)\n\n$kick: s("bd*4")\n';
+	const { code } = run(loop, { op: 'insert', first: 0, bars: 32 });
+	assert.equal(scenes(code), 'S1 0 4, S2 4 4');
+	assert.ok(code.endsWith('setcpm(120/4)\n\n$kick: s("bd*4")\n'));
+	assert.equal(scenes(run(code, { op: 'insert', first: 1, bars: 4 }).code), 'S1 0 4, S2 4 4, S3 8 4');
+	assert.equal(scenes(run(code, { op: 'length', first: 0, bars: 8 }).code), 'S1 0 8, S2 8 4');
+});
+
 test('several scenes at once, and the last one', () => {
 	assert.equal(scenes(run(SONG, { op: 'duplicate', first: 0, last: 1 }).code), 'INTRO 0 4, DROP 4 8, INTRO 12 4, DROP 16 8, OUTRO 24 4');
 	assert.match(run(SONG, { op: 'duplicate', first: 2, last: 2 }).code, /<Low@4 High@8 ~@8>/);
@@ -119,4 +128,11 @@ test('a scene gets another name', () => {
 	assert.ok('refused' in renameScene(SONG, 1, 'no, thanks'));
 	const unlisted = renameScene(SONG.slice(SONG.indexOf('\n') + 1), 0, 'START');
 	assert.match('code' in unlisted ? scenes(unlisted.code) : unlisted.refused, /^START 0 4, /);
+});
+
+test('a number of a sound that happens to be the old length is no count of bars', () => {
+	const song = (call: string) => `// @length 12\n// S1 4, S2 8 = 12 bars\n$a: note("c3").s("sine").${call}`;
+	const count = (call: string) => run(song(call), { op: 'duplicate', first: 0, last: 0 }).counted;
+	assert.equal(count('penv(12)'), 0);
+	assert.equal(count('gain(sine.slow(12))'), 1);
 });

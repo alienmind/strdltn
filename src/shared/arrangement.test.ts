@@ -13,7 +13,6 @@ import {
 	MAX_ZOOM,
 	noteNameToMidi,
 	pitchOf,
-	playsIn,
 	rulerStep,
 	textOn,
 	textOnTint,
@@ -116,10 +115,6 @@ test('buildLanes makes one clip per section a part plays in, from its first to i
 	assert.deepEqual(must(kick.clips[0], 'clips[0]').ticks, [0]);
 	assert.deepEqual(must(bass.clips[0], 'clips[0]').ticks, []);
 	assert.equal(quiet.clips.length, 0);
-	assert.equal(playsIn(bass, 0), true);
-	assert.equal(playsIn(bass, 2), false);
-	assert.equal(playsIn(kick, 2), true);
-	assert.equal(playsIn(undefined, 0), false);
 });
 
 test('sectionAt and songPosition take the loop of the song off', () => {

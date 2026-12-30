@@ -204,9 +204,17 @@
 	/* It stays until another scene or Back to Arrangement. */
 	.scene.held .count::after { content: '\21bb'; margin-left: 3px; color: var(--strdltn-play); font-size: 12px; }
 	.status { height: 26px; display: flex; align-items: center; justify-content: center; gap: 4px; background: var(--strdltn-surface-raised); }
+	.status .badge.add-part { width: auto; padding: 0 8px; white-space: nowrap; }
 	@media (prefers-reduced-motion: reduce) {
 		.slot.queued .tri, .scene.queued .tri { animation: none; }
 	}
+
+	.slot.lifted, .scene.lifted { outline: 2px solid var(--strdltn-cyan); outline-offset: -2px; filter: brightness(1.3); }
+	/* ---- The buttons of the picked cell, for a finger (handBar.ts). ---- */
+	.hand-bar { flex: none; display: flex; align-items: center; gap: 6px; padding: 5px 6px; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-soft)); background: var(--strdltn-surface-raised); }
+	.hand-bar:is([hidden], :empty) { display: none; }
+	.hand-name { flex: 0 1 auto; min-width: 48px; margin-right: auto; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.hand-button { flex: none; min-width: 40px; height: 38px; padding: 0 9px; border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-medium)); border-radius: 6px; font-size: 13px; white-space: nowrap; touch-action: manipulation; }
 
 	/* ---- A finger: cells to tap, and more room for them. The timeline has gestures of its own (touchPan.ts). ---- */
 	.timeline { touch-action: none; }
@@ -232,6 +240,7 @@
 		.slot .progress { height: 4px; }
 		.status { height: 46px; gap: 6px; }
 		.status .badge { width: 40px; height: 36px; font-size: 13px; }
+		.scene-tool { width: 30px; height: 28px; }
 		.head .badge { height: 30px; width: 26px; }
 		.head { gap: 2px; padding: 0 3px 0 5px; }
 	}

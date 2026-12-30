@@ -1,10 +1,12 @@
 // The page of the Browser: search and place on top, the list, and the picked sound at the foot. A wide page has the tree
 // of places beside the list; a narrow one walks through them in the list itself. See "Browser" in doc/ARCHITECTURE.md.
 import type { FromBrowser, ToBrowser } from '../shared/browser.ts';
+import { withRecent } from '../shared/picks.ts';
 import { emptyOf } from '../shared/places.ts';
 import { el, type VsCodeApi } from '../ui/dom.ts';
 import { showMenu } from '../ui/menu.ts';
 import { closePopover } from '../ui/popover.ts';
+import { isTouch } from '../ui/touch.ts';
 import type { App, Row } from './app.ts';
 import { Details, colorDots } from './details.ts';
 import { editTags, renameColor, saveSearch } from './dialogs.ts';
@@ -14,6 +16,7 @@ import { itemMenu } from './itemMenu.ts';
 import { List } from './list.ts';
 import { Listening } from './listening.ts';
 import { Model, type Saved } from './model.ts';
+import { Picks } from './picks.ts';
 import { Player } from './player.ts';
 import { Splitter } from './splitter.ts';
 import { Tree } from './tree.ts';
@@ -30,11 +33,14 @@ export class BrowserPage implements App {
 	private readonly filter: FilterPop;
 	private readonly pills = el('div', 'active-tags');
 	private readonly tree: Tree;
+	private readonly picks: Picks;
 	private readonly player: Player;
 	private readonly details: Details;
 	private readonly splitter: Splitter;
 	private readonly chipsOpen: Set<string>;
 	private detailsOpen: boolean;
+	/** The ids of the sounds added last. */
+	private recent: readonly string[];
 
 	constructor(
 		private readonly root: HTMLElement,
@@ -43,11 +49,13 @@ export class BrowserPage implements App {
 		const saved = (vscode.getState() as Saved | undefined) ?? {};
 		this.chipsOpen = new Set(saved.chipsOpen ?? []);
 		this.detailsOpen = saved.details ?? false;
+		this.recent = saved.recent ?? [];
 		this.model = new Model(saved, { post: this.post, changed: (fresh) => this.draw(fresh) });
 		this.sound = new Listening({ post: this.post, changed: () => this.drawPlaying() });
 		this.head = new Head(this, { toggleFilter: () => this.showFilter(!this.filter.isOpen), saveSearch: () => saveSearch(this) });
 		this.filter = new FilterPop(this, { chipsOpen: this.chipsOpen, keep: () => this.keep(), close: () => this.showFilter(false), renameColor: (color) => renameColor(this, color) });
 		this.tree = new Tree(this);
+		this.picks = new Picks(this, () => this.recent);
 		this.list = new List(this, { empty: () => this.empty(), picked: () => this.drawPicked() });
 		this.player = new Player(this, { detailsOpen: () => this.detailsOpen, toggleDetails: () => this.showDetails(!this.detailsOpen) });
 		this.details = new Details(this, () => editTags(this));
@@ -59,7 +67,7 @@ export class BrowserPage implements App {
 		// Nothing shows before the host sent the items.
 		this.root.hidden = true;
 		const main = el('div', 'main');
-		main.append(this.list.root, this.details.root, this.player.root);
+		main.append(this.picks.root, this.list.root, this.details.root, this.player.root);
 		const columns = el('div', 'columns');
 		columns.append(this.tree.root, this.splitter.root, main);
 		this.head.root.append(this.pills, this.filter.root);
@@ -69,10 +77,15 @@ export class BrowserPage implements App {
 		document.addEventListener('mouseup', (event) => this.sideButton(event));
 	}
 
-	post = (message: FromBrowser): void => this.vscode.postMessage(message);
+	post = (message: FromBrowser): void => {
+		this.vscode.postMessage(message);
+		if (message.type !== 'insert') return;
+		this.recent = withRecent(this.recent, message.id);
+		this.keep();
+	};
 
 	private keep(): void {
-		this.vscode.setState({ tree: [...this.model.tree], chipsOpen: [...this.chipsOpen], history: this.model.historyState, splitRatio: this.splitter.ratio, details: this.detailsOpen } satisfies Saved);
+		this.vscode.setState({ tree: [...this.model.tree], chipsOpen: [...this.chipsOpen], history: this.model.historyState, splitRatio: this.splitter.ratio, details: this.detailsOpen, recent: [...this.recent] } satisfies Saved);
 	}
 
 	// ---- drawing
@@ -87,6 +100,7 @@ export class BrowserPage implements App {
 		this.pills.hidden = !this.pills.childElementCount;
 		if (this.filter.isOpen) this.filter.draw();
 		if (model.wide) this.tree.draw();
+		this.picks.draw();
 		this.list.build(fresh);
 		this.drawPicked();
 		this.list.draw();
@@ -214,7 +228,8 @@ export class BrowserPage implements App {
 			case 'hotSwap':
 				return this.hotSwap(message.swap);
 			case 'rename':
-				return this.list.startRename(message.id);
+				// A new track: the field would bring up the keyboard of the screen. Rename in the row's menu does so on request.
+				return isTouch() ? void this.list.moveTo(message.id) : this.list.startRename(message.id);
 			case 'stage':
 				return this.stage(message);
 		}

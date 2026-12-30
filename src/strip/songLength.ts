@@ -3,10 +3,12 @@
 // writes, Escape goes back to the song's length.
 import { type ControlsState, type FromControls, MAX_SONG_LENGTH } from '../shared/controls.ts';
 import { el } from '../ui/dom.ts';
+import { addNudges } from '../ui/nudge.ts';
 
 /** Builds the field once and returns how to show a new state. */
 export function createLengthControl(into: HTMLElement, post: (message: FromControls) => void): (state: ControlsState) => void {
-	const box = into.appendChild(el('label', 'song-length'));
+	const nudged = into.appendChild(el('div', 'nudged'));
+	const box = nudged.appendChild(el('label', 'song-length'));
 	box.appendChild(el('span', 'song-length-label', 'Bars'));
 	const input = box.appendChild(el('input'));
 	input.type = 'number';
@@ -31,6 +33,12 @@ export function createLengthControl(into: HTMLElement, post: (message: FromContr
 		// The field keeps the typed number until the song, written, comes back with it.
 		if (write) post({ type: 'length', bars });
 		else show();
+	});
+	addNudges(nudged, 'Length of the song, 4 bars', {
+		now: () => (input.disabled ? undefined : (state.lengthCycles ?? 0)),
+		next: (bars, by) => Math.max(4, Math.min(MAX_SONG_LENGTH, (by > 0 ? Math.floor(bars / 4) + 1 : Math.ceil(bars / 4) - 1) * 4)),
+		show: (bars) => (input.value = String(bars)),
+		send: (bars) => post({ type: 'length', bars }),
 	});
 	return (next) => {
 		state = next;

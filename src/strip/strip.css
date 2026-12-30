@@ -71,8 +71,14 @@ body.with-strip > .strip { position: relative; z-index: 2; flex: none; }
 body.with-strip > #editor { flex: 1 1 0; min-height: 0; overflow: auto; }
 body.with-strip > :is(.viewport-song, .clip-window) { top: 37px; }
 
+/* - and + around a number are for a finger; a mouse drags the number. */
+.nudged { display: contents; }
+.nudge { display: none; }
+
 /* ---- a finger: what is pressed is 40 px, however small it looks */
 @media (pointer: coarse) {
+	.strip-menu .nudged { display: inline-flex; align-items: center; gap: 2px; }
+	.strip-menu .controls button.nudge { display: block; width: 36px; height: 40px; border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-hover)); border-radius: 6px; font-size: 18px; touch-action: manipulation; -webkit-touch-callout: none; }
 	.strip { height: 48px; padding: 3px 6px; }
 	.strip .controls, .strip-menu .controls { --controls-row: 40px; }
 	.strip .transport-pill { gap: 0; padding: 0; }

@@ -31,7 +31,7 @@ export interface PickItem {
 export type Question =
 	| { kind: 'message'; level: 'info' | 'warning' | 'error'; text: string; detail?: string; modal: boolean; buttons: string[] }
 	| { kind: 'pick'; items: PickItem[]; many: boolean; title?: string; placeHolder?: string }
-	| { kind: 'input'; title?: string; prompt?: string; value?: string; placeHolder?: string; problem?: string }
+	| { kind: 'input'; title?: string; prompt?: string; value?: string; placeHolder?: string; problem?: string; quick?: string[] }
 	| { kind: 'open'; accept: string[]; many: boolean };
 
 export interface Upload {

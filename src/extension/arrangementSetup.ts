@@ -1,6 +1,6 @@
 // The Arrangement and the Session (ArrangementView) made and wired, the view modes of a song tab, and the parts of the
 // code editor that go with them: function help, MIDI mappings, part shading.
-import { actions, type Disposable, Signal, type Song, texts } from '#host';
+import { actions, type Disposable, Signal, type Song, texts, views } from '#host';
 import { ArrangementView } from './arrangement';
 import { ClipMidi } from './clipMidi';
 import { registerMappings } from './mappings';
@@ -35,6 +35,10 @@ export function setupArrangement(p: Parts): Disposable[] {
 		},
 		toggleChain: (document, chain, button) => p.edits.toggleChain(document, chain, button),
 		openClip: (document, chain, bar, clip) => void p.clipOpener.open(document, chain, { from: bar, clip }),
+		addPart: () => {
+			p.browser.show({ category: 'all', group: undefined, color: undefined, query: '', chips: [] });
+			void views.reveal('strdltn.browser');
+		},
 		devices: (chain) => void showDevices(p, chain),
 		reveal: (document, offset) => void p.edits.revealOffset(document, offset),
 		evaluate: (document) => sessions.evaluateIfPlaying(document),

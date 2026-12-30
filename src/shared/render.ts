@@ -1,6 +1,9 @@
 // The audio files of a song: a render (the whole song, made offline at full speed) and recordings (what played, in
 // real time). They sit next to the song, so a song and its audio travel together. Both sides import this file.
 
+import { parseArrangement } from './controls.ts';
+import { lf } from './sync.ts';
+
 /** How many cycles a render takes when the song does not say: the setting `strdltn.render.cycles`. */
 export const DEFAULT_RENDER_CYCLES = 16;
 
@@ -31,12 +34,9 @@ export function songOfAudio(audio: string, songs: ReadonlySet<string>): string |
 	return songs.has(song) ? song : undefined;
 }
 
-/**
- * How many cycles a song's render takes: its header `// @length <cycles>`, else the default. A song that plays an
- * arrangement says how long it is; a loop renders the default.
- */
+/** How many cycles a song's render takes: its header `// @length <cycles>`, else the length of its arrangement, else the default. */
 export function renderCycles(code: string, fallback = DEFAULT_RENDER_CYCLES): number {
 	const match = /^\s*\/\/\s*@length\s+(\d+(?:\.\d+)?)\s*$/m.exec(code);
-	const cycles = match ? Number(match[1]) : fallback;
+	const cycles = match ? Number(match[1]) : (parseArrangement(lf(code)).lengthCycles ?? fallback);
 	return Number.isFinite(cycles) && cycles > 0 ? cycles : fallback;
 }

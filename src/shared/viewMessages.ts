@@ -1,0 +1,102 @@
+// The checks of the messages that the views send: the Rack, the Faders, Music Controls, the Arrangement and the clip
+// editors. Checked: those that write into the song. Each host asks here first and drops a message with a problem.
+import { type Checks, type Check, isFields, isFlag, isIndex, isNumber, isPositive, isText, listOf, messageProblem, oneOf, optional, shape, within } from './messageCheck.ts';
+import { LFO_SHAPES } from './lfoShape.ts';
+
+const muteOrSolo = oneOf('mute', 'solo');
+/** A number as it is written over a slider's: digits, no code. */
+const isNumberText: Check = (value) => isText(value) && /^-?(\d+\.?\d*|\.\d+)(e-?\d+)?$/i.test(value);
+
+const chain = { chain: optional(isIndex) };
+const CHANGE: Check = (value) => {
+	if (!isFields(value)) return false;
+	if ('pad' in value) return isText(value.pad);
+	return isIndex(value.row) && (!('step' in value) || isIndex(value.step)) && (!('euclid' in value) || shape({ k: isIndex, n: isPositive, r: Number.isInteger })(value.euclid));
+};
+
+const RACK: Checks = {
+	rackKnob: { changes: listOf(shape({ card: isText, param: isText, value: isNumber })), phase: oneOf('move', 'end'), ...chain },
+	rackPin: { card: isText, param: isText, ...chain },
+	rackBypass: { card: isText, ...chain },
+	rackOrder: { order: listOf(isText), ...chain },
+	rackAdd: { kind: isText, values: optional((value) => isFields(value) && Object.values(value).every(isNumber)), ...chain },
+	rackSlope: { slope: oneOf('12db', '24db', 'ladder'), ...chain },
+	rackModMap: { card: isText, control: isText, ...chain },
+	rackText: { card: isText, param: isText, value: isText, ...chain },
+	rackDistType: { card: isText, distType: isText, ...chain },
+	rackPad: { sound: isText, clip: optional(isText), ...chain },
+	rackStep: { change: CHANGE, clip: optional(isText), ...chain },
+	rackClip: { clip: optional(isText), ...chain },
+	rackMidiOut: { port: optional(isText), channel: optional(within(1, 16)), ...chain },
+	rackMidiIn: { port: optional(isText), ...chain },
+	rackToggle: { button: muteOrSolo, ...chain },
+	rackPadMap: { sound: isText, ...chain },
+};
+
+const lfo = shape({ shape: oneOf(...LFO_SHAPES), period: isPositive, min: isNumber, max: isNumber });
+const MIXER: Checks = {
+	slider: { index: isIndex, value: isNumberText },
+	knob: { index: isIndex, toggle: optional(isFlag) },
+	toggle: { chain: isIndex, button: oneOf('mute', 'solo', 'gain', 'scope') },
+	member: { member: isIndex, button: muteOrSolo },
+	duck: { from: isIndex, to: isIndex, move: optional(isNumber) },
+	unduck: { from: isIndex, orbit: isNumber },
+	live: { chain: isIndex },
+	arm: { chain: isIndex },
+	setColor: { chain: isIndex, color: optional(isText) },
+	lfo: { slider: isIndex, chain: optional(isIndex), lfo },
+	lfoEdit: { index: isIndex, lfo: optional(lfo) },
+	macro: { macro: isIndex, value: isNumber },
+	macroMap: { macro: isIndex, slider: isIndex },
+	macroEdit: { macro: isIndex, min: optional(isNumber), max: optional(isNumber), name: optional(isText) },
+	snapshot: { slot: isIndex, action: oneOf('store', 'recall', 'clear') },
+	morph: { slot: isIndex, amount: isNumber },
+};
+
+/** The tempos the BPM box writes: past them a slip of the keyboard, not a song. */
+const MAX_BPM = 2000;
+/** `C:minor`, `F#3:harmonic minor`: nothing that ends the string it is written in. */
+const isScale: Check = (value) => isText(value) && /^[A-Ga-g][\w#: ]*$/.test(value);
+const CONTROLS: Checks = {
+	tempo: { bpm: optional((value) => isPositive(value) && (value as number) <= MAX_BPM) },
+	songScale: { action: oneOf('set', 'follow'), value: optional(isScale), only: optional(isText) },
+	length: { bars: isPositive },
+	automation: { action: oneOf('record', 'reenable') },
+};
+
+const isPoint: Check = (value) => Array.isArray(value) && (value.length === 2 || value.length === 3) && isNumber(value[0]) && isNumber(value[1]) && (value[2] === undefined || isNumber(value[2]));
+const ARRANGEMENT: Checks = {
+	seek: { cycle: isNumber },
+	launch: { section: isIndex },
+	launchClip: { chain: isIndex, section: optional(isIndex), clip: optional(isText), row: optional(isIndex) },
+	// Its bars are checked against the song's length where they are written (`gestureProblem` of clipEdit.ts).
+	clipEdit: { chain: isIndex, part: optional(isText), gesture: shape({ op: isText }) },
+	clipMidi: { op: oneOf('copy', 'export', 'drag', 'paste', 'import'), chain: isIndex, start: isNumber, bars: optional(isNumber) },
+	clipRename: { chain: isIndex, key: isText },
+	toggle: { chain: isIndex, button: muteOrSolo },
+	openClip: { chain: isIndex, bar: isNumber, clip: optional(isText) },
+	automationPoints: { key: isText, points: listOf(isPoint) },
+	automationOn: { key: isText, on: isFlag },
+};
+
+const chance = within(0, 1);
+const note = shape({ start: isNumber, length: isPositive, pitch: isNumber, velocity: isNumber, chance, accidental: optional(isNumber) });
+const drumRow = shape({ sound: isText, hits: listOf(chance), euclid: optional(shape({ k: isIndex, n: isPositive, r: Number.isInteger })), rate: optional(isPositive), dir: optional(oneOf('pingpong', 'random')), swing: optional(shape({ by: isNumber, every: isPositive })) });
+const CLIP: Checks = {
+	notes: { notes: listOf(note), velocity: isFlag },
+	drums: { drums: shape({ steps: isPositive, rows: listOf(drumRow), merged: isFlag }), part: optional(shape({ label: isText, clip: optional(isText) })) },
+	clip: { clip: isText },
+	follow: { on: isFlag },
+	length: { cycles: (value) => isPositive(value) && Number.isInteger(value) },
+	scaleLock: { scale: optional(isScale), follow: optional(isFlag) },
+	record: { on: isFlag, snap: isPositive },
+	key: { pitch: within(0, 127), on: isFlag },
+	octave: { octave: isNumber },
+};
+
+const VIEWS = { rack: RACK, mixer: MIXER, controls: CONTROLS, arrangement: ARRANGEMENT, clip: CLIP } as const;
+
+/** What is wrong with a message of a view's page, or undefined: well formed, or of a type that writes nothing. */
+export function viewMessageProblem(view: keyof typeof VIEWS, message: unknown): string | undefined {
+	return messageProblem(message, VIEWS[view]);
+}

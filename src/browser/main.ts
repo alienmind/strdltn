@@ -24,6 +24,7 @@ import { must } from '../shared/must.ts';
 import { el, vscodeApi } from '../ui/dom.ts';
 import { placeAt } from '../ui/popover.ts';
 import '../ui/callout.ts';
+import { firstVariation } from '../shared/preview.ts';
 import { describeSearch, iconOf, isSavedSearch, variationLabel } from '../shared/rowText.ts';
 
 const vscode = vscodeApi<FromBrowser>();
@@ -1076,7 +1077,7 @@ function drawDetails(): void {
 }
 
 function detailsWaveform(item: CatalogItem, urls: string[], key: string, variationIndex: number | undefined): () => void {
-	const idx = variationIndex ?? 0;
+	const idx = variationIndex ?? firstVariation(urls);
 	const url = must(urls[((idx % urls.length) + urls.length) % urls.length], 'the sample url');
 	const code = (t: TrimRange) => `${soundCode(item, variationIndex)?.code ?? `s("${item.label}")`}${trimSuffix(t)}`;
 	return mountWaveform(details, {
@@ -1243,7 +1244,7 @@ function playRow(row: Row): void {
 	setPreviewing(key);
 	const trim = trims.get(key);
 	if (trim && (trim.begin > 0.005 || trim.end < 0.995) && row.item.urls?.length) {
-		const idx = row.type === 'variation' ? row.index : 0;
+		const idx = row.type === 'variation' ? row.index : firstVariation(row.item.urls);
 		const url = must(row.item.urls[((idx % row.item.urls.length) + row.item.urls.length) % row.item.urls.length], 'the sample url');
 		void playPreview({ kind: 'sample', url, begin: trim.begin, end: trim.end }, (text) => post({ type: 'log', message: text }));
 		return;

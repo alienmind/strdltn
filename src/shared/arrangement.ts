@@ -370,8 +370,8 @@ export type FromArrangement =
 	 * part in clip form launches its clip `clip` instead. `row`: the cell's row, where a clip of several scenes lights.
 	 */
 	| { type: 'launchClip'; chain: number; section?: number; clip?: string; row?: number }
-	/** A gesture on the clips of part `chain` in the Arrangement or the Session: written as one edit. */
-	| { type: 'clipEdit'; chain: number; gesture: ClipGesture }
+	/** A gesture on the clips of part `chain` in the Arrangement or the Session: written as one edit. `part`: the label the page shows there, refused when the code has another part there now. */
+	| { type: 'clipEdit'; chain: number; part?: string; gesture: ClipGesture }
 	/**
 	 * The clip's MIDI menu: the clip at these bars on the system clipboard as a .mid file, or written where the user
 	 * says; a .mid file from there put in at bar `start`. `drag`: the file's bytes, for a drag out of the page.

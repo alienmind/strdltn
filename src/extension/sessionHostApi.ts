@@ -27,6 +27,8 @@ export interface SessionHost {
 	/** The songs sound in the engine page: every webview is silent. */
 	engineSilent(): boolean;
 	onDispose(session: Session): void;
+	/** Its tab came to the front or left it. VS Code tells the tab groups first, when `panel.active` still says the tab before. */
+	onFront?(session: Session): void;
 	onSounds(sounds: SoundInfo[]): void;
 	/** The waves of the song's inline scopes, for the Mixer. */
 	onScopes?(document: vscode.TextDocument, scopes: ScopeFrame[]): void;

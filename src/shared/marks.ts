@@ -10,6 +10,7 @@
 //
 // To change the behavior, add a case to marks.test.ts first.
 import { type AstNode as Node, parseSong } from './ast.ts';
+import { type ReplacedSlider, sliderSites } from './automation.ts';
 import { chainStatements, type Edits, isReference, isSliderCall, type MixerModel, readChains, walk } from './chains.ts';
 
 export interface Placed {
@@ -98,20 +99,24 @@ export function sliderSiteEdits(code: string, slider: number, replace: (source: 
 /** A constant's name, as a mark's source holds it when the slider was in a `const`. */
 export const isConstantName = (source: string): boolean => /^[A-Za-z_$][\w$]*$/.test(source);
 
+/** The comment of a mark that took an inline slider's place. One that is off (`auto off`) has its slider in the code. */
+const IN_PLACE = /\/\*(?:auto|macro|lfo) slider\((?:(?!\*\/)[\s\S])*\*\//g;
+
+/** The inline sliders that a mark stands for now: a curve that plays, a macro or an LFO in the slider's place. */
+export function replacedSliders(code: string): ReplacedSlider[] {
+	// The comment comes right after the value it belongs to: the value's last character is inside the call's argument.
+	return placeMarks(code, [...code.matchAll(IN_PLACE)].map((match) => ({ from: match.index - 1, to: match.index })));
+}
+
 /**
- * The name of each mark, as automation lanes and macro mappings call a slider (`sliderKeys` in automation.ts): its
- * constant, else the part and the call it feeds (`bass.lpf`), else `slider N`. Marks of one constant share its name.
- * An inline name taken twice gets ` 2`, ` 3`.
+ * The name of each mark, as automation lanes and macro mappings call a slider (`sliderSites` in automation.ts): its
+ * constant, else the name of the slider it stands for. Marks of one constant share its name.
  */
-export function markKeys(marks: readonly (Placed & { source: string })[], model: Pick<MixerModel, 'chains'> | undefined): string[] {
-	const seen = new Map<string, number>();
+export function markKeys(code: string, marks: readonly (Placed & { source: string })[], model: Pick<MixerModel, 'chains' | 'sliders'> | undefined): string[] {
+	const sites = sliderSites(model ?? { chains: [], sliders: [] }, replacedSliders(code));
 	return marks.map((mark, index) => {
 		if (isConstantName(mark.source)) return mark.source;
-		const name = mark.chain === undefined ? undefined : model?.chains[mark.chain]?.name;
-		const base = name && mark.call ? `${name}.${mark.call}` : `slider ${index + 1}`;
-		const count = (seen.get(base) ?? 0) + 1;
-		seen.set(base, count);
-		return count === 1 ? base : `${base} ${count}`;
+		return sites.find((site) => site.from >= mark.from && site.from < mark.to)?.key ?? `slider ${index + 1}`;
 	});
 }
 

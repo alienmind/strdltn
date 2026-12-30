@@ -3,7 +3,7 @@
 // segment up or down, Shift-drag on it bends it into a curve; a drag from empty space draws the curve by hand. The song
 // is written once per gesture, on mouse-up. The pane (pane.ts) routes the pointer here; the points being edited live in
 // the panel's state.
-import { addPoint, movePoint, type Point, removePoint, snapCycle, valueAt } from '../shared/automation.ts';
+import { addPoint, CURVE_GRID, movePoint, type Point, removePoint, snapCycle, valueAt } from '../shared/automation.ts';
 import { bendSegment, drawInto, moveSegment, segmentAt } from '../shared/automationShape.ts';
 import { must } from '../shared/must.ts';
 import { autoAt, editable, fineValue, type LaneHit, type PaneHost, pointAt, pointsOf, snapGrid, valueY, yValue } from './state.ts';
@@ -20,7 +20,7 @@ interface Drag extends LaneHit {
 	startX: number;
 	/** The lane's points when the gesture began. */
 	start: Point[];
-	/** A drawing: its value by cycle, so a pointer that goes back draws over itself. */
+	/** A drawing: its value by step of the grid a curve is written on, so a pointer that goes back draws over itself. */
 	drawn: Map<number, number>;
 	moved: boolean;
 }
@@ -31,8 +31,6 @@ const ADD_GUARD = 600;
 const LINE_HIT = 6;
 /** A drawing keeps as few points as stay this near it, as a share of the lane's range. */
 const DRAW_TOLERANCE = 0.01;
-/** The cycles a drawing is sampled at. */
-const DRAW_GRID = 1 / 64;
 
 export class AutomationEditor {
 	private drag: Drag | undefined;
@@ -93,7 +91,7 @@ export class AutomationEditor {
 			case 'bend':
 				return bendSegment(drag.start, drag.index, y - drag.startY);
 			case 'draw':
-				drag.drawn.set(Math.round(cycle / DRAW_GRID) * DRAW_GRID, yValue(lane, top, h, y));
+				drag.drawn.set(Math.round(cycle / CURVE_GRID) * CURVE_GRID, yValue(lane, top, h, y));
 				return drawInto(drag.start, [...drag.drawn].sort((a, b) => a[0] - b[0]), DRAW_TOLERANCE * (lane.max - lane.min || 1));
 			default: {
 				// Shift: the value moves finely and the time stays.
@@ -109,7 +107,7 @@ export class AutomationEditor {
 	private startDrawing(drag: Drag): void {
 		const state = this.host.state;
 		drag.mode = 'draw';
-		drag.drawn.set(Math.round(Math.max(0, (drag.startX + state.scrollX) / state.zoom) / DRAW_GRID) * DRAW_GRID, yValue(drag.lane, drag.top, drag.h, drag.startY));
+		drag.drawn.set(Math.round(Math.max(0, (drag.startX + state.scrollX) / state.zoom) / CURVE_GRID) * CURVE_GRID, yValue(drag.lane, drag.top, drag.h, drag.startY));
 	}
 
 	end(): void {

@@ -3,9 +3,13 @@
 // it as one edit and one undo step (`singleEdit`). A part that is one plain string, `note("c2 eb2")`, is turned into
 // clip form by its first gesture, in the same edit: its string becomes clip A, played for the whole song.
 import { type AstNode as Node, parseSong } from './ast.ts';
+import { spine } from './callSpine.ts';
 import { chainStatements, expressionOf } from './chains.ts';
 import { type ClipKind, clipKinds, type TextEdit } from './clip.ts';
-import { CLIP_KEY, fitRuns, nextKey, overwrite, parseRuns, type PartClips, partForm, placeRuns, type Run, runAt, selectorsPicking, writeRuns } from './partClips.ts';
+import { parseArrangement } from './controls.ts';
+import { follow } from './follow.ts';
+import { lcm, parseMini, period } from './mini.ts';
+import { CLIP_KEY, fitRuns, loopRuns, nextKey, overwrite, parseRuns, type PartClips, partForm, placeRuns, type Run, runAt, selectorsPicking, writeRuns } from './partClips.ts';
 
 /** A gesture on the clips of one part. Bars count from 0, the song's first bar. */
 export type ClipGesture =
@@ -69,6 +73,27 @@ function clipsName(code: string, part: string): string {
 	}
 }
 
+/** Calls after the string that play its bars at another speed or place, so a clip would not be heard at the bars it is drawn on. */
+const TIME_CALLS = new Set(['slow', 'sparse', 'fast', 'density', 'hurry', 'early', 'late', 'cpm', 'ribbon', 'rib', 'compress', 'zoom', 'fastGap', 'fastgap']);
+
+/** The call of part `chain` that moves its string in time, or undefined. */
+function timeCall(code: string, chain: number): string | undefined {
+	const statement: Node | undefined = chainStatements(code)[chain];
+	const calls = statement ? spine(follow(parseSong(code), expressionOf(statement))) : undefined;
+	return calls?.find((call) => TIME_CALLS.has(call.name))?.name;
+}
+
+/**
+ * The bars a plain string's first run takes. A song that says its length starts again there. One with no length goes on, so
+ * the run lasts until the string and the bars shown start together again: a shorter one would restart a string of 3 bars
+ * after 32.
+ */
+function firstRunBars(code: string, text: string, total: number): number {
+	if (parseArrangement(code).sections.length) return total;
+	const node = parseMini(text);
+	return 'error' in node ? total : lcm(total, period(node));
+}
+
 /**
  * Part `chain`, one plain string, in clip form: `const BASS = { A: "c2 eb2" }` above the part and its string replaced
  * by `"<A@total>".pickRestart(BASS)`, which plays the same for the song's `total` bars.
@@ -77,12 +102,14 @@ export function toClipForm(code: string, chain: number, total: number): ClipEdit
 	const form = partForm(code, chain);
 	if (form.form === 'clips') return { code };
 	if (form.form === 'other') return { refused: form.reason };
+	const moved = timeCall(code, chain);
+	if (moved) return { refused: `.${moved}() after the string plays its bars at another time: put it inside the string first` };
 	const name = clipsName(code, form.name);
 	const quote = code[form.literal.from - 1] === '`' ? '`' : '"';
 	return {
 		code: apply(code, [
 			{ from: form.insertAt, to: form.insertAt, insert: `const ${name} = { A: ${quote}${form.literal.text}${quote} }\n` },
-			{ from: form.arg.from, to: form.arg.to, insert: `"${writeRuns([{ key: 'A', bars: Math.max(1, total) }])}".pickRestart(${name})` },
+			{ from: form.arg.from, to: form.arg.to, insert: `"${writeRuns([{ key: 'A', bars: Math.max(1, firstRunBars(code, form.literal.text, total)) }])}".pickRestart(${name})` },
 		]),
 		key: 'A',
 	};
@@ -100,6 +127,8 @@ export function clipGesture(code: string, chain: number, gesture: ClipGesture, t
 	if ('refused' in converted) return converted;
 	const form = partForm(converted.code, chain);
 	if (form.form !== 'clips') return { refused: form.form === 'other' ? form.reason : 'the part could not be put in clip form' };
+	// The first conversion of a song with no length may write a run longer than the bars shown: none of it is cut off.
+	if (converted.code !== code) total = Math.max(total, form.clips.total);
 	if (gesture.op === 'rename') return rename(converted.code, form.clips, gesture.key, gesture.to);
 	if (gesture.op === 'add') return addClip(converted.code, form.clips, gesture.text ?? '~');
 	if (gesture.op === 'draw') {
@@ -108,7 +137,7 @@ export function clipGesture(code: string, chain: number, gesture: ClipGesture, t
 		return withRuns(added.code, chain, total, (runs) => overwrite(runs, gesture.start, gesture.bars, added.key, total), added.key);
 	}
 	if (gesture.op === 'paste') return clipboard ? paste(converted.code, form.clips, gesture.to, clipboard, total) : { refused: 'no clip is copied' };
-	const key = runAt(placeRuns(fitRuns(form.clips.runs, total)), gesture.start)?.key;
+	const key = runAt(placeRuns(fitRuns(loopRuns(form.clips.runs, total), total)), gesture.start)?.key;
 	if (gesture.op === 'delete') return withRuns(converted.code, chain, total, (runs) => overwrite(runs, gesture.start, gesture.bars, undefined, total));
 	if (!key) return { refused: 'there is no clip at that bar' };
 	return withRuns(converted.code, chain, total, (runs) => moved(runs, gesture, key, total), key);
@@ -121,11 +150,11 @@ function moved(runs: Run[], gesture: Extract<ClipGesture, { op: 'move' | 'resize
 	return overwrite(cleared, gesture.newStart, gesture.newBars, key, total);
 }
 
-/** The code with part `chain`'s selector written from `change(runs)`. */
+/** The code with part `chain`'s selector written from `change(runs)`. A selector shorter than the song is written out to its end first, so the other bars play the same. */
 function withRuns(code: string, chain: number, total: number, change: (runs: Run[]) => Run[], key?: string): ClipEditResult {
 	const form = partForm(code, chain);
 	if (form.form !== 'clips') return { refused: form.form === 'other' ? form.reason : 'the part is not in clip form' };
-	const runs = fitRuns(form.clips.runs, total);
+	const runs = fitRuns(loopRuns(form.clips.runs, total), total);
 	const { from, to } = form.clips.selector;
 	return { code: apply(code, [{ from, to, insert: writeRuns(change(runs)) }]), ...(key ? { key } : {}) };
 }
@@ -164,7 +193,7 @@ export function copyClip(code: string, chain: number, start: number, bars: numbe
 	const kind = clipKinds(code)[chain];
 	const base = { chain, bars, ...(kind ? { kind } : {}) };
 	if (form.form === 'plain') return { ...base, text: form.literal.text };
-	const key = runAt(form.clips.runs, start)?.key;
+	const key = runAt(form.clips.runs, start % Math.max(1, form.clips.total))?.key;
 	const entry = form.clips.clips.find((clip) => clip.key === key);
 	if (!key || !entry?.literal) return { refused: 'there is no clip of one plain string at that bar' };
 	return { ...base, key, text: entry.literal.text };

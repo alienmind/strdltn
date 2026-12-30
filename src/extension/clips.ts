@@ -8,13 +8,14 @@ import { type ClockSnapshot } from '../shared/controls';
 import { clipEntryAt, drumChains, drumGroups, openingClip, playingClip, sceneBar } from '../shared/drumScene';
 import type { MidiMonitor } from '../shared/midiIn';
 import { KEY_VELOCITY } from '../shared/midiRecord';
-import { partForms } from '../shared/partClips';
+import { clipCycle, partForms } from '../shared/partClips';
 import { melodyEdits, readMelody } from '../shared/pianoroll';
 import type { ClipHap } from '../shared/protocol';
 import { scaleLockEdits, scaleUnlockEdits } from '../shared/scaleLock';
 import { withSongScale } from '../shared/songScale';
 import { drumPartEdits } from '../shared/rack/drums';
 import { lf } from '../shared/sync';
+import { viewMessageProblem } from '../shared/viewMessages';
 import { ClipRecorder } from './clipRecorder';
 import type { MachineControls } from './machine';
 import type { ClipSurface, ClipTab } from './clipTab';
@@ -212,7 +213,7 @@ export class ClipEditors {
 		const found = this.find(tab, lf(tab.document.getText()));
 		if (!found) return 16;
 		if (found.source.kind === 'drums') return this.drumsNow(tab)?.steps ?? 16;
-		const melody = readMelody(found.source, this.cyclesOf(tab, found.source), tab.from);
+		const melody = readMelody(found.source, this.cyclesOf(tab, found.source), found.at);
 		return 'error' in melody || !melody.notes.length ? 16 : melody.grid;
 	}
 
@@ -323,7 +324,7 @@ export class ClipEditors {
 		return [...this.tabs].map((tab) => {
 			const text = lf(tab.document.getText());
 			const found = this.find(tab, text);
-			const model = found ? this.model(tab, text, found.chain, found.source) : undefined;
+			const model = found ? this.model(tab, text, found) : undefined;
 			return { label: tab.label, song: vscode.workspace.asRelativePath(tab.document.uri), line: model?.line, model, state: tab.state, refused: tab.refused, writes: tab.writes, visible: tab.surface.visible, record: this.recorder.recordView(tab) };
 		});
 	}
@@ -359,7 +360,7 @@ export class ClipEditors {
 		const text = lf(tab.document.getText());
 		const found = this.find(tab, text);
 		if (!found) return undefined;
-		const drums = this.model(tab, text, found.chain, found.source, false).drums;
+		const drums = this.model(tab, text, found, false).drums;
 		return drums && found.source.kind === 'drums' ? drums : undefined;
 	}
 
@@ -370,6 +371,8 @@ export class ClipEditors {
 	}
 
 	private async handle(tab: ClipTab, message: FromClip): Promise<void> {
+		const problem = viewMessageProblem('clip', message);
+		if (problem) return this.output.appendLine(`clip: message dropped: ${problem}`);
 		switch (message.type) {
 			case 'ready':
 				await this.refresh(tab);
@@ -438,9 +441,9 @@ export class ClipEditors {
 		let result: { edits: TextEdit[] } | { refused: string };
 		if (message.type === 'notes') {
 			const cycles = this.cyclesOf(tab, source);
-			const melody = readMelody(source, cycles, tab.from);
+			const melody = readMelody(source, cycles, found.at);
 			if ('error' in melody) return this.refuse(tab, melody.error);
-			result = melodyEdits(text, source, message.notes, cycles, { style: melody.style, flats: melody.flats, velocity: message.velocity, from: tab.from });
+			result = melodyEdits(text, source, message.notes, cycles, { style: melody.style, flats: melody.flats, velocity: message.velocity, from: found.at });
 		} else {
 			tab.rows = [...new Set([...tab.rows, ...message.drums.rows.map((r) => r.sound)])];
 			tab.steps = message.drums.steps;
@@ -478,8 +481,11 @@ export class ClipEditors {
 		this.send(tab);
 	}
 
-	/** The part of the tab in the text now: by its label, then without mute and solo marks. */
-	private find(tab: ClipTab, text: string): { chain: number; source: ClipSource } | undefined {
+	/**
+	 * The part of the tab in the text now: by its label, then without mute and solo marks. `at`: the cycle of its string that
+	 * plays at the first bar shown.
+	 */
+	private find(tab: ClipTab, text: string): { chain: number; source: ClipSource; at: number } | undefined {
 		const model = readChains(text);
 		if ('error' in model) return undefined;
 		let index = model.chains.findIndex((c) => c.label === tab.label);
@@ -490,14 +496,15 @@ export class ClipEditors {
 		const source = withSongScale(text, read);
 		// A part renamed `$kick` -> `_$kick` by its M button keeps its tab.
 		tab.label = source.label;
-		return { chain: index, source };
+		const form = source.clip === undefined ? undefined : partForms(text)[index];
+		return { chain: index, source, at: form?.form === 'clips' ? clipCycle(form.clips, source.clip, tab.from) : tab.from };
 	}
 
 	/** The cycles shown: chosen in the toolbar, else the string's own period (1 for drums). */
 	private cyclesOf(tab: ClipTab, source: ClipSource): number {
 		if (source.kind === 'drums') return 1;
 		if (tab.cycles) return tab.cycles;
-		const probe = readMelody(source, 1, tab.from);
+		const probe = readMelody(source, 1);
 		return 'error' in probe ? 1 : Math.min(16, probe.period);
 	}
 
@@ -529,7 +536,7 @@ export class ClipEditors {
 			this.post(tab, { type: 'refused', reason: `${tab.label} is gone from the code` });
 			return;
 		}
-		const model = this.model(tab, text, found.chain, found.source);
+		const model = this.model(tab, text, found);
 		const key = JSON.stringify(model);
 		if (changed && key === this.sent.get(tab)) return;
 		this.sent.set(tab, key);
@@ -543,11 +550,11 @@ export class ClipEditors {
 		return { groups: drumGroups(text, { chain, clip: source.clip }, bar), scene: bar };
 	}
 
-	private model(tab: ClipTab, text: string, chain: number, source: ClipSource, withGroups = true): ClipModel {
+	private model(tab: ClipTab, text: string, { chain, source, at }: { chain: number; source: ClipSource; at: number }, withGroups = true): ClipModel {
 		const chains = readChains(text);
 		const span = 'error' in chains ? undefined : chains.chains[chain];
 		const song = tab.document.uri.path.split('/').pop() ?? '';
-		const built = buildClipModel({ song, text, source, span, from: tab.from, cycles: this.cyclesOf(tab, source), played: tab.played, rows: tab.rows, steps: tab.steps, follow: tab.follow, ...(withGroups && source.kind === 'drums' ? this.scene(tab, text, chain, source) : {}) });
+		const built = buildClipModel({ song, text, source, span, from: tab.from, stringFrom: at, cycles: this.cyclesOf(tab, source), played: tab.played, rows: tab.rows, steps: tab.steps, follow: tab.follow, ...(withGroups && source.kind === 'drums' ? this.scene(tab, text, chain, source) : {}) });
 		tab.rows = built.rows;
 		return built.model;
 	}

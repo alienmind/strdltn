@@ -71,11 +71,11 @@ export class ControlSurfaces implements SurfaceHost, vscode.Disposable {
 	}
 
 	launchScene(section: number): void {
-		this.p.arrangement.fromPage({ type: 'launch', section });
+		this.p.arrangement.receive({ type: 'launch', section });
 	}
 
 	launchPart(column: number, press: Exclude<CellPress, 'code' | 'empty'>, row: number): void {
-		this.p.arrangement.fromPage({ type: 'launchClip', chain: column, row, ...(press === 'stop' ? {} : press) });
+		this.p.arrangement.receive({ type: 'launchClip', chain: column, row, ...(press === 'stop' ? {} : press) });
 	}
 
 	transport(action: 'play' | 'stop'): void {

@@ -3,7 +3,7 @@
 // steps.ts), and written back the same way.
 import type { CatalogItem } from './catalog.ts';
 import { chainStatements, type Edits, expressionOf, spineCall } from './chains.ts';
-import { readClipSource } from './clip.ts';
+import { type ClipSource, readClipSource } from './clip.ts';
 import { follow } from './follow.ts';
 import { parseSong } from './ast.ts';
 import { readMelody } from './pianoroll.ts';
@@ -20,11 +20,19 @@ export interface DrumGeneratorRow {
 
 /** `off`: the part's own notes are off, kept in a comment (`"~"/*off "..."*\/`); the card shows them dim. */
 export type Generator =
-	| { kind: 'melody'; editable: boolean; off?: boolean; cycles: number; notes: { start: number; length: number; pitch: number }[] }
+	/** `from`: the first bar drawn, when the part starts with rests. */
+	| { kind: 'melody'; editable: boolean; off?: boolean; from?: number; cycles: number; notes: { start: number; length: number; pitch: number }[] }
 	| { kind: 'drums'; editable: boolean; off?: boolean; bank?: string; steps: number; rows: DrumGeneratorRow[] };
 
 /** Cycles of notes the Notes card draws at most. */
 const CARD_CYCLES = 4;
+
+/** The first cycle of a melody with a note in it: a part that comes in at bar 10 would draw an empty card from bar 1. */
+function firstBar(source: ClipSource, period: number): number {
+	const whole = readMelody(source, period, 0);
+	if ('error' in whole || !whole.notes.length) return 0;
+	return Math.floor(Math.min(...whole.notes.map((n) => n.start)) + 1e-9);
+}
 
 /** What part `chain` plays, when it plays notes or drums a card can show. */
 export function readGenerator(code: string, chain: number): Generator | undefined {
@@ -34,9 +42,10 @@ export function readGenerator(code: string, chain: number): Generator | undefine
 	if (source.kind === 'melody') {
 		const probe = readMelody(source, 1, 0);
 		const cycles = 'error' in probe ? 1 : Math.min(CARD_CYCLES, probe.period);
-		const melody = readMelody(source, cycles, 0);
+		const from = 'error' in probe || cycles === probe.period ? 0 : firstBar(source, probe.period);
+		const melody = readMelody(source, cycles, from);
 		if ('error' in melody) return { kind: 'melody', editable: false, cycles, notes: [], ...off };
-		return { kind: 'melody', editable: true, ...off, cycles, notes: melody.notes.map((n) => ({ start: n.start, length: n.length, pitch: n.pitch })) };
+		return { kind: 'melody', editable: true, ...off, ...(from ? { from } : {}), cycles, notes: melody.notes.map((n) => ({ start: n.start, length: n.length, pitch: n.pitch })) };
 	}
 	const drums = readDrums(source);
 	const bank = source.bank ? { bank: source.bank } : {};

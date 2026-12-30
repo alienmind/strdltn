@@ -10,6 +10,7 @@ import type { FilterSlope } from '../filterCurve.ts';
 import { must } from '../must.ts';
 import { PATTERN_ADD, PLACES } from './calls.ts';
 import { componentCard } from './components/index.ts';
+import { withStages } from './envelopeCard.ts';
 import { familyOf } from './faces.ts';
 import { MODULATORS } from './modulators.ts';
 import { argSpec, KNOWN } from './ranges.ts';
@@ -25,6 +26,12 @@ export function formatRackValue(param: Pick<RackParam, 'min' | 'max' | 'step' | 
 
 function rackOrRefuse(code: string, chain: number, signatures: Signatures): Rack | { refused: string } {
 	return readRack(code, chain, signatures) ?? { refused: 'The code does not parse right now' };
+}
+
+/** A knob's value held to its range, which grows to take in the number the code has: an author's `.lpf(30000)` stays reachable. */
+export function clampRackValue(param: Pick<RackParam, 'min' | 'max' | 'value'>, value: number): number {
+	const now = param.value ?? param.min;
+	return Math.min(Math.max(param.max, now), Math.max(Math.min(param.min, now), value));
 }
 
 /** Where a knob that is not in the code yet is written: as a missing argument of its call, or a call after the card's last. */
@@ -58,11 +65,11 @@ export function rackValueEdits(code: string, chain: number, changes: RackChange[
 	const inserts = new Map<number, string>();
 	for (const change of changes) {
 		const card = rack.cards.find((c) => c.id === change.card);
-		const param = card?.params.find((p) => p.name === change.param);
+		const param = card && withStages(card).params.find((p) => p.name === change.param);
 		if (!card || !param) return { refused: `No ${change.param} on ${change.card}` };
 		if (card.bypassed) return { refused: `${card.title} is bypassed` };
 		if (!Number.isFinite(change.value)) return { refused: 'Not a number' };
-		const value = formatRackValue(param, change.value);
+		const value = formatRackValue(param, clampRackValue(param, change.value));
 		if (param.kind === 'modulated' || param.kind === 'text') return { refused: `${param.label} of ${card.title} is not a plain number: edit it in the code` };
 		if (param.kind === 'slider' && param.from !== undefined) {
 			const edit = sliderEdit(param, value);

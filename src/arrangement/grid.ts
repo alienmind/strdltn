@@ -174,7 +174,7 @@ export class SessionGrid {
 		const index = this.rows[row]?.section;
 		const section = index === undefined ? undefined : this.song.sections[index];
 		const gesture = section ? { op: 'draw' as const, start: section.start, bars: section.cycles } : { op: 'add' as const };
-		this.post({ type: 'clipEdit', chain: column, gesture });
+		this.post({ type: 'clipEdit', chain: column, part: lane.chain, gesture });
 	}
 
 	private onCellKey(event: KeyboardEvent, row: number, column: number, cell: SessionCell): void {

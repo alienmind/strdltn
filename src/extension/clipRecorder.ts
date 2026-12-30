@@ -19,8 +19,8 @@ export interface RecorderHost {
 	readonly output: vscode.OutputChannel;
 	readonly actions: Pick<ClipActions, 'isPlaying' | 'play' | 'midi' | 'machine'>;
 	tabs(): Iterable<ClipTab>;
-	/** The tab's part in the text now. */
-	find(tab: ClipTab, text: string): { chain: number; source: ClipSource } | undefined;
+	/** The tab's part in the text now, and the cycle of its string that plays at the first bar shown. */
+	find(tab: ClipTab, text: string): { chain: number; source: ClipSource; at: number } | undefined;
 	cyclesOf(tab: ClipTab, source: ClipSource): number;
 	/** The drums the tab shows now. */
 	drums(tab: ClipTab): Drums | undefined;
@@ -240,7 +240,7 @@ export class ClipRecorder {
 			if (!Array.isArray(recorded)) result = recorded.error;
 			else if (recorded.length) {
 				const cycles = this.host.cyclesOf(tab, found.source);
-				const melody = readMelody(found.source, cycles, tab.from);
+				const melody = readMelody(found.source, cycles, found.at);
 				const existing = 'error' in melody ? [] : melody.notes;
 				const notes = mergeNotes(existing, recorded, rec.overdub);
 				const velocity = !('error' in melody) && melody.velocityWritable && recordedVelocity(rec.overdub ? notes : recorded, found.source.velocity?.kind === 'string');

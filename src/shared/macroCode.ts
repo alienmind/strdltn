@@ -63,7 +63,7 @@ export function readMacroMarks(code: string, names: readonly string[]): MacroMar
 	}
 	const placed = placeMarks(code, found);
 	const model = readChains(code);
-	const keys = markKeys(placed, 'error' in model ? undefined : model);
+	const keys = markKeys(code, placed, 'error' in model ? undefined : model);
 	return placed.map((mark, i) => ({ ...mark, key: must(keys[i], 'the key of a mark') }));
 }
 

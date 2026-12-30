@@ -1,18 +1,20 @@
 // The song's length in bars, as the Bars field of Music Controls sets it. One bar is one cycle, as Music Controls
 // count. The length lives in the song itself, in whichever form the song already has:
 //
-//   - clip form (partClips.ts): every part's selector padded with `~@n` or cut at the new end (`fitRuns`), and every
+//   - clip form (partClips.ts): every part's selector padded with `~@n` or cut at the new end (`fitRuns`; one shorter
+//     than the song was is first written out to the old end, where it looped, `loopRuns`), and every
 //     automation curve (`/*auto`, autoCode.ts) held on or cut, since both add up to the song's length;
 //   - a `// @length N` header: its number;
 //   - neither: a `// @length N` header line after the leading comments (songHeader.ts).
 //
 // A song arranged with `arrange()` says its length in its bar counts; the field leaves that to the code.
+import { songBars } from './arrangement.ts';
 import { parseSong } from './ast.ts';
 import { fitCurveEdits } from './autoCode.ts';
 import type { Edits } from './chains.ts';
 import { LENGTH_HEADER, MAX_SONG_LENGTH, parseArrangement } from './controls.ts';
 import { sortEdits } from './marks.ts';
-import { fitRuns, partForms, writeRuns } from './partClips.ts';
+import { fitRuns, loopRuns, partForms, writeRuns } from './partClips.ts';
 import { headerEdits, type TextEdit } from './songHeader.ts';
 
 /** The edits that make the song `bars` long, as one undo step; or why the field cannot. */
@@ -35,12 +37,13 @@ export function songLengthEdits(code: string, bars: number): Edits {
 /** Every part in clip form with its selector fitted to `bars`; `found` says whether the song has any. */
 function selectorEdits(code: string, bars: number): { edits: TextEdit[]; found: boolean } {
 	const edits: TextEdit[] = [];
+	const before = songBars(parseArrangement(code).sections);
 	let found = false;
 	for (const form of partForms(code)) {
 		if (form.form !== 'clips') continue;
 		found = true;
 		const { selector, runs } = form.clips;
-		const insert = writeRuns(fitRuns(runs, bars));
+		const insert = writeRuns(fitRuns(loopRuns(runs, before), bars));
 		if (insert !== selector.text) edits.push({ from: selector.from, to: selector.to, insert });
 	}
 	return { edits, found };

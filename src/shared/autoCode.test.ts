@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { autoWriteEdits, curveExpression, curveSegments, MAX_SEGMENTS, parseCurve, readAutoLanes, readAutoMarks, reduceForCode, segmentPoints } from './autoCode.ts';
-import { type Point, valueAt } from './automation.ts';
+import { type Point, sliderKeys, valueAt } from './automation.ts';
 import { type Edits, readChains } from './chains.ts';
+import { replacedSliders } from './marks.ts';
 import { must } from './must.ts';
 
 function apply(code: string, result: Edits): string {
@@ -83,7 +84,32 @@ test('a recording of a constant goes in place of each use, and the constant stay
 	assert.ok(!('error' in readChains(out)));
 	const lanes = readAutoLanes(out);
 	assert.equal(lanes.length, 1);
-	assert.deepEqual(lanes[0], { key: 'VOL', on: true, points: [[0, 0.2], [4, 0.8], [16, 0.8]], min: 0, max: 1, chain: 0 });
+	assert.deepEqual(lanes[0], { key: 'VOL', on: true, points: [[0, 0.2], [4, 0.8]], min: 0, max: 1, chain: 0 });
+});
+
+test('the last point of a lane can be taken out: the hold after it is no point of its own', () => {
+	const out = apply(song, autoWriteEdits(song, 'VOL', [[0, 0.2], [4, 0.8], [8, 0.5]], { on: true, length: 16 }));
+	const lane = must(readAutoLanes(out)[0], 'the lane');
+	assert.deepEqual(lane.points, [[0, 0.2], [4, 0.8], [8, 0.5]]);
+	const less = apply(out, autoWriteEdits(out, 'VOL', lane.points.slice(0, -1), { on: true, length: 16 }));
+	assert.deepEqual(readAutoLanes(less)[0]?.points, [[0, 0.2], [4, 0.8]]);
+});
+
+test('two sliders of one call keep their names when the first becomes a curve', () => {
+	const two = '$bass: note("c2").lpf(slider(800, 200, 4000)).lpf(slider(900, 200, 4000))\n';
+	const names = (code: string) => {
+		const model = readChains(code);
+		return 'error' in model ? [] : sliderKeys(model, replacedSliders(code));
+	};
+	assert.deepEqual(names(two), ['bass.lpf', 'bass.lpf 2']);
+	const first = apply(two, autoWriteEdits(two, 'bass.lpf', [[0, 200], [2, 400]], { on: true, length: 4 }));
+	assert.deepEqual(names(first), ['bass.lpf 2']);
+	assert.deepEqual(readAutoLanes(first).map((l) => l.key), ['bass.lpf']);
+	const both = apply(first, autoWriteEdits(first, 'bass.lpf 2', [[0, 300], [2, 500]], { on: true, length: 4 }));
+	assert.deepEqual(readAutoLanes(both).map((l) => [l.key, l.points[0]?.[1]]), [['bass.lpf', 200], ['bass.lpf 2', 300]]);
+	const off = apply(both, autoWriteEdits(both, 'bass.lpf', [[0, 200], [2, 400]], { on: false, length: 4 }));
+	assert.deepEqual(readAutoLanes(off).map((l) => [l.key, l.on]), [['bass.lpf', false], ['bass.lpf 2', true]]);
+	assert.deepEqual(names(off), ['bass.lpf']);
 });
 
 test('an inline slider goes with its knob into the comment, and comes back whole', () => {

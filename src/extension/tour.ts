@@ -310,7 +310,7 @@ export class GuidedTour implements vscode.Disposable {
 	 */
 	private dockUnlessFound(step: TourStep, callout: TourCallout): void {
 		if (Object.values(this.shown).some((s) => s?.step === step.id && s.found)) return;
-		this.dock(step, callout, step.target.view === 'editor' ? 'browser' : 'editor');
+		this.dock(step, callout, step.target.line ? 'browser' : 'editor');
 	}
 
 	/** The bubble docked in the pages of `wanted` (the song's tab when the Browser has no page); the target's page keeps a ring. */

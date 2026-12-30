@@ -46,6 +46,24 @@ test('a cell or a ring of the Sequence writes the string as the step sequencer d
 	assert.ok('refused' in sequenceEdits(clap, 0, undefined, { row: 4, step: 0 }));
 });
 
+test('a card behind the code writes nothing: a clip that is gone, a step past the row, a row that is another sound', () => {
+	const song = 'const beat = { A: "bd*4", B: "bd sd" }\n$drums: s("<A@4 B@4>".pickRestart(beat))\n';
+	assert.ok('refused' in sequenceEdits(song, 0, 'C', { row: 0, step: 1 }));
+	assert.ok('refused' in sequenceEdits(song, 0, 'A', { row: 0, step: 16 }));
+	assert.ok('refused' in sequenceEdits(song, 0, 'B', { row: 1, step: 1 }, [{ sound: 'bd' }, { sound: 'hh' }]));
+	assert.ok('edits' in sequenceEdits(song, 0, 'B', { row: 1, step: 1 }, [{ sound: 'bd' }, { sound: 'sd' }]));
+	assert.ok('refused' in sequenceEdits(song, 0, 'A', { row: 0, euclid: { k: NaN, n: 8, r: 0 } }) || apply(song, sequenceEdits(song, 0, 'A', { row: 0, euclid: { k: NaN, n: 8, r: 0 } })) === song);
+});
+
+test('the clips of a part share // @drums: a sound stays listed while a clip has no hit of it', () => {
+	const song = 'const beat = { A: "bd*4", B: "bd sd" }\n// @drums cp\n$drums: s("<A@4 B@4>".pickRestart(beat))\n';
+	const inA = apply(song, sequenceEdits(song, 0, 'A', { row: 1, step: 4 }));
+	assert.match(inA, /\/\/ @drums cp\n/);
+	const inBoth = apply(inA, sequenceEdits(inA, 0, 'B', { row: 2, step: 4 }));
+	assert.doesNotMatch(inBoth, /@drums/);
+	assert.doesNotMatch(apply(inA, sequenceEdits(inA, 0, 'B', { pad: 'cp' })), /@drums/);
+});
+
 test('a drum part in clip form shows the clip asked for, with its clips', () => {
 	const song = 'const beat = { A: "bd*4", B: "bd sd" }\n$drums: s("<A@4 B@4>".pickRestart(beat)).bank("RolandTR909")\n';
 	const a = part(song, 0)!;

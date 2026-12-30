@@ -35,7 +35,7 @@ export type TourUntil =
 	| { kind: 'message'; view: TourView; any: TourPattern[] };
 
 /** Views a step opens before it shows, when they are not on screen. Song modes switch the song tab's viewport. */
-export type TourOpen = 'devices' | 'mixer' | 'browser';
+export type TourOpen = 'devices' | 'mixer' | 'browser' | 'session';
 
 export interface TourStep {
 	id: string;

@@ -339,6 +339,17 @@ export function wholeLoop(source: ClipSource, notes: RollNote[], shown: number, 
 	return { notes: [...kept, ...placed].sort((a, b) => a.start - b.start), cycles: p, from: 0 };
 }
 
+/**
+ * The velocity of a note drawn at `start`: that of the notes that start with it, since `.velocity(...)` has one value for
+ * all of them; else that of the clip when all its notes have the same, else 1.
+ */
+export function drawnVelocity(notes: readonly { start: number; velocity: number }[], start: number): number {
+	const together = notes.find((n) => Math.abs(n.start - start) < 1e-6);
+	if (together) return together.velocity;
+	const first = notes[0]?.velocity;
+	return first !== undefined && notes.every((n) => n.velocity === first) ? first : 1;
+}
+
 /** Every velocity is the same: the string says one number. */
 function flatVelocity(text: string): string {
 	const words = text.match(/[\d.]+/g) ?? [];

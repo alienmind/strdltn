@@ -190,7 +190,7 @@ export class ClipEditor {
 	}
 
 	private send(lane: number, gesture: ClipGesture): void {
-		this.host.post({ type: 'clipEdit', chain: lane, gesture });
+		this.host.post({ type: 'clipEdit', chain: lane, part: this.host.state.lanes[lane]?.chain, gesture });
 	}
 
 	/** Whether a lane's clips can be written; `say`: tell why not in the toolbar. */

@@ -11,13 +11,11 @@
 // `arrange` calls `.fast()` on each segment, which a bare number does not have and a mini-notation string does.
 //
 // To change the behavior, add a case to autoCode.test.ts first.
-import { cleanBend, cleanPoints, type Point, simplify, sliderKeys, valueAt } from './automation.ts';
+import { cleanBend, cleanPoints, CURVE_GRID, type Point, simplify, sliderKeys, valueAt } from './automation.ts';
 import { type Edits, readChains } from './chains.ts';
-import { markKeys, type Placed, placeMarks, sliderSiteEdits, sortEdits, sourceRange } from './marks.ts';
+import { markKeys, type Placed, placeMarks, replacedSliders, sliderSiteEdits, sortEdits, sourceRange } from './marks.ts';
 import { must } from './must.ts';
 
-/** Where a recorded move lands in the code: a sixteenth of a cycle. */
-export const CURVE_GRID = 1 / 16;
 
 /** How far a written curve may stray from the take, as a share of the slider's range: a hand on a fader wobbles by more. */
 export const CODE_TOLERANCE = 0.01;
@@ -148,7 +146,7 @@ export function readAutoMarks(code: string): AutoMark[] {
 	found.sort((a, b) => a.from - b.from);
 	const placed = placeMarks(code, found);
 	const model = readChains(code);
-	const keys = markKeys(placed, 'error' in model ? undefined : model);
+	const keys = markKeys(code, placed, 'error' in model ? undefined : model);
 	return placed.map((mark, i) => ({ ...mark, key: must(keys[i], 'the key of a mark') }));
 }
 
@@ -164,6 +162,15 @@ export interface AutoLane {
 	chain?: number;
 }
 
+/**
+ * The points without the end of the last hold. A curve holds its last value to the song's end by itself, so that point
+ * is not one of the user's: taken out, it would be written again.
+ */
+function withoutHeldEnd(points: Point[]): Point[] {
+	const [before, last] = points.slice(-2);
+	return before && last && before[1] === last[1] && before[0] < last[0] ? points.slice(0, -1) : points;
+}
+
 /** The lanes of the song, by name. A lane on in one place and off in another counts as off. */
 export function readAutoLanes(code: string): AutoLane[] {
 	const marks = readAutoMarks(code);
@@ -175,7 +182,7 @@ export function readAutoLanes(code: string): AutoLane[] {
 			lane.on &&= mark.on;
 			continue;
 		}
-		const points = segmentPoints(mark.segments);
+		const points = withoutHeldEnd(segmentPoints(mark.segments));
 		const values = points.map((p) => p[1]);
 		const range = sourceRange(mark.source, 'error' in model ? undefined : model);
 		lanes.set(mark.key, {
@@ -207,7 +214,7 @@ export function autoWriteEdits(code: string, key: string, points: readonly Point
 	if (!segments.length) return { edits: [] };
 	const model = readChains(code);
 	if ('error' in model) return { refused: 'The code does not parse right now' };
-	const index = sliderKeys(model).indexOf(key);
+	const index = sliderKeys(model, replacedSliders(code)).indexOf(key);
 	if (index < 0) return { refused: `The song has no slider ${key}` };
 	return sliderSiteEdits(code, index, write);
 }

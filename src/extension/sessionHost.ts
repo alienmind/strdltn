@@ -97,12 +97,13 @@ function pageReports(p: Parts): Partial<SessionHost> {
 	return {
 		onOpenClip: (document, chain, cursor) => void p.clipOpener.open(document, chain, { cursor }),
 		onClipEditor: (session, message) => p.clipSlot.fromPage(session, message),
+		onFront: () => p.viewModes?.follow(),
 		onViewMode: (session, mode) => {
 			p.arrangement.setPage(session.document.uri.toString(), mode === 'strudel' ? undefined : (message) => session.arrangement(message));
 			p.viewModes.follow();
 			p.tour.viewMode(session.document, mode);
 		},
-		onArrangement: (_session, message) => p.arrangement.fromPage(message),
+		onArrangement: (session, message) => p.arrangement.fromPage(session.document, message),
 		onViewJump: (session, offset) => p.viewModes.jumped(session.document, offset),
 		functionDoc: (name) => findFunction(p.browser.functionDocs(), name),
 		onReady: (session) => {

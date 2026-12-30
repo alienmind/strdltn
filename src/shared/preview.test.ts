@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEFAULT_PREVIEW_BPM, playedShareOf, previewBeat, previewCycleSeconds, previewPlan } from './preview.ts';
+import { DEFAULT_PREVIEW_BPM, firstVariation, playedShareOf, previewBeat, previewCycleSeconds, previewPlan } from './preview.ts';
 
 test('samples play their file, wrapped like superdough', () => {
 	const bd = { name: 'bd', type: 'sample', count: 2, urls: ['https://example/bd0.wav', 'https://example/bd1.wav'] };
@@ -45,4 +45,11 @@ test('a preview while the song plays starts on the next beat at least 50 ms away
 	const close = previewBeat(clock, 11.07);
 	assert.equal(close.beat, 4, 'beat 3 is 30 ms away: too close');
 	assert.ok(Math.abs(close.at - 11.6) < 1e-9);
+});
+
+test('a sound with no variation picked plays its first file that is not silence', () => {
+	assert.equal(firstVariation(['/v/00-silence.mp3', '/v/01-voices.mp3']), 1);
+	assert.equal(firstVariation(['/silence/bd.wav', '/silence/sd.wav']), 0);
+	assert.equal(firstVariation(['/v/silence.wav']), 0);
+	assert.equal(firstVariation(undefined), 0);
 });

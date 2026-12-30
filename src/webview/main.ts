@@ -43,7 +43,8 @@ import { StutterProbe } from './stutterProbe';
 import { AudioProbePage } from './audioProbePage';
 import { FirmwareStoreReads } from './firmwareStoreReads';
 import { playNote, prebakeEngine } from './engineScope';
-import { probeBrowser } from './browserProbes';
+import { reportEnvironment } from './environment';
+import { openText } from './openText';
 import { SamplePrefetch } from './samplePrefetch';
 import { SongSounds } from './songSounds';
 import { IdleAudio } from './idleAudio';
@@ -308,11 +309,15 @@ function resetFromHost(version: number, text: string): void {
 }
 
 function init(text: string, initialMode: Mode, samples: SampleMap, firmware: FirmwareInfo[], settings: EditorSettings): void {
+	if (mirror) return openAnother(text, samples, firmware, settings);
 	mode = initialMode;
 	document.body.classList.toggle('stage', mode === 'stage');
 	applyEditorSettings(settings, mirror, log, visualBudget);
 	samplePrefetch.setEnabled(settings.samplePrefetch === true);
-	reportEnvironment();
+	reportEnvironment(log, strudelWebaudio.getAudioContext(), (running) => {
+		if (running) audioUnlocked();
+		postState();
+	});
 
 	initSongFirmware({
 		log,
@@ -453,6 +458,29 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 	sliderGestures(mirror.editor.dom, (from) => post({ type: 'knobLearnAt', from }));
 
 	unlockElement.addEventListener('click', audioUnlocked);
+	postState();
+}
+
+/**
+ * A second `init`: a host with one page for all its songs (the web editor) puts another song in it. The engine, its sounds
+ * and the audio context stay; everything read from the song before is dropped.
+ */
+function openAnother(text: string, samples: SampleMap, firmware: FirmwareInfo[], settings: EditorSettings): void {
+	stopEverything();
+	showErrorToast(undefined);
+	rememberSliders([]);
+	for (const { writeTimer } of pendingWrites.splice(0)) clearTimeout(writeTimer);
+	knobs = [];
+	codeKnobs = undefined;
+	chainPatterns = new Map();
+	activityStale = true;
+	pushing = false;
+	if (viewport().mode !== 'strudel') viewport().show('strudel');
+	openText(mirror, text);
+	applyEditorSettings(settings, mirror, log, visualBudget);
+	void songSounds.loadLocal(samples).then(publishSoundsSoon);
+	setFirmwareList(firmware);
+	listenIfTheCodeHasKnobs();
 	postState();
 }
 
@@ -1189,32 +1217,6 @@ function postState(): void {
 		type: 'state',
 		state: { started: !!mirror?.repl?.scheduler?.started, audio: context.state, needsClick: unlockElement.classList.contains('visible') },
 	});
-}
-
-/** Records the platform facts (codecs, isolation, audio state) in the log. */
-function reportEnvironment(): void {
-	const audio = document.createElement('audio');
-	const codecs = {
-		wav: 'audio/wav',
-		mp3: 'audio/mpeg',
-		ogg: 'audio/ogg; codecs="vorbis"',
-		opus: 'audio/ogg; codecs="opus"',
-		flac: 'audio/flac',
-		aac: 'audio/mp4; codecs="mp4a.40.2"',
-	};
-	const support = Object.entries(codecs)
-		.map(([name, type]) => `${name}=${audio.canPlayType(type) || 'no'}`)
-		.join(' ');
-	const context: AudioContext = strudelWebaudio.getAudioContext();
-	log('info', `userAgent: ${navigator.userAgent}`);
-	log('info', `codecs: ${support}`);
-	log('info', `crossOriginIsolated=${crossOriginIsolated} audioWorklet=${'audioWorklet' in context} sampleRate=${context.sampleRate} state=${context.state}`);
-	context.addEventListener('statechange', () => {
-		log('info', `AudioContext state -> ${context.state}`);
-		if (context.state === 'running') audioUnlocked();
-		postState();
-	});
-	probeBrowser(log);
 }
 
 /** The code, the Arrangement or the Session in this page, made on the first switch away from the code. */

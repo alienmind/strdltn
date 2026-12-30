@@ -5276,8 +5276,9 @@ the engine samples, with the clips launched and stopped by hand; the view change
 
 **As an app.** `scripts/web/app.mjs` writes the manifest, the icons and `service-worker.js`, which has the list of all files of
 the build and a version made of their content. The service worker keeps them in one cache per version, so the page
-starts without a network. A new build is fetched beside the running one and waits: the status line says "New version", and a
-click saves the songs and then restarts with it. Chrome lets the old service worker go only when it is idle: in most runs of the
+starts without a network. A new build is fetched beside the running one. A page that was only opened, or that is in the
+background with no sound, saves the songs and restarts with it by itself; one in use says "New version" in the status line, and a
+click does the same. Chrome lets the old service worker go only when it is idle: in most runs of the
 test that took a second, in some about 35 (measured in Chrome 159), and a message to the old one in between only makes it later.
 So the status line says "Restarting..." and the songs are saved once more before the page loads again. A page behind a sign-in must still get to that sign-in, so the first
 request of a visit asks the server and goes by its answer only when that is a redirect or a refusal; else the kept page

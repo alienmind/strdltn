@@ -42,6 +42,9 @@
 .phone-play { width: 64px; height: 40px; background: var(--strdltn-play); color: var(--strdltn-on-bright); }
 .phone-play.on { background: var(--strdltn-rec); }
 .phone-button:active, .phone-view:active { opacity: 0.6; }
+/* A new version waits: its line is in the list behind the dots. */
+.small:has(.status-item.new-version) .phone-more { position: relative; }
+.small:has(.status-item.new-version) .phone-more::after { content: ''; position: absolute; top: 9px; right: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--strdltn-play); }
 
 .small .phone-views { grid-area: views; display: flex; border-top: var(--line); }
 .phone-view {

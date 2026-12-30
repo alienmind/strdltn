@@ -49,7 +49,11 @@ export async function testApp(tab, base, check) {
 	await load(base);
 	await started();
 
-	site.files['service-worker.js'] = readFileSync('dist-web/service-worker.js', 'utf8').replace(/version:"\w+"/, 'version:"the-next-one"');
+	// A page in use keeps its version until its user takes the new one.
+	await js(`${EDITOR}.focus()`);
+	await press('End', 'End', 2);
+	const version = (name) => (site.files['service-worker.js'] = readFileSync('dist-web/service-worker.js', 'utf8').replace(/version:"\w+"/, `version:"${name}"`));
+	version('the-next-one');
 	site.files['editor.css'] = `${readFileSync('dist-web/editor.css', 'utf8')}\n:root { --next-version: yes; }`;
 	await js(`navigator.serviceWorker.getRegistration().then((one) => one.update())`);
 	check('a new version says so', await holds('the sign', `!!${SIGN}`, 30_000));
@@ -61,5 +65,10 @@ export async function testApp(tab, base, check) {
 	check('a click restarts with it', (await holds('the new file', isNew, 60_000)) && (await started()));
 	check('the last letters are there', await holds('the line', `${EDITOR}.innerText.includes('just before the restart')`), await js(`${EDITOR}.innerText`));
 	check('one version is kept', (await js(`caches.keys().then((all) => all.filter((name) => name.startsWith('strdltn-app-')).join())`)) === 'strdltn-app-the-next-one');
+	site.files['editor.css'] = `${readFileSync('dist-web/editor.css', 'utf8')}\n:root { --next-version: again; }`;
+	version('the-third-one');
+	await load(base);
+	check('a page that was only opened takes the next version by itself', (await holds('the third version', `getComputedStyle(document.documentElement).getPropertyValue('--next-version').trim() === 'again'`, 60_000)) && (await started()));
+	check('with the song', await holds('the line', `${EDITOR}.innerText.includes('just before the restart')`));
 	check('no error in the page', !tab.problems.length, tab.problems.slice(0, 3));
 }

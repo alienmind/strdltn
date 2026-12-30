@@ -35,6 +35,7 @@ export async function testPhone(tab, base, check) {
 	await until('the editor', () => js(`!document.querySelector('.starting') && !!document.querySelector('.view-webview .cm-content')`), 30_000);
 	check('a visit starts with the clips, over the whole width', (await only('songs')) && (await shows('the clips', `document.querySelectorAll('.slot').length > 10`)) && (await lit()) === 'session', await parts());
 	check('the bars fit, Play in the corner', (await fits()) && (await js(`innerWidth - document.querySelector('.phone-play').getBoundingClientRect().right < 20`)));
+	check('the Browser is the first of the bar', (await js(`document.querySelector('.phone-view').dataset.view`)) === 'browser');
 	check('a song that is not saved has a button for it', await js(`document.querySelector('.phone-save').offsetWidth > 30`));
 	await shot('web-phone-clips');
 

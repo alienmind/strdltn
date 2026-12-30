@@ -33,7 +33,7 @@ class WebEditor {
 	private readonly actions = new Actions(this.host);
 	private readonly prompts = new Prompts(this.host);
 	private readonly status = new StatusBar(this.host, part('status'));
-	private readonly app = new App(this.host, this.status, this.prompts);
+	private readonly app = new App(this.host, this.status, this.prompts, () => this.actions.value('strdltn.playing') === true);
 	private readonly views = new Views(this.host, (mounted, root) => this.place(mounted, root), (problem) => void this.prompts.notice(`A view did not load. ${problem}`, 'error'));
 	private readonly tabs = new Tabs(this.host, this.views, this.actions, part('songs'));
 	private readonly visuals = new VisualsPanel((key, value) => this.host.post({ type: 'setting', key, value }));

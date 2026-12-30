@@ -97,10 +97,10 @@ export class Phone {
 			button.addEventListener('click', run);
 			this.targets.set(id, button);
 		};
+		add('browser', 'Browser', 'media/strdltn.svg', () => this.parts.show('browser'));
 		for (const [view, label, icon] of SONG_VIEWS) add(view, label, icon, () => this.songView(view));
 		add('devices', 'Devices', 'knobs', () => this.parts.show('devices'));
 		add('mixer', 'Faders', 'faders', () => this.parts.show('mixer'));
-		add('browser', 'Browser', 'media/strdltn.svg', () => this.parts.show('browser'));
 		return bar;
 	}
 

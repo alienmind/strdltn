@@ -848,9 +848,11 @@ this manual. From the project's source, `pnpm web` builds it and serves it at ht
   `.zip`, and drop files in. Clearing the browser's data for the page deletes them, so keep a copy.
 - **An unsaved song** is still there after a reload. **Ctrl+S** gives it a name and puts it in Files.
 - **As an app.** Chrome and Edge can install the page, from **Install** in the status line. It then has a window of its own and
-  starts without a network. The status line says when there is a new version; a click restarts with it.
-- **On a phone** one part fills the screen, and the bar at the bottom changes between the song, the Browser, the Files and
-  the panel.
+  starts without a network.
+- **A new version** comes by itself when you open the page, or while it is in the background and nothing plays. While you work
+  the status line says "New version", and a click restarts with it. Your songs are saved first.
+- **On a phone** one part fills the screen. The bar at the bottom has the Browser (the strdltn logo), the clips, the arrangement, the
+  code, the devices and the faders. Play and Stop is at the top right, and the dots beside it have the rest.
 - **MIDI** works in browsers with Web MIDI, such as Chrome and Edge: click **MIDI** in the status line once to allow it.
 - **Share** makes a link that holds the whole song. A song that comes by a link never plays by itself.
 - **Only in VS Code:** the native editor and its stage, plugins on the master, Run Native and flashing for the FM-1, copies of

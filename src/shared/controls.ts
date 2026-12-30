@@ -254,7 +254,15 @@ function songSectionsOf(code: string, statements: AnyNode[], numberLists: Map<st
 		if (direct !== bestDirect ? direct : found.length > best.length) [best, bestDirect] = [found, direct];
 	};
 	for (const statement of statements) walk(statement, [], (node, parents) => look(node, parents, statement));
-	return best.length ? { sections: best } : partSections(own);
+	if (best.length) return { sections: best };
+	const found = partSections(own);
+	// Two parts with a filter that moves over the song say how long it is. Its scenes are the ones it lists.
+	return listedOf(code) ? { sections: [], partLength: songLength(found.sections) || found.partLength } : found;
+}
+
+/** The scenes a comment of the song lists, when they are as long as its selectors. */
+function listedOf(code: string, found = selectorBounds(code)): ArrangementSection[] | undefined {
+	return found && listedScenes(code, found.bounds.at(-1) ?? 0);
 }
 
 /** What a statement plays: a part's expression, or the line a song without labels ends with. */
@@ -321,7 +329,7 @@ function namesRead(statement: AnyNode): Set<string> {
 function selectorSections(code: string): ArrangementSection[] {
 	const found = selectorBounds(code);
 	if (!found) return [];
-	const listed = listedScenes(code, found.bounds.at(-1) ?? 0);
+	const listed = listedOf(code, found);
 	if (listed) return listed;
 	const names = sectionNames(code, found.at);
 	const useNames = names.length === found.bounds.length;

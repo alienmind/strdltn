@@ -43,3 +43,10 @@ test('the Session demo has its scenes by name, and every part is made of clips',
 	const plays = (bar: number) => partForms(code).filter((form) => form.form === 'clips' && form.clips.runs.some((run) => run.key && bar >= run.start && bar < run.start + run.bars)).length;
 	assert.deepEqual([0, 16, 32, 40, 48].map(plays), [2, 3, 4, 5, 6]);
 });
+
+test('the filters of two parts, arranged over the song, do not name its scenes', () => {
+	const sweeps = SONG.replace(/\$(bass|hats): .*/g, (line) => `${line}.lpf(arrange([12, "9000"], [4, saw.range(200, 900).slow(4)]))`);
+	assert.deepEqual(labels(sweeps), ['9000@0', 'S2@12']);
+	assert.deepEqual(labels(`// INTRO 8, DROP 8 = 16 bars\n${sweeps}`), ['INTRO@0', 'DROP@8']);
+	assert.equal(parseArrangement(`// INTRO 8, DROP 8 = 16 bars\n${sweeps}`).lengthCycles, 16);
+});

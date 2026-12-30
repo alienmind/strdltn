@@ -171,7 +171,8 @@ function stateChanged(p: Parts, session: Session): void {
 /** A recording or a render came back: written next to the song as .wav and .mp3, and said so. */
 async function audioCameBack(p: Parts, session: Session, kind: 'record' | 'render', wav: Uint8Array, info: { seconds: number; peak?: number }): Promise<void> {
 	try {
-		const files = await saveAudio(session.document.place, kind, wav);
+		const files = await saveAudio(session.document, kind, wav);
+		if (!files.length) return;
 		const clipped = info.peak !== undefined && info.peak > 1 ? `, clipped: it peaked at ${info.peak.toFixed(2)} of full scale` : '';
 		p.output.line(`${kind}: ${files.map((f) => project.label(f)).join(', ')} (${info.seconds.toFixed(1)} s${clipped})`);
 		void p.songs.refresh();

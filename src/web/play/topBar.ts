@@ -2,7 +2,7 @@
 // song's name with its dot, and what is done with the song as a whole.
 import { createBeatHud } from '../../browser/beatHud';
 import { icon } from '../../browser/icons';
-import { songTitle } from '../songTitle';
+import { songTitle } from '../../shared/songTitle';
 import { byId } from './elements';
 
 /** The clock of the page: how often its position is read. Between two reads the readout runs by itself. */

@@ -5,8 +5,6 @@ import { setPage } from './surface';
 const WELCOME_DISMISSED_KEY = 'strdltn.welcomeDismissed';
 
 export interface WelcomeHost {
-	hasDemo(): boolean;
-	hasProfile(): boolean;
 	/** The "Linux performance" row, on Linux only. */
 	linux(): ToWelcome['linux'];
 	runAction(action: WelcomeAction): Promise<void>;
@@ -96,8 +94,6 @@ export class WelcomeScreen implements Disposable {
 			dismissed: this.dismissed,
 			logoUrl,
 			images,
-			hasDemo: this.host.hasDemo(),
-			hasProfile: this.host.hasProfile(),
 			...(linux ? { linux } : {}),
 		};
 		void page.post(message);

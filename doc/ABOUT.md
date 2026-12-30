@@ -66,9 +66,10 @@ ordinary Strudel. Copy the song into strudel.cc and it plays there.
 3. Make a file called `song.strudel`, type `s("bd sd, hh*4")`, click in the code and press **Ctrl+Enter**
    (Cmd+Enter on a Mac). Ctrl+. stops it.
 
-It also runs in GitHub Codespaces, with nothing to install: on
-[the template's page](https://github.com/alienmind/strdltn-template) press **Use this template** and open the new
-repository in a Codespace. MIDI devices need VS Code on your computer.
+Demo songs, examples and snippets are in the Browser: open one, change it, and save it as your own.
+
+It also runs in GitHub Codespaces, with nothing to install
+([how](https://github.com/alienmind/strdltn#install)). MIDI devices need VS Code on your computer.
 
 ## FM-1 synths
 

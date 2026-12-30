@@ -5,8 +5,9 @@ import { type Disposable, disposable, Signal } from '../model/signal';
 import type { Song } from '../model/song';
 import type { PageTab, View } from '../model/views';
 import { documents } from './documents';
-import { files, ROOT } from './files';
+import { DRAFTS, files } from './files';
 import { MountedPage, PageShare, SongPage } from './pages';
+import { notices } from './notices';
 import { here } from './project';
 import type { TabInfo } from './protocol';
 import { post } from './shell';
@@ -39,9 +40,13 @@ export class OpenTab {
 		return this.sort.place;
 	}
 
+	get unsaved(): boolean {
+		return !!this.place?.path.startsWith(`${DRAFTS}/`);
+	}
+
 	info(): TabInfo {
 		const { kind, place, view } = this.sort;
-		return { id: this.id, title: this.title, kind, ...(place ? { path: place.path.slice(ROOT.length + 1) } : {}), ...(view ? { viewType: view } : {}), ...(this.shown ? { webview: this.shown.page.id } : {}) };
+		return { id: this.id, title: this.title, kind, ...(this.unsaved ? { unsaved: true } : place ? { path: files.shown(place.path) } : {}), ...(view ? { viewType: view } : {}), ...(this.shown ? { webview: this.shown.page.id } : {}) };
 	}
 }
 
@@ -188,6 +193,21 @@ export class Window {
 		if (tab?.shown?.page instanceof PageShare) this.songs?.give(tab.shown.page);
 	}
 
+	/** The user closes a tab: a song that is only here is offered to be saved. */
+	async leave(tab: OpenTab): Promise<void> {
+		const song = tab.unsaved && tab.place ? documents.at(tab.place) : undefined;
+		if (song && (await documents.edited(song))) {
+			const answer = await notices.confirm({ text: `Save ${song.name}?`, detail: 'It is not in your files. Without saving, your changes are gone.' }, 'Save', 'Do not save');
+			if (!answer || (answer === 'Save' && !(await documents.saveAs(song, song.name)))) return;
+			// Saved: its tab went on with the file, and stays open for one more look.
+			if (answer === 'Save') return;
+		}
+		// Before the draft goes, so that no late write brings it back.
+		await song?.save();
+		this.close(tab);
+		if (song) await documents.forget(song.place);
+	}
+
 	close(tab: OpenTab): void {
 		if (tab.shown) tab.shown.close();
 		else this.remove(tab);
@@ -238,6 +258,7 @@ export class Window {
 		const context = (key: string, value: string | undefined) => post({ type: 'context', key, value: value ?? '' });
 		context('activeCustomEditorId', active?.sort.kind === 'song' ? active.sort.view : '');
 		context('activeWebviewPanelId', active?.sort.kind === 'panel' ? active.sort.view : '');
+		context('resourceScheme', active?.unsaved ? 'untitled' : 'file');
 		context('resourceExtname', /\.\w+$/.exec(active?.place?.path ?? '')?.[0]);
 		if (this.restoring) return;
 		const kept = { paths: this.tabs.flatMap((tab) => tab.place?.path ?? []), active: active?.place?.path };

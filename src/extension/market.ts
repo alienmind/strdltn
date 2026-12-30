@@ -1,4 +1,4 @@
-import { type Choice, desk, disk, type Disposable, home, type Log, notices, type Place, project, settings } from '#host';
+import { type Choice, desk, disk, type Disposable, home, type Log, notices, type Place, settings } from '#host';
 import { availableFirmware, firmwareThumbnailUrl, HARDWARE_FM1_PROFILES, type HubFirmware } from '../shared/firmware';
 import type { ScreenFirmware } from '../shared/screen';
 import type { BrowserView } from './browser';
@@ -119,23 +119,22 @@ export class FirmwareMarket implements Disposable {
 		return availableFirmware(this.hub.all(), this.library.all());
 	}
 
-	/** Installs a firmware of a repository into the project's firmware folder, or opens its external website (e.g. SHRUB). */
+	/** Installs a firmware of a repository for the user, or opens its external website (e.g. SHRUB). */
 	async install(id: string): Promise<void> {
 		const fw = this.available().find((f) => f.id === id);
 		if (!fw) return;
 		if (fw.externalUrl) {
 			await desk.browse(fw.externalUrl);
-			void notices.tell(`Opened ${fw.name} (${fw.repo ?? fw.externalUrl}). Download the .fwsc file and drop it in firmware/, or click Run Native.`);
+			void notices.tell(`Opened ${fw.name} (${fw.repo ?? fw.externalUrl}). Download the .fwsc file and drop it in the firmware/ folder of a project, or click Run Native.`);
 			return;
 		}
 		try {
 			const bytes = await notices.during({ title: `Installing ${fw.name}...` }, async () => disk.read(await this.previews.hubFile(fw.url)));
-			const folder = await this.library.install(fw, bytes);
+			await this.library.install(fw, bytes);
 			this.installed.push(fw.id);
-			const where = project.label(folder);
 			const playAs = fw.runtime === 'fwsc' ? `fm1:${fw.id}` : `vibefm1:${fw.id}`;
-			this.output.line(`[firmware] ${fw.name} installed into ${where}`);
-			void notices.tell(`${fw.name} is installed in ${where}. Songs play it as ${playAs}.`);
+			this.output.line(`[firmware] ${fw.name} installed`);
+			void notices.tell(`${fw.name} is installed. Songs play it as ${playAs}.`);
 		} catch (error) {
 			void notices.fail(`${fw.name} could not be installed: ${(error as Error).message}`);
 		}
@@ -143,10 +142,6 @@ export class FirmwareMarket implements Disposable {
 
 	/** Batch-downloads and installs multiple Available firmwares (or all Available when `ids` is omitted). */
 	async installAll(ids?: string[]): Promise<void> {
-		if (!project.folders.length) {
-			void notices.warn('strdltn: open a workspace folder first to install firmwares into firmware/.');
-			return;
-		}
 		await this.hub.load();
 		const allow = ids ? new Set(ids.map((id) => id.replace(/^firmware:/, ''))) : undefined;
 		const list = this.available().filter((fw) => !fw.externalUrl && (!allow || allow.has(fw.id)));

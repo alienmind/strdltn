@@ -7,6 +7,7 @@
 import './browser.css';
 import { type BrowserFilterState, type BrowserPage, type BrowserPanes, type FromBrowser, type HotSwapState, pageOf, scoped, type ToBrowser } from '../shared/browser.ts';
 import { CATEGORIES, type CatalogItem, COLOR_COUNT, colorsOf, emptyUserIndex, inCategory, opens, parentOf, PLACES, type SavedSearch, soundCode, tagsOf, type UserIndex } from '../shared/catalog.ts';
+import { isBuiltIn } from '../shared/builtIn.ts';
 import { DROP_MIME, dropLine } from '../shared/drop.ts';
 import { BrowserHistory, type BrowserHistoryState, type BrowserSnapshot, describeSnapshot } from '../shared/history.ts';
 import { chipGroups, filterItems, groupItems } from '../shared/search.ts';
@@ -972,7 +973,7 @@ function itemActions(actions: HTMLElement, item: CatalogItem, key: string, index
 		actions.appendChild(
 			button(
 				item.externalUrl ? 'open' : 'install',
-				item.externalUrl ? `Get from ${item.repo ?? item.externalUrl} (double click)` : 'Install into the project (double click)',
+				item.externalUrl ? `Get from ${item.repo ?? item.externalUrl} (double click)` : 'Install (double click)',
 				() => post({ type: 'install', id: item.id }),
 			),
 		);
@@ -983,9 +984,12 @@ function itemActions(actions: HTMLElement, item: CatalogItem, key: string, index
 	// A function's example from the reference, as it is.
 	if (item.kind === 'function' && item.code) actions.appendChild(button('snippet', 'Insert an example', () => post({ type: 'insertText', text: item.code! })));
 	if (item.kind === 'firmware') firmwareActions(actions, item);
-	if (item.kind === 'snippet') actions.appendChild(button('open', 'Open the file', () => post({ type: 'open', id: item.id })));
+	if (item.kind === 'snippet') actions.appendChild(button('open', openLabel(item), () => post({ type: 'open', id: item.id })));
 	else if (!opens(item)) actions.appendChild(button('copy', 'Copy the name', () => post({ type: 'copy', id: item.id, index: index_ })));
 }
+
+/** A snippet that comes with strdltn has no file. */
+const openLabel = (item: CatalogItem) => (isBuiltIn(item.id) ? 'Open a copy' : 'Open the file');
 
 /** The buttons of a row, and colors and tags. */
 function rowActions(actions: HTMLElement, item: CatalogItem, key: string, index: number, index_: number | undefined): void {
@@ -1391,7 +1395,7 @@ function menuFor(row: Row): MenuEntry[] {
 	else entries.push({ label: 'Insert at the cursor', run: () => post({ type: 'insert', id: item.id, index }) });
 	if (item.kind === 'song') entries.push({ label: 'Insert at the cursor', run: () => post({ type: 'insertSong', id: item.id }) });
 	if (item.kind === 'function' && item.code) entries.push({ label: 'Insert an example', run: () => post({ type: 'insertText', text: item.code! }) });
-	if (item.kind === 'snippet') entries.push({ label: 'Open the file', run: () => post({ type: 'open', id: item.id }) });
+	if (item.kind === 'snippet') entries.push({ label: openLabel(item), run: () => post({ type: 'open', id: item.id }) });
 	if (item.kind === 'firmware' && item.runtime !== 'hardware' && item.runtime !== 'fwsc') entries.push({ label: 'Show the screen', run: () => post({ type: 'screen', id: item.id }) });
 	if (item.kind === 'firmware' && (item.id === 'firmware:shrub' || item.id === 'firmware:shrub-midi' || item.runtime === 'fwsc')) {
 		const running = nativeRunning.has(item.id.slice('firmware:'.length));
@@ -1399,6 +1403,9 @@ function menuFor(row: Row): MenuEntry[] {
 	}
 	if (flashEnabled && item.kind === 'firmware' && (item.runtime === 'fwsc' || item.runtime === 'hardware')) {
 		entries.push({ label: 'Flash to FM-1 hardware (experimental)...', run: () => post({ type: 'flashHardware', id: item.id }) });
+	}
+	if (item.kind === 'firmware' && item.installed) {
+		entries.push({ label: 'Copy into this project', run: () => post({ type: 'copyToProject', id: item.id }) }, { label: 'Uninstall', run: () => post({ type: 'uninstall', id: item.id }) });
 	}
 	if (item.kind === 'firmware' && item.editorUrl) entries.push({ label: 'Open synth editor', run: () => post({ type: 'openEditor', id: item.id }) });
 	if (renamable(item)) {
@@ -1413,14 +1420,14 @@ function menuFor(row: Row): MenuEntry[] {
 			'separator',
 		);
 	}
-	entries.push({ label: opens(item) ? 'Copy the relative path' : item.kind === 'snippet' ? 'Copy the code' : 'Copy the name', run: () => post({ type: 'copy', id: item.id, index }) });
+	entries.push({ label: opens(item) && item.path ? 'Copy the relative path' : item.kind === 'snippet' ? 'Copy the code' : 'Copy the name', run: () => post({ type: 'copy', id: item.id, index }) });
 	entries.push('separator', { label: 'Edit tags...', run: () => editTags() });
 	return entries;
 }
 
 /** Songs and snippets are files: they rename, delete and reveal as in the Explorer. */
 function renamable(item: CatalogItem): boolean {
-	return item.kind === 'song' || item.kind === 'snippet';
+	return (item.kind === 'song' || item.kind === 'snippet') && item.place !== 'builtin';
 }
 
 /**

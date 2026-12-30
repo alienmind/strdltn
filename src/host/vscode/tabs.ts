@@ -24,6 +24,30 @@ function tabOf(tab: vscode.Tab): Tab {
 const openWith = (place: Place, editor: EditorKind, column?: vscode.ViewColumn) =>
 	vscode.commands.executeCommand('vscode.openWith', uriOf(place), editor === 'song' ? SONG_EDITOR : 'default', column);
 
+/** The tab that shows a file: the one in front, else the first. */
+function shownIn(place: Place): { editor: EditorKind; column: vscode.ViewColumn } | undefined {
+	const { all, activeTabGroup } = vscode.window.tabGroups;
+	for (const group of [activeTabGroup, ...all]) {
+		const tab = group.activeTab && tabOf(group.activeTab).place?.same(place) ? group.activeTab : group.tabs.find((one) => tabOf(one).place?.same(place));
+		const editor = tab && tabOf(tab).editor;
+		if (editor) return { editor, column: group.viewColumn };
+	}
+	return undefined;
+}
+
+/**
+ * Shows `to` where the tab of an unsaved song is, and closes that one without VS Code's question: its text is in `to`.
+ * Only the editor in front can be closed so.
+ */
+export async function moveTab(from: Place, to: Place, as?: EditorKind): Promise<void> {
+	const shown = shownIn(from);
+	if (shown) {
+		await openWith(from, shown.editor, shown.column);
+		if (tabs.front?.place?.same(from)) await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
+	}
+	await openWith(to, as ?? shown?.editor ?? 'song', shown?.column);
+}
+
 export const tabs: Tabs = {
 	get all() {
 		return vscode.window.tabGroups.all.flatMap((group) => group.tabs).map(tabOf);
@@ -34,6 +58,12 @@ export const tabs: Tabs = {
 	},
 	show: async (place, editor) => void (await (editor ? openWith(place, editor) : vscode.commands.executeCommand('vscode.open', uriOf(place)))),
 	swap: async (place, editor) => {
+		const document = vscode.workspace.textDocuments.find(({ isUntitled, uri }) => isUntitled && placeOf(uri).same(place));
+		if (document) {
+			// VS Code drops the text of an unsaved document when its tab changes the editor (measured in 1.130): a new one gets it.
+			const next = await vscode.workspace.openTextDocument({ language: document.languageId, content: document.getText() });
+			return moveTab(place, placeOf(next.uri), editor);
+		}
 		const shows = (tab: vscode.Tab | undefined) => !!tab && tabOf(tab).place?.key === place.key;
 		const { all, activeTabGroup } = vscode.window.tabGroups;
 		const group = shows(activeTabGroup.activeTab) ? activeTabGroup : all.find((one) => one.tabs.some(shows));

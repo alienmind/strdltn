@@ -1,10 +1,12 @@
 // The open text files. A song saves itself a moment after an edit: there is no unsaved state for the user to think of.
+import { songFileName } from '../../shared/songTitle';
 import { lf } from '../../shared/sync';
 import type { Place } from '../model/place';
 import { Signal } from '../model/signal';
 import type { Song, SongChange, SongEdit, Songs } from '../model/song';
 import { applyEdits } from './edits';
-import { files, ROOT } from './files';
+import { DRAFTS, files, FIRST, ROOT } from './files';
+import { notices } from './notices';
 import { here } from './project';
 import { post } from './shell';
 
@@ -37,6 +39,10 @@ class FileSong implements Song {
 
 	get text(): string {
 		return this.now;
+	}
+
+	get unsaved(): boolean {
+		return this.place.path.startsWith(`${DRAFTS}/`);
 	}
 
 	/** All edits are made on the text as it is now. False when they overlap. */
@@ -86,6 +92,15 @@ class FileSong implements Song {
 	}
 }
 
+/** `name` in a folder, with a number when it is taken. */
+function freeName(folder: Place, name: string): Place {
+	const [start] = name.split(/\.strudel$/);
+	for (let i = 1; ; i++) {
+		const place = folder.at(`${start}${i > 1 ? ` ${i}` : ''}.strudel`);
+		if (!files.facts(place.path)) return place;
+	}
+}
+
 export class Documents {
 	private readonly all = new Map<string, FileSong>();
 	private readonly opening = new Map<string, Promise<FileSong>>();
@@ -126,14 +141,38 @@ export class Documents {
 		return song;
 	}
 
-	/** A song without a file gets one: everything the user sees is in the Files view. */
+	/** A song the user has not saved: it is kept, so a reload loses nothing, and it is not in the Files view. */
 	async create(text: string): Promise<FileSong> {
-		const taken = new Set((files.list(ROOT) ?? []).map(({ name }) => name));
-		let name = 'Untitled.strudel';
-		for (let i = 2; taken.has(name); i++) name = `Untitled ${i}.strudel`;
-		const place = here(ROOT).at(name);
-		await files.write(place.path, new TextEncoder().encode(text));
+		const place = freeName(here(DRAFTS), songFileName(text));
+		const bytes = new TextEncoder().encode(text);
+		await files.write(here(FIRST).at(place.name).path, bytes);
+		await files.write(place.path, bytes);
 		return this.read(place);
+	}
+
+	/** Whether the user would lose something with this unsaved song. */
+	async edited(song: FileSong): Promise<boolean> {
+		const first = here(FIRST).at(song.name).path;
+		return !files.facts(first) || lf(new TextDecoder().decode(await files.read(first))) !== song.text;
+	}
+
+	/** An unsaved song that closed is gone. */
+	async forget(place: Place): Promise<void> {
+		for (const path of [place.path, here(FIRST).at(place.name).path]) if (files.facts(path)) await files.remove(path);
+	}
+
+	async saveAs(song: Song, name: string): Promise<Place | undefined> {
+		const at = (value: string) => here(ROOT).at(`${value.trim().replace(/\.strudel$/, '')}.strudel`);
+		const answer = await notices.line({
+			title: 'Save the song in your files',
+			value: freeName(here(ROOT), name).name,
+			problem: (value) => (!value.trim().replace(/\.strudel$/, '') ? 'It needs a name' : files.facts(at(value).path) ? 'That is there already' : undefined),
+		});
+		if (!answer) return undefined;
+		const to = at(answer);
+		await this.move(song.place, to);
+		await this.forget(song.place);
+		return to;
 	}
 
 	async move(from: Place, to: Place): Promise<void> {
@@ -166,6 +205,7 @@ export const songs: Songs = {
 	find: (place) => documents.open.find(({ key }) => key === (typeof place === 'string' ? place : place.key)),
 	read: (place) => documents.read(place),
 	create: (content) => documents.create(content),
+	saveAs: (song, name) => documents.saveAs(song, name),
 	rename: async (from, to) => {
 		try {
 			await documents.move(from, to);

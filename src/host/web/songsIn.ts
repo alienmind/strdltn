@@ -1,6 +1,6 @@
 // Songs that come from outside: from a link, and from the small editor that was here before. Each becomes a file of its
 // own and never replaces one. It opens as text and does not play by itself: a song is a program.
-import { songFileName } from '../../web/songTitle';
+import { songFileName } from '../../shared/songTitle';
 import { files, ROOT } from './files';
 import { disk, here } from './project';
 import { window } from './window';

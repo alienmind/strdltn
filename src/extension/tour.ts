@@ -2,7 +2,8 @@
 // page that holds the target, and the progress in globalState. A code step is met when the song is evaluated (Play on
 // the bubble, Ctrl+Enter) and the engine's probe passes; a view step by a message a page sends anyway (tourPages.ts
 // hears every page). See "Guided tour" in doc/ARCHITECTURE.md.
-import { disk, type Disposable, type Log, notices, type Place, project, type Song, songs, stores, tabs } from '#host';
+import { disk, type Disposable, type Log, notices, type Place, type Song, songs, stores, tabs } from '#host';
+import { workFolder } from './workspace';
 import type { CatalogItem } from '../shared/catalog';
 import type { SongProbe } from '../shared/tutorial';
 import {
@@ -82,14 +83,13 @@ export class GuidedTour implements Disposable {
 		for (const d of this.disposables) d.dispose();
 	}
 
-	/** The song of the tour: `tutorial/tour.strudel` of the first workspace folder. */
-	uri(): Place | undefined {
-		const root = project.folders[0]?.place;
-		return root && root.at(TUTORIAL_FOLDER, TOUR_FILE);
+	/** The song of the tour: `tutorial/tour.strudel` of the first workspace folder, or of strdltn's own without one. */
+	uri(): Place {
+		return workFolder().at(TUTORIAL_FOLDER, TOUR_FILE);
 	}
 
 	private isSong(uri: Place | string | undefined): boolean {
-		return !!uri && String(uri) === this.uri()?.key;
+		return !!uri && String(uri) === this.uri().key;
 	}
 
 	/** Chapters of the game the finished sections opened. */
@@ -105,10 +105,6 @@ export class GuidedTour implements Disposable {
 	/** Opens the song (written from the start when it is missing) and shows the step where the tour was left. */
 	async start(options: { restart?: boolean } = {}): Promise<Place | undefined> {
 		const uri = this.uri();
-		if (!uri) {
-			void notices.tell('strdltn: open a folder first. The tour writes its song into a tutorial/ folder there.');
-			return undefined;
-		}
 		const exists = !!(await disk.facts(uri));
 		if (!exists) {
 			await disk.makeFolder(uri.folder);

@@ -3,7 +3,6 @@
 import type { TabInfo, ToShell } from '../host/web/protocol';
 import { el } from '../ui/dom';
 import type { Actions } from './actions';
-import { demoSong } from './demoSong';
 import type { Host } from './host';
 import { iconHtml } from './icons';
 import { fileIcon } from './fileKinds';
@@ -24,8 +23,6 @@ export class Tabs {
 	private readonly path = el('div', 'crumbs');
 	private readonly pages = el('div', 'pages');
 	private readonly empty = el('div', 'nothing-open');
-	private readonly demo = this.opener('Open the demo song', () => this.demoPath);
-	private demoPath = '';
 
 	constructor(
 		private readonly host: Host,
@@ -35,13 +32,9 @@ export class Tabs {
 	) {
 		const strip = el('div', 'tabs');
 		strip.append(this.list, this.buttons);
-		this.empty.append(el('p', undefined, 'No file is open.'), this.demo, this.opener('Open the manual', () => 'help/USERMANUAL.md'));
+		this.empty.append(el('p', undefined, 'No file is open.'), this.opener('Open the demo song', () => host.run('strdltn.openDemo')), this.opener('Open the manual', () => host.post({ type: 'file', request: { action: 'open', path: 'help/USERMANUAL.md' } })));
 		this.pages.append(this.empty);
 		into.append(strip, this.path, this.pages);
-		host.on('files', ({ files }) => {
-			this.demoPath = demoSong((path) => files.some((file) => file.path === path)) ?? '';
-			this.demo.hidden = !this.demoPath;
-		});
 		host.on('tabs', ({ tabs, active }) => this.show(tabs, active));
 		host.on('shown', ({ tab, content }) => {
 			const page = el('div', 'file-page');
@@ -71,9 +64,9 @@ export class Tabs {
 		this.views.focus(this.activeRoot());
 	}
 
-	private opener(name: string, path: () => string): HTMLElement {
+	private opener(name: string, run: () => void): HTMLElement {
 		const button = el('button', 'plain', name);
-		button.addEventListener('click', () => this.host.post({ type: 'file', request: { action: 'open', path: path() } }));
+		button.addEventListener('click', run);
 		return button;
 	}
 
@@ -100,9 +93,10 @@ export class Tabs {
 		node.dataset.tab = String(tab.id);
 		const act = (action: 'show' | 'close') => this.host.post({ type: 'tab', tab: tab.id, action });
 		const name = el('button', 'tab-name');
-		name.innerHTML = tab.path ? fileIcon(tab.path) : iconHtml('gallery');
+		name.innerHTML = tab.path || tab.unsaved ? fileIcon(tab.path ?? 'a.strudel') : iconHtml('gallery');
 		name.append(el('span', undefined, tab.title));
-		name.title = tab.path ?? tab.title;
+		name.title = tab.unsaved ? `${tab.title}: not in your files yet, Ctrl+S saves it` : (tab.path ?? tab.title);
+		node.classList.toggle('unsaved', !!tab.unsaved);
 		name.addEventListener('click', () => act('show'));
 		const close = el('button', 'tab-close');
 		close.innerHTML = iconHtml('close');

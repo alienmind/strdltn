@@ -6,9 +6,9 @@ was measured or is only expected.
 Naming: the panel users see as **strdltn::Faders** (it holds every fader of a song, not only the gain) is the Mixer in the code and in this file: `MixerView`, `src/mixer/`, the view id `strdltn.mixer` (kept, so layouts and keybindings carry over).
 ## Goal
 
-A VS Code extension that makes VS Code an IDE for Strudel. It has to run in desktop VS
-Code and in GitHub Codespaces. A second project, the template, is what a user clones to
-start writing music.
+An IDE for Strudel in two forms: a VS Code extension, for desktop VS Code and GitHub Codespaces, and a page in a browser
+([The web editor](#the-web-editor)), which installs as an app. Both run the same host classes over a small model of our own
+([The host model](#the-host-model)).
 
 ## Rules the design follows
 
@@ -47,6 +47,7 @@ extension host (Node, may be remote)          webview (browser)
 
 | File | Job |
 |---|---|
+| `src/host/` | What the classes of `src/extension/` run in: the model, and VS Code and the browser behind it. See "The host model" |
 | `src/extension/extension.ts` | `activate()`: makes the parts in order and hands each setup step the bag of parts (`Parts`, `parts.ts`), then returns the test API. It holds no logic of its own. See "Activation" |
 | `src/extension/parts.ts` | `Parts`: every long-lived part of the extension. The parts hand each other callbacks that read the bag when the user acts, after `activate()` has filled it, so a part may name one made after it |
 | `src/extension/songSessions.ts` | `SongSessions`: the engines of the open songs (one per Strudel editor tab or stage) and the questions about them: which is in front, which plays, which is ready |
@@ -125,6 +126,26 @@ The parts call each other both ways (the Browser inserts into a song through `So
 the Browser through the `SessionHost`), so a constructor gets callbacks that read the bag later, when the user acts.
 activate() runs to its end without waiting, so every part is in the bag before VS Code delivers the first event. A
 new feature adds its part to `Parts`, a setup step in its own file, and one line in `activate()`.
+
+## The host model
+
+The classes in `src/extension/` never name VS Code. They import from `#host`, which has one object per interface of
+`src/host/model/`: `songs`, `tabs`, `views`, `disk`, `project`, `home`, `settings`, `stores`, `actions`, `notices`, `desk`,
+`texts`, `problems`. The words are those of a song tool (a `Song`, a `Place`, a tab with a page), not of an editor, and a member
+comes in when a second caller needs it.
+
+| Folder | What |
+|---|---|
+| `src/host/model/` | The interfaces, and the few classes that need no host: `Place` (an address), `Signal` (an event) |
+| `src/host/vscode/` | The model over the VS Code API. The only folder that may import `vscode`: `no-restricted-imports` in `.oxlintrc.json` fails the lint elsewhere. `main.ts` is the extension's entry |
+| `src/host/web/` | The model over a Web Worker, IndexedDB and the page. Its `node/` has stand-ins for the parts of Node that the host classes import (`crypto`, `path`, `zlib`, threads) |
+
+`#host` is a path of the compiler and of esbuild: `tsconfig.json` and `scripts/build.mjs` point it at `src/host/vscode/index.ts`,
+`tsconfig.web.json` and `scripts/build-web.mjs` at `src/host/web/index.ts`. `pnpm typecheck` runs both, so a member that one host
+lacks is an error of the build.
+
+Two rules keep the hosts alike. An offset is always of the text with `\n` line ends, as the Strudel editor holds it; the VS Code
+side turns it into a position of the document. And an edit goes through `song.edit`, which answers whether it was applied.
 
 ## Layouts
 
@@ -1162,59 +1183,47 @@ their cached copies and register the packs again from the network. Nothing is do
 again at that moment. A pack comes back the next time a song that loads it is opened or
 edited.
 
-## The music template
+## The songs that come with it
 
-The music project is its own repository, [alienmind/strdltn-template](https://github.com/alienmind/strdltn-template),
-a GitHub template a user starts from. This repo holds it as the git submodule `strdltn-template/` (F5 opens it, `pnpm
-reference` and `pnpm tutorial` write into it). The songs load their samples from
-`github:alienmind/strdltn-template/main/samples`.
+`content/` holds what is ours and not code. The licenses are in `content/LICENSE.md`.
 
-The tests do not read the submodule: `src/test/workspace/` is a copy of the template, opened by `pnpm test:vscode` and
-read by the unit tests, so a change to the template does not change what the tests play. Update the copy by hand when a
-test needs a new song. Its `demo.strudel` is not the template's: it is a short version of "On My Way to Hell", only the
-drop, made for the tests. It has 8 bars in four sections of 2 (the sub and the growl bass, then the kick, then the
-breakbeat, then everything with the 909 snare and hats), 7 parts and no Hydra, so a step that waits for a section waits
-seconds.
-
-A demo is `demo-<song>.strudel`, and another version of it `demo-<song>-<version>.strudel`. The Welcome tab opens the first
-name of `DEMO_FILES` (`src/shared/welcome.ts`) it finds; `demo.strudel` stays there for projects made from an older template.
-Measurements in this document that name `demo.strudel` or `demo-vanilla.strudel` were made under the old names.
-
-| Path | Holds |
+| Folder | Holds |
 |---|---|
-| `demo-on-my-way-to-hell.strudel` | "On My Way to Hell", with credit to Tinnitus |
-| `demo-on-my-way-to-hell-session.strudel` | The same sounds as 12 scenes of 8 bars by 12 parts, each part with a clip per scene: the song to try the Session and control surfaces on. Its scenes come from the `BARS` list, whose names are in the comment above it. A song with `// @length` and no such list is one scene |
-| `demo-on-my-way-to-hell-live.strudel` | The same without an arrangement, played from the code with eight MIDI knobs |
-| `demo-sea-of-souls-vanilla.strudel` | Sea of Souls without the OBERVAVE firmware |
-| `demo-sea-of-souls.strudel` | "Sea of Souls (club mix)" by AlienMind. It uses the vocals in `samples/sos-vocals/`, loaded with `samples('github:alienmind/strdltn-template/main/samples')` from `samples/strudel.json`, so the song also plays when pasted into strudel.cc. In [str]dltn the same files come from the local folder too, and a pack that cannot be read is a warning, not an error of the song (`taggedSamples`) |
-| `examples/` | Songs to learn from: three of ours, Hydra visuals, `coastline` from Strudel's own examples, and "Array (Lil Data Edit)" |
-| `lib/` | Snippets by category, one folder each |
-| `samples/` | Local samples |
-| `reference/` | The Strudel functions and the tutorial of strudel.cc as Markdown, made by `pnpm reference` and `pnpm tutorial` |
+| `demos/` | "On My Way to Hell", with credit to Tinnitus: the song, `-session` (the same sounds as 12 scenes of 8 bars by 12 parts, to try the Session and control surfaces on; its scenes come from the `BARS` list, whose names are in the comment above it) and `-live` (no arrangement, played from the code with eight MIDI knobs). And "Sea of Souls (club mix)" by AlienMind, with the vocals of `github:alienmind/strdltn-template/main/samples` |
+| `examples/` | Songs to learn from |
+| `snippets/` | Snippets by category, one folder each |
+| `strdltn.code-profile` | The VS Code profile the Welcome tab imports |
+
+`scripts/content.mjs` packs the songs and snippets into `content.json`, for both
+builds. `BuiltInContent` reads it when the Browser starts; `builtInItems` (`src/shared/builtIn.ts`) makes the rows.
+A song or snippet of the user with the same file name hides the built-in one, so a project made from the older template does
+not show each twice.
+
+**A song without a file.** A row opens as a copy (`songs.create`): in VS Code an untitled document in our custom editor, on the page
+a draft. It plays, takes edits from every view and has the title of the song on its tab. Ctrl+S (`strdltn.saveSong`) asks
+where it goes and the tab goes on with the file. What needs a folder of its own (a render, a MIDI file, the pack cache) goes
+through `workspace.ts`, which knows what to use when no folder is open. Measured in VS Code 1.151:
+
+- An untitled document opens in a custom text editor and is marked as changed from the start, so VS Code asks before it closes.
+- "Reopen with" another editor loses the text of an untitled document. So a switch between our two editors makes a second
+  untitled document with the text and closes the first (`swap` in `src/host/vscode/tabs.ts`).
+- `workbench.action.revertAndCloseActiveEditor` closes an untitled tab without the question. It is how the old tab goes after a
+  save.
+- After a save the file is another document with an engine of its own: a song that played starts again there.
+
+**The tests** open `src/test/workspace/`, a project with songs of its own, so a change to `content/` does not change what they play. Its `demo.strudel` is a short version of "On My Way to Hell", only the drop. It has 8 bars in four
+sections of 2 (the sub and the growl bass, then the kick, then the breakbeat, then everything with the 909 snare and hats), 7
+parts and no Hydra, so a step that waits for a section waits seconds. Measurements in this document that name
+`strdltn-template/`, `demo.strudel` or `demo-vanilla.strudel` were made when the songs were in a repository of their own.
 
 Rules for what goes in:
 
-- A file by somebody else is only copied when it has a license that allows it. Its
-  header keeps the author and the license. A change we made is said in a comment
-  (`06-array-lil-data-edit.strudel` lost two calls that only exist on strudel.cc).
-- A technique learned from somebody without a license on their code is written again
-  as our own code, and the snippet names the person in `@credits`.
-- The integration test plays every file in `lib/` and `examples/`. That is how we know a
-  function or a sound name exists in the pinned Strudel version.
+- A file by somebody else is only copied when it has a license that allows it. Its header keeps the author and the license.
+- A technique learned from somebody without a license on their code is written again as our own code, and the snippet names
+  the person in `@credits`.
+- A snippet or example goes in when it has been played: a function or a sound name has to exist in the pinned Strudel
+  version.
 
-## Strudel reference files
-
-The template carries the language itself as Markdown, to search in:
-
-| File | Made by | From |
-|---|---|---|
-| `strdltn-template/reference/strudel-functions.md` | `pnpm reference` (`scripts/build-reference.mjs`) | `@strudel/reference` 1.2.2, pinned as a dev dependency: 538 functions with their parameters, 366 of them with examples. 139 KB |
-| `strdltn-template/reference/strudel-tutorial.md` | `pnpm tutorial` (`scripts/build-tutorial.mjs`) | The workshop and the "learn" pages of strudel.cc, fetched from the Strudel source at commit `f610965f4332`, the tag `@strudel/codemirror@1.3.0`. 25 pages, 100 KB |
-
-Both are AGPL-3.0-or-later, as Strudel and this repo, and say so at the top. Both are plain ASCII. The tutorial turns each
-live code field of the site into a code block and drops the components of the site, its pictures and the pages that do not
-apply here (MIDI, OSC, Csound, the website). When the `@strudel/*` packages are updated, update `@strudel/reference` and
-`COMMIT` in the script, and run both commands again.
 
 ## Starting audio
 
@@ -1857,7 +1866,7 @@ others under Available. `FirmwareMarket` (`src/extension/market.ts`) keeps the i
 |---|---|
 | `HubCatalog` | Reads `index.json` of the Playground (VIBE `.wasm` builds), `thefirmwarehub.com/catalog.json` (real FM-1 `.fwsc` packages), and configured `strdltn.firmware.repositories` (defaulting to `shrub-audio` with direct `SHRUB (WASM)` at `https://shrub.audio/sim/shrub_sim.wasm` and `SHRUB.fwsc` at `https://shrub.audio/editor/firmware/SHRUB.fwsc`), at most once a day with User-Agent `strdltn/<version> (VS Code extension; +https://github.com/alienmind/strdltn)`, kept in global storage for offline use. `mergeHubFirmwares` joins them so lightweight VIBE `.wasm` wins when both exist and `.fwsc` fills in the rest |
 | `FirmwarePreviews` | Preloads lightweight Hub/SHRUB screen thumbnails for every firmware without downloading its binary: the `card` of the hub's `catalog.json` when it has one (239 of 346 on 2026-11-29), else `img/w160/<id>.webp`, which is a 404 for many `.fwsc` firmwares (a22, abyss, adrift) and left them without a picture; centered in the Browser card; also generates local PNGs for VIBE `.wasm` firmwares via `dist/preview-worker.cjs` and downloads/caches `fm1_web.wasm` (`FM1_EMU_WASM_URL`, MIT, `fm1-emu`) on demand into `firmware/files/` so no firmware or emulator binary is bundled in the universal `.vsix` |
-| Install & Batch Download | A double click, Enter, row Install button, Screen popup Install, or batch **Download all (N)** (`strdltn.installAllFirmwares`): `FirmwareLibrary.install` downloads directly in Node (no browser window) and writes `<firmware folder>/<id>/<id>.wasm` (or `<id>.fwsc`, verifying SHA-256 when provided) plus `firmware.json`. Songs play `.wasm` as `vibefm1:<id>` (including `vibefm1:shrub-wasm`, auto-detected via `ss_*` exports in `VibeCore` with ~48 ms boot fast-forward and ~0.4% CPU, upscaling its 240x240 RGB565 `ss_lcd()` into 480x320) or `.fwsc` as `fm1:<id>` (pre-compiled `fm1_web.wasm`, sliced boot budget, real-time overload circuit breaker, NaN clamping, and `pruneFm1()` on eval/stop so a heavy `.fwsc` can never stall or mute Strudel audio) or via native `fm1-live` (`Run Native`). `strdltn-template/firmware/` is in `.gitignore` |
+| Install & Batch Download | A double click, Enter, row Install button, Screen popup Install, or batch **Download all (N)** (`strdltn.installAllFirmwares`): `FirmwareLibrary.install` downloads directly in Node (no browser window) and writes `firmware/installed/<id>/<id>.wasm` in global storage (or `<id>.fwsc`, verifying SHA-256 when provided) plus `firmware.json`. Songs play `.wasm` as `vibefm1:<id>` (including `vibefm1:shrub-wasm`, auto-detected via `ss_*` exports in `VibeCore` with ~48 ms boot fast-forward and ~0.4% CPU, upscaling its 240x240 RGB565 `ss_lcd()` into 480x320) or `.fwsc` as `fm1:<id>` (pre-compiled `fm1_web.wasm`, sliced boot budget, real-time overload circuit breaker, NaN clamping, and `pruneFm1()` on eval/stop so a heavy `.fwsc` can never stall or mute Strudel audio) or via native `fm1-live` (`Run Native`). An installed firmware is the user's and every project finds it (`installedFolder`). One in the project's own firmware folder wins over it. The row's menu has "Copy into this project", for a firmware that has to travel with the songs, and "Uninstall" |
 | Hardware MIDI profiles & Experimental Flash | `HARDWARE_FM1_PROFILES` (`src/shared/firmware.ts`) lists real FM-1 hardware firmwares played over desktop MIDI: SHRUB (Xfer Records, cutoff CC 74 + macros CC 16-19, `shrub.audio/editor/`) and M-VAVE FM-1 Stock (cutoff CC 2). Inserting or dropping auto-detects a connected FM-1 MIDI output port (`MidiBridge.findOutput`), adds `midimaps(...)` via `midimapLoadEdit`, and inserts `$<id>: note(...).midi('<port>').midimap('<id>')`. Clicking "Editor..." opens the companion editor URL externally. Direct USB-MIDI SysEx hardware flashing (`src/extension/fm1Flasher.ts`) is gated off by default behind `strdltn.experimental.fm1Flash` |
 
 Measured on 2026-11-24 in `pnpm test:quick` (VS Code 1.147, Windows 11): the list had 44 firmwares; all 44
@@ -2116,7 +2125,7 @@ prefix auto-grouping pills (`OSC`, `FLT`, `ENV`, `MOD`, `FX`, `MIX`, `OTHER`, im
 - **Clear firmware cache.** `strdltn.clearFirmwareCache` asks first (modal, with the size), stops fm1-live (its runner
   is a file of the cache, and Windows keeps a running file), and deletes `files/`, `pictures/`, `native/` and `flash/`
   of `<globalStorage>/firmware/` (`FirmwarePreviews.clear`). The hub's lists (`repos/`) stay, so FM-1 Synths still lists
-  the firmwares offline; the pictures are asked for again while FM-1 Synths was seen. Firmwares installed in a project and
+  the firmwares offline; the pictures are asked for again while FM-1 Synths was seen. Installed firmwares (`installed/`) and
   the copies in `.strdltn/cache/firmware/` are not touched.
 
 **SHRUB (historical note):** The experimental `strdltn.experimental.shrubEditor` iframe panel (`src/extension/shrub.ts`) was removed on 2026-11-26 once SHRUB gained full integration under `Plugins > FM-1 Synths` (`SHRUB (WASM)`, `SHRUB.fwsc` + `Run Native`, and Hardware MIDI profile with external `Editor...` link).
@@ -4732,28 +4741,22 @@ The integration test does not run in CI yet.
 
 ## Codespaces
 
-The extension is on the Marketplace as `alienmind.strdltn` since 0.6.0 (published by hand), but the devcontainers still install the `.vsix` from a GitHub release themselves.
-
 | File | For | Gets the extension from |
 |---|---|---|
 | `.devcontainer/devcontainer.json` | Working on the extension | Builds it from the checkout |
-| `.devcontainer/music/devcontainer.json` | Trying the template from this repo. Checks out the submodule and opens `strdltn-template/` | The newest GitHub release, a beta included (the template's script) |
-| `strdltn-template/.devcontainer/devcontainer.json` | A music project made from the template repository | The newest GitHub release, a beta included |
+| The one in the README | A music project of a user | The Marketplace |
 
-All three install with `code --install-extension` in `postAttachCommand`, because the
+The first installs with `code --install-extension` in `postAttachCommand`, because the
 `code` command needs a connected editor. Measured in Codespaces: the command runs there
 and reaches the installer ("Installing extensions on Codespaces").
 
 The source configuration uses `scripts/codespace-install.sh`. `build` makes the `.vsix`
 in `postCreateCommand`, and `install` installs it on attach and builds first when the
 file is missing. The `.vsix` is kept in the home folder, so the Codespace runs the code of
-the checked-out branch, a beta's included. The template configurations run the template's
-`.devcontainer/install-strdltn.sh` (a copy is in `src/test/workspace/`): GitHub's "latest
-release" leaves pre-releases out, so it asks the API for the newest release of any kind
-(`releases?per_page=1`), keeps its `strdltn.vsix` as `~/.strdltn/strdltn-<tag>.vsix` and
-installs it, so a new release or beta comes in on the next attach. Without the API it falls
-back to the newest full release. The lookup was checked against GitHub on 2026-12-01; the
-script has not run in a Codespace yet.
+the checked-out branch, a beta's included.
+
+Projects made from the older [template repository](https://github.com/alienmind/strdltn-template) have a script of
+their own that downloads `releases/latest/download/strdltn.vsix`, so a release keeps that file name.
 
 Measured by hand: in an existing Codespace, `bash scripts/codespace-install.sh install`
 built the `.vsix` and installed the extension. A new Codespace then came up with the
@@ -5175,8 +5178,9 @@ Download and Cancel; nothing is fetched before the click, and the choice is logg
 ## The web editor
 
 The whole tool as a page in a browser, with nothing to install: `pnpm build:web` writes it to `dist-web/`, a folder of
-static files for any web server, and a second, small page that only plays a song to `dist-play/`. `pnpm test:web` drives both
-in a headless Chrome (`pnpm test:web tool` or `play` for one). Neither is part of the `.vsix`.
+static files for any web server, and a second, small page that only plays a song to `dist-play/`. `pnpm web` builds and serves
+it on http://localhost:4190. `pnpm test:web` drives both
+in a headless Chrome (`pnpm test:web tool`, `phone`, `app` or `play` for one). Neither is part of the `.vsix`.
 
 It is a top-level page, so Chromium gives its audio thread real-time priority. There are no frames in it: the views are
 elements of the one page, and a song that plays costs one audio context and one set of globals.
@@ -5185,14 +5189,14 @@ elements of the one page, and a song that plays costs one audio context and one 
 |---|---|---|
 | The shell | `src/web/` | The Browser and the Files at the left, the song tabs with their title buttons, the panel with Devices, Faders, Visuals and the Output, dialogs, keys, the status line. It draws and sends what the hand does |
 | The views | `src/webview/`, `src/browser/`, `src/mixer/`, `src/devices/`, `src/gallery/`... | The pages of the extension, unchanged, each mounted in an element |
-| The host | `src/extension/`, in one Web Worker (`src/host/web/worker.ts`) | The host classes of the extension, unchanged |
-| The bridge | `src/host/web/` | The part of the `vscode` API and of Node that the host classes use, written for a worker. Only the web build has it |
+| The host | `src/extension/`, in one Web Worker (`src/host/web/worker.ts`) | The host classes of the extension, unchanged, over the web side of [the host model](#the-host-model) |
+| The app | `src/web/app/` | What makes the page installable and lets it start without a network |
 
-**The bridge.** `scripts/build-web.mjs` bundles `src/extension/extension.ts` with two esbuild aliases: `vscode` is
-`src/host/web/vscode.ts`, and `node:*` is a file in `src/host/web/node/`. So a feature is written once, and the extension's
-own build does not change. The messages between the worker and the page are in `src/host/web/protocol.ts`. What a browser
-cannot do (the native FM-1, the flasher, the priority helper, the cache of remote packs, VS Code's text editor) has an empty
-module there, and its commands and settings are hidden (`DESKTOP_ONLY` in `src/web/actions.ts`).
+**The worker.** `scripts/build-web.mjs` bundles `src/host/web/worker.ts`, which starts the same `activate()` as the extension,
+with `#host` at the web side of the model and `node:*` at the files in `src/host/web/node/`. So a feature is written once. The
+messages between the worker and the page are in `src/host/web/protocol.ts`. What a browser cannot do (the native FM-1, the
+flasher, the priority helper, the cache of remote packs, a text editor beside ours) has an empty module there, and its
+commands and settings are hidden (`DESKTOP_ONLY` in `src/web/actions.ts`).
 
 **The views in one page.** A view's bundle is written for a page of its own: it asks `document` for its elements and listens on
 `window`. `scripts/web/scope.mjs` wraps each bundle in a function that gets these names as arguments, and puts its CSS under
@@ -5203,17 +5207,30 @@ attributes set by a `ResizeObserver`, and the build stops at a media query on th
 (`@scope` in `src/web/page.css`), since both use names such as `.status`.
 
 **The songs.** Strudel writes its scope into the page's globals and has one audio context, so there is one page of the
-song for all song tabs (`SongPage` in `src/host/web/webviews.ts`). The tab in front owns it. Another song gets a second
+song for all song tabs (`SongPage` in `src/host/web/pages.ts`). The tab in front owns it. Another song gets a second
 `init`, which `openAnother` in `src/webview/main.ts` handles: it stops the song, takes the new text with a new undo history,
 and clears what belonged to the song before. Messages the page had sent for the song before are dropped until it answers a
 question that was asked after that `init`: a late push would be written into the wrong file. So one song is live at a
 time. A Markdown file in front leaves the song playing.
 
-**The files.** The template, the reference and the manual come with the page: `scripts/web/project.mjs` puts their text in the
-worker's bundle and their pictures and samples beside it. What the user writes, changes or deletes is kept in IndexedDB
-(`src/host/web/store.ts`) as a layer over those (`fileTree.ts`), so a new version of the page brings new files and leaves the
-user's alone, and a changed file can be brought back. Files can be dropped in, and leave as single files or as one `.zip`.
-Two tabs of the page would overwrite each other's files, so the second one says that the first is open (a Web Lock).
+**The files.** Files shows what the user made and nothing else: the demos, examples and snippets are rows of the Browser
+([The songs that come with it](#the-songs-that-come-with-it)). They are kept in IndexedDB (`src/host/web/store.ts`,
+`fileTree.ts`) and can be dropped in and taken out, one by one or as one `.zip`. The page asks the browser not to throw the
+storage away when it is installed (`navigator.storage.persist`). An unsaved song is kept too, under `/drafts`, with its first text
+under `/first`, so a reload loses nothing and closing a tab asks only when something was changed. The manual is in the
+page (`scripts/web/project.mjs`). Two tabs of the page would overwrite each other's files, so the second one says that the
+first is open (a Web Lock).
+
+**On a phone** (`src/web/layout.ts`, and the narrow rules at the end of `page.css`) one part fills the page: the song, the Browser,
+the Files, or the panel. A bar at the bottom changes it, and opening a song shows it. The parts stay mounted, so a song plays
+on behind the Browser.
+
+**As an app.** `scripts/web/app.mjs` writes the manifest, the icons and `service-worker.js`, which has the list of all files of
+the build and a version made of their content. The service worker keeps them in one cache per version, so the page
+starts without a network. A new build is fetched beside the running one and waits: the status line says "New version", and a
+click saves the songs and then restarts with it. A page behind a sign-in must still get to that sign-in, so the first
+request of a visit asks the server and goes by its answer only when that is a redirect or a refusal; else the kept page
+opens. Sounds of other addresses are not kept by it.
 
 **Buttons that are drawn again.** The host repeats the lists of files, tabs and buttons whenever something changes. A button
 that is replaced between the press and the release loses the click, so `src/web/redraw.ts` leaves the ones that look the same.

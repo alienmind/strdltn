@@ -2,6 +2,7 @@
 // out of the page, and a .mid file from the clipboard or a dialog put into the song. The notes come from the engine, so
 // a clip made by code gives what it plays. See "MIDI clips" in doc/ARCHITECTURE.md.
 import { disk, type Log, notices, Place, type Song } from '#host';
+import { workFolder } from './workspace';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -81,7 +82,7 @@ export class ClipMidi {
 
 	private async export(document: Song, part: Part, message: OutMessage): Promise<void> {
 		const { name, bytes, notes } = await this.file(document, part, message);
-		const target = await disk.askWhere(document.place.at('..', name), FILTERS);
+		const target = await disk.askWhere((document.unsaved ? workFolder() : document.place.folder).at(name), FILTERS);
 		if (!target) return;
 		await disk.write(target, bytes);
 		this.say(`wrote ${basename(target.path)} (${plural(notes, 'note')})`);

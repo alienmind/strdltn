@@ -114,6 +114,8 @@ export type FromBrowser =
 	| { type: 'install'; id: string }
 	/** Takes an installed plugin off this computer. */
 	| { type: 'uninstall'; id: string }
+	/** An installed firmware as a file of the project, too. */
+	| { type: 'copyToProject'; id: string }
 	/** The commands' way to add a plugin: from a file or an address. */
 	| { type: 'addPlugin' }
 	/** Batch-installs all currently shown Available firmwares into the project. */

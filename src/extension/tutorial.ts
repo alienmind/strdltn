@@ -3,6 +3,7 @@
 // scoring are pure (src/shared/tutorial.ts); this file keeps the attempts, the Hardcore timers and the files. See
 // "Tutorial game" in doc/ARCHITECTURE.md.
 import { actions, disk, type Disposable, type Log, notices, type Place, project, type Song, songs, stores, tabs } from '#host';
+import { ownFolder, workFolder } from './workspace';
 import type { CatalogItem } from '../shared/catalog';
 import { CHAPTERS, chapterOf, nextStage, STAGES, stageById } from '../shared/levels';
 import type { TutorialView } from '../shared/protocol';
@@ -81,22 +82,20 @@ export class TutorialGame implements Disposable {
 		this.timers.clear();
 	}
 
-	/** The folder the stage files go into: `tutorial/` of the first workspace folder. */
-	private folder(): Place | undefined {
-		const root = project.folders[0]?.place;
-		return root && root.at(TUTORIAL_FOLDER);
+	/** The folder the stage files go into: `tutorial/` of the first workspace folder, or of strdltn's own without one. */
+	private folder(): Place {
+		return workFolder().at(TUTORIAL_FOLDER);
 	}
 
-	uriOf(stage: TutorialStage): Place | undefined {
-		const folder = this.folder();
-		return folder && folder.at(`${stage.id}.strudel`);
+	uriOf(stage: TutorialStage): Place {
+		return this.folder().at(`${stage.id}.strudel`);
 	}
 
 	/** The stage of a document, when it is a stage file: `tutorial/1-2.strudel` of a workspace folder. */
 	stageOf(document: Song | Place): TutorialStage | undefined {
 		const uri = 'place' in document ? document.place : document;
 		const id = stageIdOfPath(uri.path);
-		if (!id || !project.folderOf(uri)) return undefined;
+		if (!id || !(project.folderOf(uri) ?? ownFolder().below(uri))) return undefined;
 		return stageById(id);
 	}
 
@@ -114,10 +113,7 @@ export class TutorialGame implements Disposable {
 	async open(id: string, options: { reset?: boolean; anyLock?: boolean } = {}): Promise<Place | undefined> {
 		const stage = stageById(id);
 		const uri = stage && this.uriOf(stage);
-		if (!stage || !uri) {
-			void notices.tell('strdltn: open a folder first. The tutorial writes its stages into a tutorial/ folder there.');
-			return undefined;
-		}
+		if (!stage || !uri) return undefined;
 		const lock = options.anyLock ? undefined : this.host.lockOf(stage.chapter);
 		if (lock) {
 			// Not awaited: a notification's promise settles only when it is closed, which can be never.

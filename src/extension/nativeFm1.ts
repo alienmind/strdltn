@@ -2,7 +2,7 @@
 // Lets SHRUB (.fwsc) and any other real FM-1 firmware run smoothly in real time without WebAssembly dropouts.
 // The binary is not shipped: the user downloads it on request (ensureBinary).
 // @credits Joakim Eriksson
-import { desk, disk, type Disposable, home, type Log, notices, project, settings, Signal, stores } from '#host';
+import { desk, disk, type Disposable, home, type Log, notices, settings, Signal, stores } from '#host';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -127,13 +127,11 @@ export class NativeFm1Host implements Disposable {
 			if (configured && existsSync(configured)) return configured;
 			const remembered = stores.user.get<string>(SHRUB_PATH_KEY);
 			if (remembered && existsSync(remembered)) return remembered;
-			// Download SHRUB.fwsc directly from shrub.audio (into firmware/ if a workspace is open, else global cache).
+			// Download SHRUB.fwsc directly from shrub.audio (installed, or else the copy in the cache).
 			try {
-				if (project.folders.length) {
-					await this.market.install('shrub');
-					const after = this.library.file('shrub');
-					if (after && existsSync(after.disk)) return after.disk;
-				}
+				await this.market.install('shrub');
+				const after = this.library.file('shrub');
+				if (after && existsSync(after.disk)) return after.disk;
 				const cached = await notices.during({ title: 'Downloading SHRUB.fwsc from shrub.audio...' }, () => this.market.previews.hubFile(SHRUB_FWSC_URL));
 				if (existsSync(cached.disk)) return cached.disk;
 			} catch (error) {

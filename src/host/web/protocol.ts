@@ -8,6 +8,8 @@ export interface TabInfo {
 	kind: 'song' | 'panel' | 'file';
 	/** The path of the file, from the folder of the project. */
 	path?: string;
+	/** A song that is not in the user's files yet. */
+	unsaved?: boolean;
 	viewType?: string;
 	webview?: number;
 }
@@ -16,9 +18,6 @@ export interface FileInfo {
 	path: string;
 	folder: boolean;
 	size: number;
-	/** The user made or changed it. */
-	own: boolean;
-	page: boolean;
 }
 
 export interface PickItem {
@@ -71,7 +70,7 @@ export type FileAction =
 	| { action: 'open'; path: string }
 	| { action: 'newFile' | 'newFolder'; folder: string }
 	| { action: 'upload'; folder: string; files: Upload[] }
-	| { action: 'rename' | 'delete' | 'download' | 'restore'; path: string }
+	| { action: 'rename' | 'delete' | 'download'; path: string }
 	| { action: 'downloadAll' };
 
 export type FromShell =

@@ -23,7 +23,7 @@ export async function until(what, test, ms = 15_000) {
  * `site` is what a test does to the server: `down` answers nothing, `signIn` answers a page with the server's own form, and
  * `files` has other contents for some paths.
  */
-function serve(folder, site) {
+export function serve(folder, site, port = 0) {
 	const root = resolve(folder);
 	const server = createServer((request, response) => {
 		const path = resolve(root, `.${decodeURIComponent(new URL(request.url, 'http://x').pathname)}`.replace(/\/$/, '/index.html'));
@@ -37,7 +37,7 @@ function serve(folder, site) {
 			response.writeHead(404).end('not found');
 		}
 	});
-	return new Promise((done) => server.listen(0, '127.0.0.1', () => done(server)));
+	return new Promise((done) => server.listen(port, '127.0.0.1', () => done(server)));
 }
 
 /** The one tab of a new Chrome, spoken to over its DevTools socket. */

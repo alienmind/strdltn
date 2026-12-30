@@ -1,11 +1,14 @@
-import { disk, type Disposable, type Log, type Place, project, settings, Signal } from '#host';
+import { disk, type Disposable, home, type Log, type Place, project, settings, Signal } from '#host';
 import { createHash } from 'node:crypto';
 import { unzipSync } from 'fflate';
 import { firmwareFileName, firmwareIdFromUrl, type FirmwareRuntime, type HubFirmware, type InstalledFirmware } from '../shared/firmware';
 import type { FirmwareInfo } from '../shared/protocol';
 import { STRDLTN_EXCLUDE_GLOB } from '../shared/workspace';
-import { ensureStrdltnDir, listed, strdltnCacheDir } from './workspace';
+import { cacheFolders, ensureStrdltnDir, listed, strdltnCacheDir } from './workspace';
 import type { PageAddresses } from './pageResources';
+
+/** The firmwares the user installed, for every project and for songs without one. */
+export const installedFolder = (): Place => home.kept.at('firmware', 'installed');
 
 /** A firmware id as the SDK allows it: letters, digits, `-`, `_`, `.`. Mini-notation keeps all of them in `vibefm1:<id>`. */
 const ID = /^[A-Za-z0-9._-]+$/;
@@ -121,20 +124,17 @@ export class FirmwareLibrary implements Disposable {
 	}
 
 	/**
-	 * Installs a firmware of the hub into the project: `<firmware folder>/<id>/<id>.wasm` with a `firmware.json` of the
-	 * hub's fields, the layout of an unzipped package, at the root of the first workspace folder. From there every song
-	 * of the project finds it (`Session.firmwareFolder` looks in the parent folders), with no `firmware()` line.
+	 * Installs a firmware of the hub for the user: `<installedFolder>/<id>/<id>.wasm` with a `firmware.json` of the hub's
+	 * fields, the layout of an unzipped package. From there every song finds it, with no `firmware()` line.
 	 */
 	async install(fw: HubFirmware, bytes: Uint8Array, refresh = true): Promise<Place> {
-		const workspace = project.folders[0];
-		if (!workspace) throw new Error('open a folder first: a firmware is installed into the project');
 		if (fw.sha256) {
 			const actual = createHash('sha256').update(bytes).digest('hex');
 			if (actual.toLowerCase() !== fw.sha256.toLowerCase()) {
 				throw new Error(`SHA-256 mismatch for ${fw.name}`);
 			}
 		}
-		const folder = workspace.place.at(folderSetting(), fw.id);
+		const folder = installedFolder().at(fw.id);
 		await disk.makeFolder(folder);
 		const ext = fw.runtime === 'fwsc' ? 'fwsc' : 'wasm';
 		await disk.write(folder.at(`${fw.id}.${ext}`), bytes);
@@ -152,6 +152,26 @@ export class FirmwareLibrary implements Disposable {
 		await disk.write(folder.at('firmware.json'), `${JSON.stringify(meta, null, '\t')}\n`);
 		if (refresh) await this.refresh();
 		return folder;
+	}
+
+	/** Takes an installed firmware away. One in a folder of a project is the user's own file, and stays. */
+	async uninstall(id: string): Promise<boolean> {
+		const folder = installedFolder().at(id);
+		if (!ID.test(id) || !(await disk.facts(folder))) return false;
+		await disk.remove(folder);
+		await this.refresh();
+		return true;
+	}
+
+	/** Puts an installed firmware into the project too, so that git and other people get it with the songs. */
+	async copyToProject(id: string): Promise<Place | undefined> {
+		const root = project.folders[0]?.place;
+		const from = installedFolder().at(id);
+		if (!root || !ID.test(id)) return undefined;
+		const to = root.at(folderSetting(), id);
+		for (const { name, folder } of await listed(from)) if (!folder) await disk.write(to.at(name), await disk.read(from.at(name)));
+		await this.refresh();
+		return to;
 	}
 
 	/** What changes when an installed firmware's file does: for the key of its picture. */
@@ -192,8 +212,11 @@ export class FirmwareLibrary implements Disposable {
 				keep({ ...describe(id.toLowerCase(), meta), runtime, from: 'folder', path: relative(file) }, file);
 			}
 		}
-		for (const workspace of project.folders) {
-			const root = strdltnCacheDir(workspace.place, 'firmware');
+		for (const { id, meta, file, runtime } of await listFolder(installedFolder())) {
+			keep({ ...describe(id.toLowerCase(), meta), runtime, from: 'user', path: file.name }, file);
+		}
+		for (const workspace of cacheFolders()) {
+			const root = strdltnCacheDir(workspace, 'firmware');
 			for (const { name: hash, folder: isFolder } of await listed(root)) {
 				if (!isFolder) continue;
 				const folder = root.at(hash);

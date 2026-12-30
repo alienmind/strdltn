@@ -2,8 +2,9 @@ import { actions, type Disposable, home, notices, openLog, stores, views } from 
 import { createApi, type ApiDeps, type StrdltnApi } from './api';
 import { setupArrangement } from './arrangementSetup';
 import { registerBrowser, setupBrowser } from './browserSetup';
+import { BuiltInContent } from './builtInContent';
 import { ControlSurfaces } from './controlSurfaces';
-import { clearFirmwareCache, registerCacheCommands, workspaceUris } from './cacheCommands';
+import { clearFirmwareCache, registerCacheCommands } from './cacheCommands';
 import { setupClips } from './clipSetup';
 import { identityOf, registerDiagnostics } from './diagnostics';
 import { SongList } from './files';
@@ -25,6 +26,7 @@ import { createSessionHost } from './sessionHost';
 import { setupEngine } from './engineSetup';
 import { setupPlugins } from './plugins/setup';
 import { SnippetLibrary } from './snippets';
+import { registerSaving } from './songSave';
 import { SongEdits } from './songEdits';
 import { SongSessions } from './songSessions';
 import { SoundMemory } from './soundMemory';
@@ -33,6 +35,7 @@ import { Transport } from './transport';
 import { setupTutorials } from './tutorialSetup';
 import { VISUALS_VIEW, VisualsView } from './visuals';
 import { watchFolders } from './watchers';
+import { cacheFolders } from './workspace';
 import { setupWelcome } from './welcomeSetup';
 import { createAudioThread, setupThreads, threadReport } from './threadSetup';
 
@@ -60,6 +63,7 @@ export function activate(ends: Disposable[]): StrdltnApi {
 		views.fill(VISUALS_VIEW, (view) => p.visuals.fill(view), { keep: true }),
 		...p.transport.commands(),
 		...p.edits.commands(),
+		registerSaving(p),
 		...registerKnobCommands(p),
 		...registerCacheCommands(p),
 		...registerFirmwareCommands(p),
@@ -94,6 +98,7 @@ function createCore(ends: Disposable[]): Parts {
 		firmwareLibrary: new FirmwareLibrary(firmwareCache),
 		midi,
 		snippets: new SnippetLibrary(),
+		builtIn: new BuiltInContent(output),
 		visuals: new VisualsView(output),
 		songs: new SongList(),
 		firmwareStore: new FirmwareStore(output),
@@ -132,7 +137,7 @@ function setupTutorialParts(p: Parts): void {
 
 /** Last, when everything they use exists. */
 function start(p: Parts): void {
-	void Promise.all([p.snippets.refresh(), p.songs.refresh()]).then(() => p.browser.start()).then(() => p.rack.refresh());
+	void Promise.all([p.snippets.refresh(), p.songs.refresh(), p.builtIn.load()]).then(() => p.browser.start()).then(() => p.rack.refresh());
 	void p.sounds.recall(() => p.browser.allSounds().length > 0, (list) => p.browser.setSounds(list));
 	p.welcome.maybeShowOnStartup();
 	void removeOldDownloads(home.kept.disk, p.output);
@@ -147,7 +152,7 @@ function apiDeps(p: Parts): ApiDeps {
 		hotSwapAtCursor: () => hotSwapAtCursor(p),
 		readSounds: () => p.sounds.read(),
 		revealOffset: (document, offset) => p.edits.revealOffset(document, offset),
-		workspaceUris,
+		cacheFolders,
 		panelsShown: () => p.status.panelsShown,
 		shown: () => p.status.shown,
 		remembering: () => p.sounds.remembering,

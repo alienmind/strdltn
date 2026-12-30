@@ -7,8 +7,8 @@ import { type OpenTab, window } from './window';
 const tabOf = (tab: OpenTab): Tab => ({
 	title: tab.title,
 	...(tab.place ? { place: tab.place, editor: tab.sort.kind === 'song' ? ('song' as const) : ('text' as const) } : {}),
-	unsaved: false,
-	close: async () => window.close(tab),
+	unsaved: tab.unsaved,
+	close: () => window.leave(tab),
 });
 
 export const tabs: Tabs = {

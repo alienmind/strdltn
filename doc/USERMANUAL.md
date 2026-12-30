@@ -71,7 +71,7 @@ its authors.
 Extensions view, press `...` and choose "Install from VSIX...".
 
 **Welcome.** The first time the extension starts, a Welcome tab opens with a short tour:
-**Play the demo song** opens `demo-on-my-way-to-hell.strudel` and plays it, and each card has a **Try it**
+**Play the demo song** opens the song "On My Way to Hell" and plays it, and each card has a **Try it**
 button. Tick "Do not show me this again" to keep it closed. It opens by itself only once; the
 home button in the title of the [str]dltn side bar brings it back any time.
 
@@ -87,13 +87,16 @@ press Ctrl+Enter again: the song changes without stopping. **Ctrl+.** stops it.
 The first time, the page may say "Click to enable audio". Browsers start no sound
 without a click inside the page; one click is enough.
 
-**Start from the template.** The repository
-[alienmind/strdltn-template](https://github.com/alienmind/strdltn-template) is a ready music project ("Use this
-template" on GitHub, or clone it): `demo-on-my-way-to-hell.strudel` (a full song), `examples/` (songs to learn from, from a first beat
-to full tracks), `lib/` (snippets) and `samples/` (your own sounds). Open the folder in VS
-Code and open `demo-on-my-way-to-hell.strudel`.
+**Start from a song that comes with it.** The Browser has demos and examples under **Songs** and short pieces under
+**Snippets**, whether a folder is open or not. A double click on a song opens a copy of it that has no file yet. It plays
+and you can change it as any other. **Ctrl+S**, or the Save button above the code, asks for a name and puts it in your folder;
+closing the tab without that throws the copy away. The snippets and the examples are free for any use (CC0). The demos are
+CC BY-NC-SA: name the authors, do not sell it, share it alike.
 
-**A clean music profile.** The music folder holds `strdltn.code-profile`, a VS Code profile
+**A folder for your music.** Any folder does. Songs are `.strudel` files, `lib/` holds your own snippets and `samples/`
+your own sounds.
+
+**A clean music profile.** The extension comes with `strdltn.code-profile`, a VS Code profile
 called "strdltn": the extension on, autosave off for songs, and the bottom panel tidied
 (Ports, Comments and Debug Console unpinned, Faders, Devices and Visuals first). Import it from the
 Welcome tab, or by hand: **Preferences: Open Profiles (UI)** in the Command Palette, the arrow next to
@@ -108,9 +111,10 @@ Windows you can also make `.strudel` files open with it: point the file type at
 hide while another kind of file is in front and no song plays, and come back with a
 `.strudel` file. The setting `strdltn.panels.autoHide` turns this off.
 
-**In the browser, with nothing installed.** Fork the repository on GitHub, then Code,
-Codespaces, `...`, "New with options", and choose "[str]dltn Live[code] music (released
-extension)". The sound comes out of your browser. MIDI works on desktop VS Code only.
+**In GitHub Codespaces, with nothing installed.** Put a `.devcontainer/devcontainer.json` that names the extension
+`alienmind.strdltn` in your music repository
+([the lines are in the README](https://github.com/alienmind/strdltn#install)), then press Code, Codespaces, "Create
+codespace". The sound comes out of your browser. MIDI works on desktop VS Code only.
 
 ## 2. The screen at a glance
 
@@ -512,7 +516,7 @@ follows once you play.
   says so. In a Codespace there is no MIDI: it needs desktop VS Code. The licenses are in
   `THIRD-PARTY-NOTICES.txt` in the extension's folder.
 - **Play a synth or a drum machine:** `.midi('name')` sends the notes of a pattern to a MIDI
-  device, in time with the sound. See `examples/09-midi-out.strudel`.
+  device, in time with the sound. See the example "MIDI out" in the Browser.
 - **Read a controller:** `const cc = await midin('MPK mini 3')`, then `cc(74)` is a pattern
   with the knob's value from 0 to 1. `midikeys()` reads a keyboard.
 - **Find your devices:** the MIDI category of the Library lists them; a click types
@@ -531,11 +535,12 @@ or `FM-1 Synths` for the technology guide, and click **`+`** or run **strdltn: M
 firmware repositories...** to inspect built-in repos or add custom repository URLs). Every
 row shows the synth's screen picture and a technology badge, and the Filter narrows the list
 by how it runs and by repository. A double click (or **Install** in the details) installs an
-Available synth into `firmware/`; **Download all (N)** installs every synth the list shows, with
+Available synth for you, so every project finds it; **Copy into this project** in its menu puts it
+into `firmware/` too, and **Uninstall** takes it away. **Download all (N)** installs every synth the list shows, with
 a progress notification you can cancel:
 
 - **`WASM` (VIBE FM `.wasm`):** open-source VIBE FM `.wasm` builds played as
-  `s("vibefm1:<id>")` (from `firmware/` or `firmware('https://.../name.wasm')`). `.progNum(55)`
+  `s("vibefm1:<id>")` (an installed one, one in `firmware/` or `firmware('https://.../name.wasm')`). `.progNum(55)`
   picks a sound, and `s("vibefm1:<obervave sloop>")` switches per step. Each row shows a
   live screen thumbnail and opens the interactive **Screen** popup without sound.
 - **`FWSC` (FM-1 Firmware `.fwsc`):** real unmodified M-VAVE FM-1 hardware firmwares (~280+

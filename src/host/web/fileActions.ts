@@ -9,7 +9,7 @@ import type { FileAction, Upload } from './protocol';
 import { post } from './shell';
 import { window } from './window';
 
-const at = (path: string) => here(ROOT).at(path);
+const at = (path: string) => here(path ? files.fromShown(path) : ROOT);
 const there = (place: Place) => !!files.facts(place.path);
 /** What is wrong with a name, for a file or a folder that would be at `place`. */
 const nameProblem = (value: string, place: Place) => (!value.trim() ? 'It needs a name' : there(place) ? 'That is there already' : undefined);
@@ -84,8 +84,6 @@ export async function fileAction(request: FileAction): Promise<void> {
 				return await rename(request.path);
 			case 'delete':
 				return await remove(request.path);
-			case 'restore':
-				return await files.restore(at(request.path).path);
 			case 'download':
 				return await downloadPlace(at(request.path));
 			case 'downloadAll': {

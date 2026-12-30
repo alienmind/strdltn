@@ -2,10 +2,10 @@
 // views of the extension in one page and its host code in a worker (src/host/web). dist-play/ is the small page that only
 // plays a song (src/web/play). `pnpm build` does not run it, and nothing of it goes into the .vsix.
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { build } from 'esbuild';
-import { demoSong } from '../src/web/demoSong.ts';
+import { DEMO, writeContent } from './content.mjs';
 import { writeFunctions } from './functions.mjs';
 import { writeApp } from './web/app.mjs';
 import { projectModules } from './web/project.mjs';
@@ -72,6 +72,7 @@ await Promise.all([
 	writeFunctions(TOOL),
 ]);
 
+writeContent(TOOL);
 cpSync('media', `${TOOL}/media`, { recursive: true });
 mkdirSync(`${TOOL}/welcome`);
 for (const [from, to] of [
@@ -88,5 +89,5 @@ cpSync('src/web/index.html', `${TOOL}/index.html`);
 await writeApp(TOOL, shared);
 cpSync('src/web/play/index.html', `${PLAY}/index.html`);
 mkdirSync(`${PLAY}/songs`);
-cpSync(`strdltn-template/${demoSong((name) => existsSync(`strdltn-template/${name}`))}`, `${PLAY}/songs/demo.strudel`);
+cpSync(DEMO, `${PLAY}/songs/demo.strudel`);
 for (const name of ['index.html', 'editor.js']) for (const out of [TOOL, PLAY]) readFileSync(`${out}/${name}`);

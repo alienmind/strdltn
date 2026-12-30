@@ -1,34 +1,18 @@
 // The Welcome tab and what its buttons do: play the demo song, start the tutorial or the tour, show a view.
-import { actions, desk, type Disposable, notices, type Place, project, settings, songs, tabs, texts, views } from '#host';
+import { actions, desk, type Disposable, home, notices, settings, views } from '#host';
 import { BROWSER_VIEW } from '../shared/browser';
-import { DEMO_FILES, findDemo, type WelcomeAction } from '../shared/welcome';
+import { DEMO_SONG, songId } from '../shared/builtIn';
+import type { WelcomeAction } from '../shared/welcome';
 import type { Parts } from './parts';
 import { transportOn } from './transport';
 import { WelcomeScreen } from './welcome';
 
-const STARTER_SONG = [
-	'// @title Welcome Beat',
-	'setcpm(124/4)',
-	'',
-	'// @color rose',
-	'$kick: s("bd*4").bank("RolandTR909").gain(slider(0.85, 0, 1))',
-	'',
-	'// @color cyan',
-	'$hats: s("hh*8").bank("RolandTR909").gain(slider(0.45, 0, 1))',
-	'',
-	'// @color violet',
-	'$bass: note("c2 c2 eb2 g1").s("sawtooth").lpf(slider(720, 120, 4000)).gain(slider(0.6, 0, 1))',
-	'',
-].join('\n');
-
 export function setupWelcome(p: Parts): Disposable[] {
 	p.welcome = new WelcomeScreen({
-		hasDemo: () => findDemo(p.songs.all()) !== undefined,
-		hasProfile: () => Boolean(project.folders.length),
 		linux: () => linuxRow(p),
 		runAction: (action) => runAction(p, action),
 	});
-	return [p.welcome, actions.register('strdltn.openWelcome', () => p.welcome.open()), actions.register('strdltn.openSettings', () => settings.show()), ...(p.linux ? [p.linux.onChanged(() => p.welcome.refresh())] : [])];
+	return [p.welcome, actions.register('strdltn.openWelcome', () => p.welcome.open()), actions.register('strdltn.openDemo', () => openDemo(p)), actions.register('strdltn.openSettings', () => settings.show()), ...(p.linux ? [p.linux.onChanged(() => p.welcome.refresh())] : [])];
 }
 
 /** The Linux row of the Welcome tab: the last report, or that it is still being made. Undefined off Linux. */
@@ -37,38 +21,13 @@ function linuxRow(p: Parts): { state: string; summary: string } | undefined {
 	return p.linux.welcome() ?? { state: 'checking', summary: 'strdltn is looking at what this computer allows for a playing song.' };
 }
 
-async function findDemoUri(p: Parts): Promise<Place | undefined> {
-	const listed = p.songs.all();
-	const exact = findDemo(listed);
-	if (exact) return p.songs.uri(exact);
-	const first = listed[0];
-	if (first) return p.songs.uri(first);
-	for (const file of DEMO_FILES) {
-		const [found] = await project.find(`**/${file}`, { without: '**/.strdltn/**', most: 1 });
-		if (found) return found;
-	}
-	const anySong = await project.find('**/*.strudel', { without: '**/.strdltn/**', most: 1 });
-	return anySong[0];
-}
+/** The demo song in the Strudel editor: a copy without a file. */
+const openDemo = (p: Parts) => p.builtIn.open(songId(DEMO_SONG));
 
-/** The demo song plays in the Strudel editor; a workspace without songs gets a starter beat in an untitled file. */
 async function playDemoSong(p: Parts): Promise<void> {
-	const uri = await findDemoUri(p);
-	if (uri) {
-		await tabs.show(uri, 'song');
-		for (let i = 0; i < 40; i++) {
-			const session = p.sessions.find(uri, 'editor');
-			if (session?.ready) {
-				session.play();
-				return;
-			}
-			await new Promise((resolve) => setTimeout(resolve, 120));
-		}
-		await actions.run('strdltn.play');
-		return;
-	}
-	await texts.open(await songs.create(STARTER_SONG));
-	await actions.run('strdltn.play');
+	const song = await openDemo(p);
+	const session = song && (await p.transport.engineFor(song));
+	session?.play();
 }
 
 async function runAction(p: Parts, action: WelcomeAction): Promise<void> {
@@ -112,8 +71,7 @@ async function tryRender(p: Parts): Promise<void> {
 
 /** VS Code has no command that imports a profile file; the Profiles editor's Import Profile... takes an address. */
 async function importProfile(): Promise<void> {
-	const [file] = await project.find('strdltn.code-profile', { most: 1 });
-	if (file) await desk.copy(file.key);
+	await desk.copy(home.tool.at('dist', 'strdltn.code-profile').key);
 	await desk.profiles();
-	void notices.tell(`strdltn: click the arrow next to New Profile, Import Profile..., then ${file ? 'Ctrl+V (the address of strdltn.code-profile is in the clipboard) and Enter' : 'Select File... and pick strdltn.code-profile in your music folder'}; then Create at the bottom of the editor.`);
+	void notices.tell(`strdltn: click the arrow next to New Profile, Import Profile..., then Ctrl+V (the address of the profile is in the clipboard) and Enter; then Create at the bottom of the editor.`);
 }

@@ -1,0 +1,111 @@
+// @title On My Way to Hell (Session)
+// @by AlienMind
+// @license CC BY-NC-SA 4.0
+// @credits Tinnitus, whose track this is
+// @details demo-on-my-way-to-hell.strudel as a grid to play live: 12 scenes of 8 bars by 12 parts, each scene with
+// its own clip in almost every part. Open the Session, press Play, and launch scenes and clips with the mouse or the pads
+//
+// Tempo 137 bpm at 4/4: one cycle is one bar
+await samples('github:tidalcycles/dirt-samples')
+setcpm(137/4)
+
+// The scenes, and the bars of each
+// 0 INTRO  1 PULSE  2 BELLS  3 GROOVE  4 BREAK  5 LIFT
+// 6 DROP  7 ROLL  8 CALM  9 RISE  10 PEAK  11 OUTRO
+const BARS = [8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8]
+// What a part plays in each scene, one clip per scene
+const scenes=(...clips)=>arrange(...BARS.map((bars,i)=>[bars,clips[i]]))
+
+// Helpers: a TR-909 drum, a cut break, and a synth note whose pitch falls from f times 2^(p/12) down to f in d seconds
+const kit=x=>s(x).bank('RolandTR909')
+const bend=(f,p,d)=>freq(f).pattack(0).penv(p).pdecay(d).psustain(0).attack(.006).release(.012)
+
+// The low-pass of grow in Hz: closed in the quiet scenes, open in the loud ones, always turning
+const air=scenes(
+ sine.slow(8).range(380,620), sine.slow(8).range(500,900), sine.slow(4).range(600,1100), sine.slow(8).range(800,1500),
+ sine.slow(4).range(700,1200), saw.slow(8).range(600,1900), sine.slow(8).range(1300,1900), sine.slow(2).range(900,1900),
+ sine.slow(8).range(350,600), saw.slow(8).range(400,2200), sine.slow(4).range(1500,2300), sine.slow(8).range(300,560))
+
+// @color #e5484d
+$kick: kit(scenes(
+ "bd ~ ~ ~", "bd ~ bd ~", "bd*4", "bd*4",
+ "bd ~ ~ [~ bd]", "bd*4", "bd*4", "bd*3 [bd ~ bd ~]",
+ "~", "<bd*4!6 bd*8 bd*16>", "bd bd bd [bd bd]", "bd ~ bd ~"
+)).gain(slider(0.29, 0, 0.6)).orbit(1).duckorbit(2).duckdepth(.46).duckonset(.004).duckattack(.14)
+
+// @color #f76b15
+$bass: bend(scenes(
+ "41.2 ~ 41.2 ~", "41.2*4", "41.2*4", "41.2*3 [41.2 49]",
+ "41.2 ~ ~ [49 41.2]", "[41.2 41.2]*4", "41.2*4", "41.2*2 [41.2 55] [49 41.2]",
+ "41.2 ~ ~ ~", "[41.2 41.2]*4", "41.2*3 [61.7 49]", "41.2 ~ 41.2 ~"
+),19.2,.26).s('sine').gain(slider(0.56, 0, 1)).orbit(2)
+
+// @color #ffb224
+$grow: bend(scenes(
+ "96 49.3@3", "[96 49.3@3]*2", "[96 49.3@3]*2", "[96 49.3@3]*2",
+ "[96 49.3@3] [~ 73.4@3]", "[96 49.3@3]*2", "[96 49.3@3]*2", "[96 49.3]*4",
+ "49.3 ~", "[96 49.3@3]*4", "[96 49.3@3] [96 58.7@3]", "96 49.3@3"
+),"[4 1.7@3]*2","[0.2 0.65@3]*2").s('sawtooth').hpf(cosine.slow(13).range(196,88)).lpf(air).lpq(sine.slow(7).range(.8,2.4)).lpenv(.52).lpattack(.035).lpdecay(.26).distort(.7).gain(slider(0.36, 0, 1)).orbit(4)
+
+// @color #46a758
+$breaks: s("breaks165").slice(16,scenes(
+ "~ ~ 6 ~ ~ ~ 6 ~ ~ ~ ~ ~ 12 ~ ~ ~", "~ ~ 6 ~ 4 ~ 6 ~ ~ ~ 6 ~ 12 ~ 14 ~", "~ ~ 6 ~ 4 ~ 6 ~ ~ ~ 6 11 12 ~ 14 [7 7]", "2 3 6 11 4 5 6 [7 7] 2 9 10 11 12 13 14 15",
+ "2 ~ 6 3 12 [5 5] ~ 7 10 9 ~ [11 3] 4 ~ 6 15", "2 3 6 11 4 5 6 [7 7] 2 9 10 11 12*2 13*2 14*2 15*2", "2 3 6 11 4 5 6 7 10 9 10 11 12 [5 5] 14 15", "2 ~ 6 3 12 [5 5] ~ 7 10 9 ~ [11 3] 4 [7 11] 6 15",
+ "~ ~ ~ ~ 4 ~ ~ ~ ~ ~ ~ ~ 12 ~ ~ ~", "<[4*4 12*4] [4*8 12*8]>", "2 3 [6 6] 11 4 ~ 6 7 10 ~ 11 3 12 [4 4] [7 11] 12*4", "~ ~ 6 ~ 4 ~ ~ ~ ~ ~ 6 ~ 12 ~ ~ ~"
+)).speed(137/165).hpf(135).gain(slider(0.23, 0, 0.6)).orbit(1)
+
+// @color #12a594
+$hats: kit(scenes(
+ "~ hh ~ hh", "[~ hh]*4", "[~ hh ~ hh]*4", "[~ hh ~ hh]*4",
+ "[~ hh]*4", "hh*16", "[~ hh ~ hh]*4", "[hh hh ~ hh]*4",
+ "~ hh ~ ~", "<hh*8 hh*16>", "[hh hh hh*2 hh]*4", "~ hh ~ hh"
+)).velocity("[.64 1]*4").gain(slider(0.14, 0, 0.4)).orbit(1)
+
+// @color #0091ff
+$ring: bend(scenes(
+ "~ 411 ~ ~", "~ 411 ~ 402", "~ 411 ~ 402 415@2 ~ 526 ~ 411 ~ 402 415@2 ~ ~", "~ 411 ~ 402 415@2 ~ ~",
+ "~ 526 ~ 411", "~ 411 ~ 402 415@2 ~ 526", "~ 411 ~ 402 415@2 ~ 526 ~ 411 ~ 402 415@2 ~ ~", "[~ 411 402 526]*2",
+ "~ 411 ~ 402 ~ ~ 415 ~", "[411 526]*4", "[~ 411 ~ 526]*2", "~ ~ 411 ~"
+),.65,.051).s('sine').release(.115).gain(slider(0.2, 0, 0.5)).orbit(3).delay(.24).delaytime(45/137).delayfeedback(.57)
+
+// @color #6e56cf
+$edge: freq(scenes(
+ "~ ~ 420 ~", "~@3 439", "~@3 439 420@2 ~@2", "~@3 439 420@2 ~@3 420 ~ 439 420@2 ~@2",
+ "~ 439 ~ 420", "~@3 439 420@2 ~@2", "~@3 439 420@2 ~@3 420 ~ 439 420@2 ~@2", "[~ 439]*4",
+ "~ ~ 439 ~", "[~ 439 ~ 420]*2", "~@3 439 420@2 ~@3 420 ~ 439 420@2 ~@2", "~ ~ 420 ~"
+)).s('triangle').hpf(280).release(.09).gain(slider(0.1, 0, 0.4)).orbit(3).delay(.24).delaytime(45/137).delayfeedback(.57)
+
+// @color #d6409f
+$upper: bend(scenes(
+ "100 ~", "100*2", "100*2", "100 [100 133]",
+ "100 ~", "100*4", "100*2", "[100 133]*2",
+ "~", "[100 133]*4", "100 [150 133]", "~"
+),3.3,.46).s('sawtooth').hpf(218).lpf(1250).lpq(1.7).gain(slider(0.14, 0, 0.5)).orbit(4)
+
+// @color #978365
+$glint: freq(scenes(
+ "~ ~ ~ 659", "~ 659 ~ 925", "~@3 659 ~@3 925 ~@3 659 ~@4", "~ 659 ~ 925",
+ "~ 925 ~ 659", "[~ 659]*4", "~@3 659 ~@3 925 ~@3 659 ~@4", "[~ 925 ~ 659]*2",
+ "~ 659 ~ ~", "[~ 659 ~ 925]*4", "[~ 659 ~ 925]*2", "~ ~ ~ 925"
+)).s('sine').attack(.008).release(.09).gain(slider(0.065, 0, 0.3)).orbit(3).delay(.24).delaytime(45/137).delayfeedback(.57)
+
+// @color #99b52e
+$ghost: kit(scenes(
+ "~ ~ ~ [~ bd]", "~ [~ bd] ~ [~ bd]", "~ ~ ~ bd ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ bd", "~ ~ ~ bd ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ bd",
+ "~ ~ bd ~ ~ ~ bd ~", "~ ~ ~ bd ~ ~ bd ~ ~ ~ bd ~ ~ bd ~ bd", "~ ~ ~ bd ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ bd", "[~ ~ ~ bd]*4",
+ "~ ~ ~ [~ bd]", "[~ bd]*8", "[~ ~ bd bd]*4", "~ ~ ~ [~ bd]"
+)).speed(1.23).clip(.68).gain(slider(0.15, 0, 0.5)).orbit(1)
+
+// @color #53b9ea
+$open: kit(scenes(
+ "~ ~ ~ oh", "~ oh ~ oh", "[~ oh]*4", "[~ oh]*4",
+ "~ ~ oh ~", "[~ oh]*4", "[~ oh]*4", "[~ oh oh ~]*4",
+ "~", "[~ oh]*8", "[~ oh]*4", "~ ~ ~ oh"
+)).clip(.7).gain(.14).orbit(1)
+
+// @color #e38ec3
+$fills: s("breaks125").slice(16,scenes(
+ "~ ~ ~ 3", "~ ~ ~ [3 4]", "~ ~ ~ 3 4 ~ ~ ~", "~ ~ ~ 3 4 ~ ~ ~ ~ 9 10 3 4 ~ ~ ~",
+ "3 4 ~ ~ 9 10 ~ ~", "~ 9 10 3 4 ~ 9 10", "~ ~ ~ 3 4 ~ ~ ~ ~ 9 10 3 4 ~ ~ ~", "[~ 9 10 3]*2",
+ "~ ~ ~ 9", "[3 4]*4", "~ 3 4 ~ 9 10 3 4 ~ 9 10 3 4 4 3 3", "~ ~ ~ 3"
+)).speed(137/125).hpf(160).gain(.14).orbit(1)

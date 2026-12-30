@@ -146,6 +146,15 @@
 				"icon": "$(add)"
 			},
 			{
+				"command": "strdltn.saveSong",
+				"title": "strdltn: Save the song",
+				"icon": "$(save)"
+			},
+			{
+				"command": "strdltn.openDemo",
+				"title": "strdltn: Open the demo song"
+			},
+			{
 				"command": "strdltn.knobLearn",
 				"title": "strdltn: Map a MIDI knob to the slider at the cursor"
 			},
@@ -505,6 +514,11 @@
 			],
 			"editor/title": [
 				{
+					"command": "strdltn.saveSong",
+					"when": "resourceScheme == untitled && (activeCustomEditorId == strdltn.editor || editorLangId == strudel)",
+					"group": "navigation@9"
+				},
+				{
 					"command": "strdltn.view.arrangement",
 					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode != arrangement",
 					"group": "navigation@10"
@@ -774,6 +788,12 @@
 				"key": "ctrl+enter",
 				"mac": "cmd+enter",
 				"when": "editorLangId == strudel && editorTextFocus"
+			},
+			{
+				"command": "strdltn.saveSong",
+				"key": "ctrl+s",
+				"mac": "cmd+s",
+				"when": "resourceScheme == untitled && (activeCustomEditorId == strdltn.editor || editorLangId == strudel)"
 			},
 			{
 				"command": "strdltn.stop",
@@ -1261,6 +1281,7 @@
 	"scripts": {
 		"build": "node scripts/build.mjs",
 		"build:web": "node scripts/build-web.mjs",
+		"web": "node scripts/build-web.mjs && node scripts/web/serve.mjs",
 		"test:web": "node scripts/test-web.mjs",
 		"watch": "node scripts/build.mjs --watch",
 		"typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.web.json",

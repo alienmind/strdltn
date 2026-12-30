@@ -1,18 +1,14 @@
-// The files the web editor comes with: the template project (songs, snippets, the reference) and the manual. A text
-// travels inside the worker's bundle; a sound or a picture is a file beside the page and loads when it is used.
+// The files the web editor comes with: the manual. A text travels inside the
+// worker's bundle; a picture is a file beside the page and loads when it is used.
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-const TEMPLATE = 'strdltn-template';
-const TEXT = /\.(strudel|md|json|code-workspace|code-profile|sh|gitignore|gitattributes)$|\/?\.git(ignore|attributes)$/;
-/** What only an editor or an assistant on a computer reads. */
-const LEFT_OUT = /^(\.agents|\.claude|\.devcontainer|\.github|\.git|AGENTS|CLAUDE|GEMINI|strdltn(-template)?\.code)/;
+const TEXT = /\.(md|json)$/;
 
 const tracked = (folder, ...paths) => execFileSync('git', ['-C', folder, 'ls-files', '-z', ...paths], { encoding: 'utf8' }).split('\0').filter(Boolean);
 
 function* sources() {
-	for (const path of tracked(TEMPLATE)) if (!LEFT_OUT.test(path)) yield { from: `${TEMPLATE}/${path}`, to: path };
 	yield { from: 'doc/USERMANUAL.md', to: 'help/USERMANUAL.md' };
 	yield { from: 'doc/logo.jpg', to: 'help/logo.jpg' };
 	for (const path of tracked('doc/manual', '*.png')) yield { from: `doc/manual/${path}`, to: `help/manual/${path}` };

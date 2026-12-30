@@ -117,15 +117,12 @@ You can either use the specialized panels OR keep writing code OR a mix of both.
 > responsibility** for bricked, corrupted, or damaged hardware - use entirely at your own
 > risk.
 >
-> See `examples/07-vibefm1-obervave.strudel` and `examples/09-midi-out.strudel`.
+> See the songs "OBERVAVE" and "MIDI out" under Songs > Examples in the Browser.
 
 ![demo.strudel playing: the 4-pane Browser on the left, the Strudel editor with inline visuals in the center, and the Faders view with level meters and sidechain cables below](doc/screenshot-overview.png)
 
-It also runs in **GitHub Codespaces**. That gives a second way to use it: keep each
-music project as a repository and open it in a browser from any machine, with nothing
-installed. Start from the template repository
-[alienmind/strdltn-template](https://github.com/alienmind/strdltn-template): "Use this template", then open it in a
-Codespace.
+It also runs in **GitHub Codespaces**, so you can keep your music in a repository and open it
+in a browser from any machine, with nothing installed ([how](#install)).
 
 Free and open source, AGPL-3.0-or-later like Strudel.
 
@@ -138,10 +135,17 @@ This project is a fork of my former extension [vstrudel](https://github.com/alie
 Extensions view press `...` and choose "Install from VSIX...". Then make a file called
 `song.strudel`, type `s("bd sd, hh*4")`, click in the code and press Ctrl+Enter.
 
-**In Codespaces:** on GitHub press Code, Codespaces, `...`, "New with options", and
-choose the configuration "[str]dltn Live[code] music (released extension)". Open
-`demo-on-my-way-to-hell.strudel`, click in the code and press Ctrl+Enter. The sound comes out of your
-browser.
+**In Codespaces:** put this in a repository of yours as `.devcontainer/devcontainer.json`:
+
+```json
+{
+	"image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+	"customizations": { "vscode": { "extensions": ["alienmind.strdltn"] } }
+}
+```
+
+On GitHub press Code, Codespaces, "Create codespace". The sound comes out of your browser. MIDI needs VS Code on your
+computer.
 
 ## Requirements
 
@@ -402,7 +406,7 @@ covers the folder a song came in.
 - MIDI on desktop: Strudel's `.midi()` plays a synth or a drum machine on a MIDI device,
   in time with the sound, and `midin()` and `midikeys()` read a controller or a keyboard.
   `midimaps()` and `defaultmidimap()` name the CCs. The Library's MIDI category lists your
-  devices; a click types `.midi('name')` or `midin('name')`. See `examples/09-midi-out.strudel`.
+  devices; a click types `.midi('name')` or `midin('name')`. See the example "MIDI out" in the Browser.
   To see what a controller sends, run "strdltn: Show MIDI messages in the Output": every
   message in and out shows in Output > strdltn. MIDI support comes with the extension, nothing
   to download: node-midi with RtMidi (both MIT), built for Windows, macOS and Linux on x64 and
@@ -424,8 +428,9 @@ covers the folder a song came in.
   Shortcuts under `strdltn.editor.*`.
 - Help while typing, in both editors: the signature of the call you are in with the current
   argument in bold, and the function names to complete, from Strudel's reference.
-- A template to start from, with a demo song, examples and a library of snippets.
-- Runs in GitHub Codespaces: fork, open, play.
+- Demo songs, examples and a library of snippets in the Browser. A song of them opens as a copy: it plays and can be
+  edited at once, and Ctrl+S puts it in your own folder.
+- Runs in GitHub Codespaces.
 
 Experimental, off by default: `strdltn.experimental.fm1Flash` enables direct USB-MIDI SysEx
 flashing of `.fwsc` firmwares onto M-VAVE FM-1 hardware. Use at your own risk; the authors
@@ -602,32 +607,32 @@ On a Mac use Cmd in place of Ctrl.
 The first time you press play from a button or from the native editor, the page may ask
 for one click ("Click to enable audio"). Browsers do not start sound without a click.
 
-## The music template
+## The songs that come with it
 
-[alienmind/strdltn-template](https://github.com/alienmind/strdltn-template) is a starting point for a music project
-(in this repo it is the submodule `strdltn-template/`):
+The Browser lists them under Songs and Snippets, with or without an open folder. A double click opens a song as a copy
+that has no file yet: play it, change it, and press Ctrl+S to keep it. A song or snippet of your own with the same file
+name takes the place of the built-in one.
 
-| Folder | Holds |
-|---|---|
-| `demo-on-my-way-to-hell.strudel` | A first song; `-session` is a grid of scenes to launch by hand, `-live` is played from the code with MIDI knobs |
-| `demo-sea-of-souls.strudel` | A second full song |
-| `examples/` | Songs to learn from and to play, from a first beat to full tracks |
-| `lib/` | Snippets: drums, bass lines, chords, effects, helper functions |
-| `samples/` | Your own audio files |
-| `reference/` | Every Strudel function and the strudel.cc tutorial as text, to look things up |
+| In the Browser | Holds | License |
+|---|---|---|
+| Songs > Demos | "On My Way to Hell" as a whole song, as a grid of scenes to launch by hand (Session) and as a song to play from the code with MIDI knobs (live), and "Sea of Souls" | CC BY-NC-SA 4.0 |
+| Songs > Examples | Songs to learn from, from a first beat to full tracks | CC0 |
+| Snippets | Drums, bass lines, chords, melodies, effects, helper functions | CC0 |
+
+CC0 means that you may use them in any song without asking, also in one you sell. The details are in
+[content/LICENSE.md](content/LICENSE.md).
 
 ## Work on [str]dltn Live[code] itself
 
 You need Node 24 and pnpm.
 
 ```
-git submodule update --init
 pnpm install
 pnpm build
 ```
 
-Then press F5 in VS Code. A second window opens on the `strdltn-template/` folder with the
-extension loaded.
+Then press F5 in VS Code. A second window opens with the extension loaded. The demos, examples and snippets it ships
+are in `content/`.
 
 | Command | Does |
 |---|---|
@@ -637,7 +642,6 @@ extension loaded.
 | `pnpm smoke` | Serve the editor in a plain browser, muted, to test without VS Code |
 | `pnpm test:quick` | The integration test for a small change: silent, about 75 seconds |
 | `pnpm test:vscode` | The full integration test inside a real VS Code. Plays sound, about ten minutes |
-| `pnpm reference`, `pnpm tutorial` | Write `strdltn-template/reference/` again from upstream |
 | `pnpm package` | Build a `.vsix` |
 | `pnpm promote` | Build a release copy into `.bin/` and install it in your own VS Code |
 
@@ -661,4 +665,4 @@ Alex McLean and the Strudel contributors. [str]dltn Live[code] hosts the upstrea
 packages unchanged.
 
 Several snippets use techniques learned from Switch Angel, and her trance gate is in
-`lib/function/trancegate.strudel` and on the pad of `demo-sea-of-souls.strudel`.
+the snippet "trancegate" and on the pad of the demo Sea of Souls.

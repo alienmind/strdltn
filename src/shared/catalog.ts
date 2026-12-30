@@ -104,6 +104,8 @@ export interface CatalogItem {
 	featured?: boolean;
 	/** A firmware or a plugin that is not installed: a double click installs it. */
 	available?: boolean;
+	/** A firmware the user installed, which can be uninstalled. One in a folder of the project is their own file. */
+	installed?: boolean;
 	/** For FM-1 synths: VIBE `.wasm`, emulated `.fwsc`, or real FM-1 hardware over MIDI. */
 	runtime?: FirmwareRuntime;
 	/** Companion web editor URL for a firmware (e.g. SHRUB's `shrub.audio/editor/`). */
@@ -225,7 +227,7 @@ export function soundItems(sounds: SoundInfo[]): CatalogItem[] {
 	return items;
 }
 
-export function snippetItem(snippet: SnippetInfo, path: string): CatalogItem {
+export function snippetItem(snippet: SnippetInfo, path?: string): CatalogItem {
 	const field = (name: string) => snippet.fields.find((entry) => entry.name === name)?.value;
 	const details = field('details') ?? '';
 	return {
@@ -371,6 +373,7 @@ function installedItem(fw: InstalledFirmware, engine: string[], fm1Engine: strin
 			...(fw.license ? [{ name: 'license', value: fw.license }] : []),
 			{ name: fw.from === 'cache' ? 'downloaded from' : 'file', value: fw.url ?? fw.path },
 		],
+		...(fw.from === 'user' ? { installed: true } : {}),
 		path: fw.path,
 		url: fw.url,
 		image: images[id],
@@ -462,7 +465,7 @@ export function firmwareItems(
 	const byId = new Map<string, InstalledFirmware>();
 	for (const fw of installed) {
 		const known = byId.get(fw.id);
-		if (!known || (known.from === 'cache' && fw.from === 'folder')) byId.set(fw.id, fw);
+		if (!known || (known.from === 'cache' && fw.from !== 'cache') || (known.from === 'user' && fw.from === 'folder')) byId.set(fw.id, fw);
 	}
 	const own = [...byId.values()].sort((a, b) => a.name.localeCompare(b.name)).map((fw) => installedItem(fw, engine, fm1Engine, images));
 	const hardware = HARDWARE_FM1_PROFILES.map((profile) => hardwareItem(profile, images));

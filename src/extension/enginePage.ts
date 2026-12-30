@@ -4,7 +4,9 @@
 // Each window has its own server, port and token, so two windows never drive one page. The port and the token are kept
 // in the workspace's state: after a window reload VS Code restores the browser tab at its old address, and the page
 // finds the new server there and goes on (its event stream retries every second).
-import { desk, type Disposable, disposable, home, type Log, notices, Place, project, settings, Signal, type Song, stores, type Tab, tabs, views } from '#host';
+import { desk, type Disposable, disposable, home, type Log, notices, Place, settings, Signal, type Song, stores, type Tab, tabs, views } from '#host';
+import { installedFolder } from './firmware';
+import { cacheFolders, homeOf } from './workspace';
 import { randomBytes } from 'node:crypto';
 import { type EngineCommandBody, type EngineSounds, type PageQuestion, type PageReport, type PlayResult, readPlayResult } from '../shared/engineControl';
 import { ENGINE_PAGE_TITLE, engineHost, type EngineHostSetting, fileAddress, noBrowserNotice, pageQuery, relativeBelow } from '../shared/enginePage';
@@ -316,15 +318,14 @@ export class EnginePage implements Disposable {
 	}
 
 	private roots(): string[] {
-		return project.folders.filter((folder) => folder.place.onThisDisk).map((folder) => folder.place.disk);
+		return [...cacheFolders(), installedFolder()].filter((folder) => folder.onThisDisk).map((folder) => folder.disk);
 	}
 
 	/** The page's `samples(map, 'https://...')`: the cached folder's address when the host has every file. */
 	private async cachedFolder(base: string, files: string[]): Promise<string | undefined> {
-		const folder = this.document && project.folderOf(this.document.place);
 		const server = this.server;
-		if (!folder || !server) return undefined;
-		const cached = await this.deps.packs.files(base, files, folder);
+		if (!this.document || !server) return undefined;
+		const cached = await this.deps.packs.files(base, files, homeOf(this.document.place));
 		return cached && `${this.addresses(server).address(cached)}/`;
 	}
 }

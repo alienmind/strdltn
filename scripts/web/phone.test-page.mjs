@@ -2,7 +2,7 @@
 import { until } from './chrome.mjs';
 
 export async function testPhone(tab, base, check) {
-	const { js, click, shot, send, load } = tab;
+	const { js, click, shot, send, load, press } = tab;
 	const size = (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true });
 	const shows = (what, expression, ms = 10_000) => until(what, () => js(expression).catch(() => false), ms).then(() => true, () => false);
 	const go = (label) => click(`.rail-button[data-label="${label}"]`);
@@ -20,20 +20,24 @@ export async function testPhone(tab, base, check) {
 	await until('the editor', () => js(`!document.querySelector('.starting') && !!document.querySelector('.view-webview .cm-content')`), 30_000);
 	check('a visit starts with the song, over the whole width', await only('songs'), await parts());
 	check('the bar fits', await fits());
+	check('a song that is not saved has a button for it', await js(`(document.querySelector('.tabs [data-command="strdltn.saveSong"]')?.getBoundingClientRect().right ?? 1e4) <= innerWidth && !!document.querySelector('.tabs [data-command="strdltn.saveSong"] svg')`));
 	await shot('web-phone-song');
 
 	await go('Files');
 	check('Files fills the page', await only('side'), await parts());
 	await shot('web-phone-files');
-	const front = await js(`document.querySelector('.file-row.active').dataset.path`);
+	await click('.side-head [title="New file"]');
+	await until('the question', () => js(`!!document.querySelector('dialog .field')`));
+	await js(`document.querySelector('dialog .field').select()`);
+	await tab.type('mine.strudel');
+	await press('Enter', 'Enter', 0, '\r');
+	check('a new file shows', (await until('the file', () => only('songs')).then(() => true, () => false)) && (await shows('its tab', `document.querySelector('.tab.active').textContent.includes('mine')`)));
+	await go('Files');
+	await until('its row', () => js(`!!document.querySelector('.file-row.active')`));
 	await click('.file-row.active .file-name');
-	check('a tap on the open file goes to the song', await until('the song', () => only('songs')).then(() => true, () => false), front);
-	await go('Files');
-	await click('.file-row[data-path="README.md"] .file-name');
-	check('a tap on another file shows it', (await until('the file', () => only('songs')).then(() => true, () => false)) && (await shows('its tab', `document.querySelector('.tab.active').textContent.includes('README')`)));
-	await go('Files');
-	await click(`.file-row[data-path="${front}"] .file-name`);
-	await shows('the song again', `document.querySelector('.file-row.active').dataset.path === ${JSON.stringify(front)}`);
+	check('a tap on the open file goes to the song', await until('the song', () => only('songs')).then(() => true, () => false));
+	await click(`([...document.querySelectorAll('.tab .tab-name')].find((one) => one.textContent.includes('On My Way')))`);
+	await shows('the demo again', `document.querySelector('.tab.active').textContent.includes('On My Way')`);
 
 	await go('Browser');
 	check('the Browser fills the page and fits', (await only('side')) && (await shows('the library', `/Sounds\\s*\\d+/.test(document.querySelector('.view-browser').innerText)`, 30_000)) && (await js(`document.querySelector('.view-browser').scrollWidth <= innerWidth`)), await parts());

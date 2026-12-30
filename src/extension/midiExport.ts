@@ -1,7 +1,8 @@
 // Render to .mid (strdltn.renderMidi): asks the song's engine for the haps of its parts over [0, cycles), turns them
 // into a format 1 Standard MIDI File (src/shared/midiRender.ts, src/shared/smf.ts) and writes it next to the song as
 // `<song>.mid`, or `<song>.<part>.mid` for one part. See "MIDI files" in doc/ARCHITECTURE.md.
-import { desk, disk, type Log, notices, Place, project, type Song } from '#host';
+import { desk, disk, type Log, notices, project, type Song } from '#host';
+import { besideSong } from './workspace';
 import { Answers } from '../shared/answers';
 import { songBars, songSections } from '../shared/arrangement';
 import { parseArrangement } from '../shared/controls';
@@ -83,7 +84,8 @@ export class MidiExport {
 		if (!parts.length) return this.fail(options, options.part ? `the engine has no part ${options.part}: play the song once` : 'no part plays');
 		const songName = document.name;
 		const file = renderMidiFile(songName.replace(/\.strudel$/i, ''), answer.cps, cycles, parts.map((p) => ({ label: p.chain, haps: p.haps })));
-		const target = Place.in(document.place.realm, midiFileName(document.place.path, options.part ? partName(options.part) : undefined));
+		const target = await besideSong(document, midiFileName(songName, options.part ? partName(options.part) : undefined), { 'MIDI files': ['mid'] });
+		if (!target) return { cancelled: true };
 		if (!options.overwrite && (await disk.facts(target))) {
 			const choice = await notices.confirm({ text: `${target.name} is there already. Replace it?`, warning: true }, 'Replace');
 			if (choice !== 'Replace') return { cancelled: true };

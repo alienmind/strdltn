@@ -3,6 +3,7 @@
 // clipboard and a JSON file. `strdltn: Copy the audio probe for the browser` gives the same probe for upstream's page,
 // so the two compare. The measuring is in the page: src/webview/audioProbe.ts.
 import { actions, desk, disk, type Disposable, home, notices, type Place, project, settings, texts } from '#host';
+import { homeOf } from './workspace';
 import * as os from 'node:os';
 import { Answers } from '../shared/answers';
 import { type AudioReport, audioReportLines, checkMeasurement, type HostAudioFacts } from '../shared/audioReport';
@@ -154,10 +155,9 @@ async function askBars(): Promise<number | undefined> {
 /** `strdltn-audio-<time>.json` in the workspace's .strdltn/ folder when it has one, else next to the song. */
 async function reportFile(song: Place, at: string): Promise<Place> {
 	const name = `strdltn-audio-${at.replace(/[:.]/g, '-')}.json`;
-	const folder = project.folderOf(song);
-	const hidden = folder && folder.at('.strdltn');
-	const hasHidden = hidden && (await disk.facts(hidden))?.folder;
-	return hidden && hasHidden ? hidden.at(name) : song.at('..', name);
+	const hidden = homeOf(song).at('.strdltn');
+	const beside = project.folderOf(song) && !(await disk.facts(hidden))?.folder;
+	return beside ? song.folder.at(name) : hidden.at(name);
 }
 
 /** The value of `find` once it has one, or undefined after `ms`. */

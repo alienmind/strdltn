@@ -1,4 +1,4 @@
-import { actions as commands, type Disposable, notices, Place, type Song, songs, tabs, texts, views } from '#host';
+import { actions as commands, disk, type Disposable, notices, Place, type Song, songs, tabs, texts, views } from '#host';
 import type { ToArrangement } from '../shared/arrangement';
 import { parseArrangement } from '../shared/controls';
 import { lineColumn, offsetAt } from '../shared/sync';
@@ -151,6 +151,8 @@ export class ViewModes implements Disposable {
 
 	private async go(place: Visited): Promise<void> {
 		const uri = Place.read(place.uri);
+		// A song without a file that was closed since: showing it would open an empty one with its name.
+		if (!songs.find(uri) && !(await disk.facts(uri).catch(() => undefined))) return;
 		if (this.songUri()?.key !== place.uri) {
 			await tabs.show(uri, this.actions.pageOf(uri) ? 'song' : 'text');
 		}

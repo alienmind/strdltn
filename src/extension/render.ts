@@ -1,19 +1,21 @@
-import { disk, notices, type Place, settings } from '#host';
+import { disk, notices, type Place, settings, type Song } from '#host';
 import { Mp3Encoder } from '@breezystack/lamejs';
 import { audioStem, MP3_BITRATES } from '../shared/render';
+import { besideSong } from './workspace';
 
 /**
- * Writes a song's audio next to it: the WAV as the engine made it, then the MP3, encoded here with lamejs at the
+ * Writes a song's audio next to it (see besideSong for one without a file): the WAV as the engine made it, then the MP3, encoded here with lamejs at the
  * bitrate of `strdltn.render.mp3Bitrate`. The MP3 is the last step, so the WAV is on disk even when encoding fails.
  * Returns the two files.
  */
-export async function saveAudio(song: Place, kind: 'record' | 'render', wav: Uint8Array): Promise<Place[]> {
-	const folder = song.folder;
-	const stem = audioStem(song.path.split('/').pop() ?? 'song', kind);
-	const wavFile = folder.at(`${stem}.wav`);
+export async function saveAudio(song: Song, kind: 'record' | 'render', wav: Uint8Array): Promise<Place[]> {
+	const wavFile = await besideSong(song, `${audioStem(song.name, kind)}.wav`, { WAV: ['wav'] });
+	// The user left the question where it goes.
+	if (!wavFile) return [];
+	const stem = wavFile.name.replace(/\.wav$/i, '');
 	await disk.write(wavFile, wav);
 	const bitrate = mp3Bitrate();
-	const mp3File = folder.at(`${stem}.mp3`);
+	const mp3File = wavFile.folder.at(`${stem}.mp3`);
 	await notices.during({ title: `strdltn: encoding ${stem}.mp3 at ${bitrate} kbit/s` }, async () => disk.write(mp3File, await encodeMp3(wav, bitrate)));
 	return [wavFile, mp3File];
 }

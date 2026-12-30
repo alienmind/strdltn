@@ -10,8 +10,10 @@ export interface Song {
 	readonly place: Place;
 	/** Its `place.key`. */
 	readonly key: string;
-	/** The name of its file. */
+	/** The name of its file, or the one it would get. */
 	readonly name: string;
+	/** It has no file of the user's yet: a demo, a new song. Its `place` is a name for it and nothing is there. */
+	readonly unsaved: boolean;
 	readonly text: string;
 	/** Goes up with each change of the text. */
 	readonly version: number;
@@ -40,6 +42,11 @@ export interface Songs {
 	read(place: Place): Promise<Song>;
 	/** A new song without a file of the user's yet. */
 	create(text: string): Promise<Song>;
+	/**
+	 * Asks where an unsaved song goes, with `name` for its file. What shows it goes on with the file. Undefined when the
+	 * user leaves the question.
+	 */
+	saveAs(song: Song, name: string): Promise<Place | undefined>;
 	/** Moves its file, and what shows it follows. */
 	rename(from: Place, to: Place): Promise<boolean>;
 	onChange: On<SongChange>;

@@ -4,15 +4,13 @@ import { pageFiles } from 'strdltn:files';
 import { manifest } from 'strdltn:manifest';
 import type { StrdltnApi } from '../../extension/api';
 import { activate } from '../../extension/extension';
-import { demoSong } from '../../web/demoSong';
 import { actions, runCommand } from './commands';
 import { documents } from './documents';
 import { fileAction } from './fileActions';
-import { files, ROOT } from './files';
+import { files } from './files';
 import type { OwnEntry } from './fileTree';
 import { midiHeard } from './node/threads';
 import { cancelTask, say } from './notices';
-import { here } from './project';
 import type { FromShell } from './protocol';
 import { openValues, settings, stores } from './settings';
 import { answered, onShell, post } from './shell';
@@ -35,7 +33,7 @@ function registerCommands(): void {
 async function start({ base, songs }: Extract<FromShell, { type: 'start' }>): Promise<void> {
 	opened.store = await Store.open();
 	const [own, values] = await Promise.all([opened.store.all<OwnEntry>('files'), opened.store.all<unknown>('values')]);
-	files.open(new Map(Object.entries(pageFiles).map(([path, file]) => [`${ROOT}/${path}`, file])), own, base);
+	files.open(new Map(Object.entries(pageFiles).map(([path, file]) => [`/${path}`, file])), own, base);
 	openValues(values, Object.fromEntries(manifest.settings.flatMap(({ settings: list }) => list.map(([key, entry]) => [key, entry.default]))));
 	registerCommands();
 	const firstVisit = !values.has(OPEN_TABS);
@@ -45,8 +43,7 @@ async function start({ base, songs }: Extract<FromShell, { type: 'start' }>): Pr
 	post({ type: 'ready' });
 	// Nothing ends the tool here but the end of the page.
 	api = activate([]);
-	const demo = demoSong((path) => path in pageFiles);
-	if (firstVisit && demo) await window.open(here(`${ROOT}/${demo}`));
+	if (firstVisit) await actions.run('strdltn.openDemo');
 	else await window.restore(values.get(OPEN_TABS));
 	for (const { text, folder } of songs) await openSong(text, folder);
 	window.send();
@@ -62,8 +59,8 @@ async function receive(message: FromShell): Promise<void> {
 			return window.sight(message.view, message.visible);
 		case 'tab': {
 			const tab = window.tabs.find((one) => one.id === message.tab);
-			if (tab) window[message.action](tab);
-			return;
+			if (!tab) return;
+			return message.action === 'close' ? window.leave(tab) : window.show(tab);
 		}
 		case 'command':
 			return command(message);

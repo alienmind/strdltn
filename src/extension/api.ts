@@ -323,7 +323,7 @@ export interface ApiDeps extends TutorialApiDeps {
 	hotSwapAtCursor: () => Promise<boolean>;
 	readSounds: () => Promise<SoundInfo[]>;
 	revealOffset: (document: Song, offset: number) => Promise<void>;
-	workspaceUris: () => Place[];
+	cacheFolders: () => Place[];
 	/** Read when called: it changes after activation. */
 	panelsShown(): boolean;
 	/** Read when called: it changes after activation. */
@@ -362,7 +362,7 @@ function sessionApi(d: ApiDeps): Pick<StrdltnApi, 'sessions' | 'audioThreads' | 
 		[...d.sessions].map((s) => ({ mode: s.mode, uri: s.document.key, started: s.started, error: s.error, logs: [...s.logs] })),
 	audioThreads: () => d.audioThread.state(),
 	status: () => d.shown(),
-	packCache: () => d.packs.usage(d.workspaceUris()),
+	packCache: () => d.packs.usage(d.cacheFolders()),
 	rememberedSounds: async () => {
 		await d.remembering();
 		return (await d.readSounds()).length;

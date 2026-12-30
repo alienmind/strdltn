@@ -109,6 +109,7 @@ export class Transport {
 		const stage = this.p.sessions.find(document.place, 'stage');
 		if (stage?.started) this.p.output.line(`[engines] ${project.label(document.place)}: opened in the Strudel editor, the stage stops`);
 		stage?.panel.close();
+		if (document.unsaved) tab.title = document.name.replace(/\.strudel$/, '');
 		this.p.sessions.all.add(new Session(document, tab, 'editor', this.p.host));
 		this.p.status.update();
 	}

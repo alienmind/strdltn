@@ -10,11 +10,11 @@ const post = (message: FromWelcome) => vscode.postMessage(message);
 const app = document.getElementById('app')!;
 
 /** The buttons under the pitch: the demo, the guided tour, the game, the gallery and the manual. */
-function heroActions(ctaRow: HTMLElement, hasDemo: boolean): void {
+function heroActions(ctaRow: HTMLElement): void {
 	const playBtn = ctaRow.appendChild(el('button', 'btn-hero-primary'));
 	playBtn.innerHTML =
 		'<svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor"><path d="M4.5 2.8v10.4L13 8z"/></svg><span>Play the demo song</span>';
-	playBtn.title = hasDemo ? 'Open the demo song and start playing' : 'Open a starter .strudel beat and start playing';
+	playBtn.title = 'Open the demo song and start playing';
 	playBtn.addEventListener('click', () => post({ type: 'action', action: 'playDemo' }));
 	const tourBtn = ctaRow.appendChild(el('button', 'btn-hero-secondary', 'Start the guided tour'));
 	tourBtn.title = 'A walk through Strudel code and the views, one bubble at a time: each step waits until you have done it';
@@ -55,7 +55,7 @@ function render(state: ToWelcome): void {
 		),
 	);
 
-	heroActions(heroLeft.appendChild(el('div', 'hero-actions')), state.hasDemo);
+	heroActions(heroLeft.appendChild(el('div', 'hero-actions')));
 
 	if (state.linux) setup(shell.appendChild(el('section', 'setup-section')), state.linux);
 

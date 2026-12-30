@@ -1,10 +1,11 @@
-import { type Disposable, home, notices, problems, project, settings, type Song, type SongChange, songs } from '#host';
+import { type Disposable, home, notices, problems, settings, type Song, type SongChange, songs } from '#host';
 import { DocumentWrites, SyncHost, type SyncUpdate } from '../shared/sync';
 import type { EditorAction, EngineState, FromWebview, Mode, ToWebview } from '../shared/protocol';
 import type { TutorialHud } from '../shared/tutorial';
 import type { EvalTiming } from '../shared/quantize';
 import { pageMessageProblem } from '../shared/pageMessage';
 import { PageResources, songRoots } from './pageResources';
+import { homeOf } from './workspace';
 import { editorSettings, turnOnVisuals } from './editorSettings';
 import { pluginsFolder } from './plugins/library';
 import { readFromPlugins } from '../shared/plugins';
@@ -71,7 +72,7 @@ export class Session {
 	) {
 		this.sync = new SyncHost(document.text);
 		this.writes = new DocumentWrites(this.sync.text);
-		panel.page.load({ ...EDITOR_PAGE, reads: [home.kept.at('firmware'), pluginsFolder(), ...songRoots(document.place)] });
+		panel.page.load({ ...EDITOR_PAGE, reads: [home.kept.at('firmware'), pluginsFolder(), ...songRoots(document)] });
 		this.resources = new PageResources({ document, addresses: panel.page, packs: host.packs, firmwareCache: host.firmwareCache, post: (message) => this.post(message), ready: () => this.ready });
 
 		this.disposables.push(
@@ -360,8 +361,7 @@ export class Session {
 				);
 				break;
 			case 'cacheFiles': {
-				const folder = project.folderOf(this.document.place);
-				const cached = folder && (await this.host.packs.files(message.base, message.files, folder));
+				const cached = await this.host.packs.files(message.base, message.files, homeOf(this.document.place));
 				this.post({ type: 'cachedFiles', id: message.id, base: cached && `${this.panel.page.address(cached)}/` });
 				break;
 			}

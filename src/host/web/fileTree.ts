@@ -17,10 +17,6 @@ export interface FileStat {
 	folder: boolean;
 	size: number;
 	mtime: number;
-	/** The user made or changed it. */
-	own: boolean;
-	/** It came with the page, whether it was changed since or not. */
-	page: boolean;
 }
 
 const isFile = (entry: OwnEntry | undefined): entry is { data: FileData; mtime: number } => !!entry && 'data' in entry;
@@ -46,10 +42,10 @@ export class FileTree {
 
 	stat(path: string): FileStat | undefined {
 		const entry = this.own.get(path);
-		if (isFile(entry)) return { folder: false, size: sizeOf(entry.data), mtime: entry.mtime, own: true, page: this.page.has(path) };
+		if (isFile(entry)) return { folder: false, size: sizeOf(entry.data), mtime: entry.mtime };
 		const page = isGone(entry) ? undefined : this.page.get(path);
-		if (page) return { folder: false, size: page.size, mtime: 0, own: false, page: true };
-		return this.isFolder(path) ? { folder: true, size: 0, mtime: 0, own: false, page: false } : undefined;
+		if (page) return { folder: false, size: page.size, mtime: 0 };
+		return this.isFolder(path) ? { folder: true, size: 0, mtime: 0 } : undefined;
 	}
 
 	/** Every file, by path. */
@@ -101,11 +97,6 @@ export class FileTree {
 			else this.own.delete(one);
 		}
 		return hit;
-	}
-
-	/** Forgets what the user did to a file of the page. */
-	restore(path: string): string[] {
-		return this.page.has(path) && this.own.delete(path) ? [path] : [];
 	}
 
 	/** What is kept of a path now; undefined when nothing is. */

@@ -1,12 +1,15 @@
 // A song of the model as a document of VS Code. The user, git and other programs change the document too, so the model
 // reads it each time and never keeps a text of its own for longer than a version.
+import { homedir } from 'node:os';
 import * as vscode from 'vscode';
 import { changesFromDiff, changesFromEdits, editsOf, lf, lineColumn } from '../../shared/sync';
 import type { Place } from '../model/place';
 import { Signal } from '../model/signal';
 import type { Song, SongChange, SongEdit, Songs } from '../model/song';
 import type { Problems } from '../model/tabs';
+import { songFileName } from '../../shared/songTitle';
 import { placeOf, uriOf } from './places';
+import { moveTab } from './tabs';
 
 class DocumentSong implements Song {
 	readonly place: Place;
@@ -20,7 +23,10 @@ class DocumentSong implements Song {
 	}
 
 	get name(): string {
-		return this.place.name;
+		return this.unsaved ? songFileName(this.text) : this.place.name;
+	}
+	get unsaved(): boolean {
+		return this.document.isUntitled;
 	}
 	get text(): string {
 		if (this.read.version !== this.document.version) this.read = { version: this.document.version, text: lf(this.document.getText()) };
@@ -135,6 +141,14 @@ export const songs: Songs = {
 	},
 	read: async (place) => songOf(await vscode.workspace.openTextDocument(uriOf(place))),
 	create: async (content) => songOf(await vscode.workspace.openTextDocument({ language: 'strudel', content })),
+	saveAs: async (song, name) => {
+		const folder = vscode.workspace.workspaceFolders?.[0]?.uri ?? vscode.Uri.file(homedir());
+		const uri = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.joinPath(folder, name), filters: { 'Strudel songs': ['strudel'] } });
+		if (!uri) return undefined;
+		await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(song.text));
+		await moveTab(song.place, placeOf(uri));
+		return placeOf(uri);
+	},
 	rename: async (from, to) => {
 		const edit = new vscode.WorkspaceEdit();
 		edit.renameFile(uriOf(from), uriOf(to), { overwrite: false });

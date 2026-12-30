@@ -192,7 +192,6 @@ body {
 .file-name { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; height: 100%; text-align: left; }
 .file-name > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file-name svg { flex: none; }
-.file-row.own .file-name::after { content: ''; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--strdltn-green); }
 .fold { display: grid; transition: rotate 0.1s; }
 .fold.open { rotate: 90deg; }
 .files-note { flex: none; margin: 0; padding: 8px 14px; border-top: var(--line); color: var(--vscode-descriptionForeground); font-size: 11.5px; }
@@ -336,3 +335,5 @@ body {
 .view-webview > :is(#unlock, #error-toast, .viewport-song, .clip-popup, .mappings-back) { position: absolute; }
 /* A song's visuals are as large as their place, whatever size the canvas was made in. */
 :is(.view-webview, .visuals-stage) > :is(#test-canvas, #hydra-canvas) { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; }
+/* A song that is not in the user's files yet. */
+.tab.unsaved .tab-name::after { content: ''; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--vscode-foreground); }

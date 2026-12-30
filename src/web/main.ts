@@ -171,6 +171,7 @@ class WebEditor {
 		}
 		if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 's') {
 			event.preventDefault();
+			if (this.tabs.activeTab?.unsaved) return this.host.run('strdltn.saveSong');
 			this.host.post({ type: 'flush' });
 			return this.status.say('Your files are saved by themselves, in this browser.');
 		}

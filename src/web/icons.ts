@@ -29,7 +29,6 @@ const OWN: Record<string, string> = {
 	trash: svg('<path d="M2.5 4.500h11M6 4.500V2.500h4v2M4 4.500l.7 9h6.600l.7-9"/>'),
 	rename: svg('<path d="M3 13l.7-2.800L11 3l2 2-7.2 7.300z"/>'),
 	upload: svg('<path d="M8 11V3M4.8 6.200L8 3l3.2 3.200M2.5 10.500v3h11v-3"/>'),
-	restore: svg('<path d="M3 8a5 5 0 1 0 1.6-3.700M3 2v3h3"/>'),
 	'new-folder': svg('<path d="M1.5 4v8.500h13v-7H7.500L6 4z"/><path d="M11 7.500v3.500M9.2 9.200h3.6"/>'),
 	'new-file': svg('<path d="M4 1.500h5l3 3v10H4z"/><path d="M8 7v5M5.5 9.500h5"/>'),
 	picture: svg('<rect x="2" y="3" width="12" height="10" rx="1"/><circle cx="5.5" cy="6.3" r="1.1"/><path d="M2.5 12l3.5-3.5 2 2 3-3.5 3 3.5"/>'),

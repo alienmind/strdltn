@@ -23,6 +23,7 @@ import { filterItems } from '../shared/search';
 import { setSnippetTags } from '../shared/snippet';
 import { indexTags, snippetWords } from '../shared/tagEdits';
 import { NEW_TRACK, renamedFile, starterTrack, uniqueTrackName } from '../shared/songFiles';
+import type { BuiltInContent } from './builtInContent';
 import type { SongList } from './files';
 import type { SnippetLibrary } from './snippets';
 import type { ControlsState } from '../shared/controls';
@@ -33,6 +34,7 @@ import { DEFAULT_PREVIEW_BPM, firstVariation, previewCycleSeconds, type PreviewP
 import { PREVIEWS, setPage } from './surface';
 import { copyRow, firmwareRow, insertRow, insertSong, openRow, playRow, type RowHost, uninstallRow } from './browserRows';
 import { ViewTogglesHost } from './viewToggles';
+import { builtInItems, builtInText, isBuiltIn } from '../shared/builtIn';
 import { DropRelay } from '../shared/dropRelay';
 
 /** The file in the root of the project that keeps the colors, tags and saved searches. */
@@ -87,7 +89,7 @@ export class BrowserView {
 		return {
 			actions: this.actions,
 			output: this.output,
-			songs: this.songs,
+			songText: (item) => this.songText(item),
 			extensionUri: home.tool,
 			item: (id) => this.item(id),
 			page: (page) => this.views.get(page)?.page,
@@ -98,17 +100,27 @@ export class BrowserView {
 		};
 	}
 
+
 	constructor(
-		private readonly snippets: SnippetLibrary,
-		private readonly songs: SongList,
+		private readonly files: { snippets: SnippetLibrary; songs: SongList; builtIn: BuiltInContent },
 		private readonly output: Log,
 		private readonly actions: BrowserActions,
 	) {
 		this.preview = stores.user.get(PREVIEW_KEY, true);
 		const kept = { ...NO_FILTER, ...stores.project.get<Partial<BrowserFilterState>>(FILTER_KEY) };
 		this.filter = { ...kept, category: knownCategory(kept.category) };
-		snippets.onDidChange(() => this.rebuild());
-		songs.onDidChange(() => this.rebuild());
+		this.snippets.onDidChange(() => this.rebuild());
+		this.songs.onDidChange(() => this.rebuild());
+	}
+
+	private get snippets(): SnippetLibrary {
+		return this.files.snippets;
+	}
+	private get songs(): SongList {
+		return this.files.songs;
+	}
+	private get builtIn(): BuiltInContent {
+		return this.files.builtIn;
 	}
 
 	/** Upstream's reference of every function, for the help under the pointer. */
@@ -315,7 +327,7 @@ export class BrowserView {
 		// A page's address is the same for every view of the Browser; without a view yet there are no pictures to show.
 		const page = [...this.views.values()][0]?.page;
 		const images = page ? Object.fromEntries(Object.entries(this.images).map(([id, uri]) => [id, page.address(uri)])) : {};
-		this.items = [...soundItems(this.sounds), ...firmwareItems(this.firmware, availableFirmware(this.hub, this.firmware), engine, images, fm1Engine), ...pluginItems(this.plugins.installed, this.plugins.catalog, images), ...snippetItems, ...this.songs.all().map(songItem), ...renders, ...midi, ...this.functions.map(functionItem), ...this.tutorial];
+		this.items = [...soundItems(this.sounds), ...firmwareItems(this.firmware, availableFirmware(this.hub, this.firmware), engine, images, fm1Engine), ...pluginItems(this.plugins.installed, this.plugins.catalog, images), ...snippetItems, ...this.songs.all().map(songItem), ...builtInItems(this.builtIn.content, [...this.songs.all(), ...this.snippets.all().map(({ uri }) => uri.path)]), ...renders, ...midi, ...this.functions.map(functionItem), ...this.tutorial];
 		// A pack loads hundreds of sounds one by one, and each change would send 2000 items.
 		clearTimeout(this.pushTimer);
 		this.pushTimer = setTimeout(() => {
@@ -382,6 +394,8 @@ export class BrowserView {
 				return firmwareRow(rows, message.type, message.id);
 			case 'uninstall':
 				return uninstallRow(rows, message.id);
+			case 'copyToProject':
+				return this.actions.copyFirmwareToProject(message.id.slice('firmware:'.length));
 			case 'addPlugin':
 				return this.actions.addPlugin();
 			case 'installAll':
@@ -536,14 +550,15 @@ export class BrowserView {
 	/**
 	 * `+` of Songs (`strdltn.newTrack`): `New Track.strudel` (or `New Track 2.strudel`...) with a starter beat, in the
 	 * folder of `group` (the one picked in the Songs tree), else the workspace root. It opens in the Strudel editor, and
-	 * the Browser shows it in Songs with its name ready to be typed over. Undefined without a folder to write in.
+	 * the Browser shows it in Songs with its name ready to be typed over. Without a folder to write in it has no file yet.
 	 */
 	async newTrack(group?: string, rename = true): Promise<{ uri: Place; path?: string; id?: string } | undefined> {
 		const picked = group ?? (this.filter.category === 'songs' ? this.filter.group : undefined);
 		const folder = this.songs.folderOf(picked);
 		if (!folder) {
-			void notices.tell('strdltn: open a folder first: a new track is a file in it.');
-			return undefined;
+			const song = await songs.create(starterTrack(NEW_TRACK));
+			await tabs.show(song.place, 'song');
+			return { uri: song.place };
 		}
 		const name = uniqueTrackName(((await disk.list(folder)) ?? []).map((entry) => entry.name));
 		const uri = folder.at(name);
@@ -618,7 +633,15 @@ export class BrowserView {
 		return true;
 	}
 
+	/** The code of a song's row, from its file or from what comes with strdltn. */
+	private async songText({ id, path }: CatalogItem): Promise<string | undefined> {
+		if (isBuiltIn(id)) return builtInText(this.builtIn.content, id);
+		const uri = path && this.songs.uri(path);
+		return uri ? disk.text(uri) : undefined;
+	}
+
 	private async open(item: CatalogItem): Promise<void> {
+		if (isBuiltIn(item.id)) return void (await this.builtIn.open(item.id));
 		// A render opens in VS Code's own media preview, which plays .wav and .mp3. A song or a snippet opens in the
 		// Strudel editor by name, not in the one VS Code would choose, which follows `workbench.editorAssociations`. The header of a snippet shows in the Strudel editor too, so its tags can be edited there.
 		if (item.kind === 'render') {

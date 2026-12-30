@@ -6,7 +6,8 @@ import { findFirmwareUrls, type FirmwareCacheMap } from '../shared/firmware';
 import { findPackSources, type PackInfo } from '../shared/packs';
 import type { FirmwareInfo, SampleMap, ToWebview } from '../shared/protocol';
 import { STRDLTN_DIR } from '../shared/workspace';
-import { type FirmwareCache, scanFirmware } from './firmware';
+import { homeOf } from './workspace';
+import { type FirmwareCache, installedFolder, scanFirmware } from './firmware';
 import type { PackCache } from './packs';
 import { scanSamples } from './samples';
 
@@ -30,18 +31,19 @@ const folderName = (kind: 'samples' | 'firmware'): string => settings.get<string
  * song, whether it exists yet or not, and `.strdltn/` with the cached packs. Not the whole workspace: a song is a
  * program that can also send what it reads anywhere, and the workspace may hold more than music.
  */
-export function songRoots(song: Place): Place[] {
+export function songRoots(song: Song): Place[] {
 	const names = [folderName('samples'), folderName('firmware')];
-	const root = project.folderOf(song);
-	const roots = root ? [root.at(STRDLTN_DIR)] : [];
-	for (const folder of foldersUp(song, root)) roots.push(...names.map((name) => folder.at(name)));
+	const roots = [homeOf(song.place).at(STRDLTN_DIR)];
+	for (const folder of foldersUp(song)) roots.push(...names.map((name) => folder.at(name)));
 	return roots;
 }
 
 /** The folder of the song and its parents, up to the workspace root. Only its own folder outside a workspace. */
-function foldersUp(song: Place, root: Place | undefined): Place[] {
+function foldersUp({ place, unsaved }: Song): Place[] {
+	if (unsaved) return [homeOf(place)];
+	const root = project.folderOf(place);
 	const folders: Place[] = [];
-	for (let folder = song.folder; ; ) {
+	for (let folder = place.folder; ; ) {
 		folders.push(folder);
 		const parent = folder.folder;
 		if (!root || folder.key === root.toString() || parent.toString() === folder.key) return folders;
@@ -59,7 +61,10 @@ export class PageResources {
 	}
 
 	async firmware(): Promise<FirmwareInfo[]> {
-		return scanFirmware(await this.firmwareFolder(), this.deps.addresses);
+		const [own, installed] = await Promise.all([this.firmwareFolder(), installedFolder()].map(async (folder) => scanFirmware(await folder, this.deps.addresses)));
+		const ids = new Set(own!.map(({ id }) => id));
+		// The project's firmware plays when the user has one of the same id installed too.
+		return [...own!, ...installed!.filter(({ id }) => !ids.has(id))];
 	}
 
 	/** After an edit, wait until the typing stops. A half typed `samples('github:...` is not a pack. */
@@ -81,15 +86,14 @@ export class PageResources {
 	 * once, so their sounds are in the Sounds view before the song has played.
 	 */
 	async sendPacks(download = true): Promise<void> {
-		if (!this.deps.ready() || !project.folderOf(this.deps.document.place)) return;
+		if (!this.deps.ready()) return;
 		this.deps.post({ type: 'packs', packs: await this.packInfos(download) });
 	}
 
 	/** The remote packs the song loads, with the cached copy of the ones we have; starts the download of the others. */
 	async packInfos(download = true): Promise<PackInfo[]> {
 		const { document, packs: cache, addresses } = this.deps;
-		const folder = project.folderOf(document.place);
-		if (!folder) return [];
+		const folder = homeOf(document.place);
 		const sources = findPackSources(document.text);
 		const packs = await Promise.all(sources.map((source) => cache.info(source, folder, addresses)));
 		if (download) for (const pack of packs) if (!pack.cached) void cache.ensure(pack.source, folder);
@@ -101,16 +105,15 @@ export class PageResources {
 	 * download of the others. The webview loads a cached one from the copy and the rest from the network.
 	 */
 	async sendFirmwareCache(): Promise<void> {
-		if (!this.deps.ready() || !project.folderOf(this.deps.document.place)) return;
+		if (!this.deps.ready()) return;
 		this.deps.post({ type: 'firmwareCache', map: await this.firmwareCacheMap() });
 	}
 
 	/** The firmware addresses of the song that are cached, with the address of each copy; starts the download of the others. */
 	async firmwareCacheMap(): Promise<FirmwareCacheMap> {
 		const { document, firmwareCache, addresses } = this.deps;
-		const folder = project.folderOf(document.place);
+		const folder = homeOf(document.place);
 		const map: FirmwareCacheMap = {};
-		if (!folder) return map;
 		for (const url of findFirmwareUrls(document.text)) {
 			const cached = await firmwareCache.cached(url, folder, addresses);
 			if (cached) map[url] = cached;
@@ -134,11 +137,11 @@ export class PageResources {
 	}
 
 	private async nearestFolder(name: string): Promise<Place> {
-		const song = this.deps.document.place;
-		const candidates = foldersUp(song, project.folderOf(song)).map((folder) => folder.at(name));
+		const song = this.deps.document;
+		const candidates = foldersUp(song).map((folder) => folder.at(name));
 		// One that does not open counts as not there: look one folder up.
 		for (const candidate of candidates) if ((await disk.facts(candidate).catch(() => undefined))?.folder) return candidate;
-		return candidates[candidates.length - 1] ?? song;
+		return candidates[candidates.length - 1] ?? song.place;
 	}
 
 }

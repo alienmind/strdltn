@@ -49,6 +49,7 @@ import { runTransport } from './m0/transport';
 import { runTutorial } from './m0/tutorial';
 import { runTour } from './m0/tour';
 import { runTyping } from './m0/typing';
+import { runUnsavedSong } from './m0/unsavedSong';
 
 const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['editor', runEditor],
@@ -92,6 +93,7 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['enginePage', runEnginePage],
 	['nativeEditor', runNativeEditor],
 	['oneEngine', runOneEngine],
+	['unsavedSong', runUnsavedSong],
 	['plugins', runPlugins],
 	['packs', runPacks],
 	['firmware', runFirmware],
@@ -109,7 +111,7 @@ const ONLY_NAMED = ['hydra', 'corpus'];
  * (load, play, an error and its fix), Music Controls, the Faders model as its buttons edit it, the Arrangement and
  * Session, the clip editors, the tour and the Rack. They run in the order of STEPS, each leaving the demo playing for the next.
  */
-const SMOKE = ['editor', 'controls', 'mixerButtons', 'controlsEdits', 'arrangement', 'clipEditors', 'tour', 'rack', 'idle', 'oneEngine'];
+const SMOKE = ['editor', 'controls', 'mixerButtons', 'controlsEdits', 'arrangement', 'clipEditors', 'tour', 'rack', 'idle', 'oneEngine', 'unsavedSong'];
 
 /** The longest a step may take; the full run plays every example in one step, so it gets more. */
 const STEP_LIMIT_MS = 4 * 60_000;

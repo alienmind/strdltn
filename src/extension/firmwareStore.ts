@@ -1,7 +1,7 @@
-import { disk, type Log, type Place, project } from '#host';
+import { disk, type Log, type Place } from '#host';
 import { storeFileName, storeNameOf } from '../shared/firmware';
 import { strdltnSegments } from '../shared/workspace';
-import { ensureStrdltnDir, listed } from './workspace';
+import { ensureStrdltnDir, homeOf, listed } from './workspace';
 
 /** A firmware id as a folder name: what `vibefm1:<id>` allows, nothing that leaves the folder. */
 const ID = /^[A-Za-z0-9._-]+$/;
@@ -9,8 +9,7 @@ const ID = /^[A-Za-z0-9._-]+$/;
 /**
  * What VIBE firmwares store with `vibe_host_store` (their saved patterns, sounds and settings), kept in
  * `.strdltn/firmware-store/<id>/` of the song's workspace folder, one file per stored name (`storeFileName`). A
- * firmware gets its files back when it starts in any song of that folder. Without a workspace folder nothing is kept:
- * the firmware stores into memory for the session, as before. `.strdltn/.gitignore` says `*`, so git never sees them.
+ * firmware gets its files back when it starts in any song of that folder. Without a workspace folder they are the user's own (`ownFolder`). `.strdltn/.gitignore` says `*`, so git never sees them.
  */
 export class FirmwareStore {
 	/** What was read and written in this session, for the integration test. */
@@ -19,11 +18,10 @@ export class FirmwareStore {
 
 	constructor(private readonly output: Log) {}
 
-	/** `<workspace>/.strdltn/firmware-store/<id>/` for a song, or undefined outside a workspace folder. */
+	/** `<workspace>/.strdltn/firmware-store/<id>/` for a song, or undefined for an id that is no folder name. */
 	folder(song: Place, id: string): Place | undefined {
-		const workspace = project.folderOf(song) ?? project.folders[0]?.place;
-		if (!workspace || !ID.test(id) || /^\.+$/.test(id)) return undefined;
-		return workspace.at(...strdltnSegments('firmware-store', id.toLowerCase()));
+		if (!ID.test(id) || /^\.+$/.test(id)) return undefined;
+		return homeOf(song).at(...strdltnSegments('firmware-store', id.toLowerCase()));
 	}
 
 	async read(song: Place, id: string): Promise<Record<string, Uint8Array>> {

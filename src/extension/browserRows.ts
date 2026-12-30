@@ -1,6 +1,6 @@
 // What a row of the Browser does when it is played, inserted, copied or asked for a firmware action. The Browser's host
 // (BrowserView, browser.ts) owns the items and the views; these read them through a RowHost.
-import { desk, disk, type Log, notices, type Page, type Place } from '#host';
+import { desk, type Log, notices, type Page, type Place } from '#host';
 import type { BrowserPage, FromBrowser, ToBrowser } from '../shared/browser';
 import { type CatalogItem, soundCode } from '../shared/catalog';
 import type { ControlsState } from '../shared/controls';
@@ -9,12 +9,11 @@ import { DEFAULT_PREVIEW_BPM, firstVariation, previewCycleSeconds, previewPlan }
 import type { SoundInfo } from '../shared/protocol';
 import { parseSnippet } from '../shared/snippet';
 import type { BrowserActions } from './browserActions';
-import type { SongList } from './files';
 
 export interface RowHost {
 	actions: BrowserActions;
 	output: Log;
-	songs: SongList;
+	songText(item: CatalogItem): Promise<string | undefined>;
 	extensionUri: Place;
 	item(id: string): CatalogItem | undefined;
 	page(id: BrowserPage): Page | undefined;
@@ -95,9 +94,8 @@ export async function insertRow(host: RowHost, message: Extract<FromBrowser, { t
 /** A song's code at the cursor, without its header (`// @title`, `// @by`...), as for a snippet. */
 export async function insertSong(host: RowHost, id: string): Promise<void> {
 	const item = host.item(id);
-	const uri = item?.kind === 'song' && item.path ? host.songs.uri(item.path) : undefined;
-	if (!item || !uri) return;
-	const text = await disk.text(uri);
+	const text = item?.kind === 'song' ? await host.songText(item) : undefined;
+	if (!item || text === undefined) return;
 	const code = parseSnippet(item.label, text).code;
 	if (code.trim()) return host.actions.insert(code);
 }
@@ -109,7 +107,7 @@ export function copyText(item: CatalogItem, index?: number): string | undefined 
 		if (item.runtime !== 'hardware') return firmwareCode(firmwareId(item), item.runtime).name;
 		return HARDWARE_FM1_PROFILES.find((p) => p.id === firmwareId(item))?.defaultPort ?? 'M-VAVE FM-1';
 	}
-	if (item.kind === 'song' || item.kind === 'render') return item.path;
+	if (item.kind === 'song' || item.kind === 'render') return item.path ?? item.label;
 	if (item.kind === 'midi' || item.kind === 'plugin') return item.label;
 	return item.insert;
 }
@@ -130,6 +128,7 @@ export async function firmwareRow(host: RowHost, type: 'install' | 'screen' | 'o
 export async function uninstallRow(host: RowHost, id: string): Promise<void> {
 	const item = host.item(id);
 	if (item?.kind === 'plugin') await host.actions.uninstallPlugin(pluginId(item));
+	if (item?.kind === 'firmware') await host.actions.uninstallFirmware(firmwareId(item));
 }
 
 /** Copy of a row: the code or the path it stands for, on the clipboard. */

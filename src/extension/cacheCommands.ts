@@ -1,12 +1,11 @@
 // The commands that show and empty the caches: the sample packs of the workspace (.strdltn/cache) and the global
 // firmware cache.
-import { actions, type Disposable, notices, type Place, project } from '#host';
+import { actions, type Disposable, notices } from '#host';
 import { formatBytes, type CacheUsage } from './packs';
 import type { Parts } from './parts';
+import { cacheFolders } from './workspace';
 
 type Usage = { files: number; bytes: number };
-
-export const workspaceUris = (): Place[] => project.folders.map((folder) => folder.place);
 
 const describe = (usage: CacheUsage) => `${formatBytes(usage.bytes)} in ${usage.files} files${usage.packs.length ? ` (${usage.packs.join(', ')})` : ''}`;
 
@@ -19,7 +18,7 @@ export function registerCacheCommands(p: Parts): Disposable[] {
 }
 
 async function showPackCache(p: Parts): Promise<void> {
-	const usage = await p.packs.usage(workspaceUris());
+	const usage = await p.packs.usage(cacheFolders());
 	if (!usage.files) return void notices.tell('The sample pack cache is empty.');
 	const answer = await notices.tell(`Sample pack cache (.strdltn/cache): ${describe(usage)}.`, 'Clear cache');
 	if (answer) await clearPackCache(p);
@@ -27,11 +26,11 @@ async function showPackCache(p: Parts): Promise<void> {
 
 async function clearPackCache(p: Parts): Promise<void> {
 	if (p.packs.busy) return void notices.warn('A sample pack is being downloaded. Clear the cache when it is done.');
-	const usage = await p.packs.usage(workspaceUris());
+	const usage = await p.packs.usage(cacheFolders());
 	if (!usage.files) return void notices.tell('The sample pack cache is empty.');
 	const answer = await notices.confirm({ text: 'Delete the sample pack cache?', detail: `${describe(usage)}, in .strdltn/cache. A song that loads a pack downloads it again the next time it is opened or edited. To stop that, turn off the setting strdltn.remoteSamples.cache.`, warning: true }, 'Delete');
 	if (answer !== 'Delete') return;
-	await p.packs.clear(workspaceUris());
+	await p.packs.clear(cacheFolders());
 	void notices.tell(`Sample pack cache deleted: ${formatBytes(usage.bytes)}.`);
 }
 

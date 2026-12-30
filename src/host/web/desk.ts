@@ -1,6 +1,5 @@
 import type { Desk } from '../model/model';
 import { downloadPlace } from './fileActions';
-import { ROOT } from './files';
 import { notices } from './notices';
 import { here } from './project';
 import { post } from './shell';
@@ -12,7 +11,7 @@ const MANUAL = /strdltn-manual\.pdf$/;
 export const desk: Desk = {
 	copy: async (text) => post({ type: 'clipboard', text }),
 	browse: async (address) => {
-		if (MANUAL.test(address)) await window.open(here(`${ROOT}/help/USERMANUAL.md`));
+		if (MANUAL.test(address)) await window.open(here('/help/USERMANUAL.md'));
 		else post({ type: 'external', url: address });
 		return true;
 	},

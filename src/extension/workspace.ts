@@ -1,5 +1,26 @@
-import { disk, type Entry, type Place } from '#host';
+import { disk, type Entry, home, Place, project, type Song } from '#host';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { STRDLTN_DIR, STRDLTN_GITIGNORE, type StrdltnKind, strdltnSegments } from '../shared/workspace';
+
+/** What stands in for a project while no folder is open: the caches, the stages of the tutorial. */
+export const ownFolder = (): Place => home.kept.at('project');
+
+/** The first folder of the project, or the one that stands in for it. */
+export const workFolder = (): Place => project.folders[0]?.place ?? ownFolder();
+
+/** The folder a song's samples, firmwares and caches are looked for in. A song without a file belongs to the first one. */
+export const homeOf = (song: Place): Place => project.folderOf(song) ?? workFolder();
+
+/** Every folder that may hold a cache. */
+export const cacheFolders = (): Place[] => [...project.folders.map(({ place }) => place), ownFolder()];
+
+/** Where a file made from a song goes: beside it, for an unsaved one into the project, and without a project the user says. */
+export async function besideSong(song: Song, name: string, endings: Record<string, string[]>): Promise<Place | undefined> {
+	if (!song.unsaved) return song.place.folder.at(name);
+	const folder = project.folders[0]?.place;
+	return folder ? folder.at(name) : disk.askWhere(Place.onDisk(join(homedir(), name)), endings);
+}
 
 /** `<workspace>/.strdltn/cache[/...sub]`. */
 export function strdltnCacheDir(workspaceFolder: Place, ...sub: string[]): Place {

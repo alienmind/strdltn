@@ -92,12 +92,11 @@ export class FilesView {
 			{ label: 'Add files from your computer...', run: () => void this.upload(folder) },
 		];
 		if (!file) return inside;
-		const { path, own, page } = file;
+		const { path } = file;
 		return [
 			...(file.folder ? inside : [{ label: 'Open', run: () => this.act({ action: 'open', path }) }]),
 			'separator',
 			{ label: file.folder ? 'Download as .zip' : 'Download', run: () => this.act({ action: 'download', path }) },
-			...(own && page && !file.folder ? [{ label: 'Bring back the original', run: () => this.act({ action: 'restore', path }) }] : []),
 			'separator',
 			{ label: 'Rename...', run: () => this.act({ action: 'rename', path }) },
 			{ label: 'Delete...', run: () => this.act({ action: 'delete', path }) },
@@ -118,14 +117,14 @@ export class FilesView {
 		};
 		walk('', 0);
 		redraw(this.rows, rows);
-		const own = this.files.filter((file) => file.own && !file.folder && !file.path.startsWith('.strdltn/')).length;
-		this.note.textContent = `Your files stay in this browser, on this device. ${own ? `${own} ${own === 1 ? 'is' : 'are'} yours or changed (marked with a dot).` : 'Nothing is changed yet.'}`;
+		const own = this.files.filter((file) => !file.folder && !file.path.startsWith('.strdltn/')).length;
+		this.note.textContent = `Your files stay in this browser, on this device. ${own ? 'Download all makes a copy of them.' : 'There are none yet: open a song in the Browser and save it with Ctrl+S.'}`;
 	}
 
 	private row(file: FileInfo, depth: number): HTMLElement {
-		const { path, folder, own } = file;
+		const { path, folder } = file;
 		const open = this.open.has(path);
-		const row = el('div', `file-row${path === this.active ? ' active' : ''}${own && !folder ? ' own' : ''}`);
+		const row = el('div', `file-row${path === this.active ? ' active' : ''}`);
 		row.dataset.path = path;
 		row.style.setProperty('--depth', String(depth));
 		const name = el('button', 'file-name');

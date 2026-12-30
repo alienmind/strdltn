@@ -10,6 +10,10 @@ export const ROOT = '/strdltn';
 /** The tool's own files: they are beside the page. */
 export const TOOL = '/extension';
 export const STORAGE = '/storage';
+/** Songs the user has not saved yet. They are kept between visits, and are not in the project. */
+export const DRAFTS = '/drafts';
+/** What an unsaved song was at first, by its name. */
+export const FIRST = '/first';
 /** Files the user picked for one answer. Nothing of it is kept. */
 export const PICKED = '/picked';
 
@@ -93,13 +97,6 @@ export class Files {
 		await this.remove(from);
 	}
 
-	/** Gives a file of the page its first content back. */
-	async restore(path: string): Promise<void> {
-		const changed = this.tree.restore(path);
-		if (changed.length) this.onWritten(path, await this.read(path));
-		await this.keep(changed, 'change');
-	}
-
 	/** Every file, by path. */
 	paths(): string[] {
 		return this.tree.paths();
@@ -143,6 +140,17 @@ export class Files {
 		}, 100);
 	}
 
+	/** The path the page knows a file by: from the project, or from the root for the help. */
+	shown(path: string): string {
+		return path.startsWith(`${ROOT}/`) ? path.slice(ROOT.length + 1) : path.slice(1);
+	}
+
+	/** Back from `shown`. The user's own files come first. */
+	fromShown(path: string): string {
+		const own = `${ROOT}/${path}`;
+		return !this.tree.stat(own) && this.tree.stat(`/${path}`) ? `/${path}` : own;
+	}
+
 	/** The files of the project, for the Files view of the page. */
 	sendList(): void {
 		const inside = (path: string) => path.startsWith(`${ROOT}/`);
@@ -150,12 +158,12 @@ export class Files {
 		const all = new Set(paths);
 		for (const path of paths) for (let at = path.lastIndexOf('/'); at > ROOT.length; at = path.lastIndexOf('/', at - 1)) all.add(path.slice(0, at));
 		const files = [...all].map((path) => ({ path: path.slice(ROOT.length + 1), ...this.tree.stat(path)! }));
-		post({ type: 'files', files: files.map(({ path, folder, size, own, page }) => ({ path, folder, size, own, page })) });
+		post({ type: 'files', files: files.map(({ path, folder, size }) => ({ path, folder, size })) });
 	}
 
-	/** The paths of the files the user made or changed in the project. */
+	/** The paths of the user's files. */
 	ownPaths(): string[] {
-		return this.tree.paths().filter((path) => path.startsWith(`${ROOT}/`) && !path.startsWith(`${ROOT}/.strdltn/`) && this.tree.stat(path)?.own);
+		return this.tree.paths().filter((path) => path.startsWith(`${ROOT}/`) && !path.startsWith(`${ROOT}/.strdltn/`));
 	}
 }
 

@@ -10,6 +10,7 @@ const newForm = (song) => `#~${deflateSync(Buffer.from(song)).toString('base64ur
 const STARTED = `!document.querySelector('.starting') && document.querySelectorAll('.tab').length > 0`;
 const EDITOR = `(document.querySelector('.view-webview .cm-content').cmTile ?? document.querySelector('.view-webview .cm-content').cmView).view`;
 const button = (view, title) => `([...document.querySelectorAll('${view} button')].find((one) => one.title.startsWith('${title}')))`;
+const tabOf = (text) => `([...document.querySelectorAll('.tab .tab-name')].find((one) => one.textContent.includes('${text}')))`;
 const named = (selector, text) => `([...document.querySelectorAll('${selector}')].find((one) => one.textContent.trim() === '${text}'))`;
 
 export async function testTool(tab, base, check) {
@@ -25,12 +26,15 @@ export async function testTool(tab, base, check) {
 	};
 	// What an expression looks at may not be there yet, and then it throws.
 	const shows = (what, expression, ms = 10_000) => until(what, () => js(expression).catch(() => false), ms).then(() => true, () => false);
-	const open = async (path) => {
-		await until(`the row of ${path}`, () => js(`!!document.querySelector('.file-row[data-path="${path}"]')`));
-		await click(`.file-row[data-path="${path}"] .file-name`);
-		await until(path, async () => (await js(`document.querySelector('.crumbs').innerText.replace(/\\s*\\u203a\\s*/g, '/')`)).replace(/\n/g, '/') === path);
-	};
 	const replaceText = (song) => js(`${EDITOR}.dispatch({ changes: { from: 0, to: ${EDITOR}.state.doc.length, insert: ${JSON.stringify(song)} } })`);
+	/** A double click on the row that a search in the Browser finds first. */
+	const fromBrowser = async (title) => {
+		await click('.rail-button[title="Browser"]');
+		await js(`(() => { const field = document.querySelector('.view-browser .search input'); field.value = ${JSON.stringify(title)}; field.dispatchEvent(new Event('input')); })()`);
+		const row = `([...document.querySelectorAll('.view-browser .results .row')].find((one) => one.innerText.includes(${JSON.stringify(title)})))`;
+		await until(`the row of ${title}`, () => js(`!!${row}`));
+		await js(`${row}.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
+	};
 	const answer = async (value) => {
 		await until('the question', () => js(`!!document.querySelector('dialog .field')`));
 		await js(`document.querySelector('dialog .field').select()`);
@@ -49,14 +53,15 @@ export async function testTool(tab, base, check) {
 	await start(base);
 	check('the song of the small editor is kept as a file and opens', (await until('its tab', async () => (await front()) === 'Kept from before.strudel').catch(() => false)) && (await until('its text', async () => (await text()) === LIGHT).catch(() => false)), [await front(), (await text()).slice(0, 80)]);
 	check('its own copy stays', (await js(`localStorage.getItem('strdltn.song')`)) === LIGHT);
-	check('the demo is open too', (await js(`[...document.querySelectorAll('.tab')].map((one) => one.textContent).join()`)).includes('demo'));
+	check('the demo is open too', (await js(`[...document.querySelectorAll('.tab')].map((one) => one.textContent).join()`)).includes('On My Way to Hell'));
 	check('there is no frame in the page', (await js(`document.querySelectorAll('iframe,frame,webview').length`)) === 0);
 	check('the Browser lists sounds, songs and snippets', await shows('the library', `/Sounds\\s*\\d+/.test(document.querySelector('.view-browser').innerText) && /Snippets\\s*\\d+/.test(document.querySelector('.view-browser').innerText)`, 30_000));
 	await shot('web-tool-first');
 
 	// ---- files
 	await click('.rail-button[title="Files"]');
-	check('the files of the template are there', await js(`['reference', 'help', 'lib', 'examples', 'samples'].every((name) => document.querySelector('.file-row[data-path="' + name + '"]'))`));
+	const rows = () => js(`[...document.querySelectorAll('.file-row')].map((one) => one.dataset.path).join()`);
+	check('Files has the user\'s files and nothing else', (await rows()) === 'Kept from before.strudel', await rows());
 	await click('.side-head [title="New file"]');
 	await answer('test/first.strudel');
 	await until('the new file', async () => (await front()) === 'first.strudel');
@@ -91,12 +96,13 @@ export async function testTool(tab, base, check) {
 
 	// ---- another song in the same page
 	await click('.rail-button[title="Files"]');
-	await open('README.md');
+	await click('.rail-button[title="Manual"]');
+	await until('the manual', () => js(`!!document.querySelector('.file-page:not([hidden]) .markdown h1')`));
 	check('a Markdown file is shown as a page', await js(`!!document.querySelector('.file-page:not([hidden]) .markdown h1')`));
 	check('the song plays on behind it', (await js(`document.querySelector('.status').textContent`)).includes('playing'));
-	await click('.file-row[data-path="examples"] .file-name');
-	await open('examples/02-acid-techno.strudel');
-	await until('the other song', async () => (await text()).includes('acid') || (await text()).includes('Acid'));
+	await fromBrowser('Acid techno');
+	await until('the other song', async () => (await text()).toLowerCase().includes('acid'));
+	check('an example opens as a song that is not in the files', (await js(`document.querySelector('.tab.active').classList.contains('unsaved')`)) && !(await rows()).toLowerCase().includes('acid'), await rows());
 	check('another song stops the one before', await shows('stopped', `document.querySelector('.status').textContent.includes('stopped')`), await js(`document.querySelector('.status').textContent`));
 	await click('.rail-button[title="Browser"]');
 	await play();
@@ -108,6 +114,27 @@ export async function testTool(tab, base, check) {
 	await press('z', 'KeyZ', 2);
 	await sleep(400);
 	check('Ctrl+Z does not bring the other song into it', !(await text()).toLowerCase().includes('acid'));
+
+	// ---- a song that comes with the page, changed and saved
+	const CHANGED = '// @title My acid\n$bass: note("c2*8").s("sawtooth").lpf(700)\n';
+	await click(tabOf('Acid'));
+	await until('the example', async () => (await text()).toLowerCase().includes('acid'));
+	await replaceText(CHANGED);
+	await js(`${EDITOR}.focus()`);
+	await press('s', 'KeyS', 2);
+	await answer('acid/mine');
+	check('Ctrl+S puts it in the files, in the same tab', await shows('the file', `document.querySelector('.tab.active .tab-name').title === 'acid/mine.strudel' && !document.querySelector('.tab.active').classList.contains('unsaved')`), await front());
+	check('with its text', (await text()) === CHANGED, await text());
+	await fromBrowser('Acid techno');
+	check('the row opens the example as it was', await until('the example', async () => (await text()).toLowerCase().includes('acid') && (await text()) !== CHANGED).then(() => true, () => false));
+	await replaceText(`${CHANGED}// not saved`);
+	await click(`(document.querySelector('.tab.active .tab-close') ?? document.querySelector('.tab.active button:last-child'))`);
+	check('closing a changed one asks first', await shows('the question', `document.querySelector('dialog').innerText.includes('It is not in your files')`));
+	await press('Escape', 'Escape');
+	await sleep(300);
+	check('and it stays without an answer', (await text()).includes('// not saved'));
+	await click('.tab .tab-name[title="test/first.strudel"]');
+	await until('the first song', async () => (await text()).includes('First song'));
 
 	// ---- the views of a song
 	await click('.tabs [data-command="strdltn.view.arrangement"]');
@@ -122,10 +149,6 @@ export async function testTool(tab, base, check) {
 	await click('.rail-button[title="Manual"]');
 	check('the manual opens with its pictures', await shows('the manual', `[...document.querySelectorAll('.file-page:not([hidden]) .markdown img')].some((one) => one.naturalWidth > 0)`));
 	await shot('web-tool-manual');
-	await click('.rail-button[title="Files"]');
-	await click('.file-row[data-path="reference"] .file-name');
-	await open('reference/strudel-functions.md');
-	check('the reference opens', await js(`document.querySelector('.file-page:not([hidden])').innerText.length > 50000`));
 	await press('F1', 'F1');
 	check('F1 lists the commands', await shows('the list', `document.querySelectorAll('dialog .pick-row').length > 30`));
 	await tab.type('session');
@@ -145,6 +168,8 @@ export async function testTool(tab, base, check) {
 	check('the open files are open again', (await js(`[...document.querySelectorAll('.tab')].map((one) => one.textContent).join()`)).includes('first.strudel'));
 	await click('.tab .tab-name[title="test/first.strudel"]');
 	check('a reload keeps the file', await until('the text', async () => (await text()).includes('First song')).then(() => true, () => false), (await text()).slice(0, 100));
+	await click(tabOf('Acid techno'));
+	check('and a song that was never saved', await until('its text', async () => (await text()).includes('// not saved')).then(() => true, () => false), await text());
 	check('the small editor\'s song came once', (await js(`document.querySelectorAll('.tab-name[title^="Kept from before"]').length`)) === 1);
 
 	// ---- links
@@ -163,11 +188,11 @@ export async function testTool(tab, base, check) {
 
 	// ---- delete, and bring back
 	await click('.rail-button[title="Files"]');
-	await js(`document.querySelector('.file-row[data-path="README.md"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 200, clientY: 200 }))`);
+	await js(`document.querySelector('.file-row[data-path="Kept from before.strudel"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 200, clientY: 200 }))`);
 	await click(named('.menu-item', 'Delete...'));
 	await until('the question', () => js(`!!document.querySelector('dialog .buttons')`));
 	await click(named('dialog button', 'Delete'));
-	check('a file can be deleted', await shows('gone', `!document.querySelector('.file-row[data-path="README.md"]')`));
+	check('a file can be deleted', await shows('gone', `!document.querySelector('.file-row[data-path="Kept from before.strudel"]')`));
 	check('no error in the page', !tab.problems.length, tab.problems.slice(0, 3));
 	const noise = await js(`document.querySelector('.output').textContent.split('\\n').filter((line) => /\\berror\\b/i.test(line) && !line.includes('midi: refused')).slice(0, 5)`);
 	check('no error in the output', !noise.length, noise);

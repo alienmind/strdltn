@@ -45,6 +45,7 @@ import type { PluginWindows } from './plugins/windows';
 import type { RackHost } from './rack';
 import type { FirmwareScreen } from './screen';
 import type { SessionHost } from './session';
+import type { BuiltInContent } from './builtInContent';
 import type { SnippetLibrary } from './snippets';
 import type { SongEdits } from './songEdits';
 import type { SongSessions } from './songSessions';
@@ -86,6 +87,8 @@ export interface Parts {
 	firmwareLibrary: FirmwareLibrary;
 	midi: MidiBridge;
 	snippets: SnippetLibrary;
+	/** The demos, examples and snippets that come with strdltn. */
+	builtIn: BuiltInContent;
 	visuals: VisualsView;
 	songs: SongList;
 	firmwareStore: FirmwareStore;

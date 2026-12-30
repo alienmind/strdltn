@@ -17,19 +17,17 @@ test('a folder lists the files of the page and of the user once', () => {
 		{ name: 'lib', folder: true },
 		{ name: 'mine.strudel', folder: false },
 	]);
-	assert.deepEqual(tree.stat('/songs/demo.strudel'), { folder: false, size: 7, mtime: 2, own: true, page: true });
+	assert.deepEqual(tree.stat('/songs/demo.strudel'), { folder: false, size: 7, mtime: 2 });
 	assert.equal(tree.list('/nothing'), undefined);
 });
 
-test('a deleted file of the page stays away, and comes back with restore', () => {
+test('a deleted file of the page stays away', () => {
 	const tree = new FileTree(page);
 	assert.deepEqual(tree.remove('/songs/lib'), ['/songs/lib/bass.strudel']);
 	const again = new FileTree(page, [['/songs/lib/bass.strudel', { gone: true }]]);
 	for (const one of [tree, again]) {
 		assert.equal(one.file('/songs/lib/bass.strudel'), undefined);
 		assert.equal(one.stat('/songs/lib'), undefined);
-		assert.deepEqual(one.restore('/songs/lib/bass.strudel'), ['/songs/lib/bass.strudel']);
-		assert.ok(one.stat('/songs/lib')?.folder);
 	}
 });
 

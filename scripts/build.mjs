@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { context } from 'esbuild';
+import { writeContent } from './content.mjs';
 import { writeFunctions } from './functions.mjs';
 import { copyNative } from './native.mjs';
 
@@ -235,6 +236,8 @@ if (process.argv.includes('--test')) {
 }
 
 await writeFunctions('dist');
+writeContent('dist');
+cpSync('content/strdltn.code-profile', 'dist/strdltn.code-profile');
 await copyNative();
 // Existing screenshots packaged into dist/welcome/ for the First-Install Welcome Screen.
 mkdirSync('dist/welcome', { recursive: true });

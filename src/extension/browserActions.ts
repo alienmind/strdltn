@@ -43,6 +43,8 @@ export interface BrowserActions {
 	/** Puts an installed plugin on the master of the song in front and opens its window. */
 	usePlugin(id: string): Promise<void>;
 	uninstallPlugin(id: string): Promise<void>;
+	uninstallFirmware(id: string): Promise<void>;
+	copyFirmwareToProject(id: string): Promise<void>;
 	addPlugin(): Promise<void>;
 	/** Plugins is in sight: read the lists of firmwares and plugins and make the pictures that are missing. */
 	wantFirmware(): void;

@@ -1,6 +1,6 @@
 // The Browser made and wired: what its rows do (insert, preview, play, the firmware buttons), its view in the side bar,
 // the MIDI ports it lists, and its commands.
-import { actions, desk, type Disposable, project, views } from '#host';
+import { actions, desk, type Disposable, notices, project, views } from '#host';
 import { isMachineControl } from '../shared/controls';
 import { BrowserView } from './browser';
 import type { BrowserActions } from './browserActions';
@@ -8,8 +8,11 @@ import { hotSwapAtCursor } from './hotSwapSetup';
 import type { Parts } from './parts';
 
 export function setupBrowser(p: Parts): void {
-	p.browser = new BrowserView(p.snippets, p.songs, p.output, { ...songActions(p), ...firmwareActions(p), ...pluginActions(p) });
+	p.browser = new BrowserView({ snippets: p.snippets, songs: p.songs, builtIn: p.builtIn }, p.output, { ...songActions(p), ...firmwareActions(p), ...pluginActions(p) });
 }
+
+/** The open songs take the firmwares as they are now. */
+const refreshFirmware = (p: Parts) => Promise.all([...p.sessions.all].map((session) => session.refreshFirmware()));
 
 /** What the Browser asks of the songs: preview, insert, the transport, the hot-swap. */
 function songActions(p: Parts): Omit<BrowserActions, keyof ReturnType<typeof firmwareActions> | keyof ReturnType<typeof pluginActions>> {
@@ -44,8 +47,21 @@ function firmwareActions(p: Parts) {
 		},
 		manageRepos: () => p.market.manageRepos(),
 		flashHardware: (id: string) => p.fm1Flasher.flash(id),
-		install: (id: string) => p.market.install(id),
-		installAll: (ids: string[]) => p.market.installAll(ids),
+		install: async (id: string) => {
+			await p.market.install(id);
+			await refreshFirmware(p);
+		},
+		installAll: async (ids: string[]) => {
+			await p.market.installAll(ids);
+			await refreshFirmware(p);
+		},
+		uninstallFirmware: async (id: string) => {
+			if (await p.firmwareLibrary.uninstall(id)) await refreshFirmware(p);
+		},
+		copyFirmwareToProject: async (id: string) => {
+			const folder = await p.firmwareLibrary.copyToProject(id);
+			void notices.tell(folder ? `strdltn: copied to ${project.label(folder)}.` : 'strdltn: open a folder first: the copy goes into its firmware/ folder.');
+		},
 		firmwareFile: async (id: string) => (await p.market.screenSource(id))?.file,
 		emuWasmFile: () => p.market.emuWasmFile().catch(() => undefined),
 		wantFirmware: () => {

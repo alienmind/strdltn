@@ -65,7 +65,8 @@ export interface InstalledFirmware {
 	/** `vibe` for `.wasm`/`.zip` (default), `fwsc` for real FM-1 `.fwsc` update packages. */
 	runtime?: FirmwareRuntime;
 	/** `folder`: in a `firmware/` folder of the project. `cache`: downloaded for a song's `firmware(url)`. */
-	from: 'folder' | 'cache';
+	/** `folder`: a file of the project. `user`: installed from the Library. `cache`: a copy of what a song loads by address. */
+	from: 'folder' | 'user' | 'cache';
 	/** The `.wasm`, `.zip` or `.fwsc`, relative to the workspace, with `/`. */
 	path: string;
 	/** For a cached one, the address it came from. A song needs `firmware('<url>')` to play it. */

@@ -64,7 +64,7 @@ function apply(code: string, edits: TextEdit[]): string {
 }
 
 /** A name for a part's clips that the song does not use yet: `BASS`, else `BASS_CLIPS`, `BASS_CLIPS2`... */
-function clipsName(code: string, part: string): string {
+export function clipsName(code: string, part: string): string {
 	let base = part.toUpperCase().replace(/[^A-Z0-9_]/g, '_');
 	if (!/^[A-Z_]/.test(base)) base = `P_${base}`;
 	const used = (name: string) => new RegExp(`\\b${name}\\b`).test(code);

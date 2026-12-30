@@ -20,6 +20,8 @@ export interface ViewportOptions {
 	/** Where the Arrangement and the popup go: the code's parent. */
 	host: HTMLElement;
 	post(message: FromWebview): void;
+	/** Shows the user what went wrong. */
+	say(problem: string): void;
 	editor(): EditorView | undefined;
 	/** The saved view state of the panel (zoom, follow, folds). */
 	state: { get(): unknown; set(value: unknown): void };
@@ -37,7 +39,7 @@ export class Viewport {
 	constructor(private readonly options: ViewportOptions) {
 		this.box.hidden = true;
 		options.host.appendChild(this.box);
-		this.popup = new ClipPopup(options.host);
+		this.popup = new ClipPopup(options.host, options.say);
 		this.editorPopup = new ClipEditorPopup(options.host, options.post);
 	}
 
@@ -104,6 +106,7 @@ export class Viewport {
 			title: generated ? `${part.name}, made by code, read-only here: click to go to the code` : `${part.name}${clip ? `, clip ${clip}` : ''}, from bar ${bar + 1}: click to go to the code`,
 			go: (offset) => this.goTo(offset),
 			...(generated ? {} : { editNotes: () => this.options.post({ type: 'arrangement', message: { type: 'openClip', chain, bar, ...(clip ? { clip } : {}) } }) }),
+			...(generated || !clip ? {} : { samples: (samples) => this.options.post({ type: 'arrangement', message: { type: 'dropSamples', samples, chain, clip } }) }),
 		});
 	}
 }

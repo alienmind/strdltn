@@ -12,6 +12,7 @@ import type { PackInfo } from './packs';
 import type { FromPlugins, ToPlugins } from './plugins';
 import type { PartHit } from './rack/hits';
 import type { LensHap } from './rack/lens';
+import type { SampleFile } from './sampleClip';
 import type { SyncUpdate } from './sync';
 import type { HudPlace, TutorialAction, TutorialHud } from './tutorial';
 import type { ClipLaunch, ClipLaunchView } from './clipLaunch';
@@ -320,6 +321,8 @@ export type FromWebview =
 	/** M or S button clicked in the code editor's line-actions gutter for chain `chain`. */
 	| { type: 'toggleChain'; chain: number; button: 'mute' | 'solo' }
 	/** Something (a Browser synth/sound/firmware or plain text) was dropped onto the Strudel editor at `offset`. */
+	/** Audio files dropped on the code. */
+	| { type: 'dropSamples'; samples: SampleFile[]; offset: number }
 	| { type: 'dropItem'; id?: string; index?: number; text?: string; offset: number }
 	/** The pointer came into the editor from outside its page, over `offset`. The host's drop relay reads it. */
 	| { type: 'pointerEnter'; offset: number }

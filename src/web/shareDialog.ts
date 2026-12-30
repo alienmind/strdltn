@@ -3,7 +3,8 @@ import { songFromLink, songLink, STRUDEL_CC } from '../shared/shareLink';
 import { el } from '../ui/dom';
 import { openDialog } from './dialog';
 
-export function openShare(text: string | undefined, opened: (song: string) => void): void {
+/** `own`: the sounds of the song that are files of this user, which no link carries. */
+export function openShare(text: string | undefined, own: readonly string[], opened: (song: string) => void): void {
 	const dialog = openDialog('Share', 'share');
 	const note = el('p', 'detail');
 	const link = (name: string, value: string) => {
@@ -23,6 +24,7 @@ export function openShare(text: string | undefined, opened: (song: string) => vo
 		const ours = songLink(text, `${location.origin}/`);
 		dialog.body.append(link('This page', ours), link('strudel.cc', songLink(text, STRUDEL_CC)));
 		note.textContent = `The link holds the whole song: ${ours.length} characters.`;
+		if (own.length) dialog.body.append(el('p', 'detail', `Your own samples are not in the link: ${own.join(', ')}. Others hear them once the samples folder is on GitHub and the song loads it with samples('github:...').`));
 	}
 	const form = el('form', 'link-row');
 	const paste = Object.assign(el('input', 'field'), { type: 'text', placeholder: 'Paste a link to a song' });

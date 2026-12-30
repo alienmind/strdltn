@@ -1,6 +1,6 @@
 // The checks of the messages that the views send: the Rack, the Faders, Music Controls, the Arrangement and the clip
 // editors. Checked: those that write into the song. Each host asks here first and drops a message with a problem.
-import { type Checks, type Check, isFields, isFlag, isIndex, isNumber, isPositive, isText, listOf, messageProblem, oneOf, optional, shape, within } from './messageCheck.ts';
+import { type Checks, type Check, isFields, isFlag, isIndex, isNumber, isPositive, isSamples, isText, listOf, messageProblem, oneOf, optional, shape, within } from './messageCheck.ts';
 import { LFO_SHAPES } from './lfoShape.ts';
 
 const muteOrSolo = oneOf('mute', 'solo');
@@ -71,6 +71,7 @@ const ARRANGEMENT: Checks = {
 	launchClip: { chain: isIndex, section: optional(isIndex), clip: optional(isText), row: optional(isIndex) },
 	// Its bars are checked against the song's length where they are written (`gestureProblem` of clipEdit.ts).
 	clipEdit: { chain: isIndex, part: optional(isText), gesture: shape({ op: isText }), scenes: optional(isFlag) },
+	dropSamples: { samples: isSamples, chain: optional(isIndex), start: optional(isIndex), bars: optional(isPositive), scenes: optional(isFlag), clip: optional(isText) },
 	clipMidi: { op: oneOf('copy', 'export', 'drag', 'paste', 'import'), chain: isIndex, start: isNumber, bars: optional(isNumber) },
 	clipRename: { chain: isIndex, key: isText },
 	toggle: { chain: isIndex, button: muteOrSolo },
@@ -86,6 +87,7 @@ const drumRow = shape({ sound: isText, hits: listOf(chance), euclid: optional(sh
 const CLIP: Checks = {
 	notes: { notes: listOf(note), velocity: isFlag },
 	drums: { drums: shape({ steps: isPositive, rows: listOf(drumRow), merged: isFlag }), part: optional(shape({ label: isText, clip: optional(isText) })) },
+	samples: { samples: isSamples },
 	clip: { clip: isText },
 	follow: { on: isFlag },
 	length: { cycles: (value) => isPositive(value) && Number.isInteger(value) },

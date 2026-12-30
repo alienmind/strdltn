@@ -701,6 +701,11 @@ it turns the camera on.
 - **Your samples.** Audio files in `samples/` are sounds, with no setup. A folder
   `samples/kick/` becomes `s("kick")`, and `s("kick:1")` is its second file. New files show
   up within seconds.
+- **Drop a sample on a song.** Drop an audio file from your computer on a cell of the Session, on a lane of the
+  Arrangement, on the code of a clip, in its step editor or on the code. It is copied into `samples/`, listed in
+  `strudel.json`, and the song gets the code that plays it. On a part of sounds (`s(...)`) it is a clip of that part; on a
+  part of notes, or on an empty place, it is a part of its own. A right click (a long press on a phone) has "Add a
+  sample...". In the web editor the files are kept in the browser, and Share says which sounds others will not hear.
 - **Sharing a song with its samples.** A `strudel.json` in the samples folder lists them, so
   `samples('github:<you>/<repo>/main/<path>')` loads them from GitHub. The demo does this for
   its vocals, so it plays when pasted into strudel.cc.

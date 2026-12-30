@@ -28,6 +28,7 @@ export function setupClips(p: Parts): Disposable[] {
 			for (const session of sessions.all) if (session.document === document) session.post({ type: 'midiMonitor', ...part });
 			sessions.evaluateIfPlaying(document);
 		},
+		dropSamples: (document, chain, clip, samples) => void p.sampleDrops.onClip(document, chain, clip, samples),
 		renderMidi: (document, label) => void p.midiExport.render(document, { part: label }),
 		surface: (document, title) => {
 			const page = sessions.find(document.place, 'editor');

@@ -46,6 +46,8 @@ export function setupArrangement(p: Parts): Disposable[] {
 		isPlaying: (document) => sessions.isPlaying(document),
 		play: (document) => sessions.play(document),
 		clipMidi: (document, part, message) => p.clipMidi.handle(document, part, message),
+		dropSamples: (document, place, samples, scenes) => void p.sampleDrops.onGrid(document, place, samples, scenes),
+		dropOnClip: (document, chain, clip, samples) => void p.sampleDrops.onClip(document, chain, clip, samples),
 		// Parts made after this one are not there yet for the song that is in front at the start.
 		fronted: (document) => setTimeout(() => p.songSplit.fronted(document), 0),
 		automation: (document) => p.automation.view(document),

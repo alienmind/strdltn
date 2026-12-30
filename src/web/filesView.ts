@@ -13,6 +13,14 @@ const KEY = 'strdltn.folders';
 const parentOf = (path: string) => path.split('/').slice(0, -1).join('/');
 const nameOf = (path: string) => path.split('/').pop() ?? path;
 
+let asked = false;
+/** Asks the browser not to clear the page's storage when the disk is full. Once there is something to lose, as some browsers ask the user. */
+function keepStorage(): void {
+	if (asked) return;
+	asked = true;
+	void navigator.storage?.persist?.();
+}
+
 export class FilesView {
 	readonly root = el('div', 'files');
 	readonly buttons = el('div', 'actions');
@@ -118,6 +126,7 @@ export class FilesView {
 		walk('', 0);
 		redraw(this.rows, rows);
 		const own = this.files.filter((file) => !file.folder && !file.path.startsWith('.strdltn/')).length;
+		if (own) keepStorage();
 		this.note.textContent = `Your files stay in this browser, on this device. ${own ? 'Download all makes a copy of them.' : 'There are none yet: open a song in the Browser and save it with Ctrl+S.'}`;
 	}
 

@@ -7,6 +7,7 @@
 import type { Clip, Lane } from '../shared/arrangement.ts';
 import { songBars } from '../shared/arrangement.ts';
 import type { ClipGesture } from '../shared/clipEdit.ts';
+import { pickAudio, readSamples, takeAudioDrops } from '../ui/audioFiles.ts';
 import { showMenu } from '../ui/menu.ts';
 import { type ClipSpot, type PaneHost } from './state.ts';
 import { LANE, RULER } from './timeline.ts';
@@ -31,7 +32,31 @@ export class ClipEditor {
 		/** Focused on a click, so the keys reach the keyboard handler. */
 		private readonly focusTarget: HTMLElement,
 		private readonly invalidate: () => void,
-	) {}
+	) {
+		takeAudioDrops(
+			surface,
+			(event) => this.dropPlace(event),
+			(place) => {
+				host.state.ghost = place?.lane === undefined ? undefined : { lane: place.lane, start: place.bar, bars: 1 };
+				invalidate();
+			},
+			(place, files) => this.addSamples(place, files),
+		);
+	}
+
+	/** The bar under a drag of files, and its lane; no lane beside the parts. */
+	private dropPlace(event: DragEvent): { lane?: number; bar: number } {
+		const box = this.surface.getBoundingClientRect();
+		const lane = this.laneAt(event.clientY - box.top);
+		const bar = clamp(Math.floor(this.barAt(event.clientX - box.left)), 0, Math.max(0, songBars(this.host.state.sections) - 1));
+		return { ...(lane === undefined ? {} : { lane }), bar };
+	}
+
+	/** Audio files as a clip of the lane's part from that bar, or as parts of their own. */
+	private addSamples({ lane, bar }: { lane?: number; bar: number }, files: File[]): void {
+		if (!files.length) return this.host.say('Only audio files can be dropped here');
+		readSamples(files).then((samples) => this.host.post({ type: 'dropSamples', samples, start: bar, ...(lane === undefined ? {} : { chain: lane }) }), (error: Error) => this.host.say(error.message));
+	}
 
 	get dragging(): boolean {
 		return this.drag !== undefined;
@@ -139,6 +164,7 @@ export class ClipEditor {
 			{ label: 'Duplicate', run: key('d'), disabled: !pick || !ours },
 			{ label: 'Delete', run: key('Delete'), disabled: !pick || !ours },
 			'separator',
+			{ label: 'Add a sample here...', run: () => void pickAudio().then((files) => files.length && this.addSamples({ lane, bar }, files)) },
 			{ label: 'Copy as MIDI file', run: midiOut('copy'), disabled: !pick },
 			{ label: 'Paste MIDI file', run: midiIn('paste') },
 			{ label: 'Export as .mid...', run: midiOut('export'), disabled: !pick },

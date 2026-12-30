@@ -2,9 +2,8 @@
 // what comes from it is not trusted to have the shape the protocol gives it. Checked here: the messages that write a
 // file or edit the song, where a wrong shape would throw half way through the work or write something meant for nobody.
 
-import { type Checks, isFields, isIndex as isOffset, isText, messageProblem, optional } from './messageCheck.ts';
+import { type Checks, isBytes, isFields, isSamples, isIndex as isOffset, isText, messageProblem, optional } from './messageCheck.ts';
 
-const isBytes = (value: unknown): boolean => ArrayBuffer.isView(value) || value instanceof ArrayBuffer;
 const isUpdate = (value: unknown): boolean => isFields(value) && isText(value.client) && Array.isArray(value.changes);
 
 const CHECKS: Checks = {
@@ -14,6 +13,7 @@ const CHECKS: Checks = {
 	firmwareStoreRead: { id: isOffset, firmware: isText },
 	firmwareStore: { firmware: isText, name: isText, data: (value) => value === null || isBytes(value) },
 	dropItem: { offset: isOffset, id: optional(isText), text: optional(isText), index: optional(isOffset) },
+	dropSamples: { offset: isOffset, samples: isSamples },
 	toggleChain: { chain: isOffset, button: (value) => value === 'mute' || value === 'solo' },
 	mappingRemove: { cc: isOffset, line: isOffset },
 	knobLearnAt: { from: optional(isOffset), toggle: optional((value) => typeof value === 'boolean') },

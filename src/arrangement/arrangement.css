@@ -167,6 +167,8 @@
 	}
 	.slot.filled { background: color-mix(in srgb, var(--track-color, var(--strdltn-grey)) 55%, var(--strdltn-surface-raised)); color: var(--slot-text, var(--strdltn-on-accent)); }
 	.slot.filled.muted { opacity: .42; }
+	/* Audio files are held over it. */
+	:is(.slot, .scene).drop { outline: 2px solid var(--strdltn-cyan); outline-offset: -2px; box-shadow: 0 0 10px color-mix(in srgb, var(--strdltn-cyan) 45%, transparent); }
 	/* The one cell of a part made by code: read-only, so striped like its clips in the timeline, with a lock for the play mark. */
 	.slot.filled.code {
 		background:

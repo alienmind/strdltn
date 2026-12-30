@@ -224,6 +224,12 @@ const DRUMS: [string, string][] = [
 	['$d: s("bd*3")', 'bd*3'],
 ];
 
+test('a drum part with a sample in one clip keeps its editor', () => {
+	const source = readClipSource('const X = { A: "bd*2", B: "<vox ~>" }\n$x: s("<A@4 B@4>".pickRestart(X))', 0, 'A');
+	assert.deepEqual([source?.kind, source?.literal?.text], ['drums', 'bd*2']);
+	assert.equal(readClipSource('const X = { A: "vox", B: "<pad ~>" }\n$x: s("<A@4 B@4>".pickRestart(X))', 0, 'A'), undefined);
+});
+
 test('reads and writes drums back to the same music', async () => {
 	for (const [code, expected] of DRUMS) {
 		const written = writeDrums(drums(code));

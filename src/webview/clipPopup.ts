@@ -4,6 +4,8 @@
 // the editor and cannot change the song. The inline visuals stay with the editor (inlineWidgets.ts).
 import { EditorSelection, EditorState, StateEffect } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
+import type { SampleFile } from '../shared/sampleClip';
+import { takeAudioDrop } from '../ui/audioFiles';
 import { el } from '../ui/dom';
 import { withoutInlineWidgets } from './inlineWidgets';
 import './clipPopup.css';
@@ -19,21 +21,34 @@ export interface ClipPopupOptions {
 	go(offset: number): void;
 	/** The piano roll or step sequencer of the clip, in a popup over the viewport. */
 	editNotes?(): void;
+	/** Audio files dropped on it. */
+	samples?(files: SampleFile[]): void;
 }
 
 export class ClipPopup {
 	private readonly root = el('div', 'clip-popup');
 	private view?: EditorView;
+	private samples?: ClipPopupOptions['samples'];
 	private readonly onKey = (event: KeyboardEvent) => event.key === 'Escape' && this.close();
 
-	constructor(host: HTMLElement) {
+	constructor(host: HTMLElement, say: (problem: string) => void) {
 		this.root.hidden = true;
 		host.appendChild(this.root);
 		this.root.addEventListener('pointerdown', (event) => event.target === this.root && this.close());
+		takeAudioDrop(
+			this.root,
+			(samples) => {
+				if (!this.samples) return say('This part has no clip that can take the sample: drop it on the code');
+				this.samples(samples);
+				this.close();
+			},
+			say,
+		);
 	}
 
 	open(options: ClipPopupOptions): void {
 		this.close();
+		this.samples = options.samples;
 		const box = this.root.appendChild(el('div', 'clip-popup-box'));
 		const head = box.appendChild(el('div', 'clip-popup-head'));
 		head.appendChild(el('span', 'clip-popup-title', options.title));

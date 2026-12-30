@@ -11,6 +11,7 @@ import { KEY_VELOCITY } from '../shared/midiRecord';
 import { clipCycle, partForms } from '../shared/partClips';
 import { melodyEdits, readMelody } from '../shared/pianoroll';
 import type { ClipHap } from '../shared/protocol';
+import type { SampleFile } from '../shared/sampleClip';
 import { scaleLockEdits, scaleUnlockEdits } from '../shared/scaleLock';
 import { withSongScale } from '../shared/songScale';
 import { drumPartEdits } from '../shared/rack/drums';
@@ -35,6 +36,8 @@ export interface ClipActions {
 	monitor(document: Song, monitor: MidiMonitor | undefined): void;
 	/** Overdub and the input a recording takes, from Music Controls; it shows the clip armed. */
 	machine: MachineControls;
+	/** Audio files dropped on the editor of a clip. */
+	dropSamples(document: Song, chain: number, clip: string | undefined, samples: SampleFile[]): void;
 	/** Render to .mid of one part (its engine label). */
 	renderMidi(document: Song, label: string): void;
 	/** A place to draw the editor of a part, closing the one that was open: the popup over the song's viewport. Undefined without a page. */
@@ -390,6 +393,11 @@ export class ClipEditors {
 				const model = readChains(text);
 				const found = this.find(tab, text);
 				if (found && !('error' in model)) this.actions.renderMidi(tab.document, engineLabel(model.chains, found.chain));
+				return;
+			}
+			case 'samples': {
+				const found = this.find(tab, tab.document.text);
+				if (found) this.actions.dropSamples(tab.document, found.chain, found.source.clip, message.samples);
 				return;
 			}
 			case 'length':

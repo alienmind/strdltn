@@ -17,7 +17,6 @@ import { activities, countBar, memberCounts, tagStacks } from './stackTags';
 import { parseArrangement } from '../shared/controls';
 import { chooseInsertEdits, type InsertArgument, visualLabel } from '../shared/context';
 import { locateError } from '../shared/diagnostic';
-import { DROP_MIME } from '../shared/drop';
 import { SyncClient, type SyncUpdate } from '../shared/sync';
 import { type EditorSettings, type FirmwareInfo, type FromWebview, type Mode, type SampleMap, type SoundInfo, type ToWebview } from '../shared/protocol';
 import { initMidi, listenEverywhere, midiMessage, midiScope, midiStopped, onControlChange, withMidiIn } from './midi';
@@ -27,6 +26,7 @@ import { initTutorial, setTutorialHud, tutorialExtension, verifyFromPage } from 
 import { initLimiter, setMasterLimiter, syncMasterLimiter } from './limiter';
 import { foldParts, partBlocksExtension } from './partFold';
 import { noCompletionInComments } from './commentCompletion';
+import { codeDrop } from './codeDrop';
 import { colorSquares } from './colorSquares';
 import { slashComment } from './slashComment';
 import { LineActionsGutter } from './lineActionsGutter';
@@ -440,7 +440,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			}),
 		),
 	});
-	mirror.editor.dispatch({ effects: StateEffect.appendConfig.of([slashComment(), noCompletionInComments(), colorSquares(), browserDrop()]) });
+	mirror.editor.dispatch({ effects: StateEffect.appendConfig.of([slashComment(), noCompletionInComments(), colorSquares(), codeDrop(post, () => mirror.editor, showErrorToast)]) });
 
 	installTestHook({
 		editor: () => mirror.editor,
@@ -603,67 +603,6 @@ function insert(text: string, bare?: string, argument?: InsertArgument, bank?: s
 		mirror.editor.dispatch({ changes, selection: { anchor }, userEvent: 'input' });
 	}
 	mirror.editor.focus();
-}
-
-/**
- * Accepts items dragged from the Browser (synths, firmwares, drums, samples, snippets) onto the Strudel editor,
- * letting the host expand them into a full playable `$name:` line at the drop position. Internal text drags inside
- * CodeMirror itself are left to CodeMirror.
- */
-function browserDrop() {
-	let internal = false;
-	// A drag from the Browser never gets here (see the drop relay in src/extension/browser.ts):
-	// the pointer coming in from outside the page is what the host matches to it.
-	window.addEventListener('pointerover', (event) => {
-		if (event.relatedTarget !== null || event.buttons !== 0) return;
-		const view = mirror.editor;
-		post({ type: 'pointerEnter', offset: view.posAtCoords({ x: event.clientX, y: event.clientY }, false) });
-	});
-	return EditorView.domEventHandlers({
-		dragstart: () => {
-			internal = true;
-			return false;
-		},
-		dragend: () => {
-			internal = false;
-			return false;
-		},
-		dragover: (event, view) => {
-			if (internal) return false;
-			const types = event.dataTransfer?.types;
-			if (!types || (!types.includes(DROP_MIME) && !types.includes('text/plain'))) return false;
-			event.preventDefault();
-			if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
-			const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
-			if (pos !== null) view.dispatch({ selection: { anchor: pos } });
-			return true;
-		},
-		drop: (event, view) => {
-			if (internal) {
-				internal = false;
-				return false;
-			}
-			const raw = event.dataTransfer?.getData(DROP_MIME);
-			const text = event.dataTransfer?.getData('text/plain');
-			if (!raw && !text) return false;
-			event.preventDefault();
-			const offset = view.posAtCoords({ x: event.clientX, y: event.clientY }) ?? view.state.selection.main.head;
-			let id: string | undefined;
-			let index: number | undefined;
-			if (raw) {
-				try {
-					const parsed = JSON.parse(raw) as { id?: string; index?: number };
-					id = parsed.id;
-					index = parsed.index;
-				} catch {
-					// Fall back to text/plain + host's lastDrag.
-				}
-			}
-			view.focus();
-			post({ type: 'dropItem', id, index, text: text || undefined, offset });
-			return true;
-		},
-	});
 }
 
 /**
@@ -1198,6 +1137,7 @@ let songViewport: Viewport | undefined;
 function viewport(): Viewport {
 	const code = document.getElementById('editor')!;
 	songViewport ??= new Viewport({
+		say: showErrorToast,
 		code,
 		host: document.body,
 		post,

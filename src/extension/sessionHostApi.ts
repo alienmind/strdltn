@@ -9,6 +9,7 @@ import type { ClipLaunchView } from '../shared/clipLaunch';
 import type { FromClipPopup } from '../shared/clipView';
 import type { DeviceInfo } from '../shared/devices';
 import type { ClipHap, FromWebview, ScopeFrame, SoundInfo, ToWebview, TutorialView } from '../shared/protocol';
+import type { SampleFile } from '../shared/sampleClip';
 import type { FromPlugins } from '../shared/plugins';
 import type { HudPlace, TutorialAction } from '../shared/tutorial';
 import type { PageMode } from '../shared/viewHistory';
@@ -79,6 +80,7 @@ export interface SessionHost {
 	/** A recording or a render came back: write it next to the song. */
 	onAudio?(session: Session, kind: 'record' | 'render', wav: Uint8Array, info: { seconds: number; peak?: number }): Promise<void>;
 	/** An item (from the Browser) or plain text was dropped onto the Strudel editor. */
+	onDropSamples?(document: Song, offset: number, samples: SampleFile[]): void;
 	onDrop?(document: Song, offset: number, info: { id?: string; index?: number; text?: string }): Promise<void>;
 	/** The pointer came into the editor at `offset`: the drop relay of the Browser decides whether it was a drop. */
 	onPointerEnter?(document: Song, offset: number): void;

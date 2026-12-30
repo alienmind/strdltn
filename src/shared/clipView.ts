@@ -4,6 +4,7 @@
 import type { ClipKind } from './clip.ts';
 import type { DrumGroup } from './drumScene.ts';
 import type { NoteStyle, PlayedNote, RollNote } from './pianoroll.ts';
+import type { SampleFile } from './sampleClip.ts';
 import type { Drums } from './steps.ts';
 
 export interface ClipModel {
@@ -86,6 +87,8 @@ export type FromClip =
 	| { type: 'notes'; notes: RollNote[]; velocity: boolean }
 	/** The step sequencer's rows after a gesture; `part`: of another drum part's group, which becomes the selected part. */
 	| { type: 'drums'; drums: Drums; part?: { label: string; clip?: string } }
+	/** An audio file dropped on the editor: the clip plays it. */
+	| { type: 'samples'; samples: SampleFile[] }
 	/** A clip tab of the toolbar: edit that clip of the part. */
 	| { type: 'clip'; clip: string }
 	/** The Follow toggle of the toolbar. */

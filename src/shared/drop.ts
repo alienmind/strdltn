@@ -183,12 +183,16 @@ export function dropEdits(
 			if (target) return [{ from: target.to, to: target.to, insert: effect }];
 		}
 	}
+	return [lineEdit(code, pos, line)];
+}
+
+/** `line` on the empty line of `offset`, or on a new one after it. */
+export function lineEdit(code: string, offset: number, line: string): InsertEdit {
+	const pos = Math.max(0, Math.min(code.length, offset));
 	const lineStart = code.lastIndexOf('\n', pos - 1) + 1;
 	const lineEndIdx = code.indexOf('\n', pos);
 	const lineEnd = lineEndIdx < 0 ? code.length : lineEndIdx;
-	const currentLine = code.slice(lineStart, lineEnd);
-	if (!currentLine.trim()) return [{ from: lineStart, to: lineEnd, insert: line }];
-	return [{ from: lineEnd, to: lineEnd, insert: `\n${line}` }];
+	return code.slice(lineStart, lineEnd).trim() ? { from: lineEnd, to: lineEnd, insert: `\n${line}` } : { from: lineStart, to: lineEnd, insert: line };
 }
 
 /** Single-edit convenience wrapper over `dropEdits` for callers and tests expecting one edit. */

@@ -1,6 +1,7 @@
 // The web editor as a user has it: every view, the files in the browser's storage, songs that play, and links.
 import { deflateSync } from 'node:zlib';
 import { sleep, until } from './chrome.mjs';
+import { testSamples } from './samples.test-page.mjs';
 import { testSession } from './session.test-page.mjs';
 
 const SONG = '// @title First song\nsetcpm(120/4)\n$bass: note("c2*4").s("sawtooth").lpf(400).gain(slider(0.5, 0, 1))\n$hats: s("hh*8").gain(.3)\n';
@@ -147,6 +148,7 @@ export async function testTool(tab, base, check) {
 	await click('.tabs [data-command="strdltn.view.code"]');
 	const first = await text();
 	await testSession(tab, { text, replaceText, shows, check });
+	await testSamples(tab, { text, replaceText, shows, check });
 	await replaceText(first);
 
 	// ---- help, settings, commands

@@ -239,7 +239,8 @@ class WebEditor {
 
 	private async share(): Promise<void> {
 		const text = this.tabs.activeTab?.kind === 'song' ? await this.host.ask('strdltn.web.activeText') : undefined;
-		openShare(typeof text === 'string' ? text : undefined, (song) => this.host.post({ type: 'song', ...sharedSong(song) }));
+		const own = await this.host.ask('strdltn.web.ownSamples');
+		openShare(typeof text === 'string' ? text : undefined, Array.isArray(own) ? own.map(String) : [], (song) => this.host.post({ type: 'song', ...sharedSong(song) }));
 	}
 
 	private address(): void {

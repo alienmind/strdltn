@@ -15,6 +15,8 @@ import { countdownLabel } from '../shared/quantize.ts';
 import { clipProgress, type ColumnState, columnState, runProgress } from '../shared/sessionColumn.ts';
 import { type CellEdit, cellEditOf, cellGestures } from '../shared/sessionEdit.ts';
 import { columnCells, isFilled, pressCell, type SessionCell, type SessionRow, sessionRows } from '../shared/sessionGrid.ts';
+import type { SamplePlace } from '../shared/sampleClip.ts';
+import { pickAudio, readSamples, takeAudioDrops } from '../ui/audioFiles.ts';
 import { el } from '../ui/dom.ts';
 import { type MenuEntry, showMenu } from '../ui/menu.ts';
 import { isTouch } from '../ui/touch.ts';
@@ -63,6 +65,12 @@ export class SessionGrid {
 		this.root.tabIndex = -1;
 		this.root.addEventListener('keydown', (event) => this.key(event));
 		this.root.addEventListener('focusin', (event) => this.pick(event.target));
+		takeAudioDrops(
+			this.root,
+			(event) => this.cellOf(event.target),
+			(cell) => this.markDrop(cell),
+			(cell, files) => this.addSamples(cell, files),
+		);
 	}
 
 	/** The keys go to the selected cell from now on. */
@@ -74,13 +82,36 @@ export class SessionGrid {
 		return column === this.song.tracks.length ? this.sceneButtons[row] : this.slotCells[row]?.[column];
 	}
 
+	/** The cell or the scene button that holds an element. */
+	private cellOf(target: EventTarget | null): { row: number; column: number } | undefined {
+		const button = target instanceof Element ? target.closest('button') : null;
+		for (const [row, cells] of this.slotCells.entries()) {
+			const column = [...cells, this.sceneButtons[row]].findIndex((one) => one === button);
+			if (button && column >= 0) return { row, column };
+		}
+		return undefined;
+	}
+
 	/** The cell that took the focus, by a key or a click, is the selected one. */
 	private pick(target: EventTarget | null): void {
-		this.slotCells.forEach((cells, row) => {
-			const column = [...cells, this.sceneButtons[row]].findIndex((button) => button === target);
-			if (column >= 0) this.picked = { row, column };
-		});
+		this.picked = this.cellOf(target) ?? this.picked;
 		this.markPicked();
+	}
+
+	/** Where audio files over the grid would land. */
+	private markDrop(cell: { row: number; column: number } | undefined): void {
+		this.grid.querySelector('.drop')?.classList.remove('drop');
+		if (cell) this.button(cell)?.classList.add('drop');
+	}
+
+	/** Audio files as a clip of the cell's part in its scene. On a scene, or beside the cells: as parts of their own. */
+	private addSamples(cell: { row: number; column: number } | undefined, files: File[]): void {
+		if (!files.length) return this.say('Only audio files can be dropped here');
+		const index = cell && this.rows[cell.row]?.section;
+		const section = index === undefined ? undefined : this.song.sections[index];
+		const chain = cell && cell.column < this.song.tracks.length ? cell.column : undefined;
+		const place: SamplePlace = { ...(chain === undefined ? {} : { chain }), ...(section && { start: section.start, bars: section.cycles }) };
+		readSamples(files).then((samples) => this.post({ type: 'dropSamples', samples, scenes: true, ...place }), (error: Error) => this.say(error.message));
 	}
 
 	private markPicked(): void {
@@ -248,7 +279,10 @@ export class SessionGrid {
 	private cellMenu(row: number, column: number, cell: SessionCell): MenuEntry[] {
 		const index = this.rows[row]?.section;
 		const bar = index === undefined ? 0 : (this.song.sections[index]?.start ?? 0);
-		const entries: MenuEntry[] = [{ label: 'Devices', run: () => this.post({ type: 'devices', chain: column }) }];
+		const entries: MenuEntry[] = [
+			{ label: 'Add a sample...', run: () => void pickAudio().then((files) => files.length && this.addSamples({ row, column }, files)) },
+			{ label: 'Devices', run: () => this.post({ type: 'devices', chain: column }) },
+		];
 		if (cell.kind === 'code') return [{ label: 'Show the code', run: () => this.post({ type: 'openClip', chain: column, bar, generated: true }) }, ...entries];
 		const edits = () => [this.editEntry('Cut', 'cut', row, column), this.editEntry('Copy', 'copy', row, column), this.editEntry('Paste', 'paste', row, column), this.editEntry('Delete', 'delete', row, column)];
 		if (cell.kind === 'clip') {

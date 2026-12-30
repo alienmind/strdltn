@@ -3,6 +3,7 @@
 // takes it away and tells the host. The host (src/extension/clipSlot.ts) opens it and feeds it; the page only mounts.
 import type { FromClipPopup, ToClipPopup } from '../shared/clipView';
 import { type ClipEditor, mountClipEditor } from '../clip/editor';
+import { takeAudioDrop } from '../ui/audioFiles';
 import { el } from '../ui/dom';
 import './clipPopup.css';
 
@@ -21,6 +22,7 @@ export class ClipEditorPopup {
 	) {
 		this.root.hidden = true;
 		host.appendChild(this.root);
+		takeAudioDrop(this.root, (samples) => this.post({ type: 'clipEditor', message: { type: 'samples', samples } }), (reason) => this.editor?.set({ type: 'refused', reason }));
 		this.root.addEventListener('pointerdown', (event) => event.target === this.root && this.close(true));
 	}
 

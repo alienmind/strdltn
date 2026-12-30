@@ -5,6 +5,9 @@ import { listed } from './workspace';
 
 const AUDIO = /\.(wav|mp3|ogg|flac|m4a|aac|aif|aiff)$/i;
 
+/** The sounds of a samples folder: its subfolders and the audio files directly in it. */
+export const sampleNames = async (folder: Place): Promise<string[]> => Object.keys(await scanSamples(folder, { address: () => '' }));
+
 /**
  * Builds the sample map for a samples folder. Each subfolder is one sound name and its
  * audio files are the numbered variations (`s("kick:2")`). An audio file directly in

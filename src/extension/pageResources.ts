@@ -51,13 +51,26 @@ function foldersUp({ place, unsaved }: Song): Place[] {
 	}
 }
 
+/**
+ * The folder named `name` nearest to the song: beside it, or in a parent folder, up to the workspace root. A song in a
+ * subfolder of a bigger repo then still finds the samples that belong to it.
+ */
+async function nearestFolder(song: Song, name: string): Promise<Place> {
+	const candidates = foldersUp(song).map((folder) => folder.at(name));
+	// One that does not open counts as not there: look one folder up.
+	for (const candidate of candidates) if ((await disk.facts(candidate).catch(() => undefined))?.folder) return candidate;
+	return candidates[candidates.length - 1] ?? song.place;
+}
+
+export const samplesFolderOf = (song: Song): Promise<Place> => nearestFolder(song, folderName('samples'));
+
 export class PageResources {
 	private packsTimer: ReturnType<typeof setTimeout> | undefined;
 
 	constructor(private readonly deps: PageResourcesDeps) {}
 
 	async samples(): Promise<SampleMap> {
-		return scanSamples(await this.samplesFolder(), this.deps.addresses);
+		return scanSamples(await samplesFolderOf(this.deps.document), this.deps.addresses);
 	}
 
 	async firmware(): Promise<FirmwareInfo[]> {
@@ -122,26 +135,8 @@ export class PageResources {
 		return map;
 	}
 
-	/**
-	 * The samples folder nearest to the file: beside it, or in a parent folder, up to
-	 * the workspace root. A song in a subfolder of a bigger repo then still finds the
-	 * samples that belong to it.
-	 */
-	private samplesFolder(): Promise<Place> {
-		return this.nearestFolder(folderName('samples'));
-	}
-
 	/** The firmware folder nearest to the file, found the same way as the samples. */
 	private firmwareFolder(): Promise<Place> {
-		return this.nearestFolder(folderName('firmware'));
+		return nearestFolder(this.deps.document, folderName('firmware'));
 	}
-
-	private async nearestFolder(name: string): Promise<Place> {
-		const song = this.deps.document;
-		const candidates = foldersUp(song).map((folder) => folder.at(name));
-		// One that does not open counts as not there: look one folder up.
-		for (const candidate of candidates) if ((await disk.facts(candidate).catch(() => undefined))?.folder) return candidate;
-		return candidates[candidates.length - 1] ?? song.place;
-	}
-
 }

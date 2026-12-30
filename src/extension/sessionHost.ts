@@ -114,6 +114,7 @@ function pageReports(p: Parts): Partial<SessionHost> {
 			p.clipSlot.pageReady(session);
 		},
 		onDrop: (document, offset, info) => p.edits.dropOntoDocument(document, offset, info),
+		onDropSamples: (document, offset, samples) => void p.sampleDrops.onCode(document, offset, samples),
 		onPointerEnter: (document, offset) => p.browser.pointerEntered(() => void p.edits.dropOntoDocument(document, offset, {})),
 		onCaret: (session, offset, anchor) => {
 			p.rack.selectRanges(session.document, [{ from: anchor, to: offset }]);

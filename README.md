@@ -370,7 +370,7 @@ covers the folder a song came in.
 - All the sounds of strudel.cc: drum machines, piano, the VCSL instruments, the General
   MIDI soundfonts, the synths.
 - Your own samples: audio files in a `samples/` folder are sounds, with no setup. New
-  files appear without a reload.
+  files appear without a reload. Drop one on the Session, the Arrangement or the code, and the song plays it.
 - Sample packs from GitHub (`samples('github:user/repo')`) or from any address
   (`samples('https://.../strudel.json')`) are listed before you press play, get their
   own group, and are copied into your project so they play offline.

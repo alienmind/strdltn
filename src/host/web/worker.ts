@@ -4,6 +4,9 @@ import { pageFiles } from 'strdltn:files';
 import { manifest } from 'strdltn:manifest';
 import type { StrdltnApi } from '../../extension/api';
 import { activate } from '../../extension/extension';
+import { samplesFolderOf } from '../../extension/pageResources';
+import { sampleNames } from '../../extension/samples';
+import { soundsNamed } from '../../shared/sampleClip';
 import { actions, runCommand } from './commands';
 import { documents } from './documents';
 import { fileAction } from './fileActions';
@@ -24,6 +27,10 @@ let api: StrdltnApi | undefined;
 function registerCommands(): void {
 	actions.register('strdltn.web.saveAll', () => documents.saveAll());
 	actions.register('strdltn.web.activeText', () => window.active?.place && documents.at(window.active.place)?.text);
+	actions.register('strdltn.web.ownSamples', async () => {
+		const song = window.active?.place && documents.at(window.active.place);
+		return song ? soundsNamed(song.text, await sampleNames(await samplesFolderOf(song))) : [];
+	});
 	actions.register('strdltn.web.api', async (name: string, ...args: unknown[]) => {
 		const call = (api as unknown as Record<string, unknown> | undefined)?.[name];
 		return typeof call === 'function' ? await call(...args) : call;

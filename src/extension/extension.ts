@@ -27,6 +27,7 @@ import { setupEngine } from './engineSetup';
 import { setupPlugins } from './plugins/setup';
 import { SnippetLibrary } from './snippets';
 import { registerSaving } from './songSave';
+import { SampleDrops } from './sampleDrops';
 import { SongEdits } from './songEdits';
 import { SongSessions } from './songSessions';
 import { SoundMemory } from './soundMemory';
@@ -109,6 +110,10 @@ function createCore(ends: Disposable[]): Parts {
 		audioThread: createAudioThread(output, () => sessions.all, () => !!p.remoteEngine?.active),
 	} as Parts;
 	p.edits = new SongEdits(p);
+	p.sampleDrops = new SampleDrops(output, {
+		refresh: async (song) => void (await Promise.all([...sessions.all].filter(({ document }) => document === song).map((session) => session.refreshSamples()))),
+		evaluate: (song) => sessions.evaluateIfPlaying(song),
+	});
 	p.transport = new Transport(p);
 	p.measureAudio = new MeasureAudio(p);
 	p.host = createSessionHost(p);

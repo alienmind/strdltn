@@ -18,3 +18,6 @@
 .clip-editor-close { position: absolute; top: 6px; right: 8px; z-index: 1; height: 20px; padding: 0 8px; border: 0; border-radius: 3px; font: inherit; font-size: 11px; color: inherit; cursor: pointer; background: var(--strdltn-neutral-faint); }
 .clip-editor-close:hover { background: var(--strdltn-neutral-hover); }
 .clip-editor-popup .clip-editor .bar { padding-right: 70px; }
+
+/* Audio files are held over it. */
+.clip-popup.drop .clip-popup-box { outline: 2px solid var(--strdltn-cyan); }

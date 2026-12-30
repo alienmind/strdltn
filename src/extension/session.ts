@@ -471,6 +471,9 @@ export class Session {
 			case 'dropItem':
 				void this.host.onDrop?.(this.document, message.offset, message);
 				return true;
+			case 'dropSamples':
+				this.host.onDropSamples?.(this.document, message.offset, message.samples);
+				return true;
 			case 'pointerEnter':
 				this.host.onPointerEnter?.(this.document, message.offset);
 				return true;

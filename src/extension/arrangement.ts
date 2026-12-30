@@ -7,6 +7,7 @@ import { memberToggleEdits, readChains } from '../shared/chains';
 import { type ClockSnapshot, keepScenes, parseArrangement } from '../shared/controls';
 import type { ClipLaunch, ClipLaunchView } from '../shared/clipLaunch';
 import { type ClipGesture, type CopiedClip, clipGesture, copyClip, singleEdit, soloClipCode } from '../shared/clipEdit';
+import type { SampleFile, SamplePlace } from '../shared/sampleClip';
 import { CLIP_KEY, partForm, partForms } from '../shared/partClips';
 import { partLanes, type PartLanes, partSpan } from '../shared/partLanes';
 import type { ArrangementStyle } from '../shared/arrangeCut';
@@ -44,6 +45,10 @@ export interface ArrangementActions {
 	evaluate(document: Song): void;
 	/** The MIDI menu of a clip (src/extension/clipMidi.ts). `part`: its engine label and its index among the parts; none for a member of a stack. The answer to `drag` goes to the page. */
 	clipMidi(document: Song, part: { label: string; chain: number } | undefined, message: ClipMidiMessage): Promise<ClipFileMessage | undefined>;
+	/** Audio files dropped on a part, or beside the parts. */
+	dropSamples(document: Song, place: SamplePlace, samples: SampleFile[], scenes: boolean): void;
+	/** An audio file dropped on the code of a clip, which plays it from then on. */
+	dropOnClip(document: Song, chain: number, clip: string, samples: SampleFile[]): void;
 	/** A song came to the front. */
 	fronted(document: Song): void;
 	/** Starts the song, as Play in Music Controls does. */
@@ -329,6 +334,13 @@ export class ArrangementView {
 			case 'clipEdit':
 				void this.clipEdit(message.chain, message.gesture, message.part, message.scenes);
 				return;
+			case 'dropSamples': {
+				const part = message.chain === undefined ? undefined : this.partLanes().parts[message.chain];
+				const chain = part && part.member === undefined ? part.chain : undefined;
+				if (!this.document) return;
+				if (message.clip !== undefined && chain !== undefined) return this.actions.dropOnClip(this.document, chain, message.clip, message.samples);
+				return this.actions.dropSamples(this.document, { ...message, chain }, message.samples, !!message.scenes);
+			}
 			case 'clipMidi':
 				void this.clipMidi(message);
 				return;

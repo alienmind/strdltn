@@ -1,4 +1,5 @@
 import { type Disposable, type Log, type Place, project, Signal, type Song, songs } from '#host';
+import { isSong } from './workspace';
 import { type AutoLane, autoWriteEdits, readAutoLanes, reduceForCode } from '../shared/autoCode';
 import { replacedSliders } from '../shared/marks';
 import { type AutomationView, clampValue, copyPoint, CURVE_GRID, gridPoints, MAX_RATE, mergeTake, type Point, SIMPLIFY, sliderKeys, songCycle, type TakeRun } from '../shared/automation';
@@ -103,7 +104,7 @@ export class Automation implements Disposable {
 	) {
 		ends.push(
 			songs.onChange((event) => {
-				if (!event.song.place.path.endsWith('.strudel') || !event.edits.length) return;
+				if (!isSong(event.song.place) || !event.edits.length) return;
 				const document = event.song;
 				const uri = document.key;
 				clearTimeout(this.textTimers.get(uri));

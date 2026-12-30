@@ -35,7 +35,7 @@ export class App {
 			const registration = await serviceWorker.register('service-worker.js', { updateViaCache: 'none' });
 			this.watch(registration);
 			registration.addEventListener('updatefound', () => this.watch(registration));
-			serviceWorker.addEventListener('controllerchange', () => (this.taken ? location.reload() : this.newVersion(() => this.restart())));
+			serviceWorker.addEventListener('controllerchange', () => void (this.taken ? this.reload() : this.newVersion(() => this.restart())));
 			document.addEventListener('visibilitychange', () => this.look(registration));
 		} catch (error) {
 			// The editor runs as before, it only needs the network to start.
@@ -68,8 +68,16 @@ export class App {
 	private async restart(next?: ServiceWorker): Promise<void> {
 		if ((await this.host.ask('strdltn.web.saveAll')) !== true) return void this.prompts.notice('Not everything could be saved, so the new version waits. Download your songs from the Files view.', 'error');
 		this.taken = true;
-		if (next && next.state === 'installed') next.postMessage('take');
-		else location.reload();
+		if (next?.state !== 'installed') return location.reload();
+		// Chrome lets the old version go when it is idle: at once, or after about 35 seconds (measured). A message to it only makes that later.
+		this.sign?.replaceChildren('Restarting...');
+		next.postMessage('take');
+	}
+
+	/** What was written while the old version went is saved too. */
+	private async reload(): Promise<void> {
+		await this.host.ask('strdltn.web.saveAll');
+		location.reload();
 	}
 
 	private offer(event: InstallEvent): void {

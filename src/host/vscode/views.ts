@@ -6,7 +6,7 @@ import type { Page, PageContent, PageTab, TabOptions, View, Views } from '../mod
 import { uriOf } from './places';
 import { policyText } from './policy';
 import { home } from './project';
-import { songOf } from './songs';
+import { songInEditor } from './songs';
 import { SONG_EDITOR } from './tabs';
 
 const run = (name: string, ...args: unknown[]) => vscode.commands.executeCommand(name, ...args);
@@ -97,7 +97,7 @@ export const views: Views = {
 	tab: openTab,
 	editor: (open) =>
 		// Without retainContextWhenHidden the webview is destroyed when its tab is hidden, and the sound stops with it.
-		vscode.window.registerCustomEditorProvider(SONG_EDITOR, { resolveCustomTextEditor: (document, panel) => open(songOf(document), tabOf(panel)) }, { webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: false }),
+		vscode.window.registerCustomEditorProvider(SONG_EDITOR, { resolveCustomTextEditor: (document, panel) => open(songInEditor(document), tabOf(panel)) }, { webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: false }),
 	popOut: async () => void (await run('workbench.action.moveEditorToNewWindow')),
 	flag: (name, value) => void run('setContext', name, value),
 	inside: {

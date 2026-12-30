@@ -1,6 +1,7 @@
 // Where a song plays and the commands that drive it: the Strudel editor (a custom editor), the stage of VS Code's text
 // editor (in strdltn::Visuals), and Play, Stop, Record, Render and Render to .mid for the song in front.
 import { actions, type Disposable, notices, type PageTab, Place, project, settings, type Song, songs, tabs, texts, type TextView, views } from '#host';
+import { isSong } from './workspace';
 import { DEFAULT_RENDER_CYCLES, renderCycles } from '../shared/render';
 import type { Parts } from './parts';
 import { Session } from './session';
@@ -98,7 +99,11 @@ export class Transport {
 	async toggleMode(): Promise<void> {
 		const strudel = this.p.sessions.activeEditor();
 		if (strudel) await tabs.swap(strudel.document.place, 'text');
-		else if (texts.front) await tabs.swap(texts.front.song.place, 'song');
+		else {
+			// The tab in front, not the text editor in front: that one is told late after a switch.
+			const front = tabs.front;
+			if (front?.place && front.editor === 'text' && isSong(front.place)) await tabs.swap(front.place, 'song');
+		}
 	}
 
 	/**
@@ -109,6 +114,7 @@ export class Transport {
 		const stage = this.p.sessions.find(document.place, 'stage');
 		if (stage?.started) this.p.output.line(`[engines] ${project.label(document.place)}: opened in the Strudel editor, the stage stops`);
 		stage?.panel.close();
+		// For the title of the window. The tab itself shows the first line of an unsaved text, whatever we set.
 		if (document.unsaved) tab.title = document.name.replace(/\.strudel$/, '');
 		this.p.sessions.all.add(new Session(document, tab, 'editor', this.p.host));
 		this.p.status.update();

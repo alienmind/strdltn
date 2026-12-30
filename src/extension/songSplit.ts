@@ -2,6 +2,7 @@
 // is pasted in, the user is asked whether to split it into a track per instrument (src/shared/reorganize.ts). Nothing is
 // written without a yes, nor when the engine finds that the new code plays one note more, less or different.
 import { actions, type Disposable, type Log, notices, project, type Song, songs, stores, texts } from '#host';
+import { isSong } from './workspace';
 import { Answers } from '../shared/answers';
 import { singleEdit } from '../shared/clipEdit';
 import type { FromWebview } from '../shared/protocol';
@@ -54,7 +55,7 @@ export class SongSplit {
 	/** A song came to the front, or was pasted: asks once whether to split it, when it can be. */
 	fronted(document: Song): void {
 		const uri = document.key;
-		if (this.asked.has(uri) || this.never().includes(uri) || !document.place.path.endsWith('.strudel')) return;
+		if (this.asked.has(uri) || this.never().includes(uri) || !isSong(document.place)) return;
 		const plan = worthReorganizing(document.text);
 		if (!plan) return;
 		this.asked.add(uri);
@@ -74,7 +75,7 @@ export class SongSplit {
 
 	private async command(): Promise<void> {
 		const document = this.actions.front() ?? texts.front?.song;
-		if (!document?.place.path.endsWith('.strudel')) return void notices.tell('strdltn: open a .strudel song to split it into tracks.');
+		if (!document || !isSong(document.place)) return void notices.tell('strdltn: open a .strudel song to split it into tracks.');
 		await this.split(document);
 	}
 

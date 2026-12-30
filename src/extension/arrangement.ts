@@ -1,4 +1,5 @@
 import { type Disposable, type Log, notices, type Place, project, settings, type Song, songs, tabs, texts } from '#host';
+import { isSong } from './workspace';
 import { type ActivityReport, type ArrangementMode, songBars, type FromArrangement, type JumpState, type Lane, laneKey, songSections, type ToArrangement } from '../shared/arrangement';
 import type { AutomationView, Point } from '../shared/automation';
 import { memberToggleEdits, readChains } from '../shared/chains';
@@ -467,7 +468,7 @@ export class ArrangementView {
 
 	private follow(): void {
 		const place = tabs.front?.place;
-		if (!place?.path.endsWith('.strudel')) return;
+		if (!isSong(place)) return;
 		if (this.document?.key === place.key) return;
 		const document = songs.find(place);
 		if (document) return this.use(document);

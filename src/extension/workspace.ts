@@ -1,7 +1,15 @@
-import { disk, type Entry, home, Place, project, type Song } from '#host';
+import { disk, type Entry, home, Place, project, type Song, songs } from '#host';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { STRDLTN_DIR, STRDLTN_GITIGNORE, type StrdltnKind, strdltnSegments } from '../shared/workspace';
+
+/** Whether a place is a song: a `.strudel` file, or a song that has no file yet. */
+export function isSong(place: Place | undefined): place is Place {
+	if (!place) return false;
+	if (place.path.endsWith('.strudel')) return true;
+	const song = songs.find(place);
+	return !!song?.unsaved && song.strudel;
+}
 
 /** What stands in for a project while no folder is open: the caches, the stages of the tutorial. */
 export const ownFolder = (): Place => home.kept.at('project');

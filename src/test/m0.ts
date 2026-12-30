@@ -49,6 +49,7 @@ import { runTransport } from './m0/transport';
 import { runTutorial } from './m0/tutorial';
 import { runTour } from './m0/tour';
 import { runTyping } from './m0/typing';
+import { runNoFolder } from './m0/noFolder';
 import { runUnsavedSong } from './m0/unsavedSong';
 
 const STEPS: [string, (t: Ctx) => Promise<void>][] = [
@@ -94,6 +95,8 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['nativeEditor', runNativeEditor],
 	['oneEngine', runOneEngine],
 	['unsavedSong', runUnsavedSong],
+	// A window without a folder: node scripts/test-vscode.mjs --no-folder
+	['noFolder', runNoFolder],
 	['plugins', runPlugins],
 	['packs', runPacks],
 	['firmware', runFirmware],
@@ -104,7 +107,7 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 ];
 
 /** Steps that run only when named: Hydra, and every song of src/test/corpus/ (pnpm test:corpus). */
-const ONLY_NAMED = ['hydra', 'corpus'];
+const ONLY_NAMED = ['hydra', 'corpus', 'noFolder'];
 
 /**
  * The smoke suite (pnpm test:smoke): one step per area, the most used paths, for a check during the work. The editor

@@ -47,7 +47,7 @@ const DRUMS={
 
 // The low-pass of grow, drawn by hand: [bar, Hz] points over the 182 bars, with a slow wobble
 const air=signal(t=>{
- const p=t%182
+ const p=(t%182+182)%182
  const k=[[0,480],[8,780],[14,1580],[28,1160],[32,1910],[40,910],[56,1250],[64,680],[72,990],[86,1370],[88,830],[96,1650],[108,730],[112,1050],[128,1930],[144,1070],[152,790],[160,1640],[168,1180],[176,570],[182,480]]
  const i=k.findIndex(x=>x[0]>p)
  const [a,b]=k[i-1],[c,d]=k[i]

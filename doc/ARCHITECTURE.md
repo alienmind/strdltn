@@ -1200,13 +1200,17 @@ A song or snippet of the user with the same file name hides the built-in one, so
 not show each twice.
 
 **A song without a file.** A row opens as a copy (`songs.create`): in VS Code an untitled document in our custom editor, on the page
-a draft. It plays, takes edits from every view and has the title of the song on its tab. Ctrl+S (`strdltn.saveSong`) asks
+a draft. It plays and takes edits from every view: the views ask `isSong` in `workspace.ts`, because an unsaved song has no
+`.strudel` path. On the page its tab has the title of the song. Ctrl+S (`strdltn.saveSong`) asks
 where it goes and the tab goes on with the file. What needs a folder of its own (a render, a MIDI file, the pack cache) goes
 through `workspace.ts`, which knows what to use when no folder is open. Measured in VS Code 1.151:
 
 - An untitled document opens in a custom text editor and is marked as changed from the start, so VS Code asks before it closes.
 - "Reopen with" another editor loses the text of an untitled document. So a switch between our two editors makes a second
   untitled document with the text and closes the first (`swap` in `src/host/vscode/tabs.ts`).
+- The tab of an untitled document shows its first line, cut at 40 characters, whatever title the editor sets. The title we set
+  comes back from the API (`Tab.label`), so a test of that label says nothing about the picture.
+- `window.activeTextEditor` is still empty for a moment after a switch to the text editor; the tab in front is right at once.
 - `workbench.action.revertAndCloseActiveEditor` closes an untitled tab without the question. It is how the old tab goes after a
   save.
 - After a save the file is another document with an engine of its own: a song that played starts again there.
@@ -4612,6 +4616,9 @@ asserting them and prints them as JSON.
 with its own profile and its own copy of the build and the workspace (`--isolated`). Two windows at a time by default.
 A window that takes long to close after the last result was written is ended, and the run reports.
 
+`node scripts/test-vscode.mjs --isolated --no-folder` runs the step `noFolder` in a window without a folder, as somebody has who
+installed the extension a minute ago: the demo plays, a `.mid` is written, a firmware installs, the tutorial and the tour open.
+
 Three sizes of the same test. `pnpm test:smoke` (`--smoke`, which sets `STRDLTN_TEST_SMOKE`)
 runs the steps of the list `SMOKE` in `src/test/m0.ts`, one per area, for a check during the
 work. `pnpm test:quick` runs every step and leaves out the long parts: the pack downloads,
@@ -5228,7 +5235,9 @@ on behind the Browser.
 **As an app.** `scripts/web/app.mjs` writes the manifest, the icons and `service-worker.js`, which has the list of all files of
 the build and a version made of their content. The service worker keeps them in one cache per version, so the page
 starts without a network. A new build is fetched beside the running one and waits: the status line says "New version", and a
-click saves the songs and then restarts with it. A page behind a sign-in must still get to that sign-in, so the first
+click saves the songs and then restarts with it. Chrome lets the old service worker go only when it is idle: in most runs of the
+test that took a second, in some about 35 (measured in Chrome 159), and a message to the old one in between only makes it later.
+So the status line says "Restarting..." and the songs are saved once more before the page loads again. A page behind a sign-in must still get to that sign-in, so the first
 request of a visit asks the server and goes by its answer only when that is a redirect or a refusal; else the kept page
 opens. Sounds of other addresses are not kept by it.
 

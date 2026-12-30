@@ -11,6 +11,14 @@ import { songFileName } from '../../shared/songTitle';
 import { placeOf, uriOf } from './places';
 import { moveTab } from './tabs';
 
+/** Shown in the Strudel editor. An unsaved song may come back from a restart as plain text. */
+const inOurEditor = new WeakSet<vscode.TextDocument>();
+
+export function songInEditor(document: vscode.TextDocument): Song {
+	inOurEditor.add(document);
+	return songOf(document);
+}
+
 class DocumentSong implements Song {
 	readonly place: Place;
 	readonly key: string;
@@ -36,7 +44,7 @@ class DocumentSong implements Song {
 		return this.document.version;
 	}
 	get strudel(): boolean {
-		return this.document.languageId === 'strudel';
+		return this.document.languageId === 'strudel' || inOurEditor.has(this.document);
 	}
 	get closed(): boolean {
 		return this.document.isClosed;

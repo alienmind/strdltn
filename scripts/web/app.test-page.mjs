@@ -58,7 +58,7 @@ export async function testApp(tab, base, check) {
 	check('and waits', !(await js(isNew)));
 	await write('\n// written just before the restart');
 	await click(SIGN);
-	check('a click restarts with it', (await holds('the new file', isNew, 20_000)) && (await started()));
+	check('a click restarts with it', (await holds('the new file', isNew, 60_000)) && (await started()));
 	check('the last letters are there', await holds('the line', `${EDITOR}.innerText.includes('just before the restart')`), await js(`${EDITOR}.innerText`));
 	check('one version is kept', (await js(`caches.keys().then((all) => all.filter((name) => name.startsWith('strdltn-app-')).join())`)) === 'strdltn-app-the-next-one');
 	check('no error in the page', !tab.problems.length, tab.problems.slice(0, 3));

@@ -1,4 +1,5 @@
 import { type Disposable, disposable, type Log, type Page, project, type Song, songs, tabs, texts } from '#host';
+import { isSong } from './workspace';
 import { type Edits, gainEdit, labelEdit, memberToggleEdits, type MixerChain, type MixerModel, readChains, scopeEdit } from '../shared/chains';
 import { controlEdits, isSongControl, type SongControl, songControlsView } from '../shared/controlEdits';
 import { type ClockSnapshot, type ControlsState, type FromControls, isTransportAction, type MachineControl, parseArrangement, type TransportAction } from '../shared/controls';
@@ -530,7 +531,7 @@ export class MixerView implements Surface {
 	/** Finds the song of the active tab. Anything that is not a song keeps the last one. */
 	private follow(): void {
 		const place = tabs.front?.place;
-		if (!place?.path.endsWith('.strudel')) return;
+		if (!isSong(place)) return;
 		if (this.document?.key === place.key && !this.document.closed) return;
 		const document = songs.find(place);
 		if (document) return this.use(document);

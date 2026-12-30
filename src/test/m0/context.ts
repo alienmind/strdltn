@@ -25,8 +25,9 @@ export function createContext(api: StrdltnApi, result: Record<string, unknown>) 
 	const steps = result.steps as Steps;
 	const checks = new Checks();
 	result.checks = checks.list;
-	const folder = must(vscode.workspace.workspaceFolders?.[0], 'the workspace folder').uri;
 	const shots = process.env.STRDLTN_TEST_SHOTS;
+	// Without a folder in the window (--no-folder): a place for what a step writes, which the extension does not know of.
+	const folder = vscode.workspace.workspaceFolders?.[0]?.uri ?? vscode.Uri.file(join(must(shots, 'the folder of the pictures'), 'no-folder'));
 	const session = (mode: string, uri: vscode.Uri) => api.sessions().find((s) => s.mode === mode && s.uri === uri.toString());
 	const has = (mode: string, uri: vscode.Uri, text: string) => !!session(mode, uri)?.logs.some((line) => line.includes(text));
 	const problems = (mode: string, uri: vscode.Uri) => session(mode, uri)?.logs.filter((line) => /\] (error|warn): /.test(line)) ?? [];

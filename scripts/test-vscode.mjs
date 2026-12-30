@@ -102,10 +102,10 @@ const args = [
 	'--skip-welcome',
 	'--skip-release-notes',
 	'--disable-updates',
-	...process.argv.slice(2).filter((argument) => !['--quick', '--smoke', '--audible', '--corpus', '--stress', '--no-build', '--isolated'].includes(argument)),
-	// The test's own copy of the template, so a change to the template does not change what the test plays.
-	workspace,
+	...process.argv.slice(2).filter((argument) => !['--quick', '--smoke', '--audible', '--corpus', '--stress', '--no-build', '--isolated', '--no-folder'].includes(argument)),
+	...(process.argv.includes('--no-folder') ? ['--new-window'] : [workspace]),
 ];
+if (process.argv.includes('--no-folder')) env.STRDLTN_TEST_ONLY = 'noFolder';
 
 // A webview only starts audio after a real click inside it (measured, see
 // doc/ARCHITECTURE.md). The extension shows a "Click to enable audio" overlay for that.

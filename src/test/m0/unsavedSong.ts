@@ -7,18 +7,18 @@ import { type Ctx, EDITOR } from './context';
 const EXAMPLE = 'on-my-way-to-hell';
 
 /** The unsaved songs that have a tab. */
-const drafts = () => vscode.window.tabGroups.all.flatMap(({ tabs }) => tabs).flatMap(({ input }) => (input instanceof vscode.TabInputCustom || input instanceof vscode.TabInputText ? [input.uri] : [])).filter(({ scheme }) => scheme === 'untitled');
+export const drafts = () => vscode.window.tabGroups.all.flatMap(({ tabs }) => tabs).flatMap(({ input }) => (input instanceof vscode.TabInputCustom || input instanceof vscode.TabInputText ? [input.uri] : [])).filter(({ scheme }) => scheme === 'untitled');
 const documentAt = (uri: vscode.Uri) => vscode.workspace.textDocuments.find((one) => one.uri.toString() === uri.toString());
 
-/** Runs `act` with the system's save dialog answered by `file`: a dialog cannot be driven from here. */
-async function savingAs(file: vscode.Uri, act: () => Thenable<unknown>): Promise<void> {
+/** Runs `act` with the system's save dialog answered by `file`, and a list by its first row: they cannot be driven from here. */
+export async function savingAs(file: vscode.Uri, act: () => Thenable<unknown>): Promise<void> {
 	const { window } = vscode;
-	const asked = window.showSaveDialog;
-	Object.assign(window, { showSaveDialog: async () => file });
+	const { showSaveDialog, showQuickPick } = window;
+	Object.assign(window, { showSaveDialog: async () => file, showQuickPick: async (rows: unknown[]) => rows[0] });
 	try {
 		await act();
 	} finally {
-		Object.assign(window, { showSaveDialog: asked });
+		Object.assign(window, { showSaveDialog, showQuickPick });
 	}
 }
 
@@ -46,6 +46,7 @@ export async function runUnsavedSong(t: Ctx): Promise<void> {
 	await vscode.commands.executeCommand('strdltn.play');
 	expectTrue('US6', 'it plays', await until(() => t.started(uri), 20000));
 	facts.problems = t.problems('editor', uri);
+	expectTrue('US11', 'the Faders show it', await until(() => (api.mixer().model?.chains.length ?? 0) > 3, 8000));
 	await api.browserMessage(row);
 	expectTrue('US7', 'the row shows the open one again', drafts().length === 1);
 	const edit = new vscode.WorkspaceEdit();

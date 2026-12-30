@@ -1,8 +1,9 @@
 // Builds the bundles: the extension host (Node, CommonJS), its MIDI worker thread, the webview of the editor and the stage, the Browser view, the Mixer view, the Devices view, the Arrangement view (the clip editor is a popup of the editor's webview), the firmware screen popup, and the firmware worklet (browser).
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { context } from 'esbuild';
+import { writeFunctions } from './functions.mjs';
 import { copyNative } from './native.mjs';
 
 // A production build writes no source maps. Without this, maps from an earlier
@@ -206,7 +207,7 @@ if (process.argv.includes('--test')) {
 	});
 }
 
-await writeFunctions();
+await writeFunctions('dist');
 await copyNative();
 // Existing screenshots packaged into dist/welcome/ for the First-Install Welcome Screen.
 mkdirSync('dist/welcome', { recursive: true });
@@ -221,43 +222,6 @@ for (const [src, dest] of [
 	['src/devices/machines/CREDITS.txt', 'dist/MACHINE-PHOTOS.txt'],
 ]) {
 	cpSync(src, dest);
-}
-
-/**
- * dist/functions.json: the functions of `@strudel/reference`, for the Functions category of
- * the Browser. Only what a row and its details pane show, with the HTML of the reference
- * turned into text. The full reference is 540 KB; this keeps the extension host light.
- */
-async function writeFunctions() {
-	const { reference } = await import('@strudel/reference');
-	const text = (html = '') =>
-		html
-			.replace(/<\/p>\s*<p>/g, '\n\n')
-			.replace(/<br\s*\/?>/g, '\n')
-			.replace(/<[^>]+>/g, '')
-			.replace(/&lt;/g, '<')
-			.replace(/&gt;/g, '>')
-			.replace(/&quot;/g, '"')
-			.replace(/&#39;/g, "'")
-			.replace(/&amp;/g, '&')
-			.trim();
-	const seen = new Set();
-	const functions = [];
-	for (const doc of reference.docs) {
-		// Inner names (`_fast`) and doubles (a function documented in two files) are left out.
-		if (!doc.name || doc.name.startsWith('_') || seen.has(doc.name) || doc.kind === 'package') continue;
-		seen.add(doc.name);
-		functions.push({
-			name: doc.name,
-			synonyms: doc.synonyms?.length ? doc.synonyms : undefined,
-			description: text(doc.description),
-			params: doc.params?.map((p) => ({ name: p.name ?? '', type: (p.type?.names ?? []).join(' | '), description: text(p.description) })),
-			example: doc.examples?.[0],
-			file: doc.meta?.filename,
-		});
-	}
-	mkdirSync('dist', { recursive: true });
-	writeFileSync('dist/functions.json', JSON.stringify(functions));
 }
 
 const contexts = await Promise.all(builds.map((options) => context(options)));

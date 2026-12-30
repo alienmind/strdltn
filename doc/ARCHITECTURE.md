@@ -1966,6 +1966,51 @@ Measured on 2026-11-22 in a development host on Windows: `07-vibefm1-obervave.st
 (32.5 s), rendered in 5.4 s, WAV 6.2 MB and MP3 1.3 MB; a 9 s Record of the demo gave 8.4 s of audio. Both showed under
 Render in the Library.
 
+## Master plugins
+
+A song can have plugins on its master: CLAP plugins compiled to WebAssembly, one `.wasm` file with its page inside. The song names
+them in a comment, which strudel.cc skips:
+
+```js
+// @master 1 wclap "DAWCamWeb" id=eu.alienmind.dawcamweb state=V0RQMQ...
+```
+
+The number is the place in the chain, ` off` at the end bypasses it, and `state` is the plugin's own state in base64, left out while
+it is as the plugin starts and never above 64 KB. A song never holds a path or an address: the plugin is found by its id among the
+installed ones.
+
+| Part | Where | Needs VS Code |
+|---|---|---|
+| The CLAP host: loads the wasm, runs it, carries state and messages | `src/shared/clap/` | No |
+| The song's line, read and written | `src/shared/masterChain.ts` | No |
+| The chain in the audio graph, one AudioWorkletNode per plugin | `src/webview/plugins/`, `src/webview/masterTap.ts` | No. The song's webview and the engine page (`src/engine/`) both use it |
+| The page around a plugin's page | `src/pluginPage/` | No |
+| Installed plugins, their windows, the commands `strdltn.plugins.show` and `strdltn.plugins.add` | `src/extension/plugins/` | Yes |
+
+**The Library's list** (Plugins > WebCLAP). `src/shared/pluginCatalog.ts` holds the plugins known without a network, reads a catalog in
+JSON and makes the rows; `src/extension/plugins/market.ts` reads `https://plugins.strdltn.com/catalog.json` once a day and installs. Without an
+answer the known list is shown. An entry has the plugin's id, an https address (which may be relative to the catalog) and the SHA-256 of
+the file: a download with another hash is not installed. An entry of the catalog replaces the known one of its id.
+
+```json
+{ "plugins": [{ "id": "eu.alienmind.dawcamweb", "name": "DAWCamWeb", "vendor": "AlienMind", "version": "0.1.0", "license": "MIT", "description": "...",
+  "features": ["audio-effect"], "url": "webclap/.../dawcamweb.wasm", "sha256": "...", "image": "...", "homepage": "...", "featured": true }] }
+```
+
+The files are downloaded by the extension host. A web page could not read them from a GitHub release: its download address sends no
+`Access-Control-Allow-Origin` (measured on 2026-12-29); `raw.githubusercontent.com` sends `*`.
+
+`masterTap()` is the last node before the speakers. The limiter, the recorder and the meters listen to it, so they hear the plugins,
+and a change of the chain moves none of them.
+
+VS Code gives a webview no camera and no screen. A plugin that says it needs them (its features `webdaw:camera` and
+`webdaw:display-capture`) has its page opened in the user's browser, from a server on 127.0.0.1 whose address holds a secret, after a
+question asked once per build of the plugin. Any other plugin gets an editor tab: a sandboxed frame without a network.
+
+Measured on 2026-12-29 by the integration step `plugins`, in a muted window: a gain at 0 dB goes in while a tone plays with no hole in
+the sound and a level within 0.1 dB; a state of -12 dB gives -12.0 dB in the webview and -11.9 dB in the engine page. The page has to be in sight for that
+measurement: hidden and muted, it left notes out, with or without a plugin.
+
 ## Devices
 
 The Devices view is a tab of the bottom panel beside the Mixer (`strdltn.devices`, in its own container

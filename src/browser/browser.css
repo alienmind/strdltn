@@ -908,6 +908,11 @@ svg {
 	color: var(--strdltn-on-bright);
 }
 
+.row .picture .badge.runtime-webclap {
+	background: color-mix(in srgb, var(--strdltn-blue) 90%, transparent);
+	color: var(--strdltn-on-bright);
+}
+
 .row .picture .badge.runtime-fwsc {
 	background: color-mix(in srgb, var(--strdltn-orange) 90%, transparent);
 	color: var(--strdltn-on-bright);

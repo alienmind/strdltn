@@ -1,6 +1,7 @@
-// The speaker guard: a brickwall limiter (`DynamicsCompressorNode`) between superdough's `destinationGain` and the
-// speakers. Not part of the song: Record and Render tap `destinationGain`, before it, and strudel.cc has none.
+// The speaker guard: a brickwall limiter (`DynamicsCompressorNode`) between the master (masterTap.ts) and the
+// speakers. Not part of the song: Record and Render tap the master, before it, and strudel.cc has none.
 import * as strudelWebaudio from '@strudel/webaudio';
+import { masterTap } from './masterTap';
 
 let rendering: () => boolean = () => false;
 
@@ -23,7 +24,7 @@ export function syncMasterLimiter(): void {
 	if (rendering()) return;
 	const context = strudelWebaudio.getAudioContext();
 	if (context instanceof OfflineAudioContext) return;
-	const tap = (strudelWebaudio.getSuperdoughAudioController() as { output?: { destinationGain?: AudioNode } } | undefined)?.output?.destinationGain;
+	const tap = masterTap();
 	if (!tap) return;
 	if (limiterWanted) {
 		if (limiterSource === tap && limiterNode && limiterNode.context === context) return;

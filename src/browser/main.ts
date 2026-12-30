@@ -13,6 +13,9 @@ import { chipGroups, filterItems, groupItems } from '../shared/search.ts';
 import { TAG_GROUPS } from '../shared/tags.ts';
 import { button } from './button.ts';
 import { createControls } from './controls.ts';
+import { fm1Help } from './fm1Help.ts';
+import { pluginButtons, pluginChips, pluginMenu } from './pluginRow.ts';
+import { hasPicture, rowPicture } from './rowPicture.ts';
 import { createViewToggles } from './viewToggles.ts';
 import { icon } from './icons.ts';
 import { playPreview, stopPreview } from './preview.ts';
@@ -379,21 +382,7 @@ function openPluginPopover(anchorEl: HTMLElement, pin: boolean): void {
 	popoverPinned = pin;
 	const box = document.body.appendChild(el('div', 'plugin-popover'));
 	popover = box;
-	box.innerHTML =
-		`<div class="pop-head"><span>FM-1 Synth Technologies &amp; Repositories</span>${pin ? '<button class="pop-close" title="Close (Esc)">&times;</button>' : ''}</div>` +
-		`<div class="pop-card">` +
-			`<div class="pop-title"><span class="badge runtime runtime-vibe">WASM</span><strong>VIBE FM (.wasm)</strong></div>` +
-			`<p>Open-source synths compiled to WebAssembly (<code>s("vibefm1:&lt;id&gt;")</code>). ~1% CPU, sample-accurate inside Strudel's mix, live screens &amp; Devices panel (desktop + Codespaces).</p>` +
-		`</div>` +
-		`<div class="pop-card">` +
-			`<div class="pop-title"><span class="badge runtime runtime-fwsc">FWSC</span><strong>Real FM-1 Firmware (.fwsc)</strong></div>` +
-			`<p>Unmodified M-VAVE FM-1 hardware packages (Hub catalog, <strong>SHRUB</strong> via <code>shrub.audio</code>, or local drop-in). Play in-editor (<code>s("fm1:&lt;id&gt;")</code>), click <strong>Run Native</strong> for 240 MHz JIT (zero dropouts for SHRUB), or click <strong>Flash to FM-1...</strong> to flash hardware over USB-MIDI.</p>` +
-		`</div>` +
-		`<div class="pop-card">` +
-			`<div class="pop-title"><span class="badge runtime runtime-hardware">MIDI</span><strong>Hardware MIDI Profiles</strong></div>` +
-			`<p>Ready-made CC maps (e.g. SHRUB CC 74 / 16-19, FM-1 Stock) targeting a physical M-VAVE FM-1 over desktop MIDI. Filter everything using the <strong>Runtime</strong> and <strong>Repo</strong> chips.</p>` +
-		`</div>` +
-		`<div class="pop-foot"><button class="chip more pop-repos" title="View built-in repos (The Firmware Hub, shrub.audio) or add a custom repository URL">Manage repositories...</button></div>`;
+	box.innerHTML = fm1Help(pin);
 	box.querySelector('.pop-close')?.addEventListener('click', (e) => {
 		e.stopPropagation();
 		closePopover();
@@ -663,6 +652,7 @@ function categoryButtons(row: HTMLElement, id: string): void {
 		});
 		row.insertBefore(add, row.lastChild);
 	}
+	if (id === 'webclap') row.insertBefore(button('add', 'Add a WebCLAP plugin from a file or an address...', () => post({ type: 'addPlugin' }), 'info-btn'), row.lastChild);
 	if (id === 'plugins' || id === 'fm1') {
 		if (id === 'plugins') {
 			const reposBtn = el('button', 'info-btn repos-btn', '+');
@@ -858,8 +848,8 @@ function rowHeight(): number {
 	return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--row')) || 22;
 }
 
-/** A firmware's row is taller: its picture sits under its name. */
-const isTall = (row: Row) => row.type === 'item' && row.item.kind === 'firmware';
+/** A row with a picture is taller: it sits under the name. */
+const isTall = (row: Row) => row.type === 'item' && hasPicture(row.item);
 function tallHeight(): number {
 	return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--row-tall')) || 98;
 }
@@ -964,32 +954,12 @@ function itemRow(node: HTMLElement, twisty: HTMLElement, row: Exclude<Row, { typ
 	const squares = node.appendChild(el('span', 'squares'));
 	for (const color of colorsOf(item, user)) squares.appendChild(el('span', 'sq')).style.background = colorVar(color);
 	const actions = node.appendChild(el('span', 'actions'));
-	if (isTall(row)) firmwarePicture(node, item);
+	if (isTall(row)) rowPicture(node, item, filter.group !== 'Available');
 	rowActions(actions, item, rowKey(row), index, row.type === 'variation' ? row.index : undefined);
 }
 
-/** The firmware's display, centered in the row and pre-loaded from Hub/vendor thumbnails or the worker. */
-function firmwarePicture(node: HTMLElement, item: CatalogItem): void {
-	node.classList.add('tall');
-	const picture = node.appendChild(el('div', 'picture'));
-	if (item.image) {
-		const image = picture.appendChild(el('img'));
-		image.src = item.image;
-		image.alt = `The screen of ${item.label}`;
-		image.draggable = false;
-	} else {
-		picture.appendChild(
-			el('span', '', item.externalUrl ? (item.repo ?? 'External') : item.runtime === 'hardware' ? 'FM-1 MIDI' : item.runtime === 'fwsc' ? 'FM-1 .fwsc' : 'No preview yet'),
-		);
-	}
-	const runtimeLabel = item.externalUrl ? 'EXT' : item.runtime === 'hardware' ? 'MIDI' : item.runtime === 'fwsc' ? 'FWSC' : 'WASM';
-	picture.appendChild(el('span', `badge runtime runtime-${item.runtime ?? 'vibe'}`, runtimeLabel));
-	// Said by the badge unless the tree's Available is picked, which says it already.
-	if (item.available && filter.group !== 'Available') picture.appendChild(el('span', 'badge', 'Available'));
-}
-
-/** The buttons of a row: play, install or open or insert, the kind's own, copy, and colors and tags. */
-function rowActions(actions: HTMLElement, item: CatalogItem, key: string, index: number, index_: number | undefined): void {
+/** The buttons of a row: play, install or open or insert, the kind's own, and copy. */
+function itemActions(actions: HTMLElement, item: CatalogItem, key: string, index_: number | undefined): void {
 	if (item.sound && !item.externalUrl)
 		actions.appendChild(
 			button('play', 'Play once', () => {
@@ -1014,6 +984,12 @@ function rowActions(actions: HTMLElement, item: CatalogItem, key: string, index:
 	if (item.kind === 'firmware') firmwareActions(actions, item);
 	if (item.kind === 'snippet') actions.appendChild(button('open', 'Open the file', () => post({ type: 'open', id: item.id })));
 	else if (!opens(item)) actions.appendChild(button('copy', 'Copy the name', () => post({ type: 'copy', id: item.id, index: index_ })));
+}
+
+/** The buttons of a row, and colors and tags. */
+function rowActions(actions: HTMLElement, item: CatalogItem, key: string, index: number, index_: number | undefined): void {
+	if (item.kind === 'plugin') pluginButtons(actions, item, post);
+	else itemActions(actions, item, key, index_);
 	// Colors and tags have their own button: a right click or the keys 1 to 7 were the
 	// only ways in, and there was no visible way to put a sound in a collection.
 	actions.appendChild(
@@ -1049,7 +1025,8 @@ function rowEvents(node: HTMLElement, row: Row, index: number, key: string): voi
 	if (row.type !== 'heading') {
 		const { item } = row;
 		const index_ = row.type === 'variation' ? row.index : undefined;
-		node.draggable = true;
+		// A plugin goes on the song's master, not where it is dropped.
+		node.draggable = item.kind !== 'plugin';
 		node.addEventListener('dragstart', (event) => {
 			if (!event.dataTransfer) return;
 			event.dataTransfer.effectAllowed = 'copy';
@@ -1136,7 +1113,8 @@ function detailsCollect(item: CatalogItem): void {
 		dot.title = `${on ? 'Take out of' : 'Put in'} "${user.colorNames[color - 1]}" (key ${color})`;
 		dot.addEventListener('click', () => post({ type: 'color', ids: targets.map((target) => target.id), color, on: !on }));
 	}
-	if (item.available) {
+	if (item.kind === 'plugin') pluginChips(collect, item, post);
+	else if (item.available) {
 		const install = collect.appendChild(el('button', 'chip more', item.externalUrl ? `Get on ${item.repo ?? 'web'}...` : 'Install'));
 		install.title = item.externalUrl ? `Open ${item.externalUrl} to download` : 'Install it into the firmware folder of the project';
 		install.addEventListener('click', () => post({ type: 'install', id: item.id }));
@@ -1406,7 +1384,8 @@ function menuFor(row: Row): MenuEntry[] {
 	const index = row.type === 'variation' ? row.index : undefined;
 	const entries: MenuEntry[] = ['colors', 'separator'];
 	if (item.sound) entries.push({ label: 'Play once', run: () => playRow(row) });
-	if (opens(item)) entries.push({ label: item.kind === 'render' || item.kind === 'tutorial' ? 'Play' : 'Open', run: () => post({ type: 'open', id: item.id }) });
+	if (item.kind === 'plugin') entries.push(...pluginMenu(item, post));
+	else if (opens(item)) entries.push({ label: item.kind === 'render' || item.kind === 'tutorial' ? 'Play' : 'Open', run: () => post({ type: 'open', id: item.id }) });
 	else if (item.available) entries.push({ label: 'Install', run: () => post({ type: 'install', id: item.id }) });
 	else entries.push({ label: 'Insert at the cursor', run: () => post({ type: 'insert', id: item.id, index }) });
 	if (item.kind === 'song') entries.push({ label: 'Insert at the cursor', run: () => post({ type: 'insertSong', id: item.id }) });

@@ -11,6 +11,7 @@ import { AudioProbe, type ProbeScheduler } from '../webview/audioProbe';
 import type { AudioOutput } from '../webview/audioOutput';
 import { playNote, prebakeEngine } from '../webview/engineScope';
 import { initLimiter } from '../webview/limiter';
+import { clapTransport, SongPlugins } from '../webview/plugins/songPlugins';
 import { withMidiIn } from '../webview/midi';
 import { SongSounds } from '../webview/songSounds';
 import type { PageClockOptions } from '../shared/pageTiming';
@@ -26,6 +27,8 @@ import { type ControlledScheduler, SongControls } from './songControls';
 import { Sliders, Stage, type StageOptions } from './stage';
 
 const REPL_ID = 'strdltn';
+/** Each batch for a plugin's window is a POST from the thread that runs the scheduler: ten a second, as the meters. */
+const PLUGIN_BATCH_MS = 100;
 
 /** The part of upstream's repl this page calls. */
 interface Repl {
@@ -63,6 +66,7 @@ export class Engine {
 	private readonly controls: SongControls;
 	private readonly time: PageClock;
 	private readonly sound: PageAudio;
+	private readonly plugins: SongPlugins;
 	/** Record and Render of the song that plays here. */
 	readonly takes: PageTakes;
 	/** The code that plays: the last evaluation that went well. */
@@ -82,7 +86,8 @@ export class Engine {
 		this.sounds = new SongSounds((level, message) => (level === 'warn' ? hooks.warn(message) : console.info(message)), hooks.cachedFolder);
 		this.sound = new PageAudio({ clock: () => this.firmwareClock(), post: hooks.post, frame: hooks.frame, ask: hooks.ask, warn: hooks.warn, meterMs: stage.meterMs });
 		this.prebaked = this.prebake();
-		this.controls = new SongControls({ scheduler: () => this.repl?.scheduler as unknown as ControlledScheduler | undefined, code: () => this.code, post: hooks.post, sliders: this.sliders, moved: () => hooks.evaluated(), warn: hooks.warn, audio: (message) => this.sound.handle(message) });
+		this.controls = new SongControls({ scheduler: () => this.repl?.scheduler as unknown as ControlledScheduler | undefined, code: () => this.code, post: hooks.post, sliders: this.sliders, moved: () => hooks.evaluated(), warn: hooks.warn, audio: (message) => this.sound.handle(message), plugins: (message) => this.plugins.message(message) });
+		this.plugins = this.masterPlugins(hooks);
 		this.takes = this.pageTakes(hooks);
 		this.repl = (strudelCore.repl as (options: Record<string, unknown>) => Repl)({
 			id: REPL_ID,
@@ -98,6 +103,7 @@ export class Engine {
 					this.takes.stopped();
 				}
 				this.sound.toggled(started);
+				this.plugins.transportChanged();
 				hooks.toggled(started);
 				hooks.changed();
 			},
@@ -112,6 +118,7 @@ export class Engine {
 				this.error = undefined;
 				this.stage.afterEval(pattern, this.repl.scheduler, code, meta?.miniLocations ?? []);
 				this.controls.sync();
+				this.plugins.transportChanged();
 				hooks.evaluated();
 			},
 			onEvalError: (error: Error) => {
@@ -138,6 +145,19 @@ export class Engine {
 		});
 		initLimiter(() => takes.rendering);
 		return takes;
+	}
+
+	private masterPlugins(hooks: EngineHooks): SongPlugins {
+		return new SongPlugins({
+			context: () => strudelWebaudio.getAudioContext(),
+			post: hooks.post,
+			transport: () => clapTransport(this.repl && { started: this.started, cps: this.cps, now: () => Number(this.repl.scheduler.now()) }, this.takes.recording, this.takes.rendering),
+			// The context of this page never rests, and it runs since the play that brought the song here.
+			wake: () => undefined,
+			log: (level, message) => (level === 'warn' ? hooks.warn(message) : console.info(message)),
+			here: () => true,
+			batchMs: PLUGIN_BATCH_MS,
+		});
 	}
 
 	private async prebake(): Promise<void> {

@@ -37,6 +37,11 @@ import type { MixerView } from './mixer';
 import type { FadersSight } from './fadersSight';
 import type { NativeFm1Host } from './nativeFm1';
 import type { PackCache } from './packs';
+import type { MasterPlugins } from './plugins/host';
+import type { PluginLibrary } from './plugins/library';
+import type { PluginMarket } from './plugins/market';
+import type { PluginCommands } from './plugins/setup';
+import type { PluginWindows } from './plugins/windows';
 import type { RackHost } from './rack';
 import type { FirmwareScreen } from './screen';
 import type { SessionHost } from './session';
@@ -62,6 +67,12 @@ export interface Parts {
 	sessions: SongSessions;
 	/** The audio thread of a playing engine at real-time priority (strdltn.engine.highPriority). */
 	audioThread: AudioThread;
+	/** The master plugins of the open songs, the installed ones, and their windows. */
+	plugins: MasterPlugins;
+	pluginLibrary: PluginLibrary;
+	pluginMarket: PluginMarket;
+	pluginCommands: PluginCommands;
+	pluginWindows: PluginWindows;
 	/** `strdltn: Performance check`: its dialog, Copy and Diagnostics block, on every OS. */
 	check: PerformanceCheck;
 	/** The Linux part of the check: its facts, action buttons, notification and Welcome row. Linux in a local window only. */

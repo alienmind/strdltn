@@ -83,6 +83,10 @@ You can either use the specialized panels OR keep writing code OR a mix of both.
   walks through sounds, rhythm, notes, effects, parts, clips and sliders in 23 steps. A bubble
   points at the line of code, the Rack card or the fader to use, and the tour goes on by itself
   when you have done it; Skip writes the code for you. Each section opens a chapter of the game.
+- **Plugins on the master**: WebCLAP plugins (CLAP plugins in WebAssembly) from **Plugins > WebCLAP** in
+  the Browser, or from a file or an address. The first one is
+  [DAWCamWeb](https://github.com/alienmind/DAWCamWeb), which records your jam as a video with your camera
+  in the corner.
 - **Your files**: songs, samples, firmwares and snippets are plain files in a folder, so
   they work with git, search and everything else in your editor.
 

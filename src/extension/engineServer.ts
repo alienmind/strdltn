@@ -17,7 +17,7 @@ import type { EvalTiming } from '../shared/quantize.ts';
 /** The most a POST body may carry: a song is text, a few hundred KB at most. */
 const MAX_BODY = 4 * 1024 * 1024;
 /** The files of the page in `pageDir`, with the firmwares' worklets. Nothing else of the extension is served. */
-const PAGE_FILES = new Set(['engine.js', 'engine.js.map', 'engine.css', 'engine.css.map', 'vibe-worklet.js', 'fm1-worklet.js', 'recorder-worklet.js']);
+const PAGE_FILES = new Set(['engine.js', 'engine.js.map', 'engine.css', 'engine.css.map', 'vibe-worklet.js', 'fm1-worklet.js', 'recorder-worklet.js', 'clap-worklet.js']);
 /** A firmware's screen is 480 x 320 RGB565: 307200 bytes. */
 const MAX_FRAME = 512 * 1024;
 /** At the slowest tempo we expect (30 bpm in 4/4) a bar lasts 8 s; the probe adds a warm-up bar. */

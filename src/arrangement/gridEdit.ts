@@ -18,6 +18,7 @@ export interface EditedGrid {
 	addClip(place: CellPlace): void;
 	addSamples(place: CellPlace): void;
 	rename(place: CellPlace, key: string): void;
+	renameScene(row: number): void;
 }
 
 /** What a copied block looked like: which slots held a clip, and which of those a part of one plain string. */
@@ -41,7 +42,7 @@ export class GridEdits {
 		const { top: row, left: column } = this.grid.block();
 		const ctrl = event.ctrlKey || event.metaKey;
 		const cell = this.grid.cellAt({ row, column });
-		if ((event.key === 'F2' || (ctrl && event.key.toLowerCase() === 'r')) && cell?.kind === 'clip') {
+		if (ctrl && event.key.toLowerCase() === 'r' && cell?.kind === 'clip') {
 			this.grid.rename({ row, column }, cell.key);
 			return true;
 		}
@@ -194,6 +195,7 @@ export class GridEdits {
 		return [
 			{ label: 'New empty scene below', run: () => this.addScene() },
 			this.entry(many ? 'Duplicate scenes' : 'Duplicate scene', 'duplicate'),
+			...(many ? [] : [{ label: 'Rename', run: () => this.grid.renameScene(row) }]),
 			...(many ? [] : [{ label: 'Length...', run: () => this.post({ type: 'sceneEdit', op: 'length', first: row, last: row }) }]),
 			this.entry(many ? 'Delete scenes' : 'Delete scene', 'delete'),
 			'separator',

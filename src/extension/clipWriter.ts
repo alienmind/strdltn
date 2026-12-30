@@ -8,7 +8,7 @@ import { type ClipGesture, type CopiedClip, singleEdit } from '../shared/clipEdi
 import { keepScenes, MAX_SONG_LENGTH, parseArrangement } from '../shared/controls';
 import { CLIP_KEY } from '../shared/partClips';
 import { blockGestures, partCopy, partGesture } from '../shared/partGesture';
-import { sceneEdit } from '../shared/sceneEdit';
+import { renameScene, type SceneEdit, sceneEdit, type SceneEditResult, type TimeEdit, timeEdit } from '../shared/sceneEdit';
 import type { BlockGesture } from '../shared/sessionBlock';
 import { applyEdits } from './textEdits';
 
@@ -61,12 +61,32 @@ export class ClipWriter {
 	}
 
 	/** Whole scenes: again, taken out, or as long as the user says. */
-	async scenes(song: Song, { op, first, last, bars }: Extract<FromArrangement, { type: 'sceneEdit' }>): Promise<void> {
+	async scenes(song: Song, message: Extract<FromArrangement, { type: 'sceneEdit' }>): Promise<void> {
+		const { op, first, last, bars } = message;
 		const { sections } = parseArrangement(song.text);
 		const length = op === 'length' ? (bars ?? (await this.askBars(`Length of ${sections[first]?.label ?? 'the scene'} in bars`, sections[first]?.cycles ?? 1, MAX_SONG_LENGTH))) : 0;
 		if (length === undefined) return;
-		return this.queue(`${op} of scene ${first + 1}`, async () => {
-			const result = sceneEdit(song.text, op === 'length' ? { op, first, bars: length } : op === 'insert' ? { op, first, bars: bars ?? 4 } : { op, first, last });
+		return this.moveBars(song, `${op} of scene ${first + 1}`, (text) => {
+			if (op === 'rename') return renameScene(text, first, message.label ?? '');
+			if (op !== 'move') return sceneEdit(text, op === 'length' ? { op, first, bars: length } : op === 'insert' ? { op, first, bars: bars ?? 4 } : ({ op, first, last } satisfies SceneEdit));
+			const scenes = parseArrangement(text).sections;
+			const [from, end] = [scenes[first], scenes[last]];
+			return from && end ? timeEdit(text, { op, from: from.start, to: end.start + end.cycles, at: message.at ?? 0 }) : { refused: 'the song has no such scene' };
+		});
+	}
+
+	/** A time command of the Arrangement, on the bars of all parts. */
+	async time(song: Song, { op, from, to, at = from, bars }: Extract<FromArrangement, { type: 'timeEdit' }>): Promise<void> {
+		const silent = op === 'silence' ? (bars ?? (await this.askBars('Silent bars to put in', 4, MAX_SONG_LENGTH))) : 0;
+		if (silent === undefined) return;
+		const edit: TimeEdit = op === 'silence' ? { op, at, bars: silent } : op === 'remove' ? { op, from, to } : { op, from, to, at };
+		return this.moveBars(song, `${op} of bars`, (text) => timeEdit(text, edit));
+	}
+
+	/** An edit after which the bars of the song are others. */
+	private moveBars(song: Song, what: string, edit: (text: string) => SceneEditResult): Promise<void> {
+		return this.queue(what, async () => {
+			const result = edit(song.text);
 			if ('refused' in result) return void notices.tell(`strdltn: ${result.refused}.`);
 			if (result.counted) void notices.tell('strdltn: the code also counts the old length of the song as a number. If something is out of step now, change it there.');
 			await this.write(song, result.code);
@@ -79,7 +99,7 @@ export class ClipWriter {
 		if (wanted !== undefined && wanted !== bars) await this.gesture(song, chain, { op: 'resize', start, bars, newStart: start, newBars: wanted }, part, scenes);
 	}
 
-	/** Ctrl+R or F2 on a clip: its new name, asked in an input box. */
+	/** Rename... in the clip's window: its new name, asked in an input box. */
 	async rename(song: Song, chain: number, key: string): Promise<void> {
 		const name = await notices.line({ title: `Rename clip ${key}`, value: key, problem: (value) => (CLIP_KEY.test(value) ? undefined : 'A letter, then letters and digits, no spaces') });
 		if (name && name !== key) await this.gesture(song, chain, { op: 'rename', key, to: name });

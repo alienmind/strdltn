@@ -16,6 +16,7 @@ import { BackButton } from './backButton.ts';
 import { takeMidiFile } from './midiDrag.ts';
 import { SessionGrid } from './grid.ts';
 import { listenSongKeys } from './songKeys.ts';
+import type { SongKey } from '../shared/songKeys.ts';
 import { TimelinePane } from './pane.ts';
 import { type ArrangementState, newArrangementState, type PaneHost, songNow } from './state.ts';
 
@@ -82,7 +83,7 @@ export class ArrangementPanel {
 		this.element.appendChild(this.pane.root);
 		this.grid = new SessionGrid(this.post, (text) => this.say(text));
 		this.element.appendChild(this.grid.root);
-		for (const { root } of [this.pane, this.grid]) listenSongKeys(root, (key) => this.post({ type: 'songKey', key }));
+		for (const { root } of [this.pane, this.grid]) listenSongKeys(root, (key) => this.songKey(key));
 		this.setMode(this.state.mode);
 	}
 
@@ -99,6 +100,23 @@ export class ArrangementPanel {
 	focus(): void {
 		if (this.state.mode === 'session') this.grid.focus();
 		else this.pane.root.focus();
+	}
+
+	/** A key for the whole song: what needs the song's parts or its cursor is answered here, the rest by the page. */
+	private songKey(key: SongKey): void {
+		const { state } = this;
+		if (key.do === 'release') return this.post({ type: 'release' });
+		if (key.do === 'toggle') {
+			const inHand = state.mode === 'session' ? this.grid.picked.column : (state.clipPick?.lane ?? state.marker?.lane);
+			const chain = key.part ?? inHand;
+			if (chain !== undefined && state.tracks[chain]?.label) this.post({ type: 'toggle', chain, button: key.button });
+			return;
+		}
+		if (key.do === 'play' && !state.playing) {
+			const cycle = key.on ? state.stoppedAt : state.mode === 'arrangement' ? state.marker?.bar : undefined;
+			if (cycle !== undefined && cycle < songBars(state.sections)) return this.post({ type: 'play', cycle });
+		}
+		this.post({ type: 'songKey', key });
 	}
 
 	/** A message from the host. */
@@ -122,7 +140,9 @@ export class ArrangementPanel {
 				return;
 			case 'playing':
 				state.playing = message.on;
-				if (!state.playing) {
+				if (!message.on) {
+					const position = songNow({ ...state, playing: true });
+					if (position !== undefined) state.stoppedAt = songPosition(position, state.sections);
 					state.clock = undefined;
 					state.queued = undefined;
 					state.held = undefined;
@@ -143,6 +163,9 @@ export class ArrangementPanel {
 			case 'held':
 				state.held = message.section;
 				return this.showBack();
+			case 'loop':
+				state.loop = message.loop;
+				return this.pane.invalidate();
 			case 'rings':
 				return this.grid.setRings(message.rings);
 			case 'jump':
@@ -192,7 +215,7 @@ export class ArrangementPanel {
 		if (message.automation) this.setAutomation(message.automation);
 		if (songChanged) {
 			state.scrollY = 0;
-			state.queued = undefined;
+			state.queued = state.loop = state.stoppedAt = state.marker = state.clipPick = undefined;
 		}
 		if ((songChanged || lengthChanged) && !state.zoomedByHand) state.zoom = 0;
 		this.render();

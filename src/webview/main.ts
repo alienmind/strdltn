@@ -38,7 +38,7 @@ import { FunctionHelp } from './functionHover';
 import { captureErrors, diagnoseMessage } from './diagnose';
 import { applyEditorSettings, sound } from './editorSettings';
 import { signatureHelp } from './signatureHelp';
-import { Launches } from './launches';
+import { isLaunchMessage, Launches } from './launches';
 import { playPreview } from './songPreview';
 import { PartHaps } from './partHaps';
 import { labelNotes, tagParts } from './partTags';
@@ -142,6 +142,7 @@ initMidi(post, log);
 window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 	const message = event.data;
 	if (midiMessage(message) || functionHelp.message(message) || diagnoseMessage(message, log) || firmwareStore.message(message) || audioProbe.message(message) || songClock.message(message) || songPlugins.message(message)) return;
+	if (isLaunchMessage(message)) return void launches.handle(message);
 	switch (message.type) {
 		case 'init':
 			sync = new SyncClient(message.version, syncId);
@@ -245,13 +246,6 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			return viewport().show(message.mode);
 		case 'arrangement':
 			return viewport().handle(message.message);
-		case 'seek':
-		case 'launch':
-		case 'launchClip':
-		case 'release':
-		case 'clipsMoved':
-			void launches.handle(message);
-			break;
 		case 'askCursor':
 			post({ type: 'cursor', id: message.id, offset: mirror ? mirror.editor.state.selection.main.head : 0 });
 			break;

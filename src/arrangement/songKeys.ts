@@ -1,7 +1,6 @@
-// The keys of the Arrangement and the Session that act on the whole song, as in Live: Space plays and stops, Tab changes
-// between the two views, Shift+Tab opens the clip. After Escape Tab is the browser's own, until
-// another key, so the focus can leave the view.
-import type { SongKey } from '../shared/arrangement.ts';
+// Listens for the keys of the Arrangement and the Session that act on the whole song (src/shared/songKeys.ts has the
+// table). After Escape Tab is the browser's own, until another key, so the focus can leave the view.
+import { type SongKey, songKeyOf } from '../shared/songKeys.ts';
 
 const FIELD = 'input, select, textarea, [contenteditable]';
 
@@ -9,16 +8,10 @@ const FIELD = 'input, select, textarea, [contenteditable]';
 export function listenSongKeys(root: HTMLElement, press: (key: SongKey) => void): void {
 	let leaving = false;
 	let spaced = false;
-	const key = (event: KeyboardEvent): SongKey | undefined => {
-		if (event.ctrlKey || event.metaKey || event.altKey || (event.target as Element).closest(FIELD)) return undefined;
-		if (event.key === ' ') return 'play';
-		if (event.key === 'Tab' && !leaving) return event.shiftKey ? 'clip' : 'view';
-		return undefined;
-	};
 	root.addEventListener('keydown', (event) => {
-		const song = key(event);
+		const song = (event.target as Element).closest(FIELD) || (event.key === 'Tab' && leaving) ? undefined : songKeyOf(event);
 		if (event.key !== 'Shift' && event.key !== 'Tab') leaving = event.key === 'Escape';
-		spaced = song === 'play';
+		spaced = song?.do === 'play';
 		if (!song) return;
 		event.preventDefault();
 		event.stopPropagation();

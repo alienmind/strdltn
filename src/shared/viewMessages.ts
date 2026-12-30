@@ -71,13 +71,16 @@ const CONTROLS: Checks = {
 const isPoint: Check = (value) => Array.isArray(value) && (value.length === 2 || value.length === 3) && isNumber(value[0]) && isNumber(value[1]) && (value[2] === undefined || isNumber(value[2]));
 const ARRANGEMENT: Checks = {
 	seek: { cycle: isNumber },
+	play: { cycle: isNumber },
+	loop: { loop: optional(shape({ start: isIndex, bars: isPositive, on: isFlag })) },
 	launch: { section: isIndex },
 	release: {},
 	launchClip: { chain: isIndex, section: optional(isIndex), clip: optional(isText), row: optional(isIndex) },
 	// Its bars are checked against the song's length where they are written (`gestureProblem` of clipEdit.ts).
 	clipEdit: { chain: isIndex, part: optional(isText), gesture: shape({ op: isText }), scenes: optional(isFlag) },
 	clipBlock: { gestures: listOf(shape({ chain: isIndex, part: optional(isText), gesture: shape({ op: isText }), slot: optional(isText) })), keep: optional(isFlag) },
-	sceneEdit: { op: oneOf('duplicate', 'delete', 'length', 'insert'), first: isIndex, last: isIndex, bars: optional(isPositive) },
+	sceneEdit: { op: oneOf('duplicate', 'delete', 'length', 'insert', 'move', 'rename'), first: isIndex, last: isIndex, bars: optional(isPositive), at: optional(isIndex), label: optional(isText) },
+	timeEdit: { op: oneOf('repeat', 'move', 'remove', 'silence'), from: isIndex, to: isIndex, at: optional(isIndex), bars: optional(isPositive) },
 	clipLength: { chain: isIndex, part: optional(isText), start: isIndex, bars: isPositive, max: isPositive, scenes: optional(isFlag) },
 	dropSamples: { samples: isSamples, chain: optional(isIndex), start: optional(isIndex), bars: optional(isPositive), scenes: optional(isFlag), clip: optional(isText) },
 	clipMidi: { op: oneOf('copy', 'export', 'drag', 'paste', 'import'), chain: isIndex, start: isNumber, bars: optional(isNumber) },

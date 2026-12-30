@@ -1,7 +1,7 @@
 // The drawing of the Arrangement's timeline: the ruler with bar numbers and section blocks, a lane per part with
 // its clips, the automation lanes, the overview strip and the playhead. One canvas for everything but the playhead,
 // drawn again only when something changed; the page (main.ts) owns the state and hands it over as a `TimelineView`.
-import { type ArrangementTrack, type Lane, rulerStep, songBars, textOn } from '../shared/arrangement.ts';
+import { type ArrangementTrack, type Lane, type LoopBrace, rulerStep, songBars, textOn } from '../shared/arrangement.ts';
 import type { AutomationLaneView, Point } from '../shared/automation.ts';
 import type { ArrangementSection } from '../shared/controls.ts';
 import { hatch, roundRect } from '../ui/canvas.ts';
@@ -11,6 +11,8 @@ import type { ClipSpot } from './state.ts';
 export const NUMBERS = 20;
 export const SECTIONS = 16;
 export const RULER = NUMBERS + SECTIONS;
+/** The row of the loop brace, on top of the bar numbers. */
+export const LOOP = 7;
 export const OVERVIEW = 14;
 export const LANE = 40;
 export const TITLE = 12;
@@ -35,6 +37,7 @@ export interface TimelineView {
 	selected?: { key: string; index: number };
 	/** The picked clip, the outline of a clip being dragged, and the insert marker of the part lanes. */
 	clipMarks?: { pick?: ClipSpot; ghost?: ClipSpot; marker?: { lane: number; bar: number } };
+	loop?: (LoopBrace & { picked: boolean }) | undefined;
 	colors: Record<string, string>;
 	font: string;
 }
@@ -53,6 +56,7 @@ export function drawLayer(g: CanvasRenderingContext2D, view: TimelineView, w: nu
 	drawLanes(g, view, w, h);
 	g.restore();
 	drawRuler(g, view, w, first, last);
+	drawLoop(g, view);
 	drawCursorFlag(g, view);
 	drawOverview(g, view, w, h, bars);
 }
@@ -174,6 +178,19 @@ function drawRuler(g: CanvasRenderingContext2D, view: TimelineView, w: number, f
 		g.fillText(section.label, Math.max(x, 0) + 4, NUMBERS + (SECTIONS - 2) / 2);
 		g.restore();
 	}
+}
+
+/** The loop brace: a bar with two feet, pale while the loop is off. */
+function drawLoop(g: CanvasRenderingContext2D, { loop, zoom, scrollX, colors }: TimelineView): void {
+	if (!loop) return;
+	const [x, w] = [loop.start * zoom - scrollX, loop.bars * zoom];
+	g.save();
+	g.globalAlpha = loop.on ? 1 : 0.45;
+	g.fillStyle = colors[loop.picked ? 'focus' : 'fg'] ?? '';
+	g.fillRect(x, 1, w, 4);
+	g.fillRect(x, 1, 2, LOOP + 1);
+	g.fillRect(x + w - 2, 1, 2, LOOP + 1);
+	g.restore();
 }
 
 /** The cursor's place on the ruler: a small flag over its bar line. */

@@ -8,6 +8,7 @@ import type { ClipLaunchView } from './clipLaunch';
 import type { ClipGesture } from './clipEdit.ts';
 import type { BlockGesture } from './sessionBlock.ts';
 import type { SampleFile, SamplePlace } from './sampleClip.ts';
+import type { SongKey } from './songKeys.ts';
 import type { RingView } from './controlSurface/ring.ts';
 import type { PlacedRun } from './partClips.ts';
 
@@ -354,6 +355,8 @@ export type ToArrangement =
 	| { type: 'clipLaunches'; launches: ClipLaunchView[]; rows?: [column: number, row: number][] }
 	/** The scene that stays, none after Back to Arrangement or a stop. */
 	| { type: 'held'; section?: number }
+	/** The loop brace, also of another page of the same song. */
+	| { type: 'loop'; loop?: LoopBrace }
 	/** The frames of the connected control surfaces around the cells their pads hold. */
 	| { type: 'rings'; rings: RingView[] }
 	/** The answer to `clipMidi` `drag`: the clip at these bars as a .mid file, base64. */
@@ -363,8 +366,12 @@ export type ToArrangement =
 	/** Scroll the timeline so this bar is at its left (a section picked from the list). */
 	| { type: 'showBar'; bar: number };
 
-/** Play or stop, the other of the two views, the clip's window. */
-export type SongKey = 'play' | 'view' | 'clip';
+/** The loop brace: bars that play again and again while it is `on`. It keeps its place while it is off. */
+export interface LoopBrace {
+	start: number;
+	bars: number;
+	on: boolean;
+}
 
 export type FromArrangement =
 	| { type: 'ready' }
@@ -372,6 +379,9 @@ export type FromArrangement =
 	| { type: 'songKey'; key: SongKey }
 	/** A click on the ruler or on a section: play from `cycle`, at once. */
 	| { type: 'seek'; cycle: number }
+	/** Space with a cursor in the Arrangement: the song starts at `cycle`. */
+	| { type: 'play'; cycle: number }
+	| { type: 'loop'; loop?: LoopBrace }
 	/** A scene launch: jump to the section at the next bar line and stay in it. */
 	| { type: 'launch'; section: number }
 	/** Back to Arrangement: the song plays on, with no scene that stays and no part launched by hand. */
@@ -386,7 +396,9 @@ export type FromArrangement =
 	/** Gestures on several cells of the Session, written as one edit. `keep`: what they copy stays for a later paste. */
 	| { type: 'clipBlock'; gestures: BlockGesture[]; keep?: boolean }
 	/** Whole scenes of the song: again, taken out, or longer and shorter; without `bars` the host asks how long. */
-	| { type: 'sceneEdit'; op: 'duplicate' | 'delete' | 'length' | 'insert'; first: number; last: number; bars?: number }
+	| { type: 'sceneEdit'; op: 'duplicate' | 'delete' | 'length' | 'insert' | 'move' | 'rename'; first: number; last: number; bars?: number; /** `move`: the bar the scenes go in front of. */ at?: number; /** `rename`. */ label?: string }
+	/** A time command: bars of all parts again, elsewhere, or taken out, or silent bars put in (without `bars` the host asks how many). */
+	| { type: 'timeEdit'; op: 'repeat' | 'move' | 'remove' | 'silence'; from: number; to: number; at?: number; bars?: number }
 	/** How long clip `key` of a part plays from bar `start`: the host asks, 1 to `max` bars. */
 	| { type: 'clipLength'; chain: number; part?: string; start: number; bars: number; max: number; scenes?: boolean }
 	/** Audio files dropped on a part (`chain`) or beside the parts. `scenes`: as of `clipEdit`. */
@@ -397,7 +409,7 @@ export type FromArrangement =
 	 */
 	| { type: 'clipMidi'; op: 'copy' | 'export' | 'drag'; chain: number; start: number; bars: number }
 	| { type: 'clipMidi'; op: 'paste' | 'import'; chain: number; start: number }
-	/** Ctrl+R or F2 on a clip: the host asks for its new name. */
+	/** Rename... in the clip's window: the host asks for its new name. */
 	| { type: 'clipRename'; chain: number; key: string }
 	/** M or S of a track: the host flips `_` or `S` in its label, as the Faders view does. */
 	| { type: 'toggle'; chain: number; button: 'mute' | 'solo' }

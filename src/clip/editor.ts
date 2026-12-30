@@ -16,6 +16,8 @@ export interface ClipEditor {
 	readonly root: HTMLElement;
 	/** A message from the host. */
 	set(message: ToClip): void;
+	/** Escape: what is picked is not any more. False when nothing was. */
+	unpick(): boolean;
 	dispose(): void;
 }
 
@@ -99,6 +101,10 @@ class ClipEditorView implements ClipEditor {
 				this.roll.draw();
 				return;
 		}
+	}
+
+	unpick(): boolean {
+		return this.state.model?.kind === 'melody' && this.roll.keys.unpick();
 	}
 
 	dispose(): void {

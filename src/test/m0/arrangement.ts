@@ -86,6 +86,7 @@ export async function runArrangement(t: Ctx): Promise<void> {
 			results.clipLaunch = { launched, stopped, cleared, launches: api.arrangement().launches, healthy: launchedState?.mode === 'session' };
 			results.held = await sceneStays(t);
 			arrangementChecks(t, results);
+			await liveKeys(t, demo);
 			results.toggle = await laneToggle(t, demo);
 			results.launchStopped = await launchWhileStopped(t, demo);
 			await api.arrangementShow('arrangement');
@@ -113,7 +114,6 @@ function inSection(t: Ctx, target: number, cycle = t.api.controls()?.clock?.cycl
 type Results = Record<string, unknown>;
 const at = (value: unknown, key: string): unknown => (value && typeof value === 'object' ? (value as Results)[key] : undefined);
 
-/** A1, A5, A6, A9 to A11 and W2 from what the step recorded. */
 /** The scene that was launched last (of 2 bars) plays again and again, until Back to Arrangement. */
 async function sceneStays(t: Ctx): Promise<Results> {
 	const { api, until } = t;
@@ -128,6 +128,36 @@ async function sceneStays(t: Ctx): Promise<Results> {
 	return { stayed, released, wentOn };
 }
 
+/** Space with a cursor, the loop brace and a time command, as the Arrangement's page sends them. */
+async function liveKeys(t: Ctx, song: vscode.Uri): Promise<void> {
+	const { api, until, expect, expectTrue, restore, text } = t;
+	const original = await text(song);
+	const bar = () => (api.controls()?.clock?.cycle ?? -1) % (api.controls()?.lengthCycles ?? 1);
+	try {
+		api.arrangementMessage({ type: 'loop', loop: { start: 5, bars: 1, on: true } });
+		api.arrangementMessage({ type: 'play', cycle: 5 });
+		expectTrue('AR5', 'the song goes to the bar of the cursor', await until(() => bar() >= 5 && bar() < 6, 5000));
+		const cps = api.controls()?.clock?.cps ?? 0.5;
+		// Longer than the loop. Nothing reports that the song stayed in it.
+		await sleep((2.5 / cps) * 1000);
+		expectTrue('AR6', 'the loop brace keeps the song in its bars', bar() >= 5 && bar() < 6.2);
+		api.arrangementMessage({ type: 'loop' });
+		expectTrue('AR6', 'without it the song plays on', await until(() => bar() < 5 || bar() >= 6.3, 8000));
+		api.arrangementMessage({ type: 'timeEdit', op: 'repeat', from: 0, to: 2, at: 2 });
+		await until(() => songEnd(api.arrangement().sections) === 10, 5000);
+		expect('AR7', 'two bars again make the song two bars longer', songEnd(api.arrangement().sections), 10);
+	} finally {
+		await restore(song, original);
+	}
+}
+
+/** The bar after the last of a list of sections (`DROP@6+2`). */
+const songEnd = (sections: string[]): number => {
+	const [, start, bars] = /@(\d+(?:\.\d+)?)\+(\d+(?:\.\d+)?)$/.exec(sections.at(-1) ?? '') ?? [];
+	return Number(start) + Number(bars);
+};
+
+/** A1, A5, A6, A9 to A11 and W2 from what the step recorded. */
 function arrangementChecks(t: Ctx, results: Results): void {
 	const { expect, expectTrue } = t;
 	const song = results.demo as { sections?: string[]; lanes?: number; clips?: number } | undefined;

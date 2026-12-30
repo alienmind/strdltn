@@ -19,6 +19,8 @@ const nextFrame = window.requestAnimationFrame.bind(window);
 
 const isMethod = (value: unknown): value is (...args: unknown[]) => unknown => typeof value === 'function' && !Object.hasOwn(value, 'prototype');
 
+const captures = (options: boolean | AddEventListenerOptions | undefined): boolean => (typeof options === 'object' ? !!options.capture : !!options);
+
 export interface ScopeOptions {
 	root: HTMLElement;
 	name: string;
@@ -114,16 +116,22 @@ export class Scope {
 	// ---- events
 
 	private add(target: EventTarget, type: string, listener: Listener | null, options?: boolean | AddEventListenerOptions): void {
-		if (!listener || this.closed) return;
+		if (!listener || this.closed || this.hears(target, type, listener, options)) return;
 		const call: Run = (event) => (typeof listener === 'function' ? listener.call(target, event) : listener.handleEvent(event));
-		const run: Run = KEYS.has(type) ? (event) => this.has(event) && call(event) : call;
+		const heard: Run = KEYS.has(type) ? (event) => this.has(event) && call(event) : call;
+		const run: Run = typeof options === 'object' && options.once ? (event) => (this.remove(target, type, listener, options), heard(event)) : heard;
 		this.heard.push({ type, listener, run, target, options });
 		// A message comes from the host, through the scope, and never from the page.
 		if (type !== 'message') target.addEventListener(type, run, options);
 	}
 
+	/** The page takes the same listener once. Each has a `run` of its own here, so the page cannot tell. */
+	private hears(target: EventTarget, type: string, listener: Listener, options?: boolean | AddEventListenerOptions): boolean {
+		return this.heard.some((one) => one.type === type && one.listener === listener && one.target === target && captures(one.options) === captures(options) && !(typeof one.options === 'object' && one.options.signal?.aborted));
+	}
+
 	private remove(target: EventTarget, type: string, listener: Listener | null, options?: boolean | EventListenerOptions): void {
-		const at = this.heard.findIndex((one) => one.type === type && one.listener === listener && one.target === target);
+		const at = this.heard.findIndex((one) => one.type === type && one.listener === listener && one.target === target && captures(one.options) === captures(options));
 		if (at < 0) return;
 		const [{ run }] = this.heard.splice(at, 1) as [Heard];
 		target.removeEventListener(type, run, options);

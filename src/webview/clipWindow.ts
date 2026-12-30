@@ -7,6 +7,7 @@ import { type ClipEditor, mountClipEditor } from '../clip/editor';
 import type { FromArrangement } from '../shared/arrangement';
 import { type ClipAsked, type ClipFacts, clipFacts, type ClipLook, laneOfChain } from '../shared/clipFacts';
 import type { FromClipPopup, ToClipPopup } from '../shared/clipView';
+import { type SongKey, songKeyOf } from '../shared/songKeys';
 import type { SampleFile } from '../shared/sampleClip';
 import { takeAudioDrop } from '../ui/audioFiles';
 import { el } from '../ui/dom';
@@ -20,6 +21,8 @@ export interface ClipWindowOptions {
 	state(): EditorState | undefined;
 	toHost(message: FromClipPopup): void;
 	toArrangement(message: FromArrangement): void;
+	/** A key of the whole song, pressed in the window. */
+	onSongKey(key: SongKey): void;
 	/** A click in the code: that place in the song. */
 	go(offset: number): void;
 	/** Plays a sound once. */
@@ -42,9 +45,14 @@ export class ClipWindow {
 	private other: ClipCode | undefined;
 	private timer: ReturnType<typeof setTimeout> | undefined;
 	private readonly onKey = (event: KeyboardEvent) => {
-		if (event.key !== 'Escape') return;
+		const typing = event.target instanceof Element && event.target.closest('input, select, textarea, [contenteditable]');
+		const key = typing || event.key === 'Tab' ? undefined : songKeyOf(event);
+		if (event.key !== 'Escape' && key?.do !== 'play') return;
 		event.stopPropagation();
-		this.close();
+		event.preventDefault();
+		// Space plays the song over the clip too; Escape leaves the picked notes first.
+		if (key) this.options.onSongKey(key);
+		else if (!this.editor?.unpick()) this.close();
 	};
 
 	constructor(private readonly options: ClipWindowOptions) {

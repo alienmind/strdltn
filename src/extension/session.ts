@@ -246,7 +246,7 @@ export class Session {
 	}
 
 	/** A launch of the Session grid: a scene, one part's clip, or Back to Arrangement. */
-	launch(message: Extract<ToWebview, { type: 'launch' | 'launchClip' | 'release' }>): void {
+	launch(message: Extract<ToWebview, { type: 'launch' | 'launchClip' | 'release' | 'loop' }>): void {
 		if (this.ready) this.post(message);
 	}
 

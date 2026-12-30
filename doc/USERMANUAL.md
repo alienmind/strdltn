@@ -501,16 +501,32 @@ edit. Each gesture in the Arrangement is one Ctrl+Z:
 
 | Do this | What happens |
 |---|---|
-| Click in a lane | The cursor, a white line, goes to the nearest bar line. A clip under it is picked |
+| Click in a lane | The cursor, a white line, goes to the nearest bar line. A clip under it is picked. Space plays from the cursor |
 | Drag the title of a clip | Moves it; with Ctrl at the drop, a copy. Over the **Clips** button the Session comes up: drop it on a scene, and it plays there as long as the scene |
 | Drag the edge of a clip | Makes it longer or shorter |
 | Drag over a lane, or Shift and a click or an arrow key | Picks bars, or several clips |
 | Ctrl+E | Splits the clip at the cursor, or at both ends of the picked bars |
 | Ctrl+J | Joins the picked clips into one |
-| Ctrl+R or F2 | Renames the clip: type, Enter. A clip that plays in several places has one name, so it changes in all of them |
+| Ctrl+Shift+J | Crops the clip to its picked bars |
+| Ctrl+R | Renames the clip: type, Enter. A clip that plays in several places has one name, so it changes in all of them |
 | Delete, Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+D | Delete, cut, copy, paste at the cursor, duplicate |
 | Arrow keys | Move the cursor by a bar or to the next lane |
 | Double click empty space | A new empty clip of one bar |
+
+The time commands act on the picked bars in all parts, and move everything behind them, the scenes and the automation too:
+
+| Do this | What happens |
+|---|---|
+| Ctrl+Shift+D | The bars once more, right after themselves |
+| Ctrl+Shift+C or X, a click, Ctrl+Shift+V | The bars again at the cursor, or moved there. Cut bars stay where they are until you paste them |
+| Ctrl+Shift+Delete | Takes the bars out and closes the gap |
+| Ctrl+I | Puts silent bars in at the cursor |
+| Double click a scene's name on the ruler | Picks its bars |
+
+On the ruler a click plays from there, a drag to the side scrolls, and a drag up or down zooms. The thin row on top of it
+holds the loop: drag there, or pick bars and press Ctrl+L. The song plays on until it comes to the end of the loop, then
+goes around. Drag the loop to move it, or its ends. Click it, and the arrow keys move it; with Ctrl, Left and Right make it
+shorter and longer, Up and Down twice and half as long. The loop is no part of the song's code.
 
 With a finger, tap a clip to pick it and drag it anywhere to move it. Double-click a clip to open its window over the
 song: its name and Rename, its Length, and the clip as notes, as steps, as the shape of its sample, or as code. Escape closes it.
@@ -534,17 +550,18 @@ at any time. Past the end of the song, when it loops, a pattern longer than its 
 In the Session
 a part in this form has a cell per clip: click it to play that clip from the next boundary of the Quantization (the
 next bar at 1 Bar; the title of the scenes' column counts down to it), and again to stop it there. Double-click an empty
-cell for a new clip, F2 to rename one. The arrow keys move the selection from cell to cell, Enter plays the selected one, and
+cell for a new clip, Ctrl+R to rename one. Drag a clip to another cell to move it, with Ctrl for a copy. The arrow keys move the selection from cell to cell, Enter plays the selected one, and
 Ctrl+X, Ctrl+C, Ctrl+V and Delete cut, copy, paste and delete its clip, and Ctrl+D puts it in the scene below; a right click (a long
 press on a phone) offers the same. Shift with an arrow key or a click selects several cells, and the keys act on all of them. A cell is one scene: a clip
 that plays in several scenes leaves only that one, and a pasted clip is as long as the scene it goes in. When an edit would
-move the scenes, they are written into the song as a comment, `// INTRO 4, VERSE 8 = 12 bars`: change the names there. 
+move the scenes, they are written into the song as a comment, `// INTRO 4, VERSE 8 = 12 bars`.
 
 Click a scene's name, at the right, to launch it. It plays again and again until you launch another one, as in Live, so you
-can play the song live, scene by scene. **Back to Arrangement**, which lights beside Undo and Redo, lets the song play on from there, with
+can play the song live, scene by scene: the next scene is selected, so Enter launches it. **Back to Arrangement**, which lights beside Undo and Redo, lets the song play on from there, with
 every part back in it. A song that says nowhere how long it is does not stay in a scene.
 
-A scene is edited on its name: Ctrl+D duplicates it, Delete takes it out, and a right click also has **Length...**. The
+A scene is edited on its name: Ctrl+R renames it, Ctrl+D duplicates it, Delete takes it out, a drag or Ctrl+Up and Ctrl+Down
+move it, and a right click also has **Length...**. Ctrl+Shift+I makes a new scene of the clips that play now. The
 + and - beside the title Scenes add an empty scene below the selected one, and take the selected one out. The
 bars after it move in every part, in the automation and in everything else that lasts the whole song. Code that counts the bars of
 the song as a number cannot be moved: a notice says so.
@@ -838,14 +855,6 @@ s("bd*4, ~ cp ~ cp, [~ oh]*4").bank("RolandTR909")
 | Ctrl+. | Stop the song in front; again, stop a song in another tab |
 | Ctrl+S | Save. A song that has no file yet asks for a name |
 | Ctrl+Alt+A, Ctrl+Alt+S | Show the song as Arrangement, as Session |
-| Space | In the Arrangement and the Session: play, stop |
-| Tab, Shift+Tab | In the Arrangement and the Session: change to the other one, open the clip. After Escape, Tab moves to the next button as everywhere |
-| Arrow keys, Enter | In the Session: select a cell, play or stop it. In the Arrangement the arrow keys move the cursor |
-| Shift + arrow keys, Shift + click, Ctrl+A | In the Session: select several cells, all of them. Escape goes back to one. In the Arrangement, Shift picks bars and clips |
-| Ctrl+E, Ctrl+J | In the Arrangement: split the clip at the cursor, join the picked clips |
-| Ctrl+R, F2 | In the Arrangement: rename the picked clip. In the Session: F2 |
-| Ctrl+X, Ctrl+C, Ctrl+V, Delete | In the Arrangement and the Session: cut, copy, paste and delete the selected clips |
-| Ctrl+D | In the Arrangement: the clip again after itself. In the Session: the selected clips again in the scene below; on a scene, the whole scene again |
 | Alt+Left, Alt+Right | Back and forward between the views of the song |
 | Ctrl+Alt+H | Hot-swap the sound under the cursor: Up and Down try others in the playing song, Enter keeps, Escape puts it back |
 | Ctrl+Alt+V | In a tutorial stage: play it and check it |
@@ -858,6 +867,54 @@ s("bd*4, ~ cp ~ cp, [~ oh]*4").bank("RolandTR909")
 | Space, Enter | In Contents: play, insert |
 
 On a Mac, Cmd in place of Ctrl.
+
+The Arrangement, the Session and the piano roll take the keys of Ableton Live, while the focus is in them:
+
+| Key | In the Arrangement and the Session |
+|---|---|
+| Space, Shift+Space | Play from the cursor or stop; play on from where the song stopped |
+| Tab, Shift+Tab or F12 | Change to the other one; open the clip. After Escape, Tab moves to the next button as everywhere |
+| F1 to F8, S | Mute parts 1 to 8; solo the part in hand |
+| F10 | Back to Arrangement |
+| Ctrl+6, 7, 8, 9, 0 | Quantization 1/16, 1/8, 1/4, 1 Bar, None |
+| Ctrl+Alt+B, Ctrl+Alt+M, Ctrl+Alt+3, Ctrl+Alt+4 | Show the Browser, the Faders, the clip, the Devices |
+| Ctrl+X, C, V, D, Delete | Cut, copy, paste, duplicate, delete the selected clips or scenes |
+| Ctrl+R | Rename the clip or the scene |
+| Ctrl+A, Escape | Select all; nothing |
+
+| Key | In the Arrangement |
+|---|---|
+| Arrow keys, Ctrl with Left and Right | The cursor along the grid and to the next part; to the next edge of a clip. Shift picks the bars it passes |
+| Home, End, Ctrl+Shift+Space | The cursor to the start, to the end, to where the song plays |
+| Ctrl+E, Ctrl+J, Ctrl+Shift+J | Split, join, crop |
+| Ctrl+Shift with X, C, V, D, Delete; Ctrl+I | The same on the bars of all parts; put silence in |
+| Ctrl+L, Ctrl+Shift+L | Loop the picked bars, on and off; pick the bars of the loop |
+| Ctrl+1, Ctrl+2, Ctrl+4 | Narrower grid, wider grid (1 to 16 bars), grid on and off. Alt while dragging goes by one bar |
+| + and -, Z, X, W | Zoom; zoom to what is picked, and back; the whole song |
+| A, U | Show or hide the automation; fold its lanes |
+| Ctrl+Shift+F or F | Follow the song |
+
+| Key | In the Session |
+|---|---|
+| Arrow keys, Page Up and Down, Home, End | Go to a cell. Shift selects several |
+| Enter, Ctrl+Enter | Launch; stop the part |
+| Ctrl+I, Ctrl+Shift+I | A new empty scene; a new scene of what plays |
+| Ctrl+Shift+M | A new empty clip |
+| Ctrl+Up, Ctrl+Down | On a scene: move it |
+
+| Key | In the piano roll |
+|---|---|
+| Arrow keys, Shift+Up and Down | Move the picked notes along the grid and by a semitone; by an octave |
+| Shift+Left and Right | Shorter, longer |
+| Alt and the arrow keys | Pick the note before or after |
+| Ctrl+Up and Down, Ctrl+Alt+Up and Down | Velocity; how often a note plays |
+| Ctrl+X, C, V, D, Delete | Cut, copy, paste behind, duplicate, delete |
+| Ctrl+E, Ctrl+J, Ctrl+U | Chop into grid steps, join, put on the grid |
+| Ctrl+A, Ctrl+Shift+A, Escape | Pick all, the others, none |
+| Ctrl+1, Ctrl+2 | Finer grid, wider grid |
+| F, Page Up and Down | Fold to the rows with notes; scroll |
+
+In a browser tab F5 mutes part 5 only while the focus is in one of these views. Anywhere else it loads the page again.
 
 ## 13. Settings
 

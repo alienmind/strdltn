@@ -10,6 +10,8 @@ import { ClipEditor } from './clipEditing.ts';
 import { midiChip } from './midiDrag.ts';
 import { AutomationEditor } from './editing.ts';
 import { autoAt, autoBoxes, autoHeight, contentHeight, editable, type PaneHost, pointsOf, songNow, valueY } from './state.ts';
+import { RulerHand } from './rulerHand.ts';
+import { TimeKeys } from './timeKeys.ts';
 import { TouchPan } from './touchPan.ts';
 import { drawLayer, drawPlayhead, LANE, NUMBERS, OVERVIEW, RULER, type TimelineView } from './timeline.ts';
 import type { AutoShow } from '../shared/arrangementSaved.ts';
@@ -41,6 +43,11 @@ export class TimelinePane {
 	private readonly theme: { readonly current: Record<(typeof PROBES)[number], string>; stop(): void };
 	private readonly editor: AutomationEditor;
 	private readonly clips: ClipEditor;
+	private readonly ruler: RulerHand;
+	private readonly time: TimeKeys;
+	/** The zooms before Z, for X. */
+	private readonly zooms: { zoom: number; scrollX: number }[] = [];
+	private lastAuto: AutoShow = 'lanes';
 	private readonly resize: ResizeObserver;
 	private overviewDrag = false;
 	private readonly touch = new TouchPan({
@@ -91,7 +98,7 @@ export class TimelinePane {
 		this.followButton = tool('Follow', 'Keep the playhead in sight while the song plays (F)', () => this.setFollow(!host.state.follow));
 		tool('-', 'Zoom out (-, or Ctrl+wheel)', () => this.zoomBy(1 / 1.5));
 		tool('+', 'Zoom in (+, or Ctrl+wheel)', () => this.zoomBy(1.5));
-		tool('Fit', 'Show the whole song (0)', () => this.fit(true));
+		tool('Fit', 'Show the whole song (W)', () => this.fit(true));
 
 		this.root.tabIndex = 0;
 		const heads = this.root.appendChild(el('div', 'heads'));
@@ -104,6 +111,8 @@ export class TimelinePane {
 		this.theme = themeColors(PROBES, panel, () => this.invalidate());
 		this.editor = new AutomationEditor(host, this.timeline, this.root, () => this.invalidate());
 		this.clips = new ClipEditor(host, this.timeline, this.root, () => this.invalidate());
+		this.ruler = new RulerHand(host, { scrollBy: (dx, dy) => this.scrollBy(dx, dy), zoomBy: (factor, anchor) => this.zoomBy(factor, anchor), invalidate: () => this.invalidate() });
+		this.time = this.timeKeys();
 		this.listen();
 		this.resize = new ResizeObserver(() => {
 			if (!host.state.zoomedByHand) this.fit();
@@ -113,6 +122,20 @@ export class TimelinePane {
 		this.setFollow(host.state.follow);
 		this.setSnap(host.state.snap);
 		this.setAutoShow(host.state.autoShow);
+	}
+
+	private timeKeys(): TimeKeys {
+		const { state } = this.host;
+		return new TimeKeys(this.host, {
+			fit: () => this.fit(true),
+			showBars: (start, bars) => this.showBars(start, bars),
+			zoomBack: () => this.zoomBack(),
+			toggleFollow: () => this.setFollow(!state.follow),
+			toggleSnap: () => this.setSnap(!state.snap),
+			toggleAutomation: () => this.setAutoShow(state.autoShow === 'off' ? this.lastAuto : 'off'),
+			playhead: () => this.playhead(),
+			invalidate: () => this.invalidate(),
+		});
 	}
 
 	get width(): number {
@@ -171,6 +194,7 @@ export class TimelinePane {
 
 	private setAutoShow(show: AutoShow): void {
 		const state = this.host.state;
+		if (show !== 'off') this.lastAuto = show;
 		state.autoShow = show;
 		for (const button of this.autoButtons) button.classList.toggle('on', button.dataset.show === show);
 		state.scrollY = Math.min(state.scrollY, Math.max(0, contentHeight(state) - Math.max(0, this.height - RULER - OVERVIEW)));
@@ -199,14 +223,32 @@ export class TimelinePane {
 		this.invalidate();
 	}
 
-	private zoomBy(factor: number, anchor = this.width / 2): void {
+	/** Z: these bars over the whole width. */
+	private showBars(start: number, bars: number): void {
 		const state = this.host.state;
-		const next = clampZoom(state.zoom * factor);
-		state.scrollX = clampScroll(zoomAround(state.scrollX, state.zoom, next, anchor), next, songBars(state.sections), this.width);
-		state.zoom = next;
+		this.zooms.push({ zoom: state.zoom, scrollX: state.scrollX });
+		this.zoomTo(clampZoom((this.width - 16) / bars), (zoom) => start * zoom - 8);
+	}
+
+	private zoomBack(): void {
+		const last = this.zooms.pop();
+		if (last) this.zoomTo(last.zoom, () => last.scrollX);
+		else this.fit(true);
+	}
+
+	private zoomTo(zoom: number, scroll: (zoom: number) => number): void {
+		const state = this.host.state;
+		state.zoom = zoom;
+		state.scrollX = clampScroll(scroll(zoom), zoom, songBars(state.sections), this.width);
 		state.zoomedByHand = true;
 		this.host.keep();
 		this.invalidate();
+	}
+
+	private zoomBy(factor: number, anchor = this.width / 2): void {
+		const state = this.host.state;
+		const [before, scrollX] = [state.zoom, state.scrollX];
+		this.zoomTo(clampZoom(before * factor), (next) => zoomAround(scrollX, before, next, anchor));
 	}
 
 	private scrollBy(dx: number, dy: number): void {
@@ -242,7 +284,9 @@ export class TimelinePane {
 		timeline.addEventListener('pointerdown', (event) => this.touch.down(event) || this.onPointerDown(event));
 		timeline.addEventListener('pointermove', (event) => {
 			if (this.touch.move(event)) return;
-			if (this.overviewDrag) this.overviewTo(event.clientX - timeline.getBoundingClientRect().left);
+			const box = timeline.getBoundingClientRect();
+			if (this.overviewDrag) this.overviewTo(event.clientX - box.left);
+			else if (this.ruler.dragging) this.ruler.move(event.clientX - box.left, event.clientY - box.top);
 			else if (this.editor.dragging) this.editor.move(event);
 			else if (this.clips.dragging) this.clips.move(event);
 			else {
@@ -259,6 +303,7 @@ export class TimelinePane {
 
 	private release(event: PointerEvent): void {
 		this.overviewDrag = false;
+		this.ruler.end();
 		this.editor.end();
 		this.clips.end(event);
 	}
@@ -283,22 +328,18 @@ export class TimelinePane {
 		this.scrollBy(event.deltaX, event.deltaY);
 	}
 
-	/** A click on the ruler plays from that bar; on a section, from its start. On the overview, scrolls there. */
+	/** A press on the ruler, the overview, an automation lane or a part. */
 	private onPointerDown(event: PointerEvent): void {
 		const state = this.host.state;
 		const rect = this.timeline.getBoundingClientRect();
 		const x = event.clientX - rect.left;
 		const y = event.clientY - rect.top;
-		if (y < NUMBERS) {
-			const target = Math.max(0, Math.floor((x + state.scrollX) / state.zoom));
-			if (target < songBars(state.sections)) this.host.post({ type: 'seek', cycle: target });
-			return;
-		}
+		state.loopPicked = false;
 		if (y < RULER) {
-			const at = (x + state.scrollX) / state.zoom;
-			const section = state.sections.find((s) => at >= s.start && at < s.start + s.cycles);
-			if (section) this.host.post({ type: 'seek', cycle: section.start });
-			return;
+			this.root.focus();
+			if (event.button !== 0) return;
+			if (event.pointerType !== 'touch') this.timeline.setPointerCapture(event.pointerId);
+			return this.ruler.start(x, y);
 		}
 		if (y >= this.height - OVERVIEW) {
 			this.overviewDrag = true;
@@ -329,7 +370,7 @@ export class TimelinePane {
 		const rect = this.timeline.getBoundingClientRect();
 		const x = event.clientX - rect.left;
 		const y = event.clientY - rect.top;
-		if (y < RULER) return this.fit(true);
+		if (y < RULER) return this.onRulerTwice(x, y);
 		if (y >= this.height - OVERVIEW) return;
 		const hit = autoAt(state, y, this.height, x);
 		if (hit) return this.editor.removeAt(hit, x, y);
@@ -344,24 +385,43 @@ export class TimelinePane {
 		if (state.tracks[index]) this.host.post({ type: 'openClip', chain: index, bar: clip.start, ...(clip.key ? { clip: clip.key } : {}), ...(lane?.generated ? { generated: true } : {}) });
 	}
 
+	/** A double click on the ruler: zoom to what is picked, or to the song. On a scene: its bars are picked. */
+	private onRulerTwice(x: number, y: number): void {
+		const { state } = this.host;
+		const at = (x + state.scrollX) / state.zoom;
+		const scene = y < NUMBERS ? undefined : state.sections.find((s) => at >= s.start && at < s.start + s.cycles);
+		if (scene) {
+			const lane = state.marker?.lane ?? 0;
+			state.clipPick = { lane, start: scene.start, bars: scene.cycles, range: true };
+			state.marker = { lane, bar: scene.start };
+			return this.invalidate();
+		}
+		if (state.clipPick) this.showBars(state.clipPick.start, state.clipPick.bars);
+		else this.fit(true);
+	}
+
+	/** The bar the song is at, on the timeline. */
+	private playhead(): number | undefined {
+		const position = songNow(this.host.state);
+		return position === undefined ? undefined : songPosition(position, this.host.state.sections);
+	}
+
 	private onKey(event: KeyboardEvent): void {
 		const state = this.host.state;
 		const key = event.key;
-		if (this.clips.key(event)) {
-			// VS Code reads the keys that reach the window: Ctrl+E, Ctrl+J and Ctrl+R are commands of its own.
+		if (this.time.key(event) || this.clips.key(event)) {
+			// VS Code reads the keys that reach the window: Ctrl+E, Ctrl+J, Ctrl+R and others are commands of its own.
 			event.stopPropagation();
 			return event.preventDefault();
 		}
 		if (key === '+' || key === '=') this.zoomBy(1.5);
 		else if (key === '-') this.zoomBy(1 / 1.5);
-		else if (key === '0') this.fit(true);
 		else if (key === 'f' || key === 'F') this.setFollow(!state.follow);
 		else if (key === 'ArrowRight') this.scrollBy(state.zoom * 4, 0);
 		else if (key === 'ArrowLeft') this.scrollBy(-state.zoom * 4, 0);
-		else if (key === 'Home') this.scrollBy(-Infinity, 0);
 		else if (key === 'Delete' || key === 'Backspace') {
 			if (!this.editor.removeSelected()) return;
-		} else if (key === 'a' || key === 'A') this.foldAll();
+		} else if (key === 'u' || key === 'U') this.foldAll();
 		else return;
 		event.preventDefault();
 	}
@@ -415,7 +475,7 @@ export class TimelinePane {
 		head.style.height = `${autoHeight(this.host.state, lane)}px`;
 		head.style.setProperty('--track-color', lane.color ?? 'var(--vscode-descriptionForeground)');
 		const fold = head.appendChild(el('button', 'fold', folded ? '▸' : '▾'));
-		fold.title = folded ? 'Show the lane (A: every lane)' : 'Fold the lane (A: every lane)';
+		fold.title = folded ? 'Show the lane (U: every lane)' : 'Fold the lane (U: every lane)';
 		fold.addEventListener('click', () => this.toggleFold(lane));
 		const name = head.appendChild(el('span', 'name', lane.key));
 		name.title = `Automation of ${lane.key}, ${lane.points.length} points, written in the song as an arrange() curve. Click empty space to add a point, drag to move (Shift: fine), double click or Delete to remove`;
@@ -440,7 +500,7 @@ export class TimelinePane {
 			this.parked = true;
 		}
 		const position = songNow(state);
-		const at = position === undefined ? undefined : songPosition(position, state.sections);
+		const at = this.playhead();
 		this.followPlayhead(at, w);
 		if (fitCanvas(this.canvas, w, h)) this.layerDirty = true;
 		if (this.layerDirty) {
@@ -490,6 +550,7 @@ export class TimelinePane {
 			valueY,
 			folded: state.folded,
 			...(state.selected ? { selected: state.selected } : {}),
+			loop: state.loop && { ...state.loop, picked: state.loopPicked },
 			clipMarks: { pick: state.clipPick, ghost: state.ghost, marker: state.marker },
 			colors: this.theme.current,
 			font: getComputedStyle(this.panel).fontFamily,

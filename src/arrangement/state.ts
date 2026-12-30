@@ -1,7 +1,7 @@
 // The state of one Arrangement panel (panel.ts), shared by reference with its timeline (pane.ts) and its automation
 // editing (editing.ts), and the geometry of the automation lanes read from it. Each panel makes its own with
 // newArrangementState, so two panels in one page do not share anything.
-import type { ArrangementMode, ArrangementTrack, FromArrangement, Lane } from '../shared/arrangement.ts';
+import type { ArrangementMode, ArrangementTrack, FromArrangement, Lane, LoopBrace } from '../shared/arrangement.ts';
 import type { ArrangementSaved, AutoShow } from '../shared/arrangementSaved.ts';
 import { type AutomationLaneView, type AutomationView, clampValue, type Point, valueAt } from '../shared/automation.ts';
 import type { ClipLaunchView } from '../shared/clipLaunch.ts';
@@ -27,6 +27,11 @@ export interface ArrangementState {
 	queued: { section: number; at: number } | undefined;
 	/** The scene that stays, until Back to Arrangement. */
 	held: number | undefined;
+	loop: LoopBrace | undefined;
+	/** The brace was clicked: the arrows move it. */
+	loopPicked: boolean;
+	/** Where the song stopped last, for Shift+Space. */
+	stoppedAt: number | undefined;
 	/** The parts launched by hand from the grid, by column. */
 	launches: Map<number, ClipLaunchView>;
 	automation: AutomationView;
@@ -38,6 +43,8 @@ export interface ArrangementState {
 	/** Zoomed by hand (or saved): a new song does not fit itself to the width then. */
 	zoomedByHand: boolean;
 	snap: boolean;
+	/** The grid the clips and the cursor move on, in bars. */
+	step: number;
 	folded: Set<string>;
 	autoShow: AutoShow;
 	/** The breakpoint picked last (Delete removes it), and the lane being dragged, drawn from this copy until mouse-up. */
@@ -77,6 +84,9 @@ export function newArrangementState(mode: ArrangementMode, saved: ArrangementSav
 		clock: undefined,
 		queued: undefined,
 		held: undefined,
+		loop: undefined,
+		loopPicked: false,
+		stoppedAt: undefined,
 		launches: new Map(),
 		automation: { lanes: [], armed: false, recording: false, overridden: false },
 		zoom: saved.zoom ?? 0,
@@ -85,6 +95,7 @@ export function newArrangementState(mode: ArrangementMode, saved: ArrangementSav
 		follow: saved.follow,
 		zoomedByHand: saved.zoom !== undefined,
 		snap: saved.snap,
+		step: 1,
 		folded: new Set(saved.folded),
 		autoShow: saved.autoShow,
 		selected: undefined,

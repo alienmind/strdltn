@@ -3008,9 +3008,26 @@ so a gesture is one undo step, then evaluates the song if it plays. `total` is t
 | Ctrl+D | The picked clip again right after it (`duplicate`) |
 | Ctrl+E | The clip in two at the cursor, or cuts at both ends of the picked bars (`split`; `splitsAt` in `src/shared/clipSpan.ts`). Of a clip that is not the same in every bar the second half plays its own bars, see "Clips that move" |
 | Ctrl+J | The picked clips as one (`join`) |
-| Ctrl+R, F2 | The name in its title (`src/ui/nameBox.ts`), written by `rename` |
+| Ctrl+Shift+J | The clip keeps its picked bars (`resize`) |
+| Ctrl+R | The name in its title (`src/ui/nameBox.ts`), written by `rename` |
 
 The pane stops these keys (`stopPropagation`), or VS Code would run its own commands of Ctrl+E, Ctrl+J and Ctrl+R too.
+
+**Live's keys.** The keys for the whole song (Space, Tab, F1 to F8, F10, Ctrl+6 to Ctrl+0, the views) are one table,
+`src/shared/songKeys.ts`; the panel answers what needs its cursor or its parts, `Viewport.keyed` the rest. `timeKeys.ts` has
+those for time in the Arrangement, `gridMoves.ts` those of the Session, `src/clip/rollKeys.ts` those of the piano roll,
+whose edits are pure (`src/shared/noteEdit.ts`).
+
+**Time commands.** `timeEdit` in `src/shared/sceneEdit.ts` puts bars of all parts in again, moves them, takes them out or
+puts silence in. It is the machine of the scene edits with free bar numbers: scenes that are cut stay two only when
+something else comes between their halves. A repeat always starts a run of its own; a clip that lasts over a removal stays
+one run. Ctrl+Shift+X only marks the bars, and the paste moves them in one edit, so there is one undo step and nothing to
+lose between the two.
+
+**The loop brace.** `SectionLaunch.loop` waits for the next time the song comes to the end of the loop and then goes back,
+with the same one-tick jump as a scene. A scene that stays comes before it. The host keeps the brace of each song
+(`ArrangementView.loops`) and sends it to the engine with every start; it is view state and never in the code.
+`play {cycle}` starts a stopped song at the cursor: the host seeks when the engine says that it plays.
 
 A section picked by name is scrolled into sight, and Follow waits until the playhead comes to it or the song stops
 (`ArrangementPane.parked`).
@@ -3018,7 +3035,7 @@ A section picked by name is scrolled into sight, and Follow waits until the play
 Every gesture is checked first (`gestureProblem` in `src/shared/clipEdit.ts`): whole bars, a clip that starts
 inside the song, and a target that fits whole inside it; anything else is refused with the reason in the status bar,
 so a run is never cut, dropped or written with a fraction of a bar. The page draws the sections of the current text,
-not of the last sampling. A rename (F2) of a clip of an object that two parts share rewrites every selector that picks
+not of the last sampling. A rename of a clip of an object that two parts share rewrites every selector that picks
 from it (`selectorsPicking` in `src/shared/partClips.ts`).
 | Double click a clip | Its part's piano roll or step sequencer on that clip; in the song's viewport in the clip window, which shows a clip of one sample as its shape. A clip of a generated part (below) goes to the code instead |
 
@@ -3063,7 +3080,7 @@ and never writes. Measured in a probe on 2026-11-30: with the part's selector al
 launch of a clip with no run its meter showed -12 to -17 dB. Expected, not tested: a `slider()` in that code plays its
 written value, not where the slider is now. A double click on an empty cell in a scene's row adds an empty clip and plays it over
 that section (`draw` with the section's start and length, one edit), so it lands in that row; below the scenes it adds a
-clip with no run (`add`). A plain part turns into clip form either way. F2 or Ctrl+R on a clip renames it through an
+clip with no run (`add`). A plain part turns into clip form either way. Ctrl+R on a clip renames it through an
 input box. Measured in a probe on 2026-11-30 on `strdltn-template/demo.strudel` and `strdltn-template/examples/12-video.strudel`: after a
 click on the scene OUTRO every lit cell, in the bottom-panel view (since removed) and in the song's viewport, was on the OUTRO row.
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { parseArrangement } from './controls.ts';
-import { sceneEdit, type SceneEdit } from './sceneEdit.ts';
+import { renameScene, sceneEdit, type SceneEdit, timeEdit, type TimeEdit } from './sceneEdit.ts';
 
 const SONG = `// INTRO 4, DROP 8, OUTRO 4 = 16 bars
 const BASS = { Low: "c2*4", High: "c3*4" }
@@ -84,4 +84,39 @@ test('the Session demo: every scene can be duplicated, taken out and made longer
 	}
 	// Its filter curve counts the 176 bars in code of its own.
 	assert.ok(run(demo, { op: 'duplicate', first: 0, last: 0 }).counted > 0);
+});
+
+test('time commands: bars of all parts again, moved, taken out, and silence put in', () => {
+	const at = (code: string, edit: TimeEdit) => {
+		const result = timeEdit(code, edit);
+		assert.ok('code' in result, JSON.stringify(result));
+		return result.code;
+	};
+	const twice = at(SONG, { op: 'repeat', from: 2, to: 6, at: 6 });
+	assert.equal(scenes(twice), 'INTRO 0 4, DROP 4 2, INTRO 6 2, DROP 8 8, OUTRO 16 4');
+	assert.match(twice, /<Low@4 High@2 Low@2 High@2 High@6 ~@4>/);
+	assert.match(twice, /<Hats@20>/);
+	assert.equal(scenes(at(SONG, { op: 'repeat', from: 5, to: 7, at: 7 })), 'INTRO 0 4, DROP 4 10, OUTRO 14 4');
+	const front = at(SONG, { op: 'repeat', from: 4, to: 8, at: 0 });
+	assert.equal(scenes(front), 'DROP 0 4, INTRO 4 4, DROP 8 8, OUTRO 16 4');
+	assert.match(front, /<High@4 Low@4 High@8 ~@4>/);
+	const moved = at(SONG, { op: 'move', from: 4, to: 12, at: 0 });
+	assert.equal(scenes(moved), 'DROP 0 8, INTRO 8 4, OUTRO 12 4');
+	assert.match(moved, /<High@8 Low@4 ~@4>/);
+	assert.match(moved, /mask\("<1@8 0@4 0@4>"\)/);
+	assert.equal(scenes(at(SONG, { op: 'move', from: 0, to: 4, at: 16 })), 'DROP 0 8, OUTRO 8 4, INTRO 12 4');
+	assert.equal(scenes(at(SONG, { op: 'remove', from: 2, to: 6 })), 'INTRO 0 2, DROP 2 6, OUTRO 8 4');
+	assert.match(at(SONG, { op: 'remove', from: 2, to: 6 }), /<Low@2 High@6 ~@4>/);
+	assert.equal(scenes(at(SONG, { op: 'silence', at: 6, bars: 2 })), 'INTRO 0 4, DROP 4 10, OUTRO 14 4');
+	assert.match(at(SONG, { op: 'silence', at: 6, bars: 2 }), /<Low@4 High@2 ~@2 High@6 ~@4>/);
+	assert.equal(scenes(at(SONG, { op: 'silence', at: 0, bars: 2 })), 'S4 0 2, INTRO 2 4, DROP 6 8, OUTRO 14 4');
+	for (const edit of [{ op: 'remove', from: 0, to: 16 }, { op: 'remove', from: 4, to: 4 }, { op: 'repeat', from: 2, to: 20, at: 0 }, { op: 'silence', at: 2.5, bars: 1 }] as TimeEdit[]) assert.ok('refused' in timeEdit(SONG, edit));
+});
+
+test('a scene gets another name', () => {
+	const named = renameScene(SONG, 1, 'BIG DROP');
+	assert.equal('code' in named && scenes(named.code), 'INTRO 0 4, BIG DROP 4 8, OUTRO 12 4');
+	assert.ok('refused' in renameScene(SONG, 1, 'no, thanks'));
+	const unlisted = renameScene(SONG.slice(SONG.indexOf('\n') + 1), 0, 'START');
+	assert.match('code' in unlisted ? scenes(unlisted.code) : unlisted.refused, /^START 0 4, /);
 });

@@ -1,6 +1,6 @@
 // The host's side of the strip on top of a song (src/strip/strip.ts). There is one state of the controls, of the song the
 // Faders show; the strip of any other open song says only whether that song plays. A button acts on the song it is over.
-import { actions } from '#host';
+import { actions, views } from '#host';
 import { type ControlsState, isMachineControl } from '../shared/controls';
 import type { FromStrip } from '../shared/strip';
 import { viewMessageProblem } from '../shared/viewMessages';
@@ -8,7 +8,8 @@ import type { Parts } from './parts';
 import type { Session } from './session';
 
 const PAGE_MODES: readonly unknown[] = ['strudel', 'arrangement', 'session'];
-const OPENS = { sections: 'strdltn.view.sections', settings: 'strdltn.openSettings', clip: 'strdltn.clip.open' };
+const OPENS = { sections: 'strdltn.view.sections', settings: 'strdltn.openSettings', clip: 'strdltn.clip.open', browser: 'strdltn.focusSearch' };
+const PANELS: Record<string, string> = { faders: 'strdltn.mixer', devices: 'strdltn.devices' };
 
 export class StripHost {
 	private state: ControlsState | undefined;
@@ -47,10 +48,16 @@ export class StripHost {
 			case 'foldParts':
 				return void session.foldParts(!!ask.fold);
 			case 'open':
-				return void actions.run(OPENS[ask.what] ?? OPENS.settings);
+				return this.open(ask.what);
 			default:
 				return this.control(session, ask);
 		}
+	}
+
+	private open(what: Extract<FromStrip, { type: 'open' }>['what']): void {
+		const panel = PANELS[what];
+		if (panel) void views.reveal(panel);
+		else void actions.run(OPENS[what as keyof typeof OPENS] ?? OPENS.settings);
 	}
 
 	private control(session: Session, ask: Exclude<FromStrip, { type: 'view' | 'foldParts' | 'open' }>): void {

@@ -1,7 +1,7 @@
 import { playingChains, type PlayingSong } from '../shared/partChoice';
 import { type Disposable, type Log, notices, type Place, project, type Song, songs, tabs, texts } from '#host';
 import { isSong } from './workspace';
-import { type ActivityReport, type ArrangementMode, type FromArrangement, type JumpState, type Lane, songBars, songSections, type ToArrangement } from '../shared/arrangement';
+import { type ActivityReport, type ArrangementMode, type FromArrangement, type JumpState, type Lane, type LoopBrace, songBars, songSections, type ToArrangement } from '../shared/arrangement';
 import type { AutomationView, Point } from '../shared/automation';
 import { memberToggleEdits, readChains } from '../shared/chains';
 import { type ClockSnapshot, parseArrangement } from '../shared/controls';
@@ -32,7 +32,7 @@ export interface ArrangementActions {
 	 * Jumps to a scene at the next bar line and stays there; a part (its engine label) loops a section or a clip, or stops;
 	 * or Back to Arrangement. False when no engine plays the song.
 	 */
-	launch(document: Song, message: Extract<ToWebview, { type: 'launch' | 'launchClip' | 'release' }>): boolean;
+	launch(document: Song, message: Extract<ToWebview, { type: 'launch' | 'launchClip' | 'release' | 'loop' }>): boolean;
 	/** M or S of a chain, the same edit as the gutter's and the Faders view's. */
 	toggleChain(document: Song, chain: number, button: 'mute' | 'solo'): Promise<void>;
 	isPlaying(document: Song): boolean;
@@ -78,7 +78,9 @@ export class ArrangementView {
 	private readonly reports = new Map<string, ActivityReport>();
 	private readonly clocks = new Map<string, ClockSnapshot>();
 	/** A launch asked for while the song was stopped: it starts, then goes to the section, or launches the clip. */
-	private startAt?: { uri: string; section: number } | { uri: string; clip: ClipLaunch };
+	private startAt?: { uri: string; section: number } | { uri: string; clip: ClipLaunch } | { uri: string; cycle: number };
+	/** The loop brace of each song. */
+	private readonly loops = new Map<string, LoopBrace>();
 	/** For the integration test. */
 	private lastState?: Extract<FromArrangement, { type: 'state' }>;
 	private readonly jumps: JumpState[] = [];
@@ -234,8 +236,10 @@ export class ArrangementView {
 		if (on && this.startAt?.uri === uri) {
 			const wanted = this.startAt;
 			this.startAt = undefined;
-			this.actions.launch(document, 'clip' in wanted ? { type: 'launchClip', ...wanted.clip } : { type: 'launch', section: wanted.section, now: true });
+			if ('cycle' in wanted) this.actions.seek(document, wanted.cycle);
+			else this.actions.launch(document, 'clip' in wanted ? { type: 'launchClip', ...wanted.clip } : { type: 'launch', section: wanted.section, now: true });
 		}
+		if (on) this.sendLoop(document);
 		if (document === this.document) this.post({ type: 'playing', on });
 	}
 
@@ -313,6 +317,10 @@ export class ArrangementView {
 			case 'seek':
 				if (this.document) this.actions.seek(this.document, message.cycle);
 				return;
+			case 'play':
+				return this.playFrom(message.cycle);
+			case 'loop':
+				return this.setLoop(message.loop);
 			case 'launch':
 				return this.launchScene(message.section);
 			case 'release':
@@ -324,6 +332,7 @@ export class ArrangementView {
 			case 'clipEdit':
 			case 'clipBlock':
 			case 'sceneEdit':
+			case 'timeEdit':
 			case 'clipLength':
 			case 'clipRename':
 				if (this.document) this.edit(this.document, message);
@@ -339,8 +348,7 @@ export class ArrangementView {
 				void this.clipMidi(message);
 				return;
 			case 'toggle':
-				void this.toggle(message.chain, message.button);
-				return;
+				return void this.toggle(message.chain, message.button);
 			case 'openClip':
 				return this.openClip(message.chain, message.bar, message.clip);
 			case 'devices':
@@ -365,12 +373,41 @@ export class ArrangementView {
 		this.send();
 		if (this.launches.length) this.post({ type: 'clipLaunches', launches: this.launches, rows: [...this.launchRows] });
 		if (this.held !== undefined) this.postHeld();
-		const document = this.document;
-		if (!document) return;
+		if (this.document) this.tellTime(this.document);
+	}
+
+	/** The loop of a song, whether it plays, and where it is. */
+	private tellTime(document: Song): void {
+		const loop = this.loops.get(document.key);
+		if (loop) this.post({ type: 'loop', loop });
 		const playing = this.actions.isPlaying(document);
 		this.post({ type: 'playing', on: playing });
 		const clock = this.clocks.get(document.key);
 		if (playing && clock) this.post({ type: 'clock', ...clock });
+	}
+
+	private playFrom(cycle: number): void {
+		const document = this.document;
+		if (!document) return;
+		if (this.actions.isPlaying(document)) return this.actions.seek(document, cycle);
+		if (cycle > 0) this.startAt = { uri: document.key, cycle };
+		this.actions.play(document);
+	}
+
+	private setLoop(loop: LoopBrace | undefined): void {
+		const document = this.document;
+		if (!document) return;
+		if (loop) this.loops.set(document.key, loop);
+		else this.loops.delete(document.key);
+		this.post({ type: 'loop', ...(loop ? { loop } : {}) });
+		if (this.actions.isPlaying(document)) this.sendLoop(document, true);
+	}
+
+	/** The loop to the engine of a song that plays. `off`: also that there is none. */
+	private sendLoop(document: Song, off = false): void {
+		const loop = this.loops.get(document.key);
+		if (loop?.on) this.actions.launch(document, { type: 'loop', range: { start: loop.start, bars: loop.bars } });
+		else if (off) this.actions.launch(document, { type: 'loop' });
 	}
 
 	private launchScene(section: number): void {
@@ -382,10 +419,11 @@ export class ArrangementView {
 	}
 
 	/** What the hand does to the clips and the scenes, written into the song. */
-	private edit(song: Song, message: Extract<FromArrangement, { type: 'clipEdit' | 'clipBlock' | 'sceneEdit' | 'clipLength' | 'clipRename' }>): void {
+	private edit(song: Song, message: Extract<FromArrangement, { type: 'clipEdit' | 'clipBlock' | 'sceneEdit' | 'timeEdit' | 'clipLength' | 'clipRename' }>): void {
 		if (message.type === 'clipEdit') void this.writer.gesture(song, message.chain, message.gesture, message.part, message.scenes);
 		else if (message.type === 'clipBlock') void this.writer.block(song, message.gestures, message.keep);
 		else if (message.type === 'sceneEdit') void this.writer.scenes(song, message);
+		else if (message.type === 'timeEdit') void this.writer.time(song, message);
 		else if (message.type === 'clipLength') void this.writer.length(song, message);
 		else void this.writer.rename(song, message.chain, message.key);
 	}
@@ -503,10 +541,7 @@ export class ArrangementView {
 		this.queued = undefined;
 		this.actions.fronted(document);
 		this.send();
-		const playing = this.actions.isPlaying(document);
-		this.post({ type: 'playing', on: playing });
-		const clock = this.clocks.get(document.key);
-		if (playing && clock) this.post({ type: 'clock', ...clock });
+		this.tellTime(document);
 	}
 
 	/** The model of a song for its own page. Nothing is built while that page does not show the view: lanes and sections cost a parse each. */

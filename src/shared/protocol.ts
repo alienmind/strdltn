@@ -182,6 +182,8 @@ export type ToWebview =
 	| { type: 'launch'; section: number; now?: boolean }
 	/** Back to Arrangement: no scene stays and no part is launched by hand any more, the song plays on. */
 	| { type: 'release' }
+	/** The loop brace of the Arrangement: these bars play again and again; none without `range`. */
+	| { type: 'loop'; range?: { start: number; bars: number } }
 	/** To a silent webview: the engine page's time line moved, its launched parts are at these cycles now. */
 	| { type: 'clipsMoved'; launches: ClipLaunchView[] }
 	/**

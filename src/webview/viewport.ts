@@ -3,7 +3,8 @@
 // page's channel. A clip opens in a window over all of them (clipWindow.ts).
 import type { EditorView } from '@codemirror/view';
 import { ArrangementPanel } from '../arrangement/panel';
-import type { ArrangementMode, FromArrangement, SongKey, ToArrangement } from '../shared/arrangement';
+import type { ArrangementMode, FromArrangement, ToArrangement } from '../shared/arrangement';
+import type { SongKey } from '../shared/songKeys';
 import type { ToClipPopup } from '../shared/clipView';
 import type { FromWebview } from '../shared/protocol';
 import type { PageMode } from '../shared/viewHistory';
@@ -54,6 +55,7 @@ export class Viewport {
 			state: () => options.editor()?.state,
 			toHost: options.post,
 			toArrangement: (message) => options.post({ type: 'arrangement', message }),
+			onSongKey: (key) => this.fromPanel({ type: 'songKey', key }, this.mode === 'session' ? 'session' : 'arrangement'),
 			go: (offset) => this.goTo(offset),
 			preview: options.preview,
 			say: options.say,
@@ -154,13 +156,29 @@ export class Viewport {
 			this.options.host.dispatchEvent(new CustomEvent('strdltn-clip', { bubbles: true }));
 			return this.clip.open(message.chain, { clip: message.clip, bar: message.bar, generated: message.generated, scenes: mode === 'session' });
 		}
-		if (message.type === 'songKey') return this.options.post({ type: 'strip', ask: this.keyed(message.key, mode) });
+		if (message.type === 'songKey') {
+			const ask = this.keyed(message.key, mode);
+			if (ask) this.options.post({ type: 'strip', ask });
+			return;
+		}
 		this.options.post({ type: 'arrangement', message });
 	}
 
-	private keyed(key: SongKey, mode: ArrangementMode): FromStrip {
-		if (key === 'clip') return { type: 'open', what: 'clip' };
-		if (key === 'view') return { type: 'view', mode: mode === 'session' ? 'arrangement' : 'session' };
-		return { type: 'transport', action: this.strip.playing ? 'stop' : 'play' };
+	/** What the panel does not answer itself (src/arrangement/panel.ts). */
+	private keyed(key: SongKey, mode: ArrangementMode): FromStrip | undefined {
+		switch (key.do) {
+			case 'clip':
+				return { type: 'open', what: 'clip' };
+			case 'open':
+				return { type: 'open', what: key.view };
+			case 'view':
+				return { type: 'view', mode: mode === 'session' ? 'arrangement' : 'session' };
+			case 'quantize':
+				return { type: 'quantize', value: key.value };
+			case 'play':
+				return { type: 'transport', action: this.strip.playing ? 'stop' : 'play' };
+			default:
+				return undefined;
+		}
 	}
 }

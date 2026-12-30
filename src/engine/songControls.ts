@@ -96,6 +96,7 @@ export class SongControls {
 			case 'launch':
 			case 'launchClip':
 			case 'release':
+			case 'loop':
 				return this.launches.handle(message);
 			case 'slider':
 				return this.deps.sliders.set(message.id, message.value);

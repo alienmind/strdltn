@@ -31,6 +31,7 @@ import { fromAddress, fromLightEditor, sharedSong, taken } from './visit';
 import { VisualsPanel } from './visualsPanel';
 
 const BROWSER = 'strdltn.browser';
+const CODE_KEYS = /^strdltn\.(editor\.|view\.(back|forward)$)/;
 const PANEL: readonly DockView[] = ['strdltn.devices', 'strdltn.mixer', 'strdltn.visuals', 'output'];
 /** The context keys that are true while a view is in a tab of its own. */
 const AWAY: Readonly<Record<string, DockView>> = { 'strdltn.devicesFloating': 'strdltn.devices', 'strdltn.mixerFloating': 'strdltn.mixer' };
@@ -262,8 +263,9 @@ class WebEditor {
 		const command = this.actions.forKey(event);
 		// Play is a click inside the page of the song.
 		const inSong = this.tabs.songRoot?.contains(document.activeElement) || document.activeElement === document.body;
-		// The keys of the code (Ctrl+D selects the next match) are the clips' own keys in the Arrangement and the Session.
-		if (command?.startsWith('strdltn.editor.') && document.activeElement?.closest('.viewport-song')) return;
+		// The keys of the code (Ctrl+D selects the next match, Alt+Right goes on to where the cursor was) are the clips' own keys in the
+		// Arrangement, the Session and the clip editor.
+		if (command && CODE_KEYS.test(command) && document.activeElement?.closest('.viewport-song, .clip-window')) return;
 		if (command) {
 			event.preventDefault();
 			event.stopPropagation();

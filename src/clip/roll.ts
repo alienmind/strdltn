@@ -3,9 +3,11 @@
 // clip to the host, which writes it into the song as one undoable edit.
 import { mixColors } from '../shared/colors.ts';
 import { degreeToken, degreeToMidi, drawnVelocity, GRIDS, noteName, type RollNote } from '../shared/pianoroll.ts';
+import { fitBar, type Picked } from '../shared/noteEdit.ts';
 import { scaleFlats } from '../shared/scaleLock.ts';
 import { cssContext, fitCanvas, roundRect } from '../ui/canvas.ts';
 import { el } from '../ui/dom.ts';
+import { type KeyedRoll, RollKeys } from './rollKeys.ts';
 import { drawPlayhead, drawRuler, RULER } from './rollLanes.ts';
 import { scaleButton } from './scaleButton.ts';
 import { type ClipHost, clipPosition, toolButton } from './state.ts';
@@ -29,10 +31,7 @@ interface PlayedRow {
 	velocity: number;
 }
 
-/** A note ends at its bar line: one cycle of `< >` ends there. */
-const fitBar = (n: RollNote): RollNote => ({ ...n, length: Math.max(1 / 64, Math.min(n.length, Math.floor(n.start + 1e-9) + 1 - n.start)) });
-
-export class PianoRoll {
+export class PianoRoll implements KeyedRoll {
 	readonly root = el('div', 'roll');
 	private readonly canvas = this.root.appendChild(el('canvas'));
 	/** The notes as the hand moves them; the host's model replaces them after each write. */
@@ -49,11 +48,13 @@ export class PianoRoll {
 	/** The velocities were changed by hand here: writes carry `.velocity(...)` from now on. */
 	private velocityTouched = false;
 	private drag: Drag | undefined;
+	readonly keys: RollKeys;
 	/** A canvas does not read CSS variables: the theme's font, as the page has it. */
 	private readonly font = getComputedStyle(document.body).fontFamily || 'sans-serif';
 
 	constructor(private readonly host: ClipHost) {
 		this.root.tabIndex = 0;
+		this.keys = new RollKeys(this, host);
 		this.canvas.addEventListener('contextmenu', (event) => event.preventDefault());
 		this.canvas.addEventListener('pointerdown', (event) => this.pointerDown(event));
 		this.canvas.addEventListener('pointermove', (event) => this.pointerMove(event));
@@ -63,7 +64,7 @@ export class PianoRoll {
 			if (done?.changed) this.commit();
 		});
 		this.canvas.addEventListener('wheel', (event) => this.wheel(event), { passive: false });
-		this.root.addEventListener('keydown', (event) => this.key(event));
+		this.root.addEventListener('keydown', (event) => host.state.model?.melody && host.state.model.editable && this.keys.press(event));
 	}
 
 	get noteCount(): number {
@@ -91,33 +92,63 @@ export class PianoRoll {
 	tools(): HTMLElement[] {
 		const model = this.host.state.model;
 		if (!model) return [];
-		const redraw = () => {
-			this.host.refreshBar();
-			this.draw();
-		};
 		return [
 			el('span', 'label', 'Bars'),
 			...model.lengths.map((length) => toolButton(String(length), `Show ${length} bar${length > 1 ? 's' : ''}`, length === model.cycles, () => this.host.post({ type: 'length', cycles: length }))),
 			el('span', 'label', 'Snap'),
 			...GRIDS.map((g) =>
-				toolButton(`1/${g}`, `New and moved notes snap to 1/${g} of a bar`, g === this.snap, () => {
-					this.snap = g;
-					this.snapChosen = true;
-					redraw();
-				}),
+				toolButton(`1/${g}`, `New and moved notes snap to 1/${g} of a bar (Ctrl+1 finer, Ctrl+2 wider)`, g === this.snap, () => this.setSnap(g)),
 			),
 			scaleButton(this.host),
-			toolButton('Fold', 'Only the rows that have notes', this.fold, () => {
-				this.fold = !this.fold;
-				this.scrolled = false;
-				redraw();
-			}),
+			toolButton('Fold', 'Only the rows that have notes (F)', this.fold, () => this.toggleFold()),
 		];
+	}
+
+	private redraw(): void {
+		this.host.refreshBar();
+		this.draw();
+	}
+
+	setSnap(snap: number): void {
+		this.snap = snap;
+		this.snapChosen = true;
+		this.redraw();
+	}
+
+	toggleFold(): void {
+		this.fold = !this.fold;
+		this.scrolled = false;
+		this.redraw();
+	}
+
+	scrollRows(rows: number): void {
+		this.scrollRow += rows;
+		this.draw();
+	}
+
+	get picked(): Picked {
+		return { notes: this.notes, selected: this.selected };
+	}
+
+	set picked({ notes, selected }: Picked) {
+		[this.notes, this.selected] = [notes, selected];
+	}
+
+	get inScale(): boolean {
+		return this.degrees();
+	}
+
+	get velocityWritable(): boolean {
+		return !!this.host.state.model?.melody?.velocityWritable;
+	}
+
+	velocityChanged(): void {
+		this.velocityTouched = true;
 	}
 
 	// ---- geometry -------------------------------------------------------------------------------------------------------
 
-	private get cycles(): number {
+	get cycles(): number {
 		return this.host.state.model?.cycles ?? 1;
 	}
 	private gridW(): number {
@@ -532,7 +563,7 @@ export class PianoRoll {
 		if (!this.host.state.model?.melody) return;
 		event.preventDefault();
 		if (event.altKey) this.rowH = Math.max(8, Math.min(24, this.rowH + (event.deltaY < 0 ? 2 : -2)));
-		else this.scrollRow += event.deltaY > 0 ? 2 : -2;
+		else return this.scrollRows(event.deltaY > 0 ? 2 : -2);
 		this.draw();
 	}
 
@@ -551,37 +582,7 @@ export class PianoRoll {
 		this.draw();
 	}
 
-	private key(event: KeyboardEvent): void {
-		const model = this.host.state.model;
-		if (!model?.melody || !model.editable) return;
-		if ((event.key === 'a' || event.key === 'A') && (event.ctrlKey || event.metaKey)) {
-			this.selected = new Set(this.notes.map((_, i) => i));
-			event.preventDefault();
-			return this.draw();
-		}
-		if (!this.selected.size) return;
-		const change = (f: (n: RollNote) => RollNote) => {
-			for (const i of this.selected) {
-				const n = this.notes[i];
-				if (n) this.notes[i] = f(n);
-			}
-		};
-		if (event.key === 'Delete' || event.key === 'Backspace') {
-			this.notes = this.notes.filter((_, i) => !this.selected.has(i));
-			this.selected = new Set();
-		} else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-			const by = (event.key === 'ArrowUp' ? 1 : -1) * (event.shiftKey && !this.degrees() ? 12 : 1);
-			change((n) => ({ ...n, pitch: n.pitch + by }));
-		} else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-			const by = (event.key === 'ArrowRight' ? 1 : -1) / this.snap;
-			change((n) => fitBar({ ...n, start: Math.max(0, Math.min(this.cycles - n.length, n.start + by)) }));
-		} else return;
-		event.preventDefault();
-		this.draw();
-		this.commit();
-	}
-
-	private commit(): void {
+	commit(): void {
 		const model = this.host.state.model;
 		if (!model?.melody) return;
 		this.host.state.refused = undefined;

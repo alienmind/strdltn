@@ -2,15 +2,15 @@
 // and picks the clip under it, a drag of a clip's title moves it (Ctrl: a copy; over the Clips button: into a scene), a drag
 // of its edge makes it longer or shorter, a drag anywhere else picks bars, Shift with a click or an arrow picks more, a
 // double click on empty space draws an empty clip of one bar. Delete removes, Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+D copy,
-// cut, paste and duplicate, Ctrl+E splits, Ctrl+J joins, Ctrl+R or F2 renames. A finger has no Shift and no precise title:
-// it drags the whole clip that is picked. Everything snaps to bars. Each gesture is one `clipEdit` message, written by the host as one edit
+// cut, paste and duplicate, Ctrl+E splits, Ctrl+J joins, Ctrl+R renames, Ctrl+Shift+J crops. A finger has no Shift and no precise title:
+// it drags the whole clip that is picked. Everything snaps to the grid, whole bars (timeKeys.ts); with Alt to one bar. Each gesture is one `clipEdit` message, written by the host as one edit
 // (src/shared/clipEdit.ts). A part that is not one string or in clip form refuses, with the reason in the toolbar; a
 // press on a clip of a part made by code says it at once, since its clips are drawn but read-only.
 import type { Clip, Lane } from '../shared/arrangement.ts';
 import { songBars } from '../shared/arrangement.ts';
 import type { ClipGesture } from '../shared/clipEdit.ts';
 import { clipName, NO_NAME } from '../shared/clipName.ts';
-import { clipsIn, splitsAt, wholeClips } from '../shared/clipSpan.ts';
+import { clipsIn, nextLine, splitsAt, wholeClips } from '../shared/clipSpan.ts';
 import { pickAudio, readSamples, takeAudioDrops } from '../ui/audioFiles.ts';
 import { showMenu } from '../ui/menu.ts';
 import { nameBox } from '../ui/nameBox.ts';
@@ -93,7 +93,7 @@ export class ClipEditor {
 		const state = this.host.state;
 		const bar = this.barAt(x);
 		const clip = this.clipAt(lane, bar);
-		const line = clamp(Math.round(bar), 0, songBars(state.sections));
+		const line = clamp(this.snap(bar, event), 0, songBars(state.sections));
 		state.selected = undefined;
 		this.focusTarget.focus();
 		const picked = state.clipPick;
@@ -139,9 +139,9 @@ export class ClipEditor {
 		if (!state.zoom || (!drag.moved && Math.abs(x - drag.x0) < 3)) return;
 		drag.moved = true;
 		const total = songBars(state.sections);
-		const delta = Math.round((x - drag.x0) / state.zoom);
+		const delta = this.snap((x - drag.x0) / state.zoom, event);
 		const { lane, start, bars } = drag.spot;
-		if (drag.kind === 'bars') return this.dragBars(lane, start, clamp(Math.round(this.barAt(x)), 0, total));
+		if (drag.kind === 'bars') return this.dragBars(lane, start, clamp(this.snap(this.barAt(x), event), 0, total));
 		if (drag.kind === 'move' && this.overScenes(event, drag)) return;
 		if (drag.kind === 'move') state.ghost = { lane, start: clamp(start + delta, 0, total - bars), bars };
 		else if (drag.kind === 'right') state.ghost = { lane, start, bars: clamp(bars + delta, 1, total - start) };
@@ -150,6 +150,13 @@ export class ClipEditor {
 			state.ghost = { lane, start: from, bars: start + bars - from };
 		}
 		this.invalidate();
+	}
+
+	/** The grid line nearest to `bar`; the next bar line with Alt or with Snap off. */
+	private snap(bar: number, event: { altKey: boolean }): number {
+		const { step, snap } = this.host.state;
+		const grid = snap && !event.altKey ? step : 1;
+		return Math.round(bar / grid) * grid;
 	}
 
 	private dragBars(lane: number, from: number, to: number): void {
@@ -163,7 +170,7 @@ export class ClipEditor {
 	private overScenes(event: PointerEvent, drag: Drag): boolean {
 		if (!drag.toScenes && this.host.state.mode === 'arrangement' && overClipsButton(event.clientX, event.clientY)) {
 			drag.toScenes = true;
-			this.host.post({ type: 'songKey', key: 'view' });
+			this.host.post({ type: 'songKey', key: { do: 'view' } });
 		}
 		const scene = sceneUnder(event.clientX, event.clientY, drag.spot.lane);
 		if (scene === undefined && this.host.state.mode === 'arrangement') return false;
@@ -232,6 +239,7 @@ export class ClipEditor {
 			'separator',
 			{ label: 'Split', run: key('e'), disabled: !ours },
 			{ label: 'Join', run: key('j'), disabled: !pick?.range || !ours },
+			{ label: 'Crop to the picked bars', run: () => pick && void this.crop(pick), disabled: !pick?.range || !ours },
 			{ label: 'Rename', run: key('r'), disabled: !pick || !ours },
 			{ label: 'Length...', run: () => pick && this.host.post({ type: 'clipLength', chain: lane, part: state.lanes[lane]?.chain, start: pick.start, bars: pick.bars, max: songBars(state.sections) - pick.start }), disabled: !pick || !ours },
 			'separator',
@@ -251,10 +259,11 @@ export class ClipEditor {
 		const key = event.key.toLowerCase();
 		if (ctrl && !event.shiftKey && !event.altKey && key === 'v') return this.paste();
 		if (ctrl && key === 'e') return this.split();
-		if (!ctrl && !event.altKey && MOVES[key]) return this.moveCursor(MOVES[key], event.shiftKey);
+		if (!event.altKey && MOVES[key]) return this.moveCursor(MOVES[key], event);
 		if (!pick) return false;
+		if (ctrl && event.shiftKey) return key === 'j' && this.crop(pick);
 		if (ctrl && key === 'j') return this.join(pick);
-		if (key === 'f2' || (ctrl && key === 'r')) return this.rename(pick);
+		if (ctrl && key === 'r') return this.rename(pick);
 		if (pick.range && ctrl && 'cxd'.includes(key)) {
 			const only = this.onlyClip(pick);
 			if (!only) this.host.say('Several clips are picked: Ctrl+J joins them into one, or pick one of them');
@@ -291,13 +300,14 @@ export class ClipEditor {
 		this.surface.style.cursor = hold === 'bars' ? 'text' : hold === 'move' ? 'grab' : 'ew-resize';
 	}
 
-	/** The arrows: the cursor a bar or a lane on, with Shift the bars it passes are picked. The clip it comes to is picked, as after a click. */
-	private moveCursor([bars, lanes]: [number, number], grow: boolean): boolean {
+	/** The arrows: the cursor a grid line or a lane on, with Ctrl to the next edge of a clip, with Shift the bars it passes are picked. The clip it comes to is picked, as after a click. */
+	private moveCursor([bars, lanes]: [number, number], { shiftKey: grow, ctrlKey, metaKey }: KeyboardEvent): boolean {
 		const state = this.host.state;
 		const now = state.marker;
 		if (!now) return false;
 		const last = songBars(state.sections);
-		const bar = clamp(now.bar + bars, 0, last);
+		const edges = ctrlKey || metaKey ? (state.lanes[now.lane]?.clips ?? []).flatMap((clip) => [clip.start, clip.start + clip.bars]) : undefined;
+		const bar = clamp(nextLine(now.bar, bars, state.snap ? state.step : 1, edges), 0, last);
 		const lane = grow ? now.lane : clamp(now.lane + lanes, 0, state.tracks.length - 1);
 		if (grow && bars) {
 			const pick = state.clipPick?.lane === lane && state.clipPick.range ? state.clipPick : undefined;
@@ -342,7 +352,22 @@ export class ClipEditor {
 		return true;
 	}
 
-	/** Ctrl+R or F2: the name of the clip, typed in its title. */
+	/** Ctrl+Shift+J: the clip keeps only its picked bars. */
+	private crop(pick: ClipSpot): boolean {
+		if (!this.editable(pick.lane)) return true;
+		const clip = this.onlyClip(pick);
+		if (!clip || !pick.range) this.host.say('Pick some bars of one clip: Ctrl+Shift+J keeps only those');
+		else {
+			const newStart = Math.max(clip.start, pick.start);
+			const newBars = Math.min(clip.start + clip.bars, pick.start + pick.bars) - newStart;
+			this.send(pick.lane, { op: 'resize', start: clip.start, bars: clip.bars, newStart, newBars });
+			this.host.state.clipPick = { lane: pick.lane, start: newStart, bars: newBars };
+		}
+		this.invalidate();
+		return true;
+	}
+
+	/** Ctrl+R: the name of the clip, typed in its title. */
 	private rename(pick: ClipSpot): boolean {
 		const state = this.host.state;
 		const { lane } = pick;

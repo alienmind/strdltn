@@ -1,5 +1,5 @@
 // Edits of whole scenes, as Live's Session has them: a scene again right after itself, a scene taken out, a scene longer or
-// shorter. A song has no scenes of its own: they are the bars its parts agree on. So an edit moves the bars after the scene
+// shorter. And the same on any bars, as the time commands of Live's Arrangement: again, elsewhere, taken out, silence put in. A song has no scenes of its own: they are the bars its parts agree on. So an edit moves the bars after the scene
 // in everything that is as long as the song: the selectors and masks of the parts, the `arrange()` calls, the automation
 // curves, other `<...>` strings that last the whole song (a gain by scene), `// @length` and the list of scenes. A pattern
 // shorter than the song goes on looping and is left alone.
@@ -24,6 +24,16 @@ export type SceneEdit =
 	/** Scene `first` made `bars` long: longer, what plays at its end goes on; shorter, its end is cut. */
 	| { op: 'length'; first: number; bars: number };
 
+/** The same on bars of all parts, whatever scenes they are in. */
+export type TimeEdit =
+	/** Bars `from` to `to` once more, in front of bar `at`. */
+	| { op: 'repeat'; from: number; to: number; at: number }
+	/** Those bars taken out, and put in front of bar `at`. */
+	| { op: 'move'; from: number; to: number; at: number }
+	| { op: 'remove'; from: number; to: number }
+	/** `bars` silent bars in front of bar `at`. */
+	| { op: 'silence'; at: number; bars: number };
+
 /** `counted`: how often the code still says the old length as a plain number (`t % 176`), which no edit can follow. */
 export type SceneEditResult = { code: string; counted: number } | { refused: string };
 
@@ -35,6 +45,8 @@ interface Retime {
 	to: number;
 	total: number;
 	after: number;
+	/** Where a repeat goes; right after itself without it. */
+	at?: number;
 	/** What a silent bar is in the string: `0` in a mask, else a rest. */
 	silence?: string;
 }
@@ -54,8 +66,8 @@ function retimeOf(edit: SceneEdit, sections: readonly ArrangementSection[]): Ret
 	return edit.bars < first.cycles ? { op: 'delete', from: cut, to: end, total, after: total - end + cut } : { op: 'length', from: end, to: end, total, after: total + cut - end };
 }
 
-const stretches = ({ op, from, to, total, after }: Retime): Stretch[] => {
-	if (op === 'duplicate') return [{ from: 0, to }, { from, to }, { from: to, to: total }];
+const stretches = ({ op, from, to, total, after, at = to }: Retime): Stretch[] => {
+	if (op === 'duplicate') return [{ from: 0, to: at }, { from, to }, { from: at, to: total }];
 	if (op === 'delete') return [{ from: 0, to: from }, { from: to, to: total }];
 	return [{ from: 0, to: from }, { hold: after - total }, { from, to: total }];
 };
@@ -91,7 +103,8 @@ function slice(runs: readonly SelectorRun[], from: number, to: number): Selector
 }
 
 /** `runs`, as long as the song, on the new time line. A run that goes on over the edited bars stays one run, so its clip does not start again. */
-function retimed(runs: readonly SelectorRun[], { op, from, to, total, after, silence }: Retime): SelectorRun[] {
+function retimed(runs: readonly SelectorRun[], { op, from, to, total, after, at: target = to, silence }: Retime): SelectorRun[] {
+	if (op === 'duplicate' && target !== to) return [...slice(runs, 0, target), ...slice(runs, from, to), ...slice(runs, target, total)];
 	if (op === 'insert') return [...slice(runs, 0, from), { ...(silence === undefined ? {} : { key: silence }), bars: after - total, style: '@' }, ...slice(runs, from, total)];
 	const at = op === 'length' ? from - 1 : from;
 	const index = placeSelector(runs).findIndex((run) => run.start <= at && run.start + run.bars >= Math.max(to, at + 1) && (op === 'length' || run.bars > to - from));
@@ -170,12 +183,71 @@ function partEdits(code: string, retime: Retime): { edits: TextEdit[]; counted: 
 
 const sameScenes = (a: readonly ArrangementSection[], b: readonly ArrangementSection[]) => a.length === b.length && a.every((one, i) => one.start === b[i]?.start && one.cycles === b[i]?.cycles && one.label === b[i]?.label);
 
+/** Bars `from` to `to` of the scenes, a scene cut there in part. */
+function cutScenes(sections: readonly ArrangementSection[], from: number, to: number): (ArrangementSection & { of: number; part: boolean })[] {
+	return sections.flatMap((section, of) => {
+		const cycles = Math.min(to, section.start + section.cycles) - Math.max(from, section.start);
+		return cycles > 0 ? [{ ...section, cycles, of, part: cycles < section.cycles }] : [];
+	});
+}
+
+/** The scenes after bars of them were put in or taken out: what is left of one scene side by side is one scene. */
+function scenesAfter(edit: Exclude<TimeEdit, { op: 'move' }>, sections: readonly ArrangementSection[], total: number): ArrangementSection[] {
+	const cut = (from: number, to: number) => cutScenes(sections, from, to);
+	const silent = edit.op === 'silence' ? [{ label: newLabel(sections), start: 0, cycles: edit.bars, of: sections.findIndex(({ start, cycles }) => start < edit.at && edit.at < start + cycles), part: true }] : [];
+	const pieces = edit.op === 'remove' ? [...cut(0, edit.from), ...cut(edit.to, total)] : [...cut(0, edit.at), ...(edit.op === 'repeat' ? cut(edit.from, edit.to) : silent), ...cut(edit.at, total)];
+	const out: ArrangementSection[] = [];
+	let last: (typeof pieces)[number] | undefined;
+	let start = 0;
+	for (const piece of pieces) {
+		const before = out.at(-1);
+		if (before && last && last.of === piece.of && (last.part || piece.part)) before.cycles += piece.cycles;
+		else out.push({ label: piece.label, start, cycles: piece.cycles });
+		start += piece.cycles;
+		last = piece;
+	}
+	return out;
+}
+
+/** The song after a time command, or why it was not done. */
+export function timeEdit(song: string, edit: TimeEdit): SceneEditResult {
+	const { sections } = parseArrangement(song);
+	const total = sections.reduce((sum, section) => sum + section.cycles, 0);
+	const [from, to] = edit.op === 'silence' ? [edit.at, edit.at] : [edit.from, edit.to];
+	const at = edit.op === 'remove' ? from : edit.at;
+	const whole = [from, to, at, ...(edit.op === 'silence' ? [edit.bars] : [])].every(Number.isInteger);
+	if (!whole || from < 0 || to > total || at < 0 || at > total || (edit.op === 'silence' ? edit.bars < 1 : to <= from)) return { refused: total ? 'the song has no such bars' : 'the song says nowhere how long it is' };
+	if (edit.op === 'move') {
+		if (at >= from && at <= to) return { code: song, counted: 0 };
+		const copied = timeEdit(song, { ...edit, op: 'repeat' });
+		const shift = at <= from ? to - from : 0;
+		return 'refused' in copied ? copied : timeEdit(copied.code, { op: 'remove', from: from + shift, to: to + shift });
+	}
+	if (edit.op === 'remove' && to - from === total) return { refused: 'a song keeps one bar' };
+	const change = edit.op === 'silence' ? edit.bars : edit.op === 'remove' ? from - to : to - from;
+	const op = ({ silence: 'insert', remove: 'delete', repeat: 'duplicate' } as const)[edit.op];
+	return write(song, { op, from, to, total, after: total + change, at }, scenesAfter(edit, sections, total));
+}
+
 /** The song after `edit`, or why its scenes cannot be edited. */
 export function sceneEdit(song: string, edit: SceneEdit): SceneEditResult {
 	const { sections } = parseArrangement(song);
 	const retime = retimeOf(edit, sections);
 	if ('refused' in retime) return retime;
-	const wanted = sectionsAfter(edit, sections);
+	return write(song, retime, sectionsAfter(edit, sections));
+}
+
+/** Scene `index` under another name; the list of scenes is where a song keeps them. */
+export function renameScene(song: string, index: number, label: string): SceneEditResult {
+	const { sections } = parseArrangement(song);
+	const wanted = sections.map((section, i) => (i === index ? { ...section, label } : section));
+	const total = sections.reduce((sum, section) => sum + section.cycles, 0);
+	const [edit] = sceneListEdit(song, total, wanted);
+	const code = edit ? song.slice(0, edit.from) + edit.insert + song.slice(edit.to) : writeScenes(song, wanted, selectorBounds(litCode(song))?.at ?? 0);
+	return sameScenes(parseArrangement(code).sections, wanted) ? { code, counted: 0 } : { refused: 'a scene is named with letters and digits, a capital first, and only in a song whose parts are in clips' };
+}
+
+function write(song: string, retime: Retime, wanted: readonly ArrangementSection[]): SceneEditResult {
 	if (retime.after === retime.total) return { code: song, counted: 0 };
 	const code = litCode(song);
 	const parts = partEdits(code, retime);
@@ -188,6 +260,6 @@ export function sceneEdit(song: string, edit: SceneEdit): SceneEditResult {
 	if (sameScenes(parseArrangement(listed).sections, wanted)) return { code: listed, counted: parts.counted };
 	// One `arrange()` names its sections itself, a new one too.
 	const bars = (sections: readonly ArrangementSection[]) => sections.map(({ cycles }) => cycles).join();
-	if (edit.op === 'insert' && bars(parseArrangement(after).sections) === bars(wanted)) return { code: after, counted: parts.counted };
+	if (retime.op === 'insert' && bars(parseArrangement(after).sections) === bars(wanted)) return { code: after, counted: parts.counted };
 	return { refused: 'the scenes of this song are made by code: change them there' };
 }

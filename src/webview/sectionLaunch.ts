@@ -1,10 +1,10 @@
 // Moves a playing song in time without an evaluation: a scene launch (to a section, at the next boundary of the song's
 // launch quantization, src/shared/quantize.ts) and a seek (at once). As in Live's Session, a launched scene stays: at its
 // end the song goes back to its start, until another scene is launched, a seek, a stop or `release` (Back to
-// Arrangement). Upstream's Cyclist (@strudel/core 1.2.6) has no API for either, so both set the fields it reads on its
+// Arrangement). The loop brace of the Arrangement does the same with any bars, and waits while a scene stays. Upstream's Cyclist (@strudel/core 1.2.6) has no API for either, so both set the fields it reads on its
 // next tick. The same code runs where the song sounds: the song's webview, or the engine page (src/engine/), which a silent
 // webview follows by its clock.
-import { launchTarget, sectionAt, songSections } from '../shared/arrangement.ts';
+import { launchTarget, sectionAt, songBars, songSections } from '../shared/arrangement.ts';
 import { parseArrangement } from '../shared/controls.ts';
 import type { FromWebview } from '../shared/protocol';
 import { nextBoundary, songQuantize } from '../shared/quantize.ts';
@@ -41,14 +41,21 @@ export interface SectionLaunchDeps {
 	follows?(): boolean;
 }
 
-/** `again`: the scene that stays goes back to its start. */
-type Jump = { section: number; at: number; to: number; again?: boolean };
+/** `again`: the scene that stays, or the loop (`loop`), goes back to its start. */
+type Jump = { section: number; at: number; to: number; again?: boolean; loop?: boolean };
+
+/** Bars of the song that play again and again. */
+export interface LoopBars {
+	start: number;
+	bars: number;
+}
 
 export class SectionLaunch {
 	/** A launch waiting for its bar: from cycle `at` of the scheduler's timeline the song plays from cycle `to`. */
 	private pending: Jump | undefined;
 	/** The section that is repeated. */
 	private held: number | undefined;
+	private looped: LoopBars | undefined;
 	/** The scheduler's own pattern, kept behind its property `pattern` once a launch was asked for. */
 	private inner: Pat | undefined;
 	private view: { inner: Pat; view: Pat } | undefined;
@@ -108,16 +115,44 @@ export class SectionLaunch {
 	/** Nothing waits and no scene stays any more: the song plays on from where it is. After a stop, from bar 1. */
 	release(): void {
 		this.drop();
-		if (this.held === undefined) return;
 		const section = this.held;
 		this.held = undefined;
-		this.deps.post({ type: 'jump', state: 'released', section, at: 0, to: 0 });
+		if (section !== undefined) this.deps.post({ type: 'jump', state: 'released', section, at: 0, to: 0 });
+		this.goAround();
+	}
+
+	/**
+	 * The loop brace, or none. As in Live the song does not jump: it plays on, and goes back each time it comes to the
+	 * loop's end. The loop stays over a stop: the host sends it again with each start.
+	 */
+	loop(range: LoopBars | undefined): void {
+		this.looped = range;
+		if (this.pending?.loop) this.pending = undefined;
+		this.goAround();
+	}
+
+	/** Waits for the next time the song comes to the end of the loop. */
+	private goAround(): void {
+		const scheduler = this.deps.scheduler();
+		const range = this.looped;
+		if (!range || !scheduler?.started || this.held !== undefined || this.pending || this.deps.follows?.()) return;
+		const now = Number(scheduler.lastEnd);
+		const total = songBars(songSections(parseArrangement(this.deps.code()).sections));
+		const end = range.start + range.bars;
+		// A song that got shorter has no such bars any more.
+		if (total && end > total) return;
+		let at = total ? Math.floor(now / total) * total + end : end;
+		if (at <= now + 1e-9) at += total;
+		if (at <= now) return;
+		this.pending = { section: -1, at, to: at - range.bars, again: true, loop: true };
+		this.watch(scheduler);
 	}
 
 	/** The song is at the start of a launched scene: the views hear of it, and it will come back here. */
 	private land(scheduler: MovableScheduler, jump: Jump): void {
 		if (!jump.again) this.deps.post({ type: 'jump', state: 'landed', section: jump.section, at: jump.at, to: jump.to });
 		this.deps.moved();
+		if (jump.loop) return this.goAround();
 		const sections = parseArrangement(this.deps.code()).sections;
 		const section = sections[jump.section];
 		// A song that says nowhere how long it is plays on, and so does one whose scene was taken out while it played.
@@ -136,7 +171,9 @@ export class SectionLaunch {
 		const scheduler = this.deps.scheduler();
 		if (!scheduler?.started || !Number.isFinite(cycle) || this.deps.follows?.()) return;
 		this.release();
+		if (this.pending?.loop) this.pending = undefined;
 		moveTo(scheduler, Math.max(0, cycle), Math.max(0, cycle));
+		this.goAround();
 		this.deps.moved();
 	}
 

@@ -15,7 +15,7 @@ import { isPartHit } from './rack/hits.ts';
 
 /** Down, host to page. `slider` is the live value of a slider by its id (`slider_<offset>` of the evaluated code). */
 export type ToPage =
-	| Extract<ToWebview, { type: 'seek' | 'launch' | 'launchClip' | 'release' | 'limiter' | 'preview' | 'midiIn' | 'midiPong' | 'midiPorts' | 'midiMonitor' | 'device' | 'meters' | 'spectrum' }>
+	| Extract<ToWebview, { type: 'seek' | 'launch' | 'launchClip' | 'release' | 'loop' | 'limiter' | 'preview' | 'midiIn' | 'midiPong' | 'midiPorts' | 'midiMonitor' | 'device' | 'meters' | 'spectrum' }>
 	| { type: 'slider'; id: string; value: number }
 	| ToPlugins;
 
@@ -99,6 +99,10 @@ export function readToPage(value: unknown): ToPage | undefined {
 			return Number.isInteger(value.section) ? { type: 'launch', section: value.section as number, ...(value.now === true ? { now: true } : {}) } : undefined;
 		case 'release':
 			return { type: 'release' };
+		case 'loop': {
+			const { range } = value;
+			return isRecord(range) && num(range.start) && num(range.bars) && range.bars > 0 ? { type: 'loop', range: { start: range.start, bars: range.bars } } : { type: 'loop' };
+		}
 		case 'launchClip':
 			return readLaunchClip(value);
 		case 'limiter':
@@ -200,6 +204,7 @@ export function pageMessageFor(message: ToWebview): ToPage | undefined {
 		case 'seek':
 		case 'launch':
 		case 'release':
+		case 'loop':
 		case 'limiter':
 		case 'preview':
 		case 'midiMonitor':

@@ -8,8 +8,12 @@ import { ClipLauncher, type ClipLauncherDeps, type LaunchScheduler } from './cli
 import { EvalSwitch, type SwitchPat, type SwitchScheduler } from './evalSwitch';
 import { type MovableScheduler, SectionLaunch } from './sectionLaunch';
 
-/** What the host sends to move the song: a seek, a scene, a clip, Back to Arrangement. */
-export type LaunchMessage = Extract<ToWebview, { type: 'seek' | 'launch' | 'launchClip' | 'release' | 'clipsMoved' }>;
+/** What the host sends to move the song: a seek, a scene, a clip, Back to Arrangement, the loop brace. */
+export type LaunchMessage = Extract<ToWebview, { type: 'seek' | 'launch' | 'launchClip' | 'release' | 'loop' | 'clipsMoved' }>;
+
+const LAUNCHES: readonly string[] = ['seek', 'launch', 'launchClip', 'release', 'loop', 'clipsMoved'] satisfies LaunchMessage['type'][];
+
+export const isLaunchMessage = (message: { type: string }): message is LaunchMessage => LAUNCHES.includes(message.type);
 
 export type LaunchesScheduler = LaunchScheduler & MovableScheduler & SwitchScheduler;
 
@@ -54,6 +58,9 @@ export class Launches {
 			case 'release':
 				this.sections.release();
 				this.clips.clear();
+				return undefined;
+			case 'loop':
+				this.sections.loop(message.range);
 				return undefined;
 			case 'clipsMoved':
 				this.clips.follow(message.launches);

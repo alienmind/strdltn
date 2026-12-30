@@ -2,9 +2,9 @@
 // button launches the whole row on the next bar line; a cell launches its part alone (it loops that section or clip,
 // the others go on), as in Live's Session view. A part in clip form (src/shared/partClips.ts) shows in each scene the
 // clip it plays there, and its clips that no scene plays in rows below the scenes (src/shared/sessionGrid.ts): a click
-// launches that clip, a double click on an empty cell adds one in that scene, F2 or Ctrl+R renames one, and a right click
+// launches that clip, a double click on an empty cell adds one in that scene, Ctrl+R renames one, and a right click
 // (a long press of a finger) lists these. The arrow keys go from cell to cell, and with Shift (or a click with Shift) they select
-// several; Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D and Delete act on the selection, and on whole scenes from their buttons (gridEdit.ts). A tap on a part's title shows its devices. A part made by
+// several; Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D and Delete act on the selection, and on whole scenes from their buttons (gridEdit.ts). A drag moves a clip or a scene (cellDrag.ts). A tap on a part's title shows its devices. A part made by
 // code has a read-only cell where it plays, whose double click goes to its code. The grid is DOM: few cells, each takes
 // focus and a tooltip.
 import { type ArrangementTrack, type FromArrangement, type Lane, sectionAt, songPosition, textOnTint } from '../shared/arrangement.ts';
@@ -22,7 +22,9 @@ import { el } from '../ui/dom.ts';
 import { showMenu } from '../ui/menu.ts';
 import { nameBox } from '../ui/nameBox.ts';
 import { isTouch } from '../ui/touch.ts';
+import { CellDrag } from './cellDrag.ts';
 import { type EditedGrid, GridEdits } from './gridEdit.ts';
+import { GridMoves, type MovedGrid } from './gridMoves.ts';
 import { RingFrames } from './rings.ts';
 
 export interface GridSong {
@@ -44,7 +46,7 @@ export interface GridTime {
 	lands?: number | undefined;
 }
 
-export class SessionGrid implements EditedGrid {
+export class SessionGrid implements EditedGrid, MovedGrid {
 	readonly root = el('div', 'session');
 	private readonly grid = this.root.appendChild(el('div', 'grid'));
 	song: GridSong = { tracks: [], sections: [], lanes: [] };
@@ -62,10 +64,11 @@ export class SessionGrid implements EditedGrid {
 	private waitCount: HTMLElement | undefined;
 	private slotCells: HTMLButtonElement[][] = [];
 	/** The cell the keys act on; the column after the last part is that of the scenes. */
-	private picked: CellPlace = { row: 0, column: 0 };
+	picked: CellPlace = { row: 0, column: 0 };
 	/** Where the selection started: it holds every cell between this one and `picked`. */
 	private anchor: CellPlace = this.picked;
 	private readonly edits: GridEdits;
+	private readonly moves: GridMoves;
 
 	constructor(
 		private readonly post: (message: FromArrangement) => void,
@@ -73,6 +76,13 @@ export class SessionGrid implements EditedGrid {
 		private readonly say: (text: string) => void,
 	) {
 		this.edits = new GridEdits(this, post, say);
+		this.moves = new GridMoves(this, this.edits, post, say);
+		new CellDrag(this.root, {
+			cellOf: (target) => this.cellOf(target),
+			canDrag: ({ row, column }) => (column === this.song.tracks.length ? this.rows[row]?.section !== undefined : isFilled(this.cells[column]?.[row]) && this.cells[column]?.[row]?.kind !== 'code'),
+			markDrop: (place) => this.markDrop(place),
+			drop: (from, to, copy) => this.drop(from, to, copy),
+		});
 		this.root.tabIndex = -1;
 		this.root.addEventListener('keydown', (event) => this.key(event));
 		this.root.addEventListener('focusin', (event) => this.pick(event.target));
@@ -147,6 +157,40 @@ export class SessionGrid implements EditedGrid {
 	private markDrop(cell: { row: number; column: number } | undefined): void {
 		this.grid.querySelector('.drop')?.classList.remove('drop');
 		if (cell) this.button(cell)?.classList.add('drop');
+	}
+
+	get rowCount(): number {
+		return this.rows.length;
+	}
+
+	playing(): number[] {
+		return this.song.tracks.map((_, column) => (isFilled(this.cells[column]?.[this.columns[column]?.playing ?? -1]) ? (this.columns[column]?.playing ?? -1) : -1));
+	}
+
+	/** A dragged clip lands in another cell, a dragged scene in the place of another. */
+	private drop(from: CellPlace, to: CellPlace, copy: boolean): void {
+		const scenes = this.song.tracks.length;
+		if (from.column === scenes) {
+			if (this.rows[to.row]?.section !== undefined) this.moves.moveTo(from.row, from.row, to.row > from.row ? to.row + 1 : to.row, copy);
+			return;
+		}
+		if (to.column === scenes) return;
+		this.select(from, from);
+		this.edits.run(copy ? 'copy' : 'cut');
+		this.select(to, to);
+		this.edits.run('paste');
+	}
+
+	/** The name of a scene, typed in its button. */
+	renameScene(row: number): void {
+		const button = this.sceneButtons[row];
+		const label = this.song.sections[row]?.label;
+		if (!button || label === undefined || this.rows[row]?.section === undefined) return;
+		nameBox(this.grid, { left: button.offsetLeft, top: button.offsetTop + 2, width: button.offsetWidth }, label, (text) => {
+			const to = text.charAt(0).toUpperCase() + text.slice(1);
+			this.post({ type: 'sceneEdit', op: 'rename', first: row, last: row, label: to });
+			return true;
+		}, 'Name of the scene');
 	}
 
 	/** The name of a clip, typed in its cell. */
@@ -301,6 +345,9 @@ export class SessionGrid implements EditedGrid {
 			// Safari gives a clicked button no focus.
 			scene.focus();
 			this.post({ type: 'launch', section: row });
+			// As in Live the next scene is selected, so Enter goes on through the song.
+			const next = { row: row + 1, column: this.song.tracks.length };
+			if (this.rows[next.row]?.section !== undefined) this.select(next, next);
 		});
 		scene.addEventListener('contextmenu', (event) => {
 			event.preventDefault();
@@ -353,8 +400,10 @@ export class SessionGrid implements EditedGrid {
 	private key(event: KeyboardEvent): void {
 		if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') this.select({ row: 0, column: 0 }, { row: this.rows.length - 1, column: this.song.tracks.length - 1 });
 		else if (event.key === 'Escape' && this.selectsMany()) this.select(this.picked, this.picked);
-		else if (!this.edits.key(event)) return this.moveFocus(event);
+		else if (!this.moves.key(event) && !this.edits.key(event)) return this.moveFocus(event);
 		event.preventDefault();
+		// Else VS Code runs its own command for the same keys.
+		event.stopPropagation();
 	}
 
 	/** Arrows move between slots and scene buttons, with Shift the selection grows; Enter launches (a button does that by itself). */

@@ -72,6 +72,24 @@ test('Back to Arrangement lets the song play on, a seek and a stop too', async (
 	assert.deepEqual(await run(2), [6, 7]);
 });
 
+test('the loop brace: the song plays on to its end, then goes around, and a scene comes before it', async () => {
+	const { launch, posts, run } = setup();
+	launch.loop({ start: 1, bars: 2 });
+	assert.deepEqual(await run(6), [0, 1, 2]);
+	assert.equal(launch.landsAt, undefined);
+	launch.launch(2, true);
+	assert.deepEqual(await run(4), [6, 7]);
+	launch.release();
+	assert.deepEqual(posts, ['landed 2', 'released 2']);
+	assert.deepEqual(await run(5), [8, 9, 10], 'behind the loop the song plays on, and goes around when it comes there again');
+	launch.seek(2);
+	assert.deepEqual(await run(4), [2, 1]);
+	launch.loop(undefined);
+	assert.deepEqual(await run(3), [2, 3, 4]);
+	launch.loop({ start: 7, bars: 9 });
+	assert.deepEqual(await run(3), [5, 6, 7], 'bars the song does not have');
+});
+
 test('a song that has just started for its first scene is not started again', async () => {
 	const { launch, run, scheduler } = setup();
 	await run(0.25);

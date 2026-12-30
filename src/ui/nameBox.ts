@@ -10,13 +10,13 @@ export interface NameBoxPlace {
 }
 
 /** Opens the field in `parent` (a positioned element). `done` gets the text, and says whether it is a name that can be used. */
-export function nameBox(parent: HTMLElement, place: NameBoxPlace, value: string, done: (text: string) => boolean): void {
+export function nameBox(parent: HTMLElement, place: NameBoxPlace, value: string, done: (text: string) => boolean, says = 'Name of the clip'): void {
 	const back = document.activeElement;
 	const input = parent.appendChild(el('input', 'name-box'));
 	input.type = 'text';
 	input.value = value;
 	input.spellcheck = false;
-	input.setAttribute('aria-label', 'Name of the clip');
+	input.setAttribute('aria-label', says);
 	input.style.left = `${Math.max(0, place.left)}px`;
 	input.style.top = `${place.top}px`;
 	input.style.width = `${Math.max(90, place.width)}px`;

@@ -39,6 +39,28 @@ const DRUM_PARTS: Record<string, string> = {
 	fx: 'FX',
 };
 
+/** The same in words, for the row of a drum: `bd` is a kick. */
+const DRUM_NAMES: Record<string, string> = {
+	bd: 'Kick',
+	sd: 'Snare',
+	rim: 'Rim',
+	cp: 'Clap',
+	hh: 'Hihat',
+	oh: 'Open hihat',
+	cr: 'Crash',
+	rd: 'Ride',
+	lt: 'Low tom',
+	mt: 'Mid tom',
+	ht: 'High tom',
+	cb: 'Cowbell',
+	sh: 'Shaker',
+	tb: 'Tambourine',
+	perc: 'Percussion',
+	brk: 'Break',
+	fx: 'FX',
+};
+export const drumName = (part: string): string | undefined => (Object.hasOwn(DRUM_NAMES, part) ? DRUM_NAMES[part] : undefined);
+
 /** Words in the names of plain samples that say which drum they are. Checked in this order. */
 const DRUM_WORDS: [RegExp, string][] = [
 	[/bassdrum|kick/, 'Kick'],

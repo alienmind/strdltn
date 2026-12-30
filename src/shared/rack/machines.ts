@@ -151,6 +151,13 @@ const BY_NAME: ReadonlyMap<string, string> = new Map([
 	...Object.entries(SHORT),
 ]);
 
+/** The name on the machine a bank is from, `Roland TR-909`. A bank we do not know, or only by a short name another kit may have too, keeps its own. */
+export function machineName(bank: string): string {
+	const found = machineOf(bank);
+	if (found?.bank.toLowerCase() !== bank.toLowerCase()) return bank;
+	return found.model.startsWith(found.maker) ? found.model : `${found.maker} ${found.model}`;
+}
+
 /** The machine a bank's name means, in any case, by its full name or Strudel's short one. */
 export function machineOf(bank: string | undefined): (Machine & { readonly bank: string }) | undefined {
 	const name = BY_NAME.get(bank?.trim().toLowerCase() ?? '');

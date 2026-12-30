@@ -9,6 +9,8 @@ const PART = 5;
 const SCENE = 1;
 /** The part the fader moves: hh. */
 const HATS = 2;
+/** The launch button of the first scene in the frame. */
+const SCENE_LAUNCH = 104;
 const SCENE_DOWN = 107;
 const PAGE_DOWN = 54;
 
@@ -46,6 +48,14 @@ async function pads(t: Ctx): Promise<unknown> {
 	expect('CS1', 'its frame is on the first two scenes', api.surfaceState().rings, [{ column: 0, row: 0, columns: 8, rows: 2, name: 'Launchkey MK3', color: 0 }]);
 	expectTrue('CS1', 'its pads are lit', await until(() => device.pads().flat().some((light) => light > 0), 3000));
 
+	// A pad stops a cell that plays, also when its scene started it: the scene above stays, so the cells of SCENE wait for a hand.
+	const holdAbove = async () => {
+		const landed = () => api.arrangement().jumps.filter((jump) => jump.state === 'landed' && jump.section === SCENE - 1).length;
+		const before = landed();
+		hand(device.button(SCENE_LAUNCH, 1));
+		await until(() => landed() > before, 8000);
+	};
+	await holdAbove();
 	hand(device.press(PART, SCENE));
 	expectTrue('CS2', 'a pad launches its cell', await until(() => mine()?.section === SCENE, 5000));
 	// A pad that plays is at full light in the first half of a beat and dimmer in the second.
@@ -63,7 +73,7 @@ async function pads(t: Ctx): Promise<unknown> {
 	hand(device.press(0, SCENE));
 	expectTrue('CS2', 'a pad launches a clip of a part in clip form', await until(() => api.arrangement().launches.some((l) => l.clip === 'Main'), 5000));
 
-	hand(device.button(104, 1));
+	hand(device.button(SCENE_LAUNCH, 1));
 	expectTrue('CS4', 'a scene button launches the scene and clears the launches', await until(() => api.arrangement().launches.length === 0, 8000));
 	hand(device.button(SCENE_DOWN));
 	hand(device.button(SCENE_DOWN));

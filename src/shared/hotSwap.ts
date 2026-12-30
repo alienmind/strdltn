@@ -1,6 +1,7 @@
 // Sound hot-swap: the Browser locks to the sound under the cursor, and Up and Down put the next sound of the
 // same kind in its place while the song plays. Pure rules, no VS Code: where the token is, which items can take its
 // place, and the edits that put one in. The host (src/extension/hotSwap.ts) keeps the lock and writes the edits.
+import { machineOf } from './rack/machines.ts';
 import type { CatalogItem } from './catalog.ts';
 
 /** One string of a line, with the call it is the first argument of (`s`, `sound`, `bank`) and its text bounds. */
@@ -133,12 +134,12 @@ export function swapTokenAt(code: string, offset: number): SwapToken | undefined
 /** The item a token names now: `<bank>_<word>` when the chain has a bank, else the word. Case does not matter. */
 export function currentItem(items: CatalogItem[], token: SwapToken): CatalogItem | undefined {
 	const word = token.word?.text.toLowerCase();
-	const bank = token.bank?.text.toLowerCase();
-	if (bank && word) {
-		const banked = items.find((item) => item.kind === 'sound' && item.bank?.toLowerCase() === bank && item.label.toLowerCase() === word);
+	// The items have a drum machine by its full name; a kit that is really called by the short one comes first.
+	for (const bank of token.bank ? [token.bank.text, machineOf(token.bank.text)?.bank] : []) {
+		const banked = bank && items.find((item) => item.kind === 'sound' && item.bank?.toLowerCase() === bank.toLowerCase() && (!word || item.label.toLowerCase() === word));
 		if (banked) return banked;
 	}
-	if (bank && !word) return items.find((item) => item.kind === 'sound' && item.bank?.toLowerCase() === bank);
+	if (token.bank && !word) return undefined;
 	return word ? items.find((item) => item.kind === 'sound' && item.sound?.toLowerCase() === word) : undefined;
 }
 

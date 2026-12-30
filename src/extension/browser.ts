@@ -367,7 +367,7 @@ export class BrowserView {
 	}
 
 	private item(id: string): CatalogItem | undefined {
-		return this.items.find((item) => item.id === id);
+		return this.items.find((item) => item.id === id || item.aliases?.includes(id));
 	}
 
 	/** What a message of the webview asks. Public for the integration test, which cannot click in a webview. */
@@ -424,18 +424,27 @@ export class BrowserView {
 		if (page === 'library') this.toggles.send();
 	}
 
+	/** A color on or off for some items; color 0 takes all of them off. A color kept under another name of a sound moves to it. */
+	private setColor({ ids, color, on }: Extract<FromBrowser, { type: 'color' }>): void {
+		for (const id of ids) {
+			const colors = new Set(this.user.items[id]?.colors ?? []);
+			for (const alias of this.item(id)?.aliases ?? []) {
+				const old = this.user.items[alias];
+				for (const kept of old?.colors ?? []) colors.add(kept);
+				delete old?.colors;
+			}
+			if (color === 0) colors.clear();
+			else if (on) colors.add(color);
+			else colors.delete(color);
+			(this.user.items[id] ??= {}).colors = [...colors].sort();
+		}
+	}
+
 	/** The user's colors, tags, searches and filter. */
 	private async handleUser(message: FromBrowser, page: BrowserPage): Promise<void> {
 		switch (message.type) {
 			case 'color':
-				for (const id of message.ids) {
-					const entry = (this.user.items[id] ??= {});
-					const colors = new Set(entry.colors ?? []);
-					if (message.color === 0) colors.clear();
-					else if (message.on) colors.add(message.color);
-					else colors.delete(message.color);
-					entry.colors = [...colors].sort();
-				}
+				this.setColor(message);
 				return this.saveUser();
 			case 'tags':
 				return this.setTags(message.ids, message.add, message.remove);

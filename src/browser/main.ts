@@ -833,7 +833,9 @@ function drawCrumb(category: string | undefined): void {
  */
 function buildRows(): void {
 	// The hot-swap's list keeps the host's order: Up and Down step through it as the host does.
-	const groups = swap ? [{ items: results }] : groupItems(results, filter.category === 'all');
+	// A search has its own order too: the best fit first.
+	const ordered = swap || filter.query.trim();
+	const groups = ordered ? [{ items: results }] : groupItems(results, filter.category === 'all');
 	rows = [];
 	for (const group of groups) {
 		for (const item of group.items) {

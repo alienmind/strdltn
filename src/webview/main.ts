@@ -440,7 +440,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			}),
 		),
 	});
-	mirror.editor.dispatch({ effects: StateEffect.appendConfig.of([slashComment(), noCompletionInComments(), colorSquares(), codeDrop(post, () => mirror.editor, showErrorToast)]) });
+	mirror.editor.dispatch({ effects: StateEffect.appendConfig.of([slashComment(), noCompletionInComments(), colorSquares(), codeDrop(post, () => mirror.editor, showErrorToast), EditorView.updateListener.of((update: { docChanged: boolean }) => void (update.docChanged && songViewport?.changed()))]) });
 
 	installTestHook({
 		editor: () => mirror.editor,
@@ -1138,6 +1138,7 @@ function viewport(): Viewport {
 	const code = document.getElementById('editor')!;
 	songViewport ??= new Viewport({
 		say: showErrorToast,
+		preview: (sound) => void preview(sound.split(':')[0] ?? sound, Number(sound.split(':')[1] ?? 0)),
 		code,
 		host: document.body,
 		post,

@@ -36,6 +36,11 @@ export async function testSession({ js, click, shot, press }, { text, replaceTex
 		await shot('web-session-scenes');
 		await go('Delete');
 		check('Delete takes the scene out', (await written('the bass', '"<Low@4 High@4>"')) && (await shows('three scenes', `document.querySelectorAll('.session .scene').length === 3`)), await text());
+		await js(`document.querySelector('.session .scene').focus()`);
+		await click('.scene-tool');
+		check('+ puts an empty scene below the selected one', (await written('the bass', '"<Low@2 ~@2 Low@2 High@4>"')) && (await shows('four scenes', `document.querySelectorAll('.session .scene').length === 4`)), await text());
+		await click('.scene-tool + .scene-tool');
+		check('- takes it out again', (await shows('three scenes', `document.querySelectorAll('.session .scene').length === 3`)) && !(await text()).includes('~@2 Low'), await text());
 	}
 	const written = (what, part) => until(what, async () => (await text()).includes(part)).then(() => true, () => false);
 

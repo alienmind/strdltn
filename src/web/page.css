@@ -301,7 +301,7 @@ body {
 .view[hidden] { display: none; }
 .view-webview { overflow: hidden; }
 .view-webview > #editor { position: absolute; inset: 0; overflow: auto; min-height: 0; }
-.view-webview > :is(#unlock, #error-toast, .viewport-song, .clip-popup, .mappings-back) { position: absolute; }
+.view-webview > :is(#unlock, #error-toast, .viewport-song, .clip-window, .mappings-back) { position: absolute; }
 /* A song's visuals are as large as their place, whatever size the canvas was made in. */
 :is(.view-webview, .visuals-stage) > :is(#test-canvas, #hydra-canvas) { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; }
 /* A song that is not in the user's files yet. */

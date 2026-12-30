@@ -1,4 +1,4 @@
-// The ways into the clip editor popup: the Rack's Expand, Edit notes and a double click in the Arrangement or the
+// The ways into the clip window: the Rack's Expand, Edit notes and a double click in the Arrangement or the
 // Session, the clip button of the Strudel editor's gutter, `strdltn.clip.open` and `strdltn.clip.openLine`. Each one
 // shows the song in its Strudel editor first (the popup lives in that page), selects the part's Rack in the Devices
 // view, and opens the clip that the cursor of either editor points at. See "Clip editors" in doc/ARCHITECTURE.md.

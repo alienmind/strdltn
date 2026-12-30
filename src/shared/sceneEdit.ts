@@ -17,7 +17,10 @@ import { headerEdits, type TextEdit } from './songHeader.ts';
 
 export type SceneEdit =
 	/** Scenes `first` to `last` once more, right after them; or taken out. */
-	| { op: 'duplicate' | 'delete'; first: number; last: number }
+	| { op: 'duplicate'; first: number; last: number }
+	| { op: 'delete'; first: number; last: number }
+	/** A new scene of `bars` bars right after scene `first`, in which every part in clip form is silent. */
+	| { op: 'insert'; first: number; bars: number }
 	/** Scene `first` made `bars` long: longer, what plays at its end goes on; shorter, its end is cut. */
 	| { op: 'length'; first: number; bars: number };
 
@@ -27,23 +30,26 @@ export type SceneEditResult = { code: string; counted: number } | { refused: str
 /** The new time line, as stretches of the old one. */
 interface Retime {
 	op: SceneEdit['op'];
-	/** The bars that are repeated, taken out, or (`from` equal to `to`) held on. */
+	/** The bars that are repeated, taken out, or (`from` equal to `to`) where silent bars come in or the last one is held on. */
 	from: number;
 	to: number;
 	total: number;
 	after: number;
+	/** What a silent bar is in the string: `0` in a mask, else a rest. */
+	silence?: string;
 }
 
 function retimeOf(edit: SceneEdit, sections: readonly ArrangementSection[]): Retime | { refused: string } {
 	const first = sections[edit.first];
-	const last = sections[edit.op === 'length' ? edit.first : edit.last];
+	const last = sections[edit.op === 'duplicate' || edit.op === 'delete' ? edit.last : edit.first];
 	const total = sections.reduce((sum, section) => sum + section.cycles, 0);
 	if (!first || !last || edit.first < 0) return { refused: 'the song has no such scene' };
 	if (!sections.every(({ start, cycles }) => Number.isInteger(start) && Number.isInteger(cycles))) return { refused: 'the scenes are not whole bars long' };
 	const end = last.start + last.cycles;
 	if (edit.op === 'duplicate') return { op: 'duplicate', from: first.start, to: end, total, after: total + end - first.start };
-	if (edit.op !== 'length') return end - first.start === total ? { refused: 'a song keeps one scene' } : { op: 'delete', from: first.start, to: end, total, after: total - end + first.start };
+	if (edit.op === 'delete') return end - first.start === total ? { refused: 'a song keeps one scene' } : { op: 'delete', from: first.start, to: end, total, after: total - end + first.start };
 	if (!Number.isInteger(edit.bars) || edit.bars < 1) return { refused: 'a scene is a whole number of bars long' };
+	if (edit.op === 'insert') return { op: 'insert', from: end, to: end, total, after: total + edit.bars };
 	const cut = first.start + edit.bars;
 	return edit.bars < first.cycles ? { op: 'delete', from: cut, to: end, total, after: total - end + cut } : { op: 'length', from: end, to: end, total, after: total + cut - end };
 }
@@ -54,10 +60,19 @@ const stretches = ({ op, from, to, total, after }: Retime): Stretch[] => {
 	return [{ from: 0, to: from }, { hold: after - total }, { from, to: total }];
 };
 
+/** `S4`: the first number no scene of the song has. */
+function newLabel(sections: readonly ArrangementSection[]): string {
+	const taken = new Set(sections.map(({ label }) => label));
+	let number = sections.length + 1;
+	while (taken.has(`S${number}`)) number++;
+	return `S${number}`;
+}
+
 function sectionsAfter(edit: SceneEdit, sections: readonly ArrangementSection[]): ArrangementSection[] {
 	const list = sections.map((section) => ({ ...section }));
 	if (edit.op === 'length') list[edit.first]!.cycles = edit.bars;
 	else if (edit.op === 'delete') list.splice(edit.first, edit.last - edit.first + 1);
+	else if (edit.op === 'insert') list.splice(edit.first + 1, 0, { label: newLabel(list), start: 0, cycles: edit.bars });
 	else list.splice(edit.last + 1, 0, ...list.slice(edit.first, edit.last + 1).map((section) => ({ ...section })));
 	let start = 0;
 	for (const section of list) {
@@ -76,7 +91,8 @@ function slice(runs: readonly SelectorRun[], from: number, to: number): Selector
 }
 
 /** `runs`, as long as the song, on the new time line. A run that goes on over the edited bars stays one run, so its clip does not start again. */
-function retimed(runs: readonly SelectorRun[], { op, from, to, total, after }: Retime): SelectorRun[] {
+function retimed(runs: readonly SelectorRun[], { op, from, to, total, after, silence }: Retime): SelectorRun[] {
+	if (op === 'insert') return [...slice(runs, 0, from), { ...(silence === undefined ? {} : { key: silence }), bars: after - total, style: '@' }, ...slice(runs, from, total)];
 	const at = op === 'length' ? from - 1 : from;
 	const index = placeSelector(runs).findIndex((run) => run.start <= at && run.start + run.bars >= Math.max(to, at + 1) && (op === 'length' || run.bars > to - from));
 	// A clip cut at its start or at its end by a removal is one run too, only shorter.
@@ -115,6 +131,7 @@ function arrangeEdit(code: string, node: Node, retime: Retime): TextEdit[] {
 	const next = runs.length ? changedRuns(runs, retime) : undefined;
 	if (!next) return [];
 	const text = next.map((run, i) => {
+		if (run.key === undefined) return `[${run.bars}, silence]${i === next.length - 1 ? '' : ', '}`;
 		const index = Number(run.key);
 		const [bars, part] = args[index].elements;
 		const following = args[index + 1];
@@ -127,7 +144,7 @@ function arrangeEdit(code: string, node: Node, retime: Retime): TextEdit[] {
 /** The edits of the parts' strings and calls, and the plain numbers that are the song's length. */
 function partEdits(code: string, retime: Retime): { edits: TextEdit[]; counted: number } {
 	const program: Node = parseSong(code);
-	const selectors = new Set(songSelectors(code).map(({ from }) => from));
+	const selectors = new Map(songSelectors(code).map(({ from, mask }) => [from, mask]));
 	const edits: TextEdit[] = [];
 	const lists: Node[] = [];
 	let counted = 0;
@@ -142,7 +159,9 @@ function partEdits(code: string, retime: Retime): { edits: TextEdit[]; counted: 
 		const selector = literal && parseSelector(literal.text);
 		if (!literal || !selector) return;
 		const wholeSong = !inside && Math.abs(selector.runs.reduce((sum, run) => sum + run.bars, 0) - retime.total) < 1e-9;
-		if (selectors.has(literal.from) || wholeSong) edits.push(...selectorEdit(selector, literal, retime));
+		if (selectors.has(literal.from)) edits.push(...selectorEdit(selector, literal, selectors.get(literal.from) ? { ...retime, silence: '0' } : retime));
+		// A value that follows the song, as a gain by scene, goes on in a new scene: it is no clip that could be silent.
+		else if (wholeSong) edits.push(...selectorEdit(selector, literal, retime.op === 'insert' ? { ...retime, op: 'length' } : retime));
 	});
 	// An `arrange` inside another's entry is written with it.
 	const outer = edits.filter((edit) => !edits.some((other) => other !== edit && other.from <= edit.from && edit.to <= other.to));
@@ -167,5 +186,8 @@ export function sceneEdit(song: string, edit: SceneEdit): SceneEditResult {
 	if (sameScenes(parseArrangement(after).sections, wanted)) return { code: after, counted: parts.counted };
 	const listed = writeScenes(after, wanted, selectorBounds(after)?.at ?? 0);
 	if (sameScenes(parseArrangement(listed).sections, wanted)) return { code: listed, counted: parts.counted };
+	// One `arrange()` names its sections itself, a new one too.
+	const bars = (sections: readonly ArrangementSection[]) => sections.map(({ cycles }) => cycles).join();
+	if (edit.op === 'insert' && bars(parseArrangement(after).sections) === bars(wanted)) return { code: after, counted: parts.counted };
 	return { refused: 'the scenes of this song are made by code: change them there' };
 }

@@ -1,5 +1,5 @@
 // Steps of the integration test with real mouse input in the Faders view, the Arrangement and the Session: the LFO
-// popover, Assign, LIM, the automation display, cells and scenes, and the code popup's Edit notes.
+// popover, Assign, LIM, the automation display, cells and scenes, and a clip opened by hand.
 import * as vscode from 'vscode';
 import { type Ctx, EDITOR, sleep } from './context';
 import { gesture, look, lookUntil, settled } from './gesture';
@@ -53,17 +53,17 @@ async function automationDisplay(t: Ctx, out: Results): Promise<void> {
 	}
 }
 
-/** W4 and P12: a clip's code popup (as a double click opens it), then Edit notes opens the part's editor. */
+/** W4 and P12: a clip opened as a double click does it opens the part's editor. */
 async function codePopup(t: Ctx, out: Results): Promise<void> {
 	const { api, until, shot, expect } = t;
 	const kick = api.mixer().model?.chains.findIndex((c) => c.name === 'kick') ?? -1;
-	// The message the code popup's Edit notes sends. The popup itself is drawn by the song tab's page on a double click
+	// The message the clip window sends. The window itself is drawn by the song tab's page on a double click
 	// on the canvas, which the test cannot aim at a clip: its look is a manual check (AR6).
 	api.arrangementMessage({ type: 'openClip', chain: kick, bar: 2, clip: 'Main' });
 	const opened = await until(() => api.clips().some((c) => c.label === '$kick' && c.visible), 5000);
 	await shot('gesture-code-popup');
 	out.opened = opened;
-	expect('P12', 'Edit notes opens the part editor over the Arrangement', opened, true);
+	expect('P12', 'A clip opens the part editor over the Arrangement', opened, true);
 	expect('P12', 'the Devices view shows the part Rack', api.rack().part, 'kick');
 	api.clipCloseAll();
 }

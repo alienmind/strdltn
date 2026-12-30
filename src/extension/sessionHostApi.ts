@@ -41,7 +41,7 @@ export interface SessionHost {
 	onToggleChain?(document: Song, chain: number, button: 'mute' | 'solo'): Promise<void>;
 	/** The clip button of a part in the gutter: open its piano roll or step sequencer; `cursor` of the page picks the clip. */
 	onOpenClip?(document: Song, chain: number, cursor?: number): void;
-	/** A message of the clip editor popup over the page's viewport. */
+	/** A message of the clip window over the page's viewport. */
 	onClipEditor?(session: Session, message: FromClipPopup): void;
 	/** The viewport of the page shows the code, the Arrangement or the Session. */
 	onViewMode?(session: Session, mode: PageMode): void;

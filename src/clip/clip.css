@@ -72,6 +72,8 @@
 	.part-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.part.selected .part-name { color: var(--track-color, inherit); }
 	.part-clip { font-size: 9.5px; color: var(--vscode-descriptionForeground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.part-tools { display: flex; gap: 3px; margin-top: 2px; }
+	.part-tools .tool { min-width: 22px; padding: 0 6px; }
 	.part-rows { display: flex; flex-direction: column; gap: 3px; min-width: 0; --cell: 30px; }
 	.part .empty { padding-top: 3px; }
 	/* The free lanes take no height of their own. A lane that does not fit whole wraps out of sight. */

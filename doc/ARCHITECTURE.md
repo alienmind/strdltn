@@ -210,7 +210,7 @@ The command posts `editorAction` to the webview, which runs `openSearchPanel` or
 | webview -> host | `log {level, message}` | Goes to the `strdltn` output channel |
 | host -> webview | `activity {on}`, `launch {section}` | A song tab shows the Arrangement or the Session; jump to a section at the next bar. See "Arrangement view" |
 | webview -> host | `activity {report}`, `jump {state, section, at, to}` | What each part plays per bar; a launch queued, landed or dropped |
-| host -> webview | `clipQuery {id, chain, from, cycles}`; `clipEditorOpen {title}`, `clipEditor {message}`, `clipEditorClose` | What a part plays, for a clip editor; the clip editor popup. See "Clip editors" |
+| host -> webview | `clipQuery {id, chain, from, cycles}`; `clipEditorOpen {title, chain, clip}`, `clipEditor {message}`, `clipEditorClose` | What a part plays, for a clip editor; the clip window. See "Clip editors" |
 | webview -> host | `clipHaps {id, haps?}`, `openClip {chain, cursor}`; `clipEditor {message}`, `clipEditorClosed` | The answer; the clip button of a part in the gutter, with the page's cursor; the popup's messages |
 
 ## Text sync
@@ -2659,22 +2659,20 @@ lit icon, picked by the context key `strdltn.viewMode`, since a title button has
 | Modes and history | `src/shared/viewHistory.ts` | `ViewMode`, `visit`, `step`, `otherSongView`; up to 50 places, a new place drops what was ahead. Tests in `viewHistory.test.ts` |
 | Host | `src/extension/viewModes.ts`, `ViewModes` | The commands, the context key, Back and Forward, `jump`/`jumped` for a click on a clip's code |
 | Page | `src/webview/viewport.ts`, `Viewport` | Hides the code and mounts `ArrangementPanel` in the Strudel editor's page |
-| Popup | `src/webview/clipPopup.ts` | A second CodeMirror `EditorView` on the editor's own state, made read-only, so it has the editor's highlighting, line numbers and theme |
-| Clip editor popup | `src/webview/clipEditorPopup.ts` | The piano roll or step sequencer of a part over the viewport, whatever mode it shows. See "Clip editors" |
+| Clip window | `src/webview/clipWindow.ts` | One clip over the viewport, whatever mode it shows: name, length, and its notes, steps, sample or code. See "Clip editors" |
 
 Strudel, Arrangement and Session are drawn by the engine's page, so the sound and the unlocked audio stay while the mode
 changes; Text reopens the tab in VS Code's editor (`toggleMode`), which stops the song as before. The host's
 `ArrangementView` sends its messages to each page whose viewport shows the Arrangement or the Session (`setPage`,
 through the session's channel as `{ type: 'arrangement', message }`); these pages are its only surfaces. A double click on a clip
-in the viewport opens the popup of the part's code, marked from its first to its last character, titled with the bar;
-a click in it goes to the Strudel mode at that place (`viewJump`, a step of the history); Edit notes opens the clip
-editor popup over the viewport on that clip. The page loads `dist/webview.css` now (the styles of the pieces it imports).
-The popup is a second CodeMirror view on the editor's state, without its inline visuals (`src/webview/inlineWidgets.ts`):
+in the viewport opens the clip window on that clip; a click in its code goes to the Strudel mode at that place
+(`viewJump`, a step of the history). The page loads `dist/webview.css` now (the styles of the pieces it imports).
+The code in the clip window is a second CodeMirror view on the editor's state, read-only and without its inline visuals (`src/webview/inlineWidgets.ts`):
 upstream's `BlockWidget` gives every view the same canvas element, so with a canvas in sight in both views each took it
 back from the other in its mutation observer, without end, and the page froze (measured on 2026-12-26 with
 `strdltn.visuals.inEditor` on, 3 of 3 runs; not after the fix, 1 run).
 
-Keys: Tab switches Arrangement and Session while either is in front; Shift+Tab opens the clip editor popup of the part
+Keys: Tab switches Arrangement and Session while either is in front; Shift+Tab opens the clip window of the part
 at the cursor (Live's Device and Clip View); Ctrl+Alt+A and Ctrl+Alt+S show the Arrangement and the Session; Alt+Left and
 Alt+Right go back and forward while the Strudel editor's page is in front (VS Code's own Go Back keeps them elsewhere).
 Ctrl+Alt+A and Ctrl+Alt+S were not checked against every keymap.
@@ -2987,7 +2985,7 @@ inside the song, and a target that fits whole inside it; anything else is refuse
 so a run is never cut, dropped or written with a fraction of a bar. The page draws the sections of the current text,
 not of the last sampling. A rename (F2) of a clip of an object that two parts share rewrites every selector that picks
 from it (`selectorsPicking` in `src/shared/partClips.ts`).
-| Double click a clip | Its part's piano roll or step sequencer on that clip; in the song's viewport the popup of its code, whose Edit notes opens the editor on that clip. A clip of a generated part (below) goes to the code instead |
+| Double click a clip | Its part's piano roll or step sequencer on that clip; in the song's viewport in the clip window, which shows a clip of one sample as its shape. A clip of a generated part (below) goes to the code instead |
 
 A lane of a part in clip form draws its runs as the code says them (`runLane` in `src/shared/arrangement.ts`), named by
 key, with the preview of what the engine sampled in those bars: it shows before any sampling and changes with the code. A
@@ -3004,8 +3002,7 @@ sampling when there is one, one clip per section it plays in, as a plain part's.
 (`/*auto ...*/`, read with `readAutoMarks`), is above 0 anywhere in a segment, widened to whole bars (`curveSpans`), else
 one clip over the whole song. The timeline draws them with a lighter body under diagonal stripes (`hatch` in
 `src/ui/canvas.ts`), and a lock and the name "code" in the title strip. A press, drag, Delete or paste on one writes
-nothing and says why in the toolbar. A double click goes to the code: in the song's viewport the popup of the part's code
-without Edit notes; should the host get an `openClip` for one, it sees `other` in `partForms` and reveals the part's
+nothing and says why in the toolbar. A double click goes to the code: in the song's viewport the part's code in the clip window; should the host get an `openClip` for one, it sees `other` in `partForms` and reveals the part's
 first line (`revealOffset`) in place of the clip editor. The page's viewport then shows the code if it showed the Arrangement or
 the Session (`Viewport.goTo`, which every `select` message of the host goes through). In the Session a generated part has a striped cell
 "code" with a lock in each scene where one of its clips is (`cellOf` kind `code`), lit in the scene that plays; a click
@@ -3039,7 +3036,7 @@ click on the scene OUTRO every lit cell, in the bottom-panel view (since removed
 (`src/shared/sessionBlock.ts`) are the gestures of each cell with a `slot` that says which copied clip a paste takes; the host makes
 one text of them (`blockGestures` in `src/shared/partGesture.ts`), so a block is one undo step, and a part that cannot be edited is
 left and named. `ClipWriter` (`src/extension/clipWriter.ts`) keeps the clipboard and writes everything one after the other.
-`sceneEdit` (`src/shared/sceneEdit.ts`) duplicates, deletes or resizes scenes by moving the bars after them in all that lasts as long
+`sceneEdit` (`src/shared/sceneEdit.ts`) adds, duplicates, deletes or resizes scenes by moving the bars after them in all that lasts as long
 as the song: selectors, masks, `arrange()` entries, automation curves, other `<...>` strings of that length, `// @length` and the list
 of scenes. A shorter pattern loops on and is left. A run over the edited bars stays one run, so its clip does not start again. The
 result is read back, and refused when its scenes are not the ones asked for (scenes made by code). A plain number equal to the old
@@ -3171,20 +3168,23 @@ The comparison covers one pass.
 
 ## Clip editors
 
-The clip editor of a part is a large popup over the central viewport of the song's tab (24 px from each edge), one at a
+The clip window (`src/webview/clipWindow.ts`) is a large popup over the central viewport of the song's tab (24 px from each edge), one at a
 time as Live's clip view, over the code, the Arrangement or the Session; Close, Escape or a click outside takes it away.
 The Devices view keeps showing the part's Rack (and a firmware's panel in it) while the notes are edited. The host (`ClipEditors`) talks to a `ClipSurface`; `ClipSlot`
 (`src/extension/clipSlot.ts`) gives one on the Strudel editor's page of the song (messages `clipEditorOpen`,
 `clipEditor`, `clipEditorClose` to the page, `clipEditor` and `clipEditorClosed` back, through the session's channel),
-and the page mounts `mountClipEditor` in a `ClipEditorPopup` (`src/webview/clipEditorPopup.ts`, held by the
-`Viewport`). The popup stays open while the viewport changes mode; a page that closes or reloads closes it or gets it
+and the page mounts `mountClipEditor` in the window (held by the `Viewport`).
+The head of the window has the name, Rename, Length and the views. What it says of a clip comes from `clipFacts`
+(`src/shared/clipFacts.ts`), read from the text again after every edit: a clip of one sound that is no drum opens as the
+shape of its sample (`clipSample.ts`), one the clip editor can read as notes or steps, anything else as code
+(`clipCode.ts`). After a rename the window follows the clip that starts at the same bar. The window stays open while the viewport changes mode; a page that closes or reloads closes it or gets it
 back. A melody part gets a piano roll, a drum part a step sequencer with an Euclid ring. In a short window the velocity
 lane shrinks (28 to 64 px, 22% of the height) so the notes keep most of it. The code stays the
 song: every edit is written into the part's string as plain mini-notation, so the song still plays on strudel.cc.
 
 Ways in: a fourth button in the line actions of the Strudel editor, after M / S / C, on the first line of a melody part
-(three little notes) or a drum part (a pad grid); Expand on the Notes or Drum Rack card of a Rack; Edit notes in the
-popup of a clip in the song tab's Arrangement or Session (the editor opens on that clip's first bar); the command
+(three little notes) or a drum part (a pad grid); Expand on the Notes or Drum Rack card of a Rack; a double click on a
+clip in the song tab's Arrangement or Session, or Edit the clip in its menu (the editor opens on that clip's first bar); the command
 `strdltn.clip.open` (the part under the cursor, in either editor; the Strudel editor is asked with `askCursor`); and
 "Open Clip Editor of this part" in the line-number menu of the native editor (`strdltn.clip.openLine`). All of them go
 through `ClipOpener` (`src/extension/clipOpener.ts`): it takes the cursor (the native editor's when it shows the song,
@@ -3206,7 +3206,7 @@ part's Rack in the Devices view, and opens the editor.
 | Model | `src/shared/clipModel.ts` | `buildClipModel`: the `ClipModel` the page draws, from the source, the string and what the engine played |
 | Clips and scene | `src/shared/drumScene.ts` | `openingClip` (which clip a tab opens on), `playingClip` (the clip at a cycle), `sceneBar` and `drumGroups` (every drum part in one bar of the song). See "Clip tabs and the drum scene" below |
 | Ways in | `src/extension/clipOpener.ts`, `ClipOpener` | The cursor, the Strudel editor first, the Rack, then `ClipEditors.open`; the commands `strdltn.clip.open` and `strdltn.clip.openLine` |
-| Place | `src/extension/clipSlot.ts`, `ClipSlot`; `src/webview/clipEditorPopup.ts` | The one popup, on the song's page; the page's side mounts the editor |
+| Place | `src/extension/clipSlot.ts`, `ClipSlot`; `src/webview/clipWindow.ts` | The one window, on the song's page; the page's side mounts the editor |
 | Host | `src/extension/clips.ts`, `ClipEditors` | One tab per part (found again by label, then without mute and solo marks); asks the engine what the part plays; writes the edits. What it keeps of a tab is `ClipTab` (`clipTab.ts`); the recording is `ClipRecorder` (`clipRecorder.ts`) |
 | Page | `src/clip/` | `editor.ts`: `mountClipEditor(parent, post)` returns `{ set(message), dispose() }`; it owns the toolbar, the message line and the clip state (`state.ts`), and holds a `PianoRoll` (`roll.ts`: one canvas, keys, ruler, grid, velocity lane), a `StepSequencer` (`steps.ts`: the step grid as DOM, the ring as SVG with three shared knobs) and a `RecordBar` (`record.ts`). No state lives outside that object, so it can be mounted in another view. `main.ts` is the clip tab's page around one editor; the editor's CSS is all under `.clip-editor` (`clip.css`), the page's in `page.css` |
 | Engine | `src/webview/main.ts`, `clipHaps` | Queries the part's pattern of the last good evaluation (`chainPatterns`, kept by the `.p` wrapper before a muted part is silenced) for the shown cycles |
@@ -3272,7 +3272,7 @@ row added on a pad shows in the popup before its first hit.
 
 A part in clip form (`const KICK = { Main: ..., Build: ... }` and `"<...>".pickRestart(KICK)`) is edited one clip at a
 time: both editors write only into that clip's string, and the toolbar has a tab per clip (`clipTabs.ts`) and Follow.
-The clip a tab opens on (`openingClip`): the one passed (a double click or Edit notes in the Arrangement or Session),
+The clip a tab opens on (`openingClip`): the one passed (a double click in the Arrangement or Session),
 else the one whose string or selector run (`Build@8`) holds the cursor (of VS Code's text editor when it shows the
 song, else of the Strudel editor, sent with the gutter's `openClip` or asked with `askCursor`), else the one playing now
 (the engine's last clock, one bar a cycle, the selector looping at its own length, as `pickRestart` plays it), else the
@@ -3301,7 +3301,7 @@ five groups on bar 51, Build on bar 50 with kick and snare read-only and clap re
 wrote `Beat` and moved the tint to `$snare`. Measured again with a muted probe in the popup on 2026-11-30: Expand on
 kick's Drum Rack opened the step sequencer over the song tab with the five groups on bar 51 and the Devices view still
 on kick's Rack; a click on the snare's first step made `$snare` the part and the Rack switched to snare; Escape closed
-the popup; a double click on the bass lane in the Arrangement and Edit notes opened the piano roll of bass Drop from
+the popup; a double click on the bass lane in the Arrangement opened the piano roll of bass Drop from
 bar 51 over the Arrangement, the Rack on bass. Not probed: the Strudel editor's cursor picking the clip.
 
 ### Writing
@@ -3336,7 +3336,7 @@ the string read back still fits it (`hh*8` reads back on 16 steps and is shown o
 | From | To | Message | What |
 |---|---|---|---|
 | Strudel editor | host | `openClip {chain, cursor}` | The clip button of a part in the gutter, with the page's cursor |
-| host | Strudel editor | `clipEditorOpen {title}`, `clipEditor {message}`, `clipEditorClose` | The popup: open it on a part, a message of the table below for it, take it away |
+| host | Strudel editor | `clipEditorOpen {title, chain, clip}`, `clipEditor {message}`, `clipEditorClose` | The popup: open it on a part, a message of the table below for it, take it away |
 | Strudel editor | host | `clipEditor {message}`, `clipEditorClosed` | A message of the editor; the popup closed by hand |
 | Arrangement | host | `openClip {chain, bar}` | A double click on a clip |
 | host | engine | `clipQuery {id, chain, from, cycles}` | What part `chain` (its label, `$#0` for the first `$:`) plays. After each evaluation (`evaluated`) and on the tab's `ready` |

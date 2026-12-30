@@ -446,8 +446,8 @@ several clips, as a column of Live's Session view does:
 `A@4` plays clip A for 4 bars, `~@4` is 4 silent bars. In the Arrangement, click a clip to pick it, drag it to move it
 (Ctrl at the drop: a copy), drag its edge to make it longer or shorter, double-click empty space for a new empty clip,
 and use Delete, Ctrl+C, Ctrl+X, Ctrl+V (at the thin marker of the last click) and Ctrl+D. A part with one plain string
-turns into this form on its first edit. Each gesture is one Ctrl+Z. Double-click a clip to see its code; Edit notes
-there opens its piano roll or step sequencer in a large popup over the song (Escape closes it).
+turns into this form on its first edit. Each gesture is one Ctrl+Z. Double-click a clip to open its window over the
+song: its name and Rename, its Length, and the clip as notes, as steps, as the shape of its sample, or as code. Escape closes it.
 
 Right-click a clip for the same actions and for MIDI files:
 
@@ -475,6 +475,7 @@ that plays in several scenes leaves only that one, and a pasted clip is as long 
 move the scenes, they are written into the song as a comment, `// INTRO 4, VERSE 8 = 12 bars`: change the names there. 
 
 A scene is edited on its name, at the right: Ctrl+D duplicates it, Delete takes it out, and a right click also has **Length...**. The
++ and - beside the title Scenes add an empty scene below the selected one, and take the selected one out. The
 bars after it move in every part, in the automation and in everything else that lasts the whole song. Code that counts the bars of
 the song as a number cannot be moved: a notice says so.
 
@@ -486,11 +487,11 @@ edited here: the toolbar says why.
 
 ### The piano roll and the step sequencer
 
-The button beside a melody or drum part, left of its line, opens the part in a large popup over the song. So does a double
-click on its clip in the Arrangement and then **Edit notes**. Escape closes it.
+The button beside a melody or drum part, left of its line, opens the part in the clip window over the song. So does a double
+click on its clip in the Arrangement or the Session, or **Edit the clip** in its menu. Escape closes it.
 
 - **Piano roll:** draw, move and stretch notes, and set their velocity.
-- **Step sequencer:** a row per drum. A click sets or clears a step; a step can have a chance, and a row can be a Euclid ring.
+- **Step sequencer:** a row per drum. + under the part's name adds a row for another sound, - takes the selected row out. A click sets or clears a step; a step can have a chance, and a row can be a Euclid ring.
 - **Rec** records your MIDI keyboard, or the computer keyboard from A to K, into the part after a bar of count-in, on the
   grid. REC IN and OVR in Music Controls say from where, and whether it adds or replaces.
 - **Render part .mid** writes the part as a MIDI file.

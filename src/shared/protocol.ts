@@ -195,7 +195,7 @@ export type ToWebview =
 	 * `lensHaps`.
 	 */
 	| { type: 'lensQuery'; id: number; source: string; code: string; steps: number[]; from?: number }
-	/** The clip editor popup over the viewport: open it on a part (`title`), a message for it, or take it away. */
+	/** The clip window over the viewport: open it on a part (`title`), a message for it, or take it away. */
 	| ToClipPopup
 	/**
 	 * Render to .mid: every hap with an onset that the parts `chains` (labels as `clipQuery` takes them; every part when
@@ -308,7 +308,7 @@ export type FromWebview =
 	| { type: 'mappingRemove'; cc: number; line: number }
 	/** The clip button of chain `chain` in the gutter: open its piano roll or step sequencer. `cursor`: the page's cursor, which picks the clip. */
 	| { type: 'openClip'; chain: number; cursor?: number }
-	/** A message of the clip editor popup, or its Close. */
+	/** A message of the clip window, or its Close. */
 	| FromClipPopup
 	/** The answer to `clipQuery`; no `haps` when the engine has no pattern for the part (not evaluated yet). */
 	| { type: 'clipHaps'; id: number; haps?: ClipHap[]; error?: string }

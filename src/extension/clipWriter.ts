@@ -66,7 +66,7 @@ export class ClipWriter {
 		const length = op === 'length' ? (bars ?? (await this.askBars(`Length of ${sections[first]?.label ?? 'the scene'} in bars`, sections[first]?.cycles ?? 1, MAX_SONG_LENGTH))) : 0;
 		if (length === undefined) return;
 		return this.queue(`${op} of scene ${first + 1}`, async () => {
-			const result = sceneEdit(song.text, op === 'length' ? { op, first, bars: length } : { op, first, last });
+			const result = sceneEdit(song.text, op === 'length' ? { op, first, bars: length } : op === 'insert' ? { op, first, bars: bars ?? 4 } : { op, first, last });
 			if ('refused' in result) return void notices.tell(`strdltn: ${result.refused}.`);
 			if (result.counted) void notices.tell('strdltn: the code also counts the old length of the song as a number. If something is out of step now, change it there.');
 			await this.write(song, result.code);

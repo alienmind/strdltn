@@ -41,7 +41,7 @@ export interface ClipActions {
 	/** Render to .mid of one part (its engine label). */
 	renderMidi(document: Song, label: string): void;
 	/** A place to draw the editor of a part, closing the one that was open: the popup over the song's viewport. Undefined without a page. */
-	surface(document: Song, title: string): ClipSurface | undefined;
+	surface(document: Song, title: string, chain: number, clip?: string): ClipSurface | undefined;
 	/** Another drum part's group was clicked in the step sequencer, so that part is edited now: the Rack follows. */
 	selected(document: Song, chain: number): void;
 }
@@ -150,7 +150,7 @@ export class ClipEditors {
 		const existing = [...this.tabs].find((t) => t.document === document && laneKey(t.label) === key);
 		if (existing?.surface instanceof ArmSurface) {
 			// The part was armed by its A button: the editor shows the take under way.
-			const surface = this.actions.surface(document, source.label || source.name);
+			const surface = this.actions.surface(document, source.label || source.name, chain, source.clip);
 			if (surface) this.attach(existing, surface);
 		}
 		if (existing) {
@@ -164,7 +164,7 @@ export class ClipEditors {
 			return true;
 		}
 		// One editor at a time, as the clip view of Live: the surface closes the one that was open.
-		const surface = this.actions.surface(document, source.label || source.name);
+		const surface = this.actions.surface(document, source.label || source.name, chain, source.clip);
 		if (!surface) return false;
 		const tab: ClipTab = { surface, document, label: source.label, clip: source.clip, follow: false, scene, from, rows: [], writes: 0, octave: 0 };
 		this.tabs.add(tab);

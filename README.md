@@ -41,7 +41,7 @@ You can either use the specialized panels OR keep writing code OR a mix of both.
   its Session cell. The arrow keys select cells there, with Shift several, and Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+D and
   Delete edit their clips. A whole scene can be duplicated, taken out or made longer.
 - **Piano roll and step sequencer**: a button beside a melody or drum part (or a double click
-  on its clip in the Arrangement, or Expand on its first card in the Rack) opens it in a large popup
+  on its clip in the Arrangement, or Expand on its first card in the Rack) opens it in the clip window
   over the song, one part at a time, while the Devices view keeps the part's Rack. Draw, move and stretch notes and set their
   velocity, or toggle steps, set a chance and turn an Euclid ring. Each edit is written back
   into the part's string as plain mini-notation, so the song still plays on strudel.cc.

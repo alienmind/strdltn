@@ -30,9 +30,9 @@ export function setupClips(p: Parts): Disposable[] {
 		},
 		dropSamples: (document, chain, clip, samples) => void p.sampleDrops.onClip(document, chain, clip, samples),
 		renderMidi: (document, label) => void p.midiExport.render(document, { part: label }),
-		surface: (document, title) => {
+		surface: (document, title, chain, clip) => {
 			const page = sessions.find(document.place, 'editor');
-			return page && p.clipSlot.open(page, title);
+			return page && p.clipSlot.open(page, title, chain, clip);
 		},
 		selected: (document, chain) => p.rack.select(document, chain),
 	});

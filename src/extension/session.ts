@@ -208,7 +208,7 @@ export class Session {
 		}, 2000);
 	}
 
-	/** The clip editor popup over the page's viewport (src/extension/clipSlot.ts). */
+	/** The clip window over the page's viewport (src/extension/clipSlot.ts). */
 	clipEditor(message: ToClipPopup): void {
 		this.post(message);
 	}

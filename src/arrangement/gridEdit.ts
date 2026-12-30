@@ -73,6 +73,21 @@ export class GridEdits {
 		if (op === 'duplicate') this.grid.select({ row: bottom + 1, column: columns }, { row: bottom + 1 + bottom - top, column: columns });
 	}
 
+	/** An empty scene below the selected one, as long as it. */
+	addScene(): void {
+		const picked = this.sectionOf(this.grid.block().bottom) ? this.grid.block().bottom : this.grid.song.sections.length - 1;
+		const section = this.sectionOf(picked);
+		if (!section) return this.say('The song has no scenes yet: a double click on a cell makes a clip');
+		this.post({ type: 'sceneEdit', op: 'insert', first: picked, last: picked, bars: section.cycles });
+		const row = { row: picked + 1, column: this.grid.song.tracks.length };
+		this.grid.select(row, row);
+	}
+
+	/** The selected scenes, or those of the selected cells, out of the song. */
+	removeScenes(): void {
+		this.scenes('delete', this.grid.block());
+	}
+
 	/** Cells again in the rows below them. */
 	private duplicate(block: CellBlock, cells: CellPlace[]): void {
 		const height = block.bottom - block.top + 1;
@@ -176,6 +191,7 @@ export class GridEdits {
 		const { top, bottom } = this.grid.block();
 		const many = top !== bottom;
 		return [
+			{ label: 'New empty scene below', run: () => this.addScene() },
 			this.entry(many ? 'Duplicate scenes' : 'Duplicate scene', 'duplicate'),
 			...(many ? [] : [{ label: 'Length...', run: () => this.post({ type: 'sceneEdit', op: 'length', first: row, last: row }) }]),
 			this.entry(many ? 'Delete scenes' : 'Delete scene', 'delete'),

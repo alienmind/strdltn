@@ -148,6 +148,8 @@
 	}
 	.title.muted { opacity: .42; }
 	.title.scenes-title { border-top-color: transparent; color: var(--vscode-descriptionForeground); font-size: 11px; }
+	.scene-tool { float: right; width: 20px; height: 18px; margin-left: 3px; padding: 0; border: 0; border-radius: 3px; font: inherit; font-size: 14px; line-height: 1; color: var(--vscode-foreground); background: var(--strdltn-neutral-faint); cursor: pointer; }
+	.scene-tool:hover { background: var(--strdltn-neutral-hover); }
 	.sticky-right { position: sticky; right: 0; z-index: 1; background: var(--strdltn-surface-recessed); }
 	.title.sticky-right { z-index: 3; }
 	.slot {

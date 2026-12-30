@@ -187,6 +187,7 @@ export class SessionGrid implements EditedGrid {
 		const scenes = this.grid.appendChild(el('div', 'title scenes-title sticky-right', 'Scenes'));
 		this.waitCount = scenes.appendChild(el('span', 'count'));
 		this.waitCount.title = "Bars and beats until the launch or the edit that waits lands, on the song's Quantization";
+		scenes.append(this.sceneTool('+', 'A new empty scene below the selected one', () => this.edits.addScene()), this.sceneTool('-', 'Take the selected scene out of the song (Ctrl+Z brings it back)', () => this.edits.removeScenes()));
 		this.slotCells = this.rows.map((_, row) => tracks.map((track, column) => this.slot(track, row, column)));
 		this.sceneButtons = [];
 		this.slotCells.forEach((cells, row) => {
@@ -211,6 +212,14 @@ export class SessionGrid implements EditedGrid {
 	/** The frames of the control surfaces; one that moved is scrolled into sight. */
 	setRings(rings: RingView[]): void {
 		this.rings.set(rings, this.grid, this.song.tracks.length, this.rows.length);
+	}
+
+	private sceneTool(sign: string, title: string, run: () => void): HTMLButtonElement {
+		const button = el('button', 'scene-tool', sign);
+		button.title = title;
+		button.setAttribute('aria-label', title);
+		button.addEventListener('click', run);
+		return button;
 	}
 
 	private slot(track: ArrangementTrack, row: number, column: number): HTMLButtonElement {
@@ -241,9 +250,11 @@ export class SessionGrid implements EditedGrid {
 		return slot;
 	}
 
-	/** A menu acts on the selection when it opens on it, else on its own cell. */
+	/** A menu acts on the selection when it opens on it, else on its own cell. A cell of a selected scene is on its own too. */
 	private menuOn(place: CellPlace): void {
-		if (!this.selectsMany() || !inBlock(this.block(), place)) this.select(place, place);
+		const { tracks } = this.song;
+		const cellOfScene = place.column < tracks.length && this.block().right >= tracks.length;
+		if (cellOfScene || !this.selectsMany() || !inBlock(this.block(), place)) this.select(place, place);
 	}
 
 	/** A scene's launch button; a row of clips that no scene plays has a disabled one named by the clip. */
@@ -263,7 +274,11 @@ export class SessionGrid implements EditedGrid {
 		scene.appendChild(el('span', 'label', section.label));
 		scene.appendChild(el('span', 'count'));
 		scene.title = `Launch ${section.label} (${section.cycles} bars from bar ${section.start + 1}) on the next boundary of the Quantization. Ctrl+D duplicates the scene, a right click has more`;
-		scene.addEventListener('click', () => this.post({ type: 'launch', section: row }));
+		scene.addEventListener('click', () => {
+			// Safari gives a clicked button no focus.
+			scene.focus();
+			this.post({ type: 'launch', section: row });
+		});
 		scene.addEventListener('contextmenu', (event) => {
 			event.preventDefault();
 			this.menuOn({ row, column: this.song.tracks.length });

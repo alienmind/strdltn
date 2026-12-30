@@ -377,7 +377,7 @@ export type FromArrangement =
 	/** Gestures on several cells of the Session, written as one edit. `keep`: what they copy stays for a later paste. */
 	| { type: 'clipBlock'; gestures: BlockGesture[]; keep?: boolean }
 	/** Whole scenes of the song: again, taken out, or longer and shorter; without `bars` the host asks how long. */
-	| { type: 'sceneEdit'; op: 'duplicate' | 'delete' | 'length'; first: number; last: number; bars?: number }
+	| { type: 'sceneEdit'; op: 'duplicate' | 'delete' | 'length' | 'insert'; first: number; last: number; bars?: number }
 	/** How long clip `key` of a part plays from bar `start`: the host asks, 1 to `max` bars. */
 	| { type: 'clipLength'; chain: number; part?: string; start: number; bars: number; max: number; scenes?: boolean }
 	/** Audio files dropped on a part (`chain`) or beside the parts. `scenes`: as of `clipEdit`. */

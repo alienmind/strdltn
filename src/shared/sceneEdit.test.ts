@@ -33,6 +33,18 @@ test('several scenes at once, and the last one', () => {
 	assert.match(run(SONG, { op: 'duplicate', first: 2, last: 2 }).code, /<Low@4 High@8 ~@8>/);
 });
 
+test('a new scene is silent in the clips and masks, and a gain by scene goes on', () => {
+	const { code } = run(SONG, { op: 'insert', first: 1, bars: 2 });
+	assert.equal(scenes(code), 'INTRO 0 4, DROP 4 8, S4 12 2, OUTRO 14 4');
+	assert.match(code, /<Low@4 High@8 ~@6>/);
+	assert.match(code, /<Hats@12 ~@2 Hats@4>/);
+	assert.match(code, /mask\("<0@4 1@8 0@2 0@4>"\)/);
+	assert.match(code, /gain\("<\.2@4 \.5@14>"\)/);
+	assert.match(run('$a: s("<0@4 1@4>".pickRestart(["bd", "sd"]))\n', { op: 'insert', first: 0, bars: 4 }).code, /<0@4 ~@4 1@4>/);
+	const listed = run('$a: arrange([4, s("bd")], [4, s("sd")])\n', { op: 'insert', first: 0, bars: 4 }).code;
+	assert.match(listed, /arrange\(\[4, s\("bd"\)\], \[4, silence\], \[4, s\("sd"\)\]\)/);
+});
+
 test('a scene taken out, but never the only one', () => {
 	const { code } = run(SONG, { op: 'delete', first: 1, last: 1 });
 	assert.equal(scenes(code), 'INTRO 0 4, OUTRO 4 4');

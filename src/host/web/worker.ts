@@ -24,6 +24,7 @@ import { OPEN_TABS, window } from './window';
 let api: StrdltnApi | undefined;
 
 function registerCommands(): void {
+	actions.register('strdltn.web.saveAll', () => documents.saveAll());
 	actions.register('strdltn.web.activeText', () => window.active?.place && documents.at(window.active.place)?.text);
 	actions.register('strdltn.web.api', async (name: string, ...args: unknown[]) => {
 		const call = (api as unknown as Record<string, unknown> | undefined)?.[name];
@@ -79,7 +80,7 @@ async function receive(message: FromShell): Promise<void> {
 		case 'midi':
 			return midiHeard.fire(message.message);
 		case 'flush':
-			return documents.saveAll();
+			return void documents.saveAll();
 	}
 }
 

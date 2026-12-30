@@ -17,6 +17,7 @@ class FileSong implements Song {
 	version = 1;
 	closed = false;
 	private dirty = false;
+	private writing: Promise<boolean> = Promise.resolve(true);
 	private timer: ReturnType<typeof setTimeout> | undefined;
 	private now: string;
 	/** The file goes back with the line endings it came with. */
@@ -64,8 +65,14 @@ class FileSong implements Song {
 		if (lf(text) !== this.now) this.change([{ from: 0, to: this.now.length, insert: text }]);
 	}
 
-	async save(): Promise<boolean> {
+	/** Ends when the text is in the storage, also when an earlier call writes it. */
+	save(): Promise<boolean> {
 		clearTimeout(this.timer);
+		if (this.dirty) this.writing = this.writing.then(() => this.write());
+		return this.writing;
+	}
+
+	private async write(): Promise<boolean> {
 		if (!this.dirty) return true;
 		this.dirty = false;
 		try {
@@ -144,8 +151,9 @@ export class Documents {
 		this.closed.fire(song);
 	}
 
-	async saveAll(): Promise<void> {
-		await Promise.all(this.open.map((song) => song.save()));
+	/** False when one of them could not be saved. */
+	async saveAll(): Promise<boolean> {
+		return (await Promise.all(this.open.map((song) => song.save()))).every(Boolean);
 	}
 }
 

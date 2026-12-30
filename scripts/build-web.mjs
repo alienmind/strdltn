@@ -7,6 +7,7 @@ import { resolve } from 'node:path';
 import { build } from 'esbuild';
 import { demoSong } from '../src/web/demoSong.ts';
 import { writeFunctions } from './functions.mjs';
+import { writeApp } from './web/app.mjs';
 import { projectModules } from './web/project.mjs';
 import { scopeCss, wrapScript } from './web/scope.mjs';
 
@@ -84,6 +85,7 @@ for (const [from, to] of [
 	cpSync(from, `${TOOL}/welcome/${to}`);
 cpSync('src/devices/machines/CREDITS.txt', `${TOOL}/MACHINE-PHOTOS.txt`);
 cpSync('src/web/index.html', `${TOOL}/index.html`);
+await writeApp(TOOL, shared);
 cpSync('src/web/play/index.html', `${PLAY}/index.html`);
 mkdirSync(`${PLAY}/songs`);
 cpSync(`strdltn-template/${demoSong((name) => existsSync(`strdltn-template/${name}`))}`, `${PLAY}/songs/demo.strudel`);

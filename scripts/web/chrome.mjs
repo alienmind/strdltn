@@ -19,13 +19,19 @@ export async function until(what, test, ms = 15_000) {
 	throw new Error(`waited ${ms} ms for: ${what}`);
 }
 
-function serve(folder) {
+/**
+ * `site` is what a test does to the server: `down` answers nothing, `signIn` answers a page with the server's own form, and
+ * `files` has other contents for some paths.
+ */
+function serve(folder, site) {
 	const root = resolve(folder);
 	const server = createServer((request, response) => {
 		const path = resolve(root, `.${decodeURIComponent(new URL(request.url, 'http://x').pathname)}`.replace(/\/$/, '/index.html'));
+		if (site.down) return request.socket.destroy();
+		if (site.signIn) return response.writeHead(403, { 'content-type': TYPES['.html'] }).end('<p>Sign in</p>');
 		try {
 			if (!path.startsWith(root + sep)) throw new Error('outside');
-			const body = readFileSync(path);
+			const body = site.files[path.slice(root.length + 1)] ?? readFileSync(path);
 			response.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'text/plain; charset=utf-8' }).end(body);
 		} catch {
 			response.writeHead(404).end('not found');
@@ -121,7 +127,8 @@ function driver({ send }) {
 /** Runs `test(tab, base, check)` on the files of `folder`, or on `url`. True when every check passed. */
 export async function testPage({ folder, url }, test) {
 	const profile = mkdtempSync(join(tmpdir(), 'strdltn-web-'));
-	const server = url ? undefined : await serve(folder);
+	const site = { down: false, signIn: false, files: {} };
+	const server = url ? undefined : await serve(folder, site);
 	const tab = await openChrome(profile);
 	const checks = [];
 	const check = (name, ok, detail = '') => {
@@ -130,7 +137,7 @@ export async function testPage({ folder, url }, test) {
 	};
 	try {
 		await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: METER });
-		await test({ ...tab, ...driver(tab) }, url ?? `http://127.0.0.1:${server.address().port}/`, check);
+		await test({ ...tab, ...driver(tab), site }, url ?? `http://127.0.0.1:${server.address().port}/`, check);
 	} catch (error) {
 		check('the test ran to its end', false, error.message);
 	} finally {

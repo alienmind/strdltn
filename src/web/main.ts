@@ -6,6 +6,7 @@ import './theme.css';
 import './page.css';
 import { el } from '../ui/dom';
 import { Actions } from './actions';
+import { App } from './app/app';
 import { FilesView } from './filesView';
 import { Host } from './host';
 import { iconHtml } from './icons';
@@ -29,6 +30,7 @@ class WebEditor {
 	private readonly actions = new Actions(this.host);
 	private readonly prompts = new Prompts(this.host);
 	private readonly status = new StatusBar(this.host, part('status'));
+	private readonly app = new App(this.host, this.status, this.prompts);
 	private readonly views = new Views(this.host, (mounted, root) => this.place(mounted, root), (problem) => void this.prompts.notice(`A view did not load. ${problem}`, 'error'));
 	private readonly tabs = new Tabs(this.host, this.views, this.actions, part('songs'));
 	private readonly visuals = new VisualsPanel((key, value) => this.host.post({ type: 'setting', key, value }));
@@ -67,6 +69,7 @@ class WebEditor {
 			part('starting').remove();
 			// The host registers its views in the same turn, so they are there when this arrives.
 			this.arranged();
+			void this.app.keepFiles();
 		});
 		host.on('failed', ({ message }) => this.failed(message));
 		host.on('settings', ({ values }) => this.visuals.settings(values));

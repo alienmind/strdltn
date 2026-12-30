@@ -22,6 +22,17 @@ function manifest() {
 	return parsed;
 }
 
+/** GitHub answers a release download with a 5xx now and then: it is asked again after 2, 4 and 8 seconds. */
+async function download(url) {
+	for (let wait = 2000; ; wait *= 2) {
+		const response = await fetch(url);
+		if (response.ok) return new Uint8Array(await response.arrayBuffer());
+		if (response.status < 500 || wait > 8000) throw new Error(`native: ${url}: HTTP ${response.status}`);
+		console.log(`native: ${url}: HTTP ${response.status}, trying again`);
+		await new Promise((done) => setTimeout(done, wait));
+	}
+}
+
 /** The archive from the cache when its sum matches, else from GitHub. */
 async function archive(file) {
 	const cached = join(cacheDir, file.release.repo.replace('/', '-'), file.release.tag, file.asset);
@@ -30,9 +41,7 @@ async function archive(file) {
 		if (sha256(bytes) === file.sums.archive) return { bytes, path: cached };
 		console.log(`native: ${cached} does not match native.json, downloading it again`);
 	}
-	const response = await fetch(file.url);
-	if (!response.ok) throw new Error(`native: ${file.url}: HTTP ${response.status}`);
-	const bytes = new Uint8Array(await response.arrayBuffer());
+	const bytes = await download(file.url);
 	checkSha256(bytes, file.sums.archive, file.asset);
 	mkdirSync(dirname(cached), { recursive: true });
 	writeFileSync(cached, bytes);

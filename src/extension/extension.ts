@@ -1,8 +1,11 @@
-import * as vscode from 'vscode';
+import { desktop } from '#desktop';
+import { actions, type Disposable, home, notices, openLog, stores, views } from '#host';
 import { createApi, type ApiDeps, type StrdltnApi } from './api';
 import { setupArrangement } from './arrangementSetup';
 import { registerBrowser, setupBrowser } from './browserSetup';
-import { clearFirmwareCache, registerCacheCommands, workspaceUris } from './cacheCommands';
+import { BuiltInContent } from './builtInContent';
+import { ControlSurfaces } from './controlSurfaces';
+import { clearFirmwareCache, registerCacheCommands } from './cacheCommands';
 import { setupClips } from './clipSetup';
 import { identityOf, registerDiagnostics } from './diagnostics';
 import { SongList } from './files';
@@ -14,7 +17,6 @@ import { hotSwapAtCursor, setupHotSwap } from './hotSwapSetup';
 import { registerKnobCommands } from './knobCommands';
 import { MachineControls } from './machine';
 import { MeasureAudio } from './measureAudio';
-import { removeOldDownloads } from './nativeBinaries';
 import { createMidi } from './midiNative';
 import { registerMixer, setupMixer } from './mixerSetup';
 import { PackCache } from './packs';
@@ -22,7 +24,10 @@ import type { Parts } from './parts';
 import { setupRack } from './rackSetup';
 import { createSessionHost } from './sessionHost';
 import { setupEngine } from './engineSetup';
+import { setupPlugins } from './plugins/setup';
 import { SnippetLibrary } from './snippets';
+import { registerSaving } from './songSave';
+import { SampleDrops } from './sampleDrops';
 import { SongEdits } from './songEdits';
 import { SongSessions } from './songSessions';
 import { SoundMemory } from './soundMemory';
@@ -31,14 +36,16 @@ import { Transport } from './transport';
 import { setupTutorials } from './tutorialSetup';
 import { VISUALS_VIEW, VisualsView } from './visuals';
 import { watchFolders } from './watchers';
+import { cacheFolders } from './workspace';
 import { setupWelcome } from './welcomeSetup';
 import { createAudioThread, setupThreads, threadReport } from './threadSetup';
 
 export type { StrdltnApi };
 
-export function activate(context: vscode.ExtensionContext): StrdltnApi {
-	const p = createCore(context);
-	const subscribe = (disposables: vscode.Disposable[]) => context.subscriptions.push(...disposables);
+export function activate(ends: Disposable[]): StrdltnApi {
+	const p = createCore(ends);
+	const subscribe = (disposables: Disposable[]) => ends.push(...disposables);
+	subscribe(setupPlugins(p));
 	subscribe(setupEngine(p));
 	setupBrowser(p);
 	subscribe(setupFirmware(p));
@@ -48,18 +55,20 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	subscribe(setupClips(p));
 	setupTutorialParts(p);
 	subscribe(setupArrangement(p));
+	subscribe([(p.controlSurfaces = new ControlSurfaces(p))]);
 	subscribe([
 		p.transport.registerEditor(),
 		...registerBrowser(p),
 		...registerMixer(p),
 		// The stage plays here, so it keeps its page (and its sound) while another tab of the panel is in front.
-		vscode.window.registerWebviewViewProvider(VISUALS_VIEW, p.visuals, { webviewOptions: { retainContextWhenHidden: true } }),
+		views.fill(VISUALS_VIEW, (view) => p.visuals.fill(view), { keep: true }),
 		...p.transport.commands(),
 		...p.edits.commands(),
+		registerSaving(p),
 		...registerKnobCommands(p),
 		...registerCacheCommands(p),
 		...registerFirmwareCommands(p),
-		vscode.commands.registerCommand('strdltn.showVersion', () => vscode.window.showInformationMessage(p.identity)),
+		actions.register('strdltn.showVersion', () => notices.tell(p.identity)),
 		registerDiagnostics(p.identity, p.output, p.midi, () => p.sessions.all, () => threadReport(p)),
 		...p.measureAudio.commands(),
 		...setupThreads(p),
@@ -71,19 +80,17 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	return createApi(apiDeps(p));
 }
 
-export function deactivate(): void {}
-
 /** The parts that need no other part, and the ones that only hold `p`. The setup steps of activate() add the rest. */
-function createCore(context: vscode.ExtensionContext): Parts {
-	const output = vscode.window.createOutputChannel('strdltn');
-	const identity = identityOf(context);
-	output.appendLine(identity);
+function createCore(ends: Disposable[]): Parts {
+	const output = openLog('strdltn');
+	const identity = identityOf();
+	output.line(identity);
 	const firmwareCache = new FirmwareCache(output);
-	const midi = createMidi(context, output);
+	const midi = createMidi(output);
 	const sessions = new SongSessions();
 	// Partial until activate() returns: see parts.ts.
 	const p = {
-		context,
+		ends,
 		output,
 		identity,
 		sessions,
@@ -92,28 +99,32 @@ function createCore(context: vscode.ExtensionContext): Parts {
 		firmwareLibrary: new FirmwareLibrary(firmwareCache),
 		midi,
 		snippets: new SnippetLibrary(),
+		builtIn: new BuiltInContent(output),
 		visuals: new VisualsView(output),
 		songs: new SongList(),
 		firmwareStore: new FirmwareStore(output),
-		machine: new MachineControls(context.globalState, () => midi.cancelCapture()),
-		sounds: new SoundMemory(context, output),
-		diagnostics: vscode.languages.createDiagnosticCollection('strdltn'),
+		machine: new MachineControls(stores.user, () => midi.cancelCapture()),
+		sounds: new SoundMemory(output),
 		status: new SongStatus(sessions),
 		// In the engine page the audio thread is real-time already: the helper has nothing to do there.
-		audioThread: createAudioThread(context, output, () => sessions.all, () => !!p.remoteEngine?.active),
+		audioThread: createAudioThread(output, () => sessions.all, () => !!p.remoteEngine?.active),
 	} as Parts;
 	p.edits = new SongEdits(p);
+	p.sampleDrops = new SampleDrops(output, {
+		refresh: async (song) => void (await Promise.all([...sessions.all].filter(({ document }) => document === song).map((session) => session.refreshSamples()))),
+		evaluate: (song) => sessions.evaluateIfPlaying(song),
+	});
 	p.transport = new Transport(p);
 	p.measureAudio = new MeasureAudio(p);
 	p.host = createSessionHost(p);
-	context.subscriptions.push(output, p.firmwareLibrary, midi, p.songs, p.diagnostics, p.audioThread);
-	void showSideBarOnFirstOpen(context);
+	ends.push(output, p.firmwareLibrary, midi, p.songs, p.audioThread);
+	void showSideBarOnFirstOpen();
 	return p;
 }
 
 function setupTutorialParts(p: Parts): void {
 	const { tutorial, tour, answers } = setupTutorials({
-		context: p.context,
+		ends: p.ends,
 		output: p.output,
 		sessions: p.sessions.all,
 		engineFor: (document) => p.transport.engineFor(document),
@@ -131,25 +142,24 @@ function setupTutorialParts(p: Parts): void {
 
 /** Last, when everything they use exists. */
 function start(p: Parts): void {
-	void Promise.all([p.snippets.refresh(), p.songs.refresh()]).then(() => p.browser.start()).then(() => p.rack.refresh());
+	void Promise.all([p.snippets.refresh(), p.songs.refresh(), p.builtIn.load()]).then(() => p.browser.start()).then(() => p.rack.refresh());
 	void p.sounds.recall(() => p.browser.allSounds().length > 0, (list) => p.browser.setSounds(list));
 	p.welcome.maybeShowOnStartup();
-	void removeOldDownloads(p.context.globalStorageUri.fsPath, p.output);
+	void desktop?.removeOldDownloads(home.kept.disk, p.output);
 }
 
 function apiDeps(p: Parts): ApiDeps {
 	return {
 		...p,
 		sessions: p.sessions.all,
-		status: p.status.item,
 		clearFirmwareCache: (ask) => clearFirmwareCache(p, ask),
 		frontEditor: () => p.sessions.frontEditor(),
 		hotSwapAtCursor: () => hotSwapAtCursor(p),
 		readSounds: () => p.sounds.read(),
 		revealOffset: (document, offset) => p.edits.revealOffset(document, offset),
-		workspaceUris,
+		cacheFolders,
 		panelsShown: () => p.status.panelsShown,
-		statusVisible: () => p.status.visible,
+		shown: () => p.status.shown,
 		remembering: () => p.sounds.remembering,
 	};
 }

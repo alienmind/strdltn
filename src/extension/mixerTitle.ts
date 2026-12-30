@@ -3,7 +3,7 @@
 // view (or of its tab when floated), not in a row of the page, so every view offers its actions in one place and with
 // VS Code's own icons. The page reports which apply after each draw (`title` in src/shared/mixer.ts); context keys show
 // and hide the buttons.
-import * as vscode from 'vscode';
+import { actions, type Disposable, views } from '#host';
 import type { FromMixer, ToMixer } from '../shared/mixer';
 
 type TitleState = Extract<FromMixer, { type: 'title' }>;
@@ -21,7 +21,7 @@ export function setMixerTitle(state: TitleState): void {
 	const now = JSON.stringify(keys);
 	if (now === last) return;
 	last = now;
-	for (const [key, value] of Object.entries(keys)) void vscode.commands.executeCommand('setContext', key, value);
+	for (const [key, value] of Object.entries(keys)) views.flag(key, value);
 }
 
 /** What the commands need of the Faders view: a message to its page, and one as if its page had sent it. */
@@ -30,10 +30,10 @@ export interface MixerTitleTarget {
 	receive(message: FromMixer): void;
 }
 
-export function registerMixerTitle(mixer: MixerTitleTarget): vscode.Disposable[] {
+export function registerMixerTitle(mixer: MixerTitleTarget): Disposable[] {
 	return [
-		vscode.commands.registerCommand('strdltn.mixer.expandAll', () => mixer.post({ type: 'title', action: 'expand' })),
-		vscode.commands.registerCommand('strdltn.mixer.collapseAll', () => mixer.post({ type: 'title', action: 'collapse' })),
-		vscode.commands.registerCommand('strdltn.mixer.saveColors', () => mixer.receive({ type: 'assignColors' })),
+		actions.register('strdltn.mixer.expandAll', () => mixer.post({ type: 'title', action: 'expand' })),
+		actions.register('strdltn.mixer.collapseAll', () => mixer.post({ type: 'title', action: 'collapse' })),
+		actions.register('strdltn.mixer.saveColors', () => mixer.receive({ type: 'assignColors' })),
 	];
 }

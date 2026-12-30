@@ -6,6 +6,7 @@ import { soundOf } from '../../shared/rack/envelopeCard.ts';
 import type { RackCard } from '../../shared/rack/types.ts';
 import { drawNote } from '../../ui/lensPlots.ts';
 import { beginPlot, faded, gridAt, label, noteBlock, plotBox } from '../../ui/plot.ts';
+import { holdTouch } from '../../ui/touch.ts';
 import { drawWave } from '../../ui/wave.ts';
 import { besideKnobs } from './picture.ts';
 import type { RackComponent, RackContext } from './types.ts';
@@ -39,6 +40,7 @@ function drawable(canvas: HTMLCanvasElement, act: { set(index: number, level: nu
 		act.set(Math.min(count - 1, Math.max(0, index)), Math.min(1, Math.max(0, 1 - (event.clientY - box.top - 2) / (box.height - FOOT - 2))));
 	};
 	canvas.style.cursor = 'crosshair';
+	holdTouch(canvas, () => true);
 	canvas.addEventListener('pointerdown', (event) => {
 		if (event.button !== 0) return;
 		event.preventDefault();

@@ -12,7 +12,7 @@
 //
 // Node has no call for the priority of a thread on Windows. The priority helper does it: a Node-API addon of our own
 // (github.com/alienmind/strdltn-priority-helper) that ships in dist/native/ (src/shared/nativeBinaries.ts). Linux needs
-// no helper: `/proc`, `os.setPriority` and `chrt` (src/extension/linuxThreads.ts).
+// no helper: `/proc`, `os.setPriority` and `chrt` (src/desktop/linuxThreads.ts).
 
 /** A thread of a VS Code renderer, with the name Chromium gave it. */
 export interface NamedThread {

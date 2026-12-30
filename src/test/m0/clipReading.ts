@@ -3,6 +3,7 @@
 import * as vscode from 'vscode';
 import { toggleStep } from '../../shared/steps';
 import { type Ctx, sleep } from './context';
+import { placeOf } from '../../host/vscode/places';
 
 type Results = Record<string, unknown>;
 const at = (value: unknown, key: string): unknown => (value && typeof value === 'object' ? (value as Results)[key] : undefined);
@@ -43,7 +44,7 @@ async function builtByCode(t: Ctx, out: Results): Promise<void> {
 	const file = vscode.Uri.joinPath(folder, 'zz-generated.strudel');
 	try {
 		await openSong(file, 'setcps(0.5)\n$gen: note(irand(12).add(48).segment(4)).s("sawtooth").gain(.3)\n', false);
-		await api.clipOpen(file, '$gen');
+		await api.clipOpen(placeOf(file), '$gen');
 		const model = () => api.clips().find((c) => c.label === '$gen')?.model;
 		out.stopped = { editable: model()?.editable, reason: model()?.reason };
 		expect('P8', 'a part built by code opens read-only', model()?.editable, false);
@@ -69,7 +70,7 @@ async function demoGroups(t: Ctx, out: Results): Promise<void> {
 	try {
 		await openSong(demo, undefined, false);
 		await vscode.commands.executeCommand('strdltn.stop');
-		await api.clipOpen(demo, '$kick');
+		await api.clipOpen(placeOf(demo), '$kick');
 		const model = () => api.clips().find((c) => c.label === '$kick')?.model;
 		await until(() => (model()?.groups?.length ?? 0) > 0, 8000);
 		const groups = model()?.groups ?? [];
@@ -95,7 +96,7 @@ async function chordPad(t: Ctx, out: Results): Promise<void> {
 	const file = vscode.Uri.joinPath(folder, 'examples', '07-vibefm1-obervave.strudel');
 	try {
 		await openSong(file, undefined, false);
-		await api.clipOpen(file, '$pad');
+		await api.clipOpen(placeOf(file), '$pad');
 		const model = () => api.clips().find((c) => c.label === '$pad')?.model;
 		out.padStopped = { editable: model()?.editable, reason: model()?.reason };
 		expectTrue('P20', 'stopped: read-only with a reason and no notes played yet', model()?.editable === false && !!model()?.reason && !(model()?.played?.length ?? 0));

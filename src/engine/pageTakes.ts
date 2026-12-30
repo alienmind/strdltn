@@ -44,6 +44,10 @@ export class PageTakes {
 		});
 	}
 
+	get recording(): boolean {
+		return this.takes.recording;
+	}
+
 	get rendering(): boolean {
 		return this.takes.rendering;
 	}

@@ -42,6 +42,7 @@
 		font-size: 11px;
 		white-space: nowrap;
 	}
+	@media (pointer: coarse) { .tool { height: 34px; padding: 0 10px; font-size: 12px; } }
 	.tool:hover:not(:disabled) { background: var(--vscode-button-secondaryHoverBackground, var(--strdltn-neutral-hover)); }
 	.tool:disabled { opacity: .45; }
 	.tool.on {
@@ -57,7 +58,7 @@
 
 	/* Piano roll: one canvas. */
 	.roll { flex: 1; min-width: 0; position: relative; outline: none; }
-	.roll canvas { position: absolute; inset: 0; display: block; }
+	.roll canvas { position: absolute; inset: 0; display: block; touch-action: none; }
 
 	/* Step sequencer: rows of cells and the ring beside them (under them when narrow). */
 	/* One height for both: the editor's, or the ring panel's where that is higher. */
@@ -72,6 +73,8 @@
 	.part-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.part.selected .part-name { color: var(--track-color, inherit); }
 	.part-clip { font-size: 9.5px; color: var(--vscode-descriptionForeground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.part-tools { display: flex; gap: 3px; margin-top: 2px; }
+	.part-tools .tool { min-width: 22px; padding: 0 6px; }
 	.part-rows { display: flex; flex-direction: column; gap: 3px; min-width: 0; --cell: 30px; }
 	.part .empty { padding-top: 3px; }
 	/* The free lanes take no height of their own. A lane that does not fit whole wraps out of sight. */
@@ -142,6 +145,20 @@
 	@container (max-width: 520px) {
 		.seq { grid-template-columns: max-content; grid-auto-rows: auto; }
 	}
+	/* A phone: the part's name over its rows, and eight steps a line, as wide as the window gives. A mouse scrolls the line. */
+	@media (pointer: coarse) { @container (max-width: 520px) {
+		.seq { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 6px; }
+		.grid { padding: 4px; }
+		.part { flex-direction: column; gap: 4px; }
+		.part.lanes { display: none; }
+		.part-head { width: auto; flex-direction: row; align-items: center; gap: 8px; }
+		.part-tools { margin: 0 0 0 auto; }
+		.row { align-items: stretch; gap: 6px; }
+		.row .head { width: 52px; height: auto; padding: 0 4px; }
+		.cells { flex: 1; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
+		.cell { width: auto; height: 34px; }
+		.cell.group { margin-left: 0; }
+	} }
 
 	/* Colors the canvas reads (a computed color is a plain rgb()). */
 	.probe-bg { color: var(--strdltn-surface-recessed); }

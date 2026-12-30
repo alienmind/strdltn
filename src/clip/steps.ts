@@ -7,9 +7,10 @@
 import type { DrumGroup } from '../shared/drumScene.ts';
 import { euclid } from '../shared/euclid.ts';
 import { must } from '../shared/must.ts';
-import { cycleChance, type Drums, ringOf, ringSizes, setEuclid, setSteps, STEP_COUNTS, toggleStep } from '../shared/steps.ts';
+import { addRow, cycleChance, type Drums, ringOf, removeRow, ringSizes, setEuclid, setSteps, STEP_COUNTS, toggleStep } from '../shared/steps.ts';
 import { rowBadge, rowRate, setLength } from '../shared/stepRows.ts';
 import { el, svgEl } from '../ui/dom.ts';
+import { showMenuUnder } from '../ui/menu.ts';
 import { rowGestures } from '../ui/stepDrag.ts';
 import { rowTools, stepKnob } from './rowTools.ts';
 import { type ClipHost, clipCycles, clipPosition, toolButton } from './state.ts';
@@ -18,6 +19,8 @@ const RING = 160;
 const R = 64;
 /** Empty lanes drawn under the parts: more than fit the tallest window, the ones that do not fit are hidden. */
 const LANES = 24;
+/** The sounds + offers, those the part has left out. */
+const SOUNDS = ['bd', 'sd', 'cp', 'rim', 'hh', 'oh', 'lt', 'mt', 'ht', 'cr', 'rd', 'cb', 'sh', 'perc'];
 
 /** A group as drawn: its cells by row, for the playhead and the recording's hits. */
 interface Drawn {
@@ -114,6 +117,7 @@ export class StepSequencer {
 		head.title = `${group.label || group.name}${group.clip ? `, clip ${group.clip}` : ''}${group.bank ? ` (${group.bank})` : ''}${group.note ? `: ${group.note}` : ''}`;
 		const rows = box.appendChild(el('div', 'part-rows'));
 		const drums = this.drumsOf(g);
+		if (drums && g === this.current && this.editable(g)) head.append(this.rowButtons(g, drums));
 		const drawn: Drawn = { steps: drums?.steps ?? 16, cells: [], leds: [], hits: [], rates: [] };
 		if (!drums?.rows.length) {
 			rows.appendChild(el('div', 'empty', group.note ?? 'No sounds to show.'));
@@ -130,6 +134,27 @@ export class StepSequencer {
 			drawn.rates.push(rowRate(row, drums.steps));
 		});
 		return drawn;
+	}
+
+	/** + and - of the selected part: a row for another sound, and the selected row out. */
+	private rowButtons(g: number, drums: Drums): HTMLElement {
+		const buttons = el('div', 'part-tools');
+		const offered = SOUNDS.filter((sound) => !drums.rows.some((row) => row.sound === sound));
+		const add = toolButton('+', 'Add a row: another sound', false, () => {
+			const pick = (sound: string) => {
+				this.ring = { group: g, row: drums.rows.length };
+				this.commit(g, addRow(drums, sound));
+			};
+			showMenuUnder(add.getBoundingClientRect(), offered.map((sound) => ({ label: sound, run: () => pick(sound) })));
+		}, !offered.length);
+		const chosen = this.ring.group === g ? this.ring.row : drums.rows.length - 1;
+		const sound = drums.rows[chosen]?.sound;
+		const remove = toolButton('-', drums.rows.length > 1 ? `Remove the row of ${sound}` : 'A clip keeps one row', false, () => {
+			this.ring = { group: g, row: Math.max(0, chosen - 1) };
+			this.commit(g, removeRow(drums, chosen));
+		}, drums.rows.length < 2);
+		buttons.append(add, remove);
+		return buttons;
 	}
 
 	/** Dim lanes on the selected part's columns from the last row down to the bottom, so the grid is as high as the ring beside it. */

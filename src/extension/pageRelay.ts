@@ -2,10 +2,12 @@
 // webview and changes the playing song goes to the page too, and what the page answers for the views (a jump, its
 // firmwares and their screens, the meters, the spectrum) comes back as if the webview had sent it. MIDI: the page is a client of the MIDI bridge of its own, so its `.midi()` notes leave on
 // the clock that is heard and `midin()`, `midikeys()` and `.midiin()` reach the notes it plays.
-import type * as vscode from 'vscode';
+import type { Song } from '#host';
+import type { Log } from '#host';
 import { type FromPage, pageMessageFor, readToPage, type ToPage } from '../shared/engineRelay';
 import { metersMessage } from '../shared/engineWants';
 import type { ToWebview } from '../shared/protocol';
+import type { ToPlugins } from '../shared/plugins';
 import type { MidiBridge } from './midi';
 import type { Session } from './session';
 
@@ -17,9 +19,11 @@ export interface PageRelayDeps {
 	owner(): Session | undefined;
 	midi(): MidiBridge | undefined;
 	limiterOn(): boolean;
+	/** The master plugins of the song (src/extension/plugins/host.ts). */
+	plugins(session: Session): ToPlugins;
 	/** The key on the stage that hides or shows the code (`strdltn.stage.showCode`). */
 	showCode(on: boolean): void;
-	output: vscode.OutputChannel;
+	output: Log;
 }
 
 export class PageRelay {
@@ -37,14 +41,17 @@ export class PageRelay {
 	}
 
 	/** The live value of a slider of `document`, while the page plays it. */
-	slider(document: vscode.TextDocument, id: string, value: number): void {
+	slider(document: Song, id: string, value: number): void {
 		if (this.deps.owner()?.document === document) void this.deps.relay({ type: 'slider', id, value });
 	}
 
 	/** The page started a song: it gets what is not in the song's code, and which of its streams a view reads. */
 	started(): void {
 		void this.deps.relay({ type: 'limiter', on: this.deps.limiterOn() });
-		const streams = this.deps.owner()?.streams;
+		const owner = this.deps.owner();
+		const plugins = owner && pageMessageFor(this.deps.plugins(owner));
+		if (plugins) void this.deps.relay(plugins);
+		const streams = owner?.streams;
 		if (!streams) return;
 		void this.deps.relay(metersMessage(streams.meters));
 		void this.deps.relay({ type: 'spectrum', chains: streams.spectrum });
@@ -53,21 +60,27 @@ export class PageRelay {
 	/** A message of the page for the views or for the MIDI bridge. */
 	fromPage(message: FromPage): void {
 		switch (message.type) {
-			case 'jump':
 			case 'clipLaunches':
+				this.deps.owner()?.post({ type: 'clipsMoved', launches: message.launches });
+				void this.deps.owner()?.receive(message);
+				return;
+			case 'jump':
 			case 'devices':
 			case 'frame':
 			case 'scopes':
 			case 'spectrum':
 			case 'hits':
 			case 'firmwareStore':
+			case 'pluginMessages':
+			case 'pluginState':
+			case 'pluginStatus':
 				void this.deps.owner()?.receive(message);
 				return;
 			case 'showCode':
 				this.deps.showCode(message.on);
 				return;
 			case 'log':
-				this.deps.output.appendLine(`engine page: ${message.level}: ${message.message}`);
+				this.deps.output.line(`engine page: ${message.level}: ${message.message}`);
 				return;
 			default:
 				this.deps.midi()?.receive(MIDI_ID, (reply) => this.midiReply(reply), message);

@@ -1,0 +1,29 @@
+/* Back to Arrangement (backButton.ts): in the strip on top of the song, or in the bar of a panel of its own. */
+@import '../shared/tokens.css';
+
+button.back-to-song {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 24px;
+	max-width: 230px;
+	padding: 0 8px;
+	border: 1px solid var(--strdltn-warn);
+	border-radius: 4px;
+	background: color-mix(in srgb, var(--strdltn-warn) 18%, transparent);
+	color: var(--vscode-foreground);
+	font: inherit;
+	font-size: 11px;
+	white-space: nowrap;
+	cursor: pointer;
+
+	&[hidden] { display: none; }
+	&:hover { background: color-mix(in srgb, var(--strdltn-warn) 32%, transparent); }
+	&:focus-visible { outline: 2px solid var(--vscode-focusBorder, var(--strdltn-blue)); outline-offset: 1px; }
+	.sign { color: var(--strdltn-warn); font-size: 13px; line-height: 1; }
+	.scene-name { overflow: hidden; text-overflow: ellipsis; color: var(--strdltn-warn); }
+	.scene-name:empty { display: none; }
+	@media (pointer: coarse) { height: 38px; }
+}
+.strip.narrow button.back-to-song .text { display: none; }

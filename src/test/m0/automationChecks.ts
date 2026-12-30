@@ -1,6 +1,7 @@
 // Checks of Record Automation, and a number of the curve changed by hand (U9).
 import type * as vscode from 'vscode';
 import type { Ctx } from './context';
+import { placeOf } from '../../host/vscode/places';
 
 type Results = Record<string, unknown>;
 const at = (value: unknown, key: string): unknown => (value && typeof value === 'object' ? (value as Results)[key] : undefined);
@@ -39,7 +40,7 @@ export async function handEdit(t: Ctx, file: vscode.Uri): Promise<Results> {
 	} else {
 		await restore(file, before.replace(curve[0], `arrange([${curve[1]}, "0.05"]`));
 	}
-	const vol = async () => (await api.automation(file)).view.lanes.find((l) => l.key === 'VOL');
+	const vol = async () => (await api.automation(placeOf(file))).view.lanes.find((l) => l.key === 'VOL');
 	const changed = (value?: number) => value !== undefined && Math.abs(value - 0.05) < 1e-6;
 	await until(async () => changed((await vol())?.points[0]?.[1]), 3000);
 	const lane = await vol();

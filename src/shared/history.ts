@@ -1,17 +1,13 @@
-// Navigation history for the Browser view: Back and Forward across searches, filters, pane fold states and tree
-// expansion. Pure state machine with no DOM, so unit tests cover it directly.
+// Navigation history for the Browser view: Back and Forward across places, searches, filters and tree expansion. Pure state machine with no DOM, so unit tests cover it directly.
 import { CATEGORIES } from './catalog.ts';
-import type { BrowserFilterState, BrowserPanes } from './browser.ts';
+import type { BrowserFilterState } from './browser.ts';
 import { must } from './must.ts';
 
 /** One stop in the Browser's history: everything needed to put the view back as it was. */
 export interface BrowserSnapshot {
 	filter: BrowserFilterState;
-	panes: BrowserPanes;
-	/** Categories unfolded in the Library and Reference trees, sorted. */
+	/** Categories unfolded in the tree of a wide Browser, sorted. */
 	tree: string[];
-	/** Inner sections of the Library (such as Collections) that are open. */
-	sections: Record<string, boolean>;
 }
 
 /** Serializable form kept in webview state across reloads. */
@@ -30,24 +26,11 @@ export function cloneSnapshot(snapshot: BrowserSnapshot): BrowserSnapshot {
 		chips: [...snapshot.filter.chips],
 	};
 	if (snapshot.filter.group !== undefined) filter.group = snapshot.filter.group;
-	if (snapshot.filter.scope !== undefined) filter.scope = snapshot.filter.scope;
+	if (snapshot.filter.whole) filter.whole = true;
 	if (snapshot.filter.place !== undefined) filter.place = snapshot.filter.place;
 	if (snapshot.filter.builtin !== undefined) filter.builtin = snapshot.filter.builtin;
 	if (snapshot.filter.color !== undefined) filter.color = snapshot.filter.color;
-	const panes: BrowserPanes = {
-		controls: snapshot.panes.controls ?? true,
-		library: !!snapshot.panes.library,
-		contents: !!snapshot.panes.contents,
-		reference: !!snapshot.panes.reference,
-	};
-	const sections: Record<string, boolean> = {};
-	for (const key of Object.keys(snapshot.sections).sort()) sections[key] = !!snapshot.sections[key];
-	return {
-		filter,
-		panes,
-		tree: [...new Set(snapshot.tree)].sort(),
-		sections,
-	};
+	return { filter, tree: [...new Set(snapshot.tree)].sort() };
 }
 
 /** True when two snapshots put the Browser in the exact same state. */
@@ -55,7 +38,7 @@ export function sameSnapshot(a: BrowserSnapshot, b: BrowserSnapshot): boolean {
 	if (
 		a.filter.category !== b.filter.category ||
 		a.filter.group !== b.filter.group ||
-		a.filter.scope !== b.filter.scope ||
+		!!a.filter.whole !== !!b.filter.whole ||
 		a.filter.place !== b.filter.place ||
 		a.filter.builtin !== b.filter.builtin ||
 		a.filter.color !== b.filter.color ||
@@ -65,38 +48,18 @@ export function sameSnapshot(a: BrowserSnapshot, b: BrowserSnapshot): boolean {
 		return false;
 	}
 	for (let i = 0; i < a.filter.chips.length; i++) if (a.filter.chips[i] !== b.filter.chips[i]) return false;
-	if (
-		a.panes.controls !== b.panes.controls ||
-		a.panes.library !== b.panes.library ||
-		a.panes.contents !== b.panes.contents ||
-		a.panes.reference !== b.panes.reference
-	) {
-		return false;
-	}
 	if (a.tree.length !== b.tree.length) return false;
 	for (let i = 0; i < a.tree.length; i++) if (a.tree[i] !== b.tree[i]) return false;
-	const aKeys = Object.keys(a.sections);
-	const bKeys = Object.keys(b.sections);
-	if (aKeys.length !== bKeys.length) return false;
-	for (const key of aKeys) if (a.sections[key] !== b.sections[key]) return false;
 	return true;
 }
 
 /** Short label for the tooltip of the Back and Forward buttons. */
 export function describeSnapshot(snapshot: BrowserSnapshot): string {
-	const { filter, panes } = snapshot;
+	const { filter } = snapshot;
 	const category = filter.category !== 'all' ? CATEGORIES.find((c) => c.id === filter.category)?.label : undefined;
 	const where = [category, filter.group].filter(Boolean).join(' > ');
-	const scope = !where && filter.scope === 'library' ? 'Library > All' : !where && filter.scope === 'reference' ? 'Reference > All' : '';
-	const parts: string[] = [];
-	if (filter.query.trim()) parts.push(`"${filter.query.trim()}"`);
-	if (where) parts.push(parts.length ? `in ${where}` : where);
-	else if (scope) parts.push(parts.length ? `in ${scope}` : scope);
-	if (!parts.length) {
-		if (panes.reference && !panes.contents) parts.push('Reference');
-		else if (panes.library && !panes.contents) parts.push('Library');
-		else parts.push('All');
-	}
+	const query = filter.query.trim();
+	const parts = query ? [`"${query}"${where ? ` in ${where}` : ''}`] : [where || (filter.color === 1 ? 'Favorites' : 'All')];
 	if (filter.builtin !== undefined) parts.push(filter.builtin ? '(built in)' : '(not built in)');
 	return parts.join(' ');
 }
@@ -114,7 +77,7 @@ export class BrowserHistory {
 		this.limit = limit;
 		if (!saved || !Array.isArray(saved.entries) || !saved.entries.length) return;
 		this.entries = saved.entries
-			.filter((entry) => entry && typeof entry === 'object' && entry.filter && entry.panes && Array.isArray(entry.tree) && entry.sections)
+			.filter((entry) => entry && typeof entry === 'object' && entry.filter && Array.isArray(entry.tree))
 			.slice(-limit)
 			.map(cloneSnapshot);
 		if (!this.entries.length) return;

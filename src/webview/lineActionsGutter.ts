@@ -1,7 +1,8 @@
 // The column of line actions in the Strudel editor: M, S, C and clip buttons beside each line of a part. The buttons
 // come from src/shared/lineActions.ts.
 import { type Extension, Prec, StateEffect } from '@codemirror/state';
-import { type EditorView, gutter, GutterMarker } from '@codemirror/view';
+import { type EditorView, gutter, GutterMarker, gutters } from '@codemirror/view';
+import { isTouch } from '../ui/touch';
 import { type LineAction, lineActionMap } from '../shared/lineActions';
 import type { FromWebview } from '../shared/protocol';
 import { PausedRead } from './pausedRead';
@@ -143,6 +144,9 @@ export class LineActionsGutter {
 		const actions = new PausedRead(lineActionMap, PAUSE);
 		return [
 			actions.extension,
+			// On a phone the code scrolls sideways all the time, and the gutters are clear for the visuals behind the code:
+			// held in place, the lines would run through the line numbers.
+			...(isTouch() ? [gutters({ fixed: false })] : []),
 			Prec.highest(
 				gutter({
 					class: 'strdltn-actions',

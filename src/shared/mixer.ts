@@ -39,7 +39,7 @@ export type ToMixer =
 	| { type: 'limiter'; on: boolean }
 	/** MIDI map mode (MAP in Music Controls): a click on a fader learns a MIDI knob for it. */
 	| { type: 'mapMode'; on: boolean }
-	/** `strdltn.faders.cables` and `strdltn.faders.scopes`: the jacks with their cables, or the scopes, are drawn or not made at all. */
+	/** `cables`: the strips show their back, with the jacks and the cables, or their front. `scopes`: `strdltn.faders.scopes`. What does not show is not made. */
 	| { type: 'extra'; extra: FadersExtra; on: boolean }
 	/** L and A of the strips: the chains with `.midiin`, and the chain armed for recording with how far its take is. */
 	| { type: 'parts'; live: number[]; armed?: { chain: number; phase: 'waiting' | 'countIn' | 'recording' } };
@@ -49,6 +49,8 @@ export type FromMixer =
 	/** The LIM button of the Master strip: the speaker guard on or off. Escape in MIDI map mode: map mode off. */
 	| { type: 'limiter'; on: boolean }
 	| { type: 'mapMode'; on: boolean }
+	/** The strips are to be turned around: the faders in front, the jacks and the cables behind. */
+	| { type: 'turn' }
 	/** Which actions of the view's title bar apply now, after each draw. */
 	| { type: 'title'; canFold: boolean; allOpen: boolean; canSaveColors: boolean }
 	/**
@@ -91,7 +93,7 @@ export type FromMixer =
 			cableColors: string[];
 			/** Every strip ends inside the strips area, M, S, scope and jack included. */
 			fits: boolean;
-			/** The strips area scrolls up and down: the panel is too low for the strips and the cables under them. */
+			/** The strips area scrolls up and down: the panel is too low for the strips. */
 			scrolls: boolean;
 			/** Macro knobs drawn, and how many have at least one slider. */
 			macros?: number;

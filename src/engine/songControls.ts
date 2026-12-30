@@ -26,6 +26,8 @@ export interface SongControlsDeps {
 	moved(): void;
 	/** A firmware's knob, or which of the sound's streams a view reads (src/engine/pageAudio.ts). */
 	audio(message: Extract<ToPage, { type: 'device' | 'meters' | 'spectrum' }>): unknown;
+	/** The master plugins: true when the message was for them. */
+	plugins(message: ToPage): boolean;
 	warn(message: string): void;
 }
 
@@ -82,6 +84,7 @@ export class SongControls {
 	}
 
 	async handle(message: ToPage): Promise<unknown> {
+		if (this.deps.plugins(message)) return true;
 		const result = await this.apply(message);
 		this.seen[message.type] = message.type === 'midiIn' || message.type === 'midiPong' ? ((this.seen[message.type] as number | undefined) ?? 0) + 1 : { ...message, result };
 		return result;
@@ -90,11 +93,11 @@ export class SongControls {
 	private apply(message: ToPage): Promise<unknown> | unknown {
 		switch (message.type) {
 			case 'seek':
-				return this.launches.sections.seek(message.cycle);
 			case 'launch':
-				return this.launches.sections.launch(message.section);
 			case 'launchClip':
-				return this.launches.clips.launch(message);
+			case 'release':
+			case 'loop':
+				return this.launches.handle(message);
 			case 'slider':
 				return this.deps.sliders.set(message.id, message.value);
 			case 'limiter':

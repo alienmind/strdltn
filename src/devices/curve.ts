@@ -8,6 +8,7 @@ import { FILTER_BANDS } from '../shared/rack/components/lpf.ts';
 import type { RackCard, RackChange, RackParam } from '../shared/rack/types.ts';
 import { el } from '../ui/dom.ts';
 import { area, beginPlot, faded, ghostLine, glowLine, gridAt, label, node, type Plot } from '../ui/plot.ts';
+import { holdTouch, isTouch } from '../ui/touch.ts';
 
 /** The Q axis of the curve's nodes, bottom to top. */
 const Q_MAX = 24;
@@ -60,6 +61,7 @@ export class FilterCurve {
 		const ladder = spec?.slope === 'ladder';
 		this.canvas.title = `Drag a node: left and right is the frequency, up and down the Q. Wheel on a node: fine Q. Double-click where there is no filter: add the nearest missing one${ladder ? '. Ladder: the curve is approximate' : ''}`;
 		this.canvas.addEventListener('pointerdown', (event) => this.pointerDown(event));
+		holdTouch(this.canvas, (point) => !!this.hit(point));
 		this.canvas.addEventListener('wheel', (event) => this.wheel(event), { passive: false });
 		this.canvas.addEventListener('dblclick', (event) => this.addFilter(event));
 		this.resize.observe(this.canvas);
@@ -101,7 +103,7 @@ export class FilterCurve {
 
 	// ---- gestures -------------------------------------------------------------------------------------------------------
 
-	private local(event: MouseEvent): { x: number; y: number; width: number; height: number } {
+	private local(event: { clientX: number; clientY: number }): { x: number; y: number; width: number; height: number } {
 		const box = this.canvas.getBoundingClientRect();
 		return { x: event.clientX - box.left, y: event.clientY - box.top, width: box.width, height: box.height };
 	}
@@ -114,9 +116,10 @@ export class FilterCurve {
 		});
 	}
 
-	private hit(event: MouseEvent): CurveNode | undefined {
+	private hit(event: { clientX: number; clientY: number }, reach = isTouch() ? 26 : 10): CurveNode | undefined {
 		const p = this.local(event);
-		return this.nodes(p.width, p.height).find((n) => Math.hypot(n.x - p.x, n.y - p.y) < 10);
+		const away = (n: CurveNode) => Math.hypot(n.x - p.x, n.y - p.y);
+		return this.nodes(p.width, p.height).filter((n) => away(n) < reach).sort((a, b) => away(a) - away(b))[0];
 	}
 
 	private pointerDown(event: PointerEvent): void {

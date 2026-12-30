@@ -7,6 +7,7 @@ import { cardEnvelope, type CardEnvelope, envelopeChanges } from '../../shared/r
 import type { RackCard, RackChange } from '../../shared/rack/types.ts';
 import { drawEnvelope, envelopeAt, envelopePixels } from '../../ui/envelope.ts';
 import { plotBox, type PlotBox } from '../../ui/plot.ts';
+import { holdTouch, isTouch } from '../../ui/touch.ts';
 import { withValues } from './picture.ts';
 import type { RackContext } from './types.ts';
 
@@ -38,6 +39,7 @@ class EnvelopeEditor {
 			drawEnvelope(canvas, { corners: envelopeCorners(envelope.adsr, envelope.scale), handles: handlesOf(envelope), hot: this.held >= 0 ? this.held : this.hot });
 		});
 		const { canvas } = this.plot;
+		holdTouch(canvas, (point) => this.cornerAt(point) >= 0);
 		canvas.addEventListener('pointerdown', (event) => this.press(event));
 		canvas.addEventListener('pointermove', (event) => (this.held < 0 ? this.hover(event) : this.drag(event)));
 		canvas.addEventListener('pointerup', () => this.release());
@@ -54,15 +56,15 @@ class EnvelopeEditor {
 		return this.heldScale ? { ...envelope, scale: this.heldScale } : envelope;
 	}
 
-	private local(event: PointerEvent): [number, number] {
+	private local(event: { clientX: number; clientY: number }): [number, number] {
 		const box = this.plot.canvas.getBoundingClientRect();
 		return [event.clientX - box.left, event.clientY - box.top];
 	}
 
-	private cornerAt(event: PointerEvent): number {
+	private cornerAt(event: { clientX: number; clientY: number }): number {
 		const envelope = this.envelope();
 		const { clientWidth, clientHeight } = this.plot.canvas;
-		const found = nearestCorner(envelopePixels(envelopeCorners(envelope.adsr, envelope.scale), clientWidth, clientHeight), ...this.local(event), REACH);
+		const found = nearestCorner(envelopePixels(envelopeCorners(envelope.adsr, envelope.scale), clientWidth, clientHeight), ...this.local(event), isTouch() ? 2 * REACH : REACH);
 		return handlesOf(envelope).includes(found) ? found : -1;
 	}
 

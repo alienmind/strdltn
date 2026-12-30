@@ -240,6 +240,38 @@ export function fitCurveEdits(code: string, length: number): Edits {
 	return sorted ? { edits: sorted } : { refused: 'Two automation marks overlap' };
 }
 
+/** A piece of a new time line: bars `from` to `to` of the old one, or the last value held for some bars. */
+export type Stretch = { from: number; to: number } | { hold: number };
+
+/** The part of a segment from share `a` to share `b` of it. A bent one that is cut goes on as a straight line. */
+function cutSegment(segment: Segment, a: number, b: number): Segment {
+	if (a <= 0 && b >= 1) return segment;
+	const value = (t: number) => segment.from + (segment.to - segment.from) * (segment.bend ? t ** segment.bend : t);
+	return { cycles: segment.cycles * (b - a), from: value(a), to: value(b) };
+}
+
+/** Every curve that lasts the song's `total` bars, on the time line `line` of `after` bars. */
+export function retimeCurves(code: string, total: number, after: number, line: readonly Stretch[]): { from: number; to: number; insert: string }[] {
+	return readAutoMarks(code).flatMap((mark) => {
+		if (Math.abs(mark.segments.reduce((sum, segment) => sum + segment.cycles, 0) - total) > 1e-6) return [];
+		const segments: Segment[] = [];
+		for (const stretch of line) {
+			if ('hold' in stretch) {
+				const value = segments.at(-1)?.to ?? 0;
+				segments.push({ cycles: stretch.hold, from: value, to: value });
+				continue;
+			}
+			let start = 0;
+			for (const segment of mark.segments) {
+				const [a, b] = [Math.max(0, (stretch.from - start) / segment.cycles), Math.min(1, (stretch.to - start) / segment.cycles)];
+				if (b - a > 1e-9) segments.push(cutSegment(segment, a, b));
+				start += segment.cycles;
+			}
+		}
+		return [{ from: mark.from, to: mark.to, insert: markText(mark.source, curveSegments(segmentPoints(segments), after), mark.on) }];
+	});
+}
+
 /**
  * The points a recording writes: as few as stay within CODE_TOLERANCE of the take, then fewer until the curve has at most
  * MAX_SEGMENTS segments, so the line stays readable.

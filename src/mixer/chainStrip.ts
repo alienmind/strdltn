@@ -41,15 +41,17 @@ export interface StripPage {
 export class ChainStrip {
 	constructor(private readonly page: StripPage) {}
 
-	build(m: MixerModel, chain: MixerChain, index: number, isDucked: boolean): { strip: HTMLElement; socket?: Element } {
+	build(m: MixerModel, chain: MixerChain, index: number, isDucked: boolean): { strip: HTMLElement; socket?: HTMLElement } {
 		const sliders = [chain.gain, ...chain.controls].filter((i) => i !== undefined);
 		// With nothing but its gain a strip is folded, whatever was kept: unfolded it was only wider than the others.
 		const more = sliders.length > (chain.gain === undefined ? 0 : 1);
-		const open = more && this.page.isOpen(chain.name);
+		const behind = this.page.cables.shown;
+		const open = more && !behind && this.page.isOpen(chain.name);
 		const strip = el('section', `strip panel${open ? ' open' : ''}${chain.muted ? ' muted' : ''}${chain.solo ? ' solo' : ''}`);
 		strip.dataset.chain = String(index);
 		if (chain.color) strip.style.setProperty('--track-color', chain.color);
 		this.head(strip, chain, index, open, more);
+		if (behind) return { strip, socket: this.jack(strip, m, chain, index, isDucked) };
 		this.duckMark(strip, m, chain, index);
 		const body = strip.appendChild(el('div', 'body'));
 		this.faders(body, m, chain, index, open ? sliders : chain.gain !== undefined ? [chain.gain] : []);
@@ -59,8 +61,7 @@ export class ChainStrip {
 		// The chain's scope under its faders. With `._scope()` in the chain it moves while the song plays; without, a gray
 		// flat line, and a click adds the `._scope()`. A click on a moving one takes it out again.
 		if (this.page.scopesShown()) this.scope(strip, chain, index);
-		if (!this.page.cables.shown) return { strip };
-		return { strip, socket: this.jack(strip.appendChild(el('footer')), m, chain, index, isDucked) };
+		return { strip };
 	}
 
 	/** The color bar, the fold button and the name of a strip. */
@@ -91,10 +92,11 @@ export class ChainStrip {
 	/** A small mark at the name when the part ducks others or is ducked, so a sidechain shows also without its cable. */
 	private duckMark(strip: HTMLElement, m: MixerModel, chain: MixerChain, index: number): void {
 		const by = m.ducks.filter((duck) => duck.to === index).flatMap((duck) => m.chains[duck.from]?.name ?? []);
-		const mark = strip.querySelector('header')!.appendChild(el('span', 'duck-mark'));
+		const mark = strip.querySelector('header')!.appendChild(el('button', 'duck-mark'));
 		const hint = duckHint(chain.ducks ?? [], [...new Set(by)]);
 		mark.classList.toggle('on', !!hint);
-		if (hint) mark.title = `${hint}.\nThe eye in the title bar shows the cables`;
+		if (hint) mark.title = `${hint}.\nClick to turn the strips around and see the cables`;
+		mark.addEventListener('click', () => post({ type: 'turn' }));
 	}
 
 	/** The faders a strip shows: the gain on the chain's meter, and every other slider when it is unfolded. */
@@ -118,7 +120,7 @@ export class ChainStrip {
 		const box = el('div', 'fader off');
 		this.page.meters.add(box, String(index));
 		const written = this.page.gainText(index);
-		const button = box.appendChild(el('button', 'value add-gain', written ?? '+ gain'));
+		const button = box.appendChild(el('button', 'value add-gain', written === 'in code' ? '+ fader' : (written ?? '+ gain')));
 		button.title = written === undefined ? 'No gain in the code. Click to add a fader for it' : `The gain is ${written === 'in code' ? 'a pattern in the code' : `${written} in the code`}, with no slider. Click to put a fader on it`;
 		button.addEventListener('click', add);
 		return box;
@@ -148,8 +150,8 @@ export class ChainStrip {
 		this.page.pumpScopes.add(scope, chain.scope ? chain.label : undefined);
 	}
 
-	/** The strip's jack: its duck cables start here, the cables that duck it end here. */
-	private jack(foot: HTMLElement, m: MixerModel, chain: MixerChain, index: number, isDucked: boolean): Element {
+	/** The back of the strip with its jack: its duck cables start here, the cables that duck it end here. */
+	private jack(strip: HTMLElement, m: MixerModel, chain: MixerChain, index: number, isDucked: boolean): HTMLElement {
 		// The orbit is said in the jack's tooltip, with what the jack does.
 		const orbitText = chain.orbit === undefined ? 'Orbit: not a number we can read here' : `Orbit ${chain.orbit}: room and delay are shared per orbit`;
 		// One jack per strip: the cables this chain sends (its duck)
@@ -163,7 +165,7 @@ export class ChainStrip {
 			chain.duckUnknown ? 'Ducks: orbits not readable, edit them in the code' : ducks.length ? `Ducks orbits ${ducks.join(', ')}` : '',
 			jackHint(incoming && `${m.chains[incoming.from]?.name} on orbit ${incoming.orbit}`),
 		].filter(Boolean);
-		const socket = foot.appendChild(jack(sends || isDucked, said.join('.\n')));
+		const socket = backPlate(strip, String(chain.orbit ?? '?'), jack(sends || isDucked, said.join('.\n')));
 		socket.addEventListener('pointerdown', (event) => {
 			const pointer = event as PointerEvent;
 			if (incoming && !pointer.altKey) this.page.cableDrag.start(pointer, incoming.from, { orbit: incoming.orbit, to: index });
@@ -171,9 +173,17 @@ export class ChainStrip {
 		});
 		const empty = m.ducks.filter((d) => d.from === index && d.to === undefined).map((d) => `orbit ${d.orbit} (empty)`);
 		if (chain.duckUnknown) empty.push('orbits not readable');
-		if (empty.length) foot.appendChild(el('div', 'note', empty.join(', ')));
+		if (empty.length) socket.after(el('div', 'note', empty.join(', ')));
 		return socket;
 	}
+}
+
+/** The back of a strip: what its part goes out by, and its jack. The cables hang over it. */
+export function backPlate<T extends HTMLElement | undefined>(strip: HTMLElement, out: string, socket?: T): T {
+	const plate = strip.appendChild(el('footer', 'back-plate'));
+	if (socket) plate.append(el('span', 'back-label', 'orbit'), el('span', 'back-orbit', out), socket);
+	else plate.append(el('span', 'back-label', out));
+	return socket as T;
 }
 
 /**

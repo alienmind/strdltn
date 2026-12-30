@@ -1,6 +1,6 @@
 // What every engine (a Session: a Strudel editor tab or a stage) reports to, and where each report goes: the views that
 // follow the clock, the clip editors, the Arrangement, the tutorial, the Devices view.
-import * as vscode from 'vscode';
+import { desk, notices, project, tabs } from '#host';
 import { findFunction } from '../shared/functionHelp';
 import { removeMapping } from './mappings';
 import { metersWanted } from './meterFollow';
@@ -15,15 +15,16 @@ export function createSessionHost(p: Parts): SessionHost {
 		packs: p.packs,
 		firmwareCache: p.firmwareCache,
 		midi: p.midi,
-		diagnostics: p.diagnostics,
 		engineSilent: () => p.remoteEngine.active,
 		onDispose: (session) => {
 			p.sessions.all.delete(session);
 			p.audioThread.forget(session);
 			p.remoteEngine.closed(session);
+			// Another view of the song has its plugins now.
+			p.plugins.follow(session);
 			p.devices.forget(session);
 			p.clipSlot.pageGone(session);
-			if (session.viewMode !== 'strudel') p.arrangement.setPage(session.document.uri.toString(), undefined);
+			if (session.viewMode !== 'strudel') p.arrangement.setPage(session.document.key, undefined);
 			p.status.update();
 		},
 		onSounds: (list) => {
@@ -34,7 +35,10 @@ export function createSessionHost(p: Parts): SessionHost {
 			p.remoteEngine.state(session);
 			stopRivals(p, session);
 			stateChanged(p, session);
+			p.plugins.follow(session);
+			p.strip.changed(session);
 		},
+		onPlugins: (session, message) => p.plugins.receive(session, message),
 		onAudio: (session, kind, wav, info) => audioCameBack(p, session, kind, wav, info),
 		...playbackReports(p),
 		...pageReports(p),
@@ -52,6 +56,7 @@ function playbackReports(p: Parts): Partial<SessionHost> {
 			p.clips.setClock(document, clock);
 			p.rack.clockTick(document, clock.cycle, clock.cps);
 			p.mixer.setClock(document, clock);
+			if (document === p.mixer.front()) p.partsShown.follow(document, clock.cycle);
 			p.arrangement.setClock(document, clock);
 			p.automation.setClock(document, clock);
 		},
@@ -66,6 +71,7 @@ function playbackReports(p: Parts): Partial<SessionHost> {
 			p.rack.sliderLive(document, from, value);
 			p.mixer.sliderLive(document, from, value);
 			p.automation.sliderLive(document, from, value);
+			p.controlSurfaces.sliderLive(document, from, value);
 		},
 		onKnobGhost: (document, from, value) => p.mixer.knobGhost(document, from, value),
 		onPost: (session, message) => p.remoteEngine.forward(session, message),
@@ -75,6 +81,7 @@ function playbackReports(p: Parts): Partial<SessionHost> {
 		onEvaluated: (session, ok, code, at) => {
 			p.remoteEngine.evaluated(session, ok, code, at);
 			p.clips.evaluated(session.document);
+			p.controlSurfaces.evaluated(session.document);
 			if (ok) p.rack.songEvaluated(session.document);
 			p.stageCode.follow();
 		},
@@ -86,6 +93,11 @@ function playbackReports(p: Parts): Partial<SessionHost> {
 	};
 }
 
+/** A page that shows the Arrangement or the Session, in its viewport or beside it, gets the song's parts. */
+function feedPage(p: Parts, session: Session): void {
+	p.arrangement.setPage(session.document.key, session.viewMode === 'strudel' && !session.panes ? undefined : (message) => session.arrangement(message));
+}
+
 /** What the page of a song asks: a clip editor, a view mode, help, a drop. */
 function pageReports(p: Parts): Partial<SessionHost> {
 	return {
@@ -93,19 +105,26 @@ function pageReports(p: Parts): Partial<SessionHost> {
 		onClipEditor: (session, message) => p.clipSlot.fromPage(session, message),
 		onFront: () => p.viewModes?.follow(),
 		onViewMode: (session, mode) => {
-			p.arrangement.setPage(session.document.uri.toString(), mode === 'strudel' ? undefined : (message) => session.arrangement(message));
+			feedPage(p, session);
 			p.viewModes.follow();
 			p.tour.viewMode(session.document, mode);
 		},
+		onSongPanes: (session) => feedPage(p, session),
+		onStrip: (session, ask) => p.strip.take(session, ask),
 		onArrangement: (session, message) => p.arrangement.fromPage(session.document, message),
 		onViewJump: (session, offset) => p.viewModes.jumped(session.document, offset),
 		functionDoc: (name) => findFunction(p.browser.functionDocs(), name),
 		onReady: (session) => {
+			p.plugins.ready(session);
+			p.strip.send(session);
+			if (session.mode === 'editor') p.viewModes.pageReady(session);
 			if (session.mode === 'editor') p.tutorial.pageReady(session.document);
-			if (session.mode === 'editor') tourPages.attach('editor', session.panel.webview, session.document.uri);
+			if (session.mode === 'editor') tourPages.attach('editor', session.panel.page, session.document.place);
 			p.clipSlot.pageReady(session);
 		},
 		onDrop: (document, offset, info) => p.edits.dropOntoDocument(document, offset, info),
+		onInserted: (document, part) => p.edits.sayInserted(document, part),
+		onDropSamples: (document, offset, samples) => void p.sampleDrops.onCode(document, offset, samples),
 		onPointerEnter: (document, offset) => p.browser.pointerEntered(() => void p.edits.dropOntoDocument(document, offset, {})),
 		onCaret: (session, offset, anchor) => {
 			p.rack.selectRanges(session.document, [{ from: anchor, to: offset }]);
@@ -128,8 +147,8 @@ function tutorialReports(p: Parts): Partial<SessionHost> {
 function deviceReports(p: Parts): Partial<SessionHost> {
 	return {
 		onWantEmuWasm: () => p.market.emuWasmFile().catch(() => undefined),
-		onFirmwareStoreRead: (session, firmware) => p.firmwareStore.read(session.document.uri, firmware),
-		onFirmwareStore: (session, firmware, name, data) => void p.firmwareStore.write(session.document.uri, firmware, name, data),
+		onFirmwareStoreRead: (session, firmware) => p.firmwareStore.read(session.document.place, firmware),
+		onFirmwareStore: (session, firmware, name, data) => void p.firmwareStore.write(session.document.place, firmware, name, data),
 		onDevices: (session, list) => p.devices.setDevices(session, list),
 		onFrame: (session, key, px, values) => p.devices.frame(session, key, px, values),
 		onPartLive: (session, message) => p.rack.partLive(session.document, message),
@@ -140,7 +159,7 @@ function deviceReports(p: Parts): Partial<SessionHost> {
 function stopRivals(p: Parts, session: Session): void {
 	if (!session.started) return;
 	for (const rival of p.sessions.rivals(session)) {
-		p.output.appendLine(`[engines] ${vscode.workspace.asRelativePath(session.document.uri)}: plays in the ${session.mode} now, so it stops in the ${rival.mode}`);
+		p.output.line(`[engines] ${project.label(session.document.place)}: plays in the ${session.mode} now, so it stops in the ${rival.mode}`);
 		rival.stop();
 	}
 }
@@ -155,6 +174,7 @@ function stateChanged(p: Parts, session: Session): void {
 	p.mixer.setPlaying(document, started);
 	p.rack.playingChanged(document);
 	p.arrangement.setPlaying(document, started);
+	if (!started && document === p.mixer.front()) p.partsShown.follow(document, undefined);
 	p.clips.setPlaying(document, started);
 	p.automation.setPlaying(document, p.sessions.isPlaying(document));
 	p.audioThread.follow();
@@ -165,16 +185,18 @@ function stateChanged(p: Parts, session: Session): void {
 /** A recording or a render came back: written next to the song as .wav and .mp3, and said so. */
 async function audioCameBack(p: Parts, session: Session, kind: 'record' | 'render', wav: Uint8Array, info: { seconds: number; peak?: number }): Promise<void> {
 	try {
-		const files = await saveAudio(session.document.uri, kind, wav);
+		const files = await saveAudio(session.document, kind, wav);
+		if (!files.length) return;
 		const clipped = info.peak !== undefined && info.peak > 1 ? `, clipped: it peaked at ${info.peak.toFixed(2)} of full scale` : '';
-		p.output.appendLine(`${kind}: ${files.map((f) => vscode.workspace.asRelativePath(f)).join(', ')} (${info.seconds.toFixed(1)} s${clipped})`);
+		p.output.line(`${kind}: ${files.map((f) => project.label(f)).join(', ')} (${info.seconds.toFixed(1)} s${clipped})`);
 		void p.songs.refresh();
 		const name = files[0]?.path.split('/').pop();
-		void vscode.window.showInformationMessage(`strdltn: ${kind === 'render' ? 'rendered' : 'recorded'} ${name} and its .mp3 (${info.seconds.toFixed(1)} s${clipped})`, 'Play', 'Reveal').then((choice) => {
-			if (choice === 'Play') void vscode.commands.executeCommand('vscode.open', files[0]);
-			if (choice === 'Reveal') void vscode.commands.executeCommand('revealInExplorer', files[0]);
+		void notices.tell(`strdltn: ${kind === 'render' ? 'rendered' : 'recorded'} ${name} and its .mp3 (${info.seconds.toFixed(1)} s${clipped})`, 'Play', 'Reveal').then((choice) => {
+			if (!files[0]) return;
+			if (choice === 'Play') void tabs.show(files[0]);
+			if (choice === 'Reveal') void desk.showFile(files[0]);
 		});
 	} catch (error) {
-		void vscode.window.showErrorMessage(`strdltn: could not write the ${kind === 'render' ? 'render' : 'recording'}: ${(error as Error).message}`);
+		void notices.fail(`strdltn: could not write the ${kind === 'render' ? 'render' : 'recording'}: ${(error as Error).message}`);
 	}
 }

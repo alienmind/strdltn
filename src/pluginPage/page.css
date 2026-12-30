@@ -1,0 +1,27 @@
+/* The page around a plugin's own page (src/pluginPage/main.ts), in an editor tab and in a browser. */
+@import '../shared/tokens.css';
+
+html,
+body {
+	margin: 0;
+	padding: 0;
+	height: 100%;
+	background: var(--strdltn-editor);
+	color: var(--strdltn-light);
+	font: 13px system-ui, sans-serif;
+}
+
+iframe {
+	display: block;
+	border: 0;
+	width: 100%;
+	height: 100%;
+}
+
+#note {
+	position: fixed;
+	inset: 0 0 auto;
+	padding: 8px;
+	background: var(--strdltn-overlay);
+	text-align: center;
+}

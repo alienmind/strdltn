@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="robots" content="noindex" />
+		<title>[str]dltn Live[code]</title>
+		<link rel="icon" href="icon.png" />
+		<link rel="stylesheet" href="editor.css" />
+	</head>
+	<body>
+		<header class="controls">
+			<img src="icon.png" alt="[str]dltn Live[code]" title="[str]dltn Live[code]" width="28" height="28" />
+			<div class="transport-pill">
+				<button id="play" class="play" title="Play (Ctrl+Enter)" aria-label="Play">
+					<svg viewBox="0 0 16 16" width="15" height="15"><path d="M4 2.5v11l9-5.5z" fill="currentColor" /></svg>
+				</button>
+				<button id="stop" class="stop" title="Stop (Ctrl+.)" aria-label="Stop">
+					<svg viewBox="0 0 16 16" width="15" height="15"><rect x="3" y="3" width="10" height="10" fill="currentColor" /></svg>
+				</button>
+			</div>
+			<div id="beat"></div>
+			<div class="tempo" title="The tempo that plays"><span>BPM</span><b id="tempo">-</b></div>
+			<div class="now">
+				<i id="dot" class="status-dot"></i>
+				<span id="song-name"></span>
+				<span id="status" role="status">loading sounds</span>
+			</div>
+			<nav>
+				<div class="tools">
+					<button id="demo" class="tool" title="On My Way to Hell, the demo song">Demo</button>
+				</div>
+				<button id="share" class="tool accent" title="The song as a link, or open a link">Share</button>
+				<a href="https://github.com/alienmind/strdltn" target="_blank" rel="noreferrer" title="The source code, AGPL-3.0-or-later">Source</a>
+			</nav>
+		</header>
+		<div id="from-link" class="bar" hidden>
+			<span>This song comes from a link. A song is a program: read it before you play it.</span>
+		</div>
+		<div id="problem" class="bar error" role="alert" hidden></div>
+		<main><div id="editor"></div></main>
+		<dialog id="links" aria-label="Share">
+			<label for="link-ours">Link to this page</label>
+			<div class="row"><input id="link-ours" readonly /><button id="link-ours-copy" class="tool accent">Copy</button></div>
+			<label for="link-strudel">Link to strudel.cc</label>
+			<div class="row"><input id="link-strudel" readonly /><button id="link-strudel-copy" class="tool">Copy</button></div>
+			<form id="link-form">
+				<label for="link-open">Open a link, from here or from strudel.cc</label>
+				<div class="row"><input id="link-open" autocomplete="off" placeholder="https://strudel.cc/#..." /><button class="tool">Open</button></div>
+			</form>
+			<p id="link-note" role="status"></p>
+			<button id="link-close" class="tool">Close</button>
+		</dialog>
+		<script type="module" src="editor.js"></script>
+	</body>
+</html>

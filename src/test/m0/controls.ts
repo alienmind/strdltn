@@ -1,4 +1,4 @@
-// Steps of the integration test: Music Controls in the side bar.
+// Steps of the integration test: Music Controls, the strip on top of the song.
 import * as vscode from 'vscode';
 import { type Ctx, EDITOR, sleep } from './context';
 

@@ -1,34 +1,33 @@
 // The tutorial game and the guided tour made and wired together: the game asks the tour which chapters are open, the
 // tour opens the views its steps need, and their commands. Kept out of activate(), which only calls this.
-import * as vscode from 'vscode';
+import { actions, type Disposable, type Log, notices, type Song, texts, views } from '#host';
 import { Answers } from '../shared/answers';
 import { STAGES } from '../shared/levels';
 import type { FromWebview } from '../shared/protocol';
-import { lf } from '../shared/sync';
 import type { TourOpen } from '../shared/tour';
 import type { SongProbe } from '../shared/tutorial';
 import type { BrowserView } from './browser';
 import type { DevicesView } from './devices';
 import type { RackHost } from './rack';
 import type { Session } from './session';
-import type { Place } from './surface';
+import type { Mount } from './surface';
 import type { FadersSight } from './fadersSight';
 import { GuidedTour } from './tour';
 import { tourPages } from './tourPages';
 import { TutorialGame } from './tutorial';
 
 export interface TutorialDeps {
-	context: vscode.ExtensionContext;
-	output: vscode.OutputChannel;
+	ends: Disposable[];
+	output: Log;
 	sessions: Set<Session>;
 	/** The engine of a song, opened in the Strudel editor when no tab has it. */
-	engineFor(document: vscode.TextDocument): Promise<Session | undefined>;
+	engineFor(document: Song): Promise<Session | undefined>;
 	/** The Strudel editor in front. */
 	frontEditor(): Session | undefined;
 	browser: BrowserView;
 	rack: RackHost;
 	devices: DevicesView;
-	mixerPlace: Place;
+	mixerPlace: Mount;
 	fadersSight: FadersSight;
 }
 
@@ -42,23 +41,23 @@ export interface Tutorials {
 export function setupTutorials(d: TutorialDeps): Tutorials {
 	const answers = new Answers<Extract<FromWebview, { type: 'tutorialHaps' }>>();
 	const rows = () => d.browser.setTutorial([tour.item(), ...tutorial.items()]);
-	const probe = async (document: vscode.TextDocument, cycles: number): Promise<SongProbe | undefined> => {
+	const probe = async (document: Song, cycles: number): Promise<SongProbe | undefined> => {
 		const session = await d.engineFor(document);
 		// A first evaluation loads the default sound packs first; 20 s is the wait of a slow network.
 		const answer = await answers.ask((id) => !!session?.tutorialQuery(id, cycles), 20000);
 		if (!answer) return undefined;
-		return { code: lf(document.getText()), cycles, cps: answer.cps, parts: answer.parts ?? [], ...(answer.error ? { error: answer.error } : {}), ...(answer.errorFrom !== undefined ? { errorFrom: answer.errorFrom } : {}) };
+		return { code: document.text, cycles, cps: answer.cps, parts: answer.parts ?? [], ...(answer.error ? { error: answer.error } : {}), ...(answer.errorFrom !== undefined ? { errorFrom: answer.errorFrom } : {}) };
 	};
-	const tutorial: TutorialGame = new TutorialGame(d.context, d.output, {
+	const tutorial: TutorialGame = new TutorialGame(d.output, {
 		probe,
 		sendHud: (document, hud) => {
 			for (const session of d.sessions) if (session.document === document && session.mode === 'editor') session.tutorialHud(hud);
 		},
 		itemsChanged: rows,
-		hasPage: (uri) => [...d.sessions].some((s) => s.mode === 'editor' && s.document.uri.toString() === uri.toString()),
+		hasPage: (uri) => [...d.sessions].some((s) => s.mode === 'editor' && s.document.key === uri.key),
 		lockOf: (chapter) => (tour.unlocked(chapter) ? undefined : tour.sectionFor(chapter)),
 	});
-	const tour: GuidedTour = new GuidedTour(d.context, d.output, tourPages, {
+	const tour: GuidedTour = new GuidedTour(d.output, tourPages, {
 		open: (view) => openView(d, view),
 		// The Rack and the Faders also follow the editor's cursor: the cursor goes to the part too, or the next caret
 		// report would take them back to the part the cursor was on.
@@ -78,7 +77,7 @@ export function setupTutorials(d: TutorialDeps): Tutorials {
 			else session?.stop();
 		},
 	});
-	d.context.subscriptions.push(tutorial, tour, ...registerCommands(d, tutorial, tour));
+	d.ends.push(tutorial, tour, ...registerCommands(d, tutorial, tour));
 	rows();
 	return { tutorial, tour, answers };
 }
@@ -89,39 +88,36 @@ async function openView(d: TutorialDeps, view: TourOpen): Promise<void> {
 		if (view === 'devices' && !d.devices.visible) await d.devices.place.reveal();
 		if (view === 'mixer' && !d.mixerPlace.visible) await d.mixerPlace.reveal();
 		// The song's tab may be on its code, after a Skip of the step that switches it.
-		if (view === 'session') await vscode.commands.executeCommand('strdltn.view.session');
+		if (view === 'session') await actions.run('strdltn.view.session');
 		if (view !== 'browser') return;
-		await vscode.commands.executeCommand('strdltn.browser.focus');
+		await views.reveal('strdltn.browser');
 		// The step is about sounds: the Library shows them, as a click on Sounds in its tree would.
 		d.browser.show({ category: 'sounds', group: undefined });
 	} catch (error) {
 		// The panels can be hidden by the user (strdltn.showPanels): the bubble then says where in words.
-		d.output.appendLine(`tour: could not show ${view}: ${String(error)}`);
+		d.output.line(`tour: could not show ${view}: ${String(error)}`);
 	}
 }
 
-function registerCommands(d: TutorialDeps, tutorial: TutorialGame, tour: GuidedTour): vscode.Disposable[] {
+function registerCommands(d: TutorialDeps, tutorial: TutorialGame, tour: GuidedTour): Disposable[] {
 	return [
-		vscode.commands.registerCommand('strdltn.tutorial.open', async (arg?: string | { id?: string }) => {
+		actions.register('strdltn.tutorial.open', async (arg?: string | { id?: string }) => {
 			let id = typeof arg === 'string' ? arg : arg?.id;
 			if (!id) {
 				const progress = tutorial.state().progress.stages;
-				const pick = await vscode.window.showQuickPick(
-					STAGES.map((s) => ({ label: `${s.chapter}.${s.index} ${s.title}`, description: progress[s.id] ? '*'.repeat(progress[s.id]?.stars ?? 0) : tour.unlocked(s.chapter) ? '' : 'locked', detail: s.brief, id: s.id })),
-					{ title: 'strdltn: Play a tutorial stage', matchOnDetail: true },
-				);
+				const pick = await notices.pick(STAGES.map((s) => ({ label: `${s.chapter}.${s.index} ${s.title}`, description: progress[s.id] ? '*'.repeat(progress[s.id]?.stars ?? 0) : tour.unlocked(s.chapter) ? '' : 'locked', detail: s.brief, id: s.id })), { title: 'strdltn: Play a tutorial stage', searchDescription: true });
 				id = pick?.id;
 			}
 			if (id) await tutorial.open(id);
 		}),
 		// Ctrl+Alt+V. In the Strudel editor its page plays the code first, as the HUD's Verify button does.
-		vscode.commands.registerCommand('strdltn.tutorial.verify', async () => {
+		actions.register('strdltn.tutorial.verify', async () => {
 			const front = d.frontEditor();
 			if (front && tutorial.stageOf(front.document)) return front.tutorialVerify();
-			const native = vscode.window.activeTextEditor;
-			if (native && tutorial.stageOf(native.document)) return void (await tutorial.verify(native.document));
-			void vscode.window.showInformationMessage('strdltn: Verify works in a tutorial stage. Run "strdltn: Play a tutorial stage" to start one.');
+			const native = texts.front?.song;
+			if (native && tutorial.stageOf(native)) return void (await tutorial.verify(native));
+			void notices.tell('strdltn: Verify works in a tutorial stage. Run "strdltn: Play a tutorial stage" to start one.');
 		}),
-		vscode.commands.registerCommand('strdltn.tour.start', () => tour.start()),
+		actions.register('strdltn.tour.start', () => tour.start()),
 	];
 }

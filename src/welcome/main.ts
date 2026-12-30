@@ -10,11 +10,11 @@ const post = (message: FromWelcome) => vscode.postMessage(message);
 const app = document.getElementById('app')!;
 
 /** The buttons under the pitch: the demo, the guided tour, the game, the gallery and the manual. */
-function heroActions(ctaRow: HTMLElement, hasDemo: boolean): void {
+function heroActions(ctaRow: HTMLElement): void {
 	const playBtn = ctaRow.appendChild(el('button', 'btn-hero-primary'));
 	playBtn.innerHTML =
 		'<svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor"><path d="M4.5 2.8v10.4L13 8z"/></svg><span>Play the demo song</span>';
-	playBtn.title = hasDemo ? 'Open demo.strudel and start playing' : 'Open a starter .strudel beat and start playing';
+	playBtn.title = 'Open the demo song and start playing';
 	playBtn.addEventListener('click', () => post({ type: 'action', action: 'playDemo' }));
 	const tourBtn = ctaRow.appendChild(el('button', 'btn-hero-secondary', 'Start the guided tour'));
 	tourBtn.title = 'A walk through Strudel code and the views, one bubble at a time: each step waits until you have done it';
@@ -51,11 +51,11 @@ function render(state: ToWelcome): void {
 		el(
 			'p',
 			'hero-pitch',
-			'Your IDE is your DAW. Live-code Strudel patterns with a two-column sample browser, track-colored faders, sidechain cables, FM-1 hardware synths, and studio audio rendering - while keeping plain .strudel code as the song.',
+			'Your code is your DAW. Live-code Strudel patterns with a two-column sample browser, track-colored faders, sidechain cables, FM-1 hardware synths, and studio audio rendering - while keeping plain .strudel code as the song.',
 		),
 	);
 
-	heroActions(heroLeft.appendChild(el('div', 'hero-actions')), state.hasDemo);
+	heroActions(heroLeft.appendChild(el('div', 'hero-actions')));
 
 	if (state.linux) setup(shell.appendChild(el('section', 'setup-section')), state.linux);
 

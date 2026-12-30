@@ -1,4 +1,4 @@
-// How the Linux performance helper raises a thread of a renderer (src/extension/linuxThreads.ts), decided from the
+// How the Linux performance helper raises a thread of a renderer (src/desktop/linuxThreads.ts), decided from the
 // renderer's own limits: the kernel checks the limits of the target thread, not the caller's (`RLIMIT_RTPRIO` and
 // `RLIMIT_NICE` in `user_check_sched_setscheduler` and `is_nice_reduction`), and both are 0 on a default desktop.
 // A user in a group with a limits file (`realtime` on Arch, `audio` on Debian with JACK's file, `pipewire` on Fedora)

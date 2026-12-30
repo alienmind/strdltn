@@ -276,6 +276,13 @@ export function drumEdits(code: string, source: ClipSource, drums: Drums): { edi
 
 // ---- edits of the model, shared by the page and the tests -----------------------------------------------------------
 
+/** A new row for `sound`, with a hit on the first step: the string has no way to say a sound that never plays. */
+export function addRow(drums: Drums, sound: string): Drums {
+	return { ...drums, rows: [...drums.rows, { sound, hits: Array.from({ length: drums.steps }, (_, step) => (step ? 0 : 1)) }] };
+}
+
+export const removeRow = (drums: Drums, row: number): Drums => ({ ...drums, rows: drums.rows.filter((_, index) => index !== row) });
+
 /** A click on a cell: on at full chance, or off. A hand edit leaves the ring. */
 export function toggleStep(drums: Drums, row: number, step: number): Drums {
 	return withRow(drums, row, (r) => {

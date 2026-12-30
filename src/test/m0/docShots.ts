@@ -14,7 +14,7 @@ export async function runDocShots(t: Ctx): Promise<void> {
 	await vscode.commands.executeCommand('strdltn.play');
 	await until(() => has('editor', demo, 'report:'), 30000);
 	const tr909doc = api.browserGroups('drums').find((bank) => /^rolandtr909$/i.test(bank));
-	await api.browserShow({ query: '', chips: [], color: undefined, place: undefined, scope: undefined, builtin: undefined, category: 'drums', group: tr909doc });
+	await api.browserShow({ query: '', chips: [], color: undefined, place: undefined, builtin: undefined, category: 'drums', group: tr909doc });
 	await api.mixerShow(['growl']);
 	const kick = api.mixer().model?.chains.findIndex((chain) => chain.name === 'kick') ?? -1;
 	if (kick >= 0) api.mixerReveal(kick);
@@ -35,26 +35,26 @@ export async function runDocShots(t: Ctx): Promise<void> {
 	const manualShots: Record<string, unknown> = {};
 	steps.manualShots = manualShots;
 	try {
-		const open = { controls: true, library: true, contents: true, reference: false };
 		const firstDrum = api.browserFind({ category: 'drums', group: tr909doc })[0];
-		await api.browserShow({ query: '', chips: [], color: undefined, place: undefined, scope: undefined, builtin: undefined, category: 'drums', group: tr909doc });
-		manualShots.browser = await api.browserStage(open, firstDrum);
+		await api.browserShow({ query: '', chips: [], color: undefined, place: undefined, builtin: undefined, category: 'drums', group: tr909doc });
+		manualShots.browser = await api.browserStage(firstDrum, { details: false });
 		// For the pictures only: browserStage resolves on the page's report, the rows fill in after.
 		await sleep(300);
 		await shot('manual-browser');
-		await api.browserShow({ query: 'lpf', chips: [], color: undefined, place: undefined, scope: undefined, builtin: undefined, category: 'functions' });
-		manualShots.reference = await api.browserStage({ controls: true, library: false, contents: true, reference: true }, 'fn:lpf');
+		await api.browserShow({ query: 'lpf', chips: [], color: undefined, place: undefined, builtin: undefined, category: 'functions' });
+		manualShots.reference = await api.browserStage('fn:lpf', { details: true });
 		await sleep(300);
 		await shot('manual-reference');
-		await api.browserShow({ query: '', chips: [], color: undefined, place: undefined, scope: undefined, builtin: undefined, category: 'fm1' });
+		await api.browserShow({ query: '', chips: [], color: undefined, place: undefined, builtin: undefined, category: 'fm1' });
 		await until(() => api.firmware().hub > 0, 30000);
 		const shrub = api.browserFind({ category: 'fm1' }).find((id) => /shrub/i.test(id));
-		manualShots.fm1 = await api.browserStage({ controls: true, library: false, contents: true, reference: false }, shrub);
+		manualShots.fm1 = await api.browserStage(shrub, { details: true });
 		manualShots.shrub = shrub;
 		// For the picture only: the firmware's picture loads after its row is drawn.
 		await sleep(800);
 		await shot('manual-fm1');
-		await api.browserShow({ query: '', chips: [], color: undefined, place: undefined, scope: undefined, builtin: undefined, category: 'drums', group: tr909doc });
+		await api.browserStage(undefined, { details: false });
+		await api.browserShow({ query: '', chips: [], color: undefined, place: undefined, builtin: undefined, category: 'drums', group: tr909doc });
 	} catch (error) {
 		manualShots.error = String(error);
 	}

@@ -5,9 +5,10 @@ import type { SoundInfo } from './protocol.ts';
 import type { InsertArgument } from './context.ts';
 import type { SnippetInfo } from './snippet.ts';
 import { firmwareCode, type FirmwareRuntime, HARDWARE_FM1_PROFILES, hardwareFirmwareCode, type HubFirmware, type InstalledFirmware } from './firmware.ts';
-import { functionGroup, isPackTag, snippetTags, soundTags, splitBank, splitWords } from './tags.ts';
+import { machineName, machineOf } from './rack/machines.ts';
+import { drumName, functionGroup, isPackTag, snippetTags, soundTags, splitBank, splitWords } from './tags.ts';
 
-export type ItemKind = 'sound' | 'snippet' | 'song' | 'function' | 'render' | 'midi' | 'firmware' | 'tutorial';
+export type ItemKind = 'sound' | 'snippet' | 'song' | 'function' | 'render' | 'midi' | 'firmware' | 'plugin' | 'tutorial';
 
 /** The rows of "Library" in the Browser. */
 export const CATEGORIES = [
@@ -20,6 +21,8 @@ export const CATEGORIES = [
 	// flagged with badges and filterable by Runtime/... and Repo/... tag chips.
 	{ id: 'plugins', label: 'Plugins', icon: 'plugin' },
 	{ id: 'fm1', label: 'FM-1 Synths', icon: 'firmware', parent: 'plugins' },
+	// Plugins for the master of a song (src/shared/pluginCatalog.ts).
+	{ id: 'webclap', label: 'WebCLAP', icon: 'plugin', parent: 'plugins' },
 	// The audio of songs: renders and recordings, next to their song. See src/shared/render.ts.
 	{ id: 'renders', label: 'Render', icon: 'render' },
 	// The MIDI ports of the machine, from the extension host (src/extension/midi.ts). Desktop only.
@@ -65,6 +68,12 @@ export interface CatalogItem {
 	place: PlaceId;
 	/** The heading the row sits under in the results: a bank, a folder, a type. */
 	group: string;
+	/** What the heading says, where the group's name is not one to read: `Roland TR-909` of the bank `rolandtr909`. */
+	groupLabel?: string;
+	/** Other names a search finds it by, after its label: a function's synonyms, `Kick` of `bd`. */
+	names?: string[];
+	/** The ids of the same item under other names: Strudel knows `rolandtr909_bd` as `tr909_bd` too. */
+	aliases?: string[];
 	/** For a bank heading: what its button types. */
 	groupInsert?: string;
 	/** Headings sort by this first, then by name: Installed before Available. */
@@ -98,8 +107,12 @@ export interface CatalogItem {
 	url?: string;
 	/** A picture of it, as a webview URL: a firmware's screen. Its row is taller to show it. */
 	image?: string;
-	/** A firmware of the hub that is not installed: a double click installs it. */
+	/** Before the other rows of its group. */
+	featured?: boolean;
+	/** A firmware or a plugin that is not installed: a double click installs it. */
 	available?: boolean;
+	/** A firmware the user installed, which can be uninstalled. One in a folder of the project is their own file. */
+	installed?: boolean;
 	/** For FM-1 synths: VIBE `.wasm`, emulated `.fwsc`, or real FM-1 hardware over MIDI. */
 	runtime?: FirmwareRuntime;
 	/** Companion web editor URL for a firmware (e.g. SHRUB's `shrub.audio/editor/`). */
@@ -175,10 +188,32 @@ function soundCategory(sound: SoundInfo): CatalogItem['category'] {
 
 const TYPE_GROUPS: Record<string, string> = { synth: 'Synths', soundfont: 'Soundfonts', wavetable: 'Wavetables' };
 
+/**
+ * Strudel gives the banks of its drum machines a short name too, so the engine lists `rolandtr909_bd` and `tr909_bd`, the same
+ * files. A kit of a pack that only has such a name is another kit, with files of its own, and stays. `hidden` are the short ones, `of` the short names of each full one.
+ */
+function shortNames(sounds: SoundInfo[]): { hidden: Set<string>; of: Map<string, string[]> } {
+	const byName = new Map(sounds.map((sound) => [sound.name.toLowerCase(), sound]));
+	const hidden = new Set<string>();
+	const of = new Map<string, string[]>();
+	for (const sound of sounds) {
+		const split = splitBank(sound.name);
+		const full = split && machineOf(split.bank)?.bank;
+		if (!full || full.toLowerCase() === split.bank.toLowerCase()) continue;
+		const same = byName.get(`${full}_${split.sound}`.toLowerCase());
+		if (!same || !sound.urls?.length || same.urls?.join() !== sound.urls.join()) continue;
+		hidden.add(sound.name);
+		of.set(same.name, [...(of.get(same.name) ?? []), sound.name]);
+	}
+	return { hidden, of };
+}
+
 /** One row per sound of the engine's list. The firmware host (`vibefm1`) has none: its firmwares are firmwareItems. */
 export function soundItems(sounds: SoundInfo[]): CatalogItem[] {
 	const items: CatalogItem[] = [];
+	const short = shortNames(sounds);
 	for (const sound of sounds) {
+		if (short.hidden.has(sound.name)) continue;
 		const category = soundCategory(sound);
 		const place: PlaceId = sound.tag === 'local' ? 'project' : isPackTag(sound.tag) ? 'packs' : 'builtin';
 		const tags = soundTags(sound);
@@ -202,13 +237,17 @@ export function soundItems(sounds: SoundInfo[]): CatalogItem[] {
 			id: `sound:${sound.name}`,
 			kind: 'sound',
 			label: inBank ? split.sound : sound.name,
-			detail: inBank ? split.bank : undefined,
+			detail: inBank ? machineName(split.bank) : undefined,
 			category,
 			place,
 			group,
+			...(inBank ? { groupLabel: machineName(split.bank) } : {}),
+			...(category === 'drums' && drumName(split?.sound ?? sound.name) ? { names: [drumName(split?.sound ?? sound.name) ?? ''] } : {}),
+			...(short.of.has(sound.name) ? { aliases: (short.of.get(sound.name) ?? []).map((name) => `sound:${name}`) } : {}),
 			groupInsert: inBank ? `.bank("${split.bank}")` : undefined,
 			tags,
-			text: [sound.name, sound.type, sound.tag ?? ''].join(' ').toLowerCase(),
+			// Not the type of a sample, which most sounds are, nor the name of the drum machines' pack.
+			text: [sound.name, ...(short.of.get(sound.name) ?? []), sound.type === 'sample' ? '' : sound.type, isPackTag(sound.tag) || sound.tag === 'local' ? sound.tag : ''].filter(Boolean).join(' ').toLowerCase(),
 			insert: sound.name,
 			count: sound.count > 1 ? sound.count : undefined,
 			variations: sound.variations,
@@ -221,7 +260,7 @@ export function soundItems(sounds: SoundInfo[]): CatalogItem[] {
 	return items;
 }
 
-export function snippetItem(snippet: SnippetInfo, path: string): CatalogItem {
+export function snippetItem(snippet: SnippetInfo, path?: string): CatalogItem {
 	const field = (name: string) => snippet.fields.find((entry) => entry.name === name)?.value;
 	const details = field('details') ?? '';
 	return {
@@ -233,7 +272,8 @@ export function snippetItem(snippet: SnippetInfo, path: string): CatalogItem {
 		place: 'project',
 		group: snippet.category ?? (snippet.folder || 'Other'),
 		tags: snippetTags(snippet.fields, snippet.category),
-		text: [snippet.name, details, snippet.code.slice(0, 400)].join(' ').toLowerCase(),
+		// A search reads the code apart, after everything else.
+		text: [snippet.name, details].join(' ').toLowerCase(),
 		insert: snippet.code,
 		description: details,
 		code: snippet.code,
@@ -367,6 +407,7 @@ function installedItem(fw: InstalledFirmware, engine: string[], fm1Engine: strin
 			...(fw.license ? [{ name: 'license', value: fw.license }] : []),
 			{ name: fw.from === 'cache' ? 'downloaded from' : 'file', value: fw.url ?? fw.path },
 		],
+		...(fw.from === 'user' ? { installed: true } : {}),
 		path: fw.path,
 		url: fw.url,
 		image: images[id],
@@ -458,7 +499,7 @@ export function firmwareItems(
 	const byId = new Map<string, InstalledFirmware>();
 	for (const fw of installed) {
 		const known = byId.get(fw.id);
-		if (!known || (known.from === 'cache' && fw.from === 'folder')) byId.set(fw.id, fw);
+		if (!known || (known.from === 'cache' && fw.from !== 'cache') || (known.from === 'user' && fw.from === 'folder')) byId.set(fw.id, fw);
 	}
 	const own = [...byId.values()].sort((a, b) => a.name.localeCompare(b.name)).map((fw) => installedItem(fw, engine, fm1Engine, images));
 	const hardware = HARDWARE_FM1_PROFILES.map((profile) => hardwareItem(profile, images));
@@ -487,6 +528,7 @@ export function functionItem(doc: FunctionDoc): CatalogItem {
 		kind: 'function',
 		label: doc.name,
 		detail: doc.synonyms?.length ? doc.synonyms.join(', ') : undefined,
+		...(doc.synonyms?.length ? { names: doc.synonyms } : {}),
 		category: 'functions',
 		place: 'builtin',
 		group,
@@ -499,14 +541,18 @@ export function functionItem(doc: FunctionDoc): CatalogItem {
 	};
 }
 
+/** The id of an item and of its other names, which may have colors and tags of their own from before. */
+export const idsOf = (item: CatalogItem): string[] => (item.aliases ? [item.id, ...item.aliases] : [item.id]);
+
 /** The tags of an item with the ones the user added. */
 export function tagsOf(item: CatalogItem, user: UserIndex): string[] {
-	const extra = user.items[item.id]?.tags ?? [];
+	const extra = idsOf(item).flatMap((id) => user.items[id]?.tags ?? []);
 	return extra.length ? [...new Set([...item.tags, ...extra])] : item.tags;
 }
 
 export function colorsOf(item: CatalogItem, user: UserIndex): number[] {
-	return user.items[item.id]?.colors ?? [];
+	const colors = idsOf(item).flatMap((id) => user.items[id]?.colors ?? []);
+	return item.aliases ? [...new Set(colors)].sort() : colors;
 }
 
 /** Sounds that need a note to make a sound: synths, soundfonts, wavetables, firmwares. */

@@ -5,23 +5,19 @@ import { BrowserHistory, type BrowserSnapshot, describeSnapshot } from './histor
 function snap(over: Partial<BrowserSnapshot> = {}): BrowserSnapshot {
 	return {
 		filter: { category: 'all', query: '', chips: [], ...over.filter },
-		panes: { controls: true, library: true, contents: true, reference: false, ...over.panes },
 		tree: over.tree ?? [],
-		sections: over.sections ?? { collections: true },
 	};
 }
 
-test('back and forward walk searches, pane folds and unfolded subtrees', () => {
+test('back and forward walk places, searches and unfolded subtrees', () => {
 	const history = new BrowserHistory();
 	const start = snap();
 	const sounds = snap({
 		filter: { category: 'sounds', query: '', chips: [] },
-		panes: { controls: true, library: false, contents: true, reference: false },
 		tree: ['sounds'],
 	});
 	const search = snap({
 		filter: { category: 'sounds', query: '909', chips: [] },
-		panes: { controls: true, library: false, contents: true, reference: false },
 		tree: ['sounds'],
 	});
 	history.seed(start);
@@ -51,7 +47,7 @@ test('a new navigation after back drops the forward branch and skips duplicates'
 	const history = new BrowserHistory();
 	const a = snap();
 	const b = snap({ filter: { category: 'drums', query: '', chips: [] }, tree: ['drums'] });
-	const c = snap({ filter: { category: 'functions', query: '', chips: [] }, panes: { controls: true, library: false, contents: true, reference: false } });
+	const c = snap({ filter: { category: 'functions', query: '', chips: [] } });
 	history.seed(a);
 	assert.equal(history.push(a), false);
 	history.push(b);
@@ -77,28 +73,24 @@ test('replace coalesces typing one search into a single history stop', () => {
 	assert.equal(history.forward()?.filter.query, '909');
 });
 
-test('pane collapse and tree twisty changes are tracked and restored across serialization', () => {
+test('the limit holds across serialization, and an entry of an older version is read', () => {
 	const history = new BrowserHistory(undefined, 3);
-	const s1 = snap({ tree: ['plugins', 'fm1'] });
-	const s2 = snap({ tree: ['plugins'], panes: { controls: true, library: true, contents: false, reference: false } });
-	const s3 = snap({ panes: { controls: true, library: false, contents: false, reference: true } });
-	const s4 = snap({ panes: { controls: false, library: false, contents: true, reference: false } });
+	const [s1, s2, s3, s4] = [snap({ tree: ['fm1', 'plugins'] }), snap({ tree: ['plugins'] }), snap(), snap({ filter: { category: 'drums', query: '', chips: [], whole: true } })];
 	history.seed(s1);
-	history.push(s2);
-	history.push(s3);
-	history.push(s4);
+	for (const next of [s2, s3, s4]) history.push(next);
 
-	// Respects the limit of 3 entries (s1 dropped).
 	const restored = new BrowserHistory(history.toState(), 3);
 	assert.equal(restored.toState().entries.length, 3);
 	assert.deepEqual(restored.back(), s3);
 	assert.deepEqual(restored.back(), s2);
 	assert.equal(restored.canBack(), false);
+	const old = { ...s1, panes: { library: true }, sections: {} };
+	assert.deepEqual(new BrowserHistory({ entries: [old], index: 0 }).toState().entries, [s1]);
 });
 
 test('describeSnapshot formats labels for Back and Forward tooltips', () => {
 	assert.equal(describeSnapshot(snap()), 'All');
 	assert.equal(describeSnapshot(snap({ filter: { category: 'fm1', group: 'Available', query: '', chips: [] } })), 'FM-1 Synths > Available');
 	assert.equal(describeSnapshot(snap({ filter: { category: 'drums', query: '909', chips: [] } })), '"909" in Drums');
-	assert.equal(describeSnapshot(snap({ panes: { controls: true, library: false, contents: false, reference: true } })), 'Reference');
+	assert.equal(describeSnapshot(snap({ filter: { category: 'all', query: '', chips: [], color: 1 } })), 'Favorites');
 });

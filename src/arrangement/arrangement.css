@@ -2,6 +2,7 @@
    the fixed track palette, so it fits any theme. The look follows the Faders view (mixer.css). Every rule is under
    .arrangement-panel, so the panel sits in the Strudel editor's page beside the code (src/webview/viewport.ts). */
 @import '../shared/tokens.css';
+@import './tools.css';
 
 .arrangement-panel {
 	--head: 132px;
@@ -20,6 +21,8 @@
 	*, *::before, *::after { box-sizing: border-box; }
 	button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 	button:disabled { cursor: default; opacity: .35; }
+	/* It stays in place over the cells that scroll under it, so it is not see-through. */
+	button.scene:disabled { opacity: 1; color: var(--strdltn-dim); }
 	[hidden] { display: none !important; }
 
 	.bar {
@@ -36,36 +39,12 @@
 	.bar .note.warn { color: var(--strdltn-warn); }
 	.bar .spacer { flex: 1; min-width: 8px; }
 	.bar .readout { font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; font-variant-numeric: tabular-nums; min-width: 64px; text-align: right; }
-	.toolbar { display: flex; align-items: center; gap: 4px; flex: none; }
-	.tool {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		height: 22px;
-		padding: 0 7px;
-		border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-medium));
-		border-radius: 3px;
-		background: var(--vscode-button-secondaryBackground, var(--strdltn-neutral-subtle));
-		color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
-		font-size: 11px;
-		white-space: nowrap;
-	}
-	.tool:hover:not(:disabled) { background: var(--vscode-button-secondaryHoverBackground, var(--strdltn-neutral-hover)); }
-	.tool.on, .tool.accent {
-		background: var(--vscode-button-background, var(--strdltn-button));
-		color: var(--vscode-button-foreground, var(--strdltn-on-accent));
-		border-color: transparent;
-	}
-	.midi-chip { cursor: grab; }
-	/* Buttons that read as one switch. */
-	.segmented { display: inline-flex; }
-	.segmented .tool { border-radius: 0; }
-	.segmented .tool + .tool { border-left: 0; }
-	.segmented .tool:first-child { border-radius: 3px 0 0 3px; }
-	.segmented .tool:last-child { border-radius: 0 3px 3px 0; }
-	/* The name of a group of the toolbar, and the bar between two groups. */
-	.tool-label { font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--vscode-descriptionForeground); white-space: nowrap; }
-	.tool-sep { align-self: stretch; width: 1px; margin: 3px 4px; background: var(--vscode-panel-border, var(--strdltn-neutral-medium)); }
+
+	/* In a page with a strip (src/strip) the tools are there: the bar is a line over the view, only while it says something. */
+	&.bare { position: relative; }
+	&.bare > .bar { position: absolute; z-index: 5; bottom: 40px; left: 50%; max-width: calc(100% - 24px); border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-medium)); border-radius: 5px; box-shadow: 0 4px 14px var(--vscode-widget-shadow, var(--strdltn-shade-half)); translate: -50%; pointer-events: none; }
+	&.bare > .bar:has(.note:empty) { display: none; }
+	&.bare .note { white-space: normal; }
 
 	.badge {
 		width: 22px;
@@ -125,7 +104,7 @@
 
 	/* ---- Session grid: DOM, so slots take focus ---- */
 	.session { flex: 1; min-height: 0; overflow: auto; outline: none; }
-	.grid { display: grid; gap: 1px; padding: 0 0 6px; width: max-content; min-width: 100%; }
+	.grid { position: relative; display: grid; gap: 1px; padding: 0 0 6px; width: max-content; min-width: 100%; }
 	.grid > * { min-width: 0; }
 	.title {
 		position: sticky;
@@ -146,6 +125,8 @@
 	}
 	.title.muted { opacity: .42; }
 	.title.scenes-title { border-top-color: transparent; color: var(--vscode-descriptionForeground); font-size: 11px; }
+	.scene-tool { float: right; width: 20px; height: 18px; margin-left: 3px; padding: 0; border: 0; border-radius: 3px; font: inherit; font-size: 14px; line-height: 1; color: var(--vscode-foreground); background: var(--strdltn-neutral-faint); cursor: pointer; }
+	.scene-tool:hover { background: var(--strdltn-neutral-hover); }
 	.sticky-right { position: sticky; right: 0; z-index: 1; background: var(--strdltn-surface-recessed); }
 	.title.sticky-right { z-index: 3; }
 	.slot {
@@ -165,6 +146,8 @@
 	}
 	.slot.filled { background: color-mix(in srgb, var(--track-color, var(--strdltn-grey)) 55%, var(--strdltn-surface-raised)); color: var(--slot-text, var(--strdltn-on-accent)); }
 	.slot.filled.muted { opacity: .42; }
+	/* Audio files are held over it. */
+	:is(.slot, .scene).drop { outline: 2px solid var(--strdltn-cyan); outline-offset: -2px; box-shadow: 0 0 10px color-mix(in srgb, var(--strdltn-cyan) 45%, transparent); }
 	/* The one cell of a part made by code: read-only, so striped like its clips in the timeline, with a lock for the play mark. */
 	.slot.filled.code {
 		background:
@@ -177,6 +160,12 @@
 	.slot .tri { flex: none; width: 8px; height: 10px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); opacity: .85; }
 	.slot:hover, .scene:hover { box-shadow: inset 0 0 0 1px var(--vscode-focusBorder, var(--strdltn-blue)); }
 	.slot:focus-visible, .scene:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--vscode-focusBorder, var(--strdltn-blue)); }
+	/* The cell the keys act on. The sticky titles and scenes do not cover it when the arrow keys scroll to it. */
+	.slot.picked, .scene.picked { outline: 2px solid var(--vscode-focusBorder, var(--strdltn-blue)); outline-offset: -2px; }
+	/* Every cell of a selection of several. */
+	:is(.slot, .scene).selected { background-image: linear-gradient(color-mix(in srgb, var(--vscode-focusBorder, var(--strdltn-blue)) 45%, transparent) 0 0); }
+	.session:not(:focus-within) .picked { outline-style: dashed; outline-width: 1px; outline-offset: -1px; }
+	.slot { scroll-margin: 30px calc(var(--scenes) + 4px) 4px 4px; }
 	.slot.playing { filter: brightness(1.15); }
 	.slot.playing .tri { background: var(--strdltn-play); opacity: 1; }
 	.slot .progress { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--strdltn-play); }
@@ -204,11 +193,60 @@
 	.scene .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 	.scene .count, .scenes-title .count { font-family: var(--vscode-editor-font-family, monospace); font-size: 10px; color: var(--strdltn-warn); font-variant-numeric: tabular-nums; }
 	.scenes-title .count { margin-left: 6px; }
+	/* The frame of a control surface around the cells its pads hold. Out of the flow, so it takes no cell of the grid. */
+	.ring { position: absolute; inset: -1px; z-index: 1; border: 2px solid var(--ring); border-radius: 3px; pointer-events: none; }
+	.ring .name { position: absolute; right: -2px; bottom: -2px; padding: 0 5px; border-radius: 3px 0 3px 0; background: var(--ring); color: var(--strdltn-on-bright); font-size: 9px; font-weight: 600; line-height: 13px; white-space: nowrap; }
+	.ring.color-0 { --ring: var(--strdltn-ring-1); }
+	.ring.color-1 { --ring: var(--strdltn-ring-2); }
+	.ring.color-2 { --ring: var(--strdltn-ring-3); }
 	.scene.playing { border-left-color: var(--strdltn-play); }
 	.scene.playing .tri { background: var(--strdltn-play); }
+	/* It stays until another scene or Back to Arrangement. */
+	.scene.held .count::after { content: '\21bb'; margin-left: 3px; color: var(--strdltn-play); font-size: 12px; }
 	.status { height: 26px; display: flex; align-items: center; justify-content: center; gap: 4px; background: var(--strdltn-surface-raised); }
+	.status .badge.add-part { width: auto; padding: 0 8px; white-space: nowrap; }
 	@media (prefers-reduced-motion: reduce) {
 		.slot.queued .tri, .scene.queued .tri { animation: none; }
+	}
+
+	.slot.lifted, .scene.lifted { outline: 2px solid var(--strdltn-cyan); outline-offset: -2px; filter: brightness(1.3); }
+	/* ---- The buttons of the picked cell, for a finger (handBar.ts). ---- */
+	.hand-bar { flex: none; display: flex; align-items: center; gap: 6px; padding: 5px 6px; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-soft)); background: var(--strdltn-surface-raised); }
+	.hand-bar:is([hidden], :empty) { display: none; }
+	.hand-name { flex: 0 1 auto; min-width: 48px; margin-right: auto; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.hand-button { flex: none; min-width: 40px; height: 38px; padding: 0 9px; border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-medium)); border-radius: 6px; font-size: 13px; white-space: nowrap; touch-action: manipulation; }
+
+	/* ---- A finger: cells to tap, and more room for them. The timeline has gestures of its own (touchPan.ts). ---- */
+	.timeline { touch-action: none; }
+	.slot, .scene, .badge, .title { touch-action: manipulation; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+	.slot:active, .scene:active:not(:disabled) { filter: brightness(1.5); }
+	@media (hover: none) {
+		.slot:not(.launched):hover, .scene:hover { box-shadow: none; }
+	}
+	@media (pointer: coarse) {
+		--head: 104px;
+		--col: 104px;
+		--scenes: 104px;
+		.bar .song { display: none; }
+		.bar .readout { flex: none; white-space: nowrap; }
+		.bar { overflow-x: auto; scrollbar-width: none; }
+		.grid { gap: 3px; }
+		.title { height: 38px; padding-top: 6px; }
+		.slot, .scene { height: 52px; border-radius: 6px; font-size: 12px; }
+		.scene { padding: 0 6px 0 5px; }
+		.scene .num { display: none; }
+		.scene .label { white-space: normal; line-height: 1.2; }
+		.slot .tri, .scene .tri { width: 11px; height: 14px; }
+		.slot .progress { height: 4px; }
+		.status { height: 46px; gap: 6px; }
+		.status .badge { width: 40px; height: 36px; font-size: 13px; }
+		.scene-tool { width: 30px; height: 28px; }
+		.head .badge { height: 30px; width: 26px; }
+		.head { gap: 2px; padding: 0 3px 0 5px; }
+	}
+	@media (pointer: coarse) and (max-height: 480px) {
+		.slot, .scene { height: 44px; }
+		.title { height: 32px; padding-top: 3px; }
 	}
 
 	/* ---- Automation lanes under the parts ---- */
@@ -230,8 +268,6 @@
 		background: var(--strdltn-neutral-medium);
 	}
 	.head.auto .led.on { background: var(--strdltn-rec); border-color: var(--strdltn-rec); box-shadow: 0 0 4px var(--strdltn-rec); }
-	.tool.lit { color: var(--strdltn-mute); border-color: var(--strdltn-mute); background: color-mix(in srgb, var(--strdltn-mute) 20%, transparent); }
-	.tool.armed { color: var(--strdltn-rec); border-color: var(--strdltn-rec); }
 	.probe-rec { color: var(--strdltn-rec); }
 	.probe-editor { color: var(--vscode-editor-background, var(--strdltn-editor)); }
 }

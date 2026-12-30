@@ -4,6 +4,7 @@
 // renderPatternAudio) does not do: the demo comes out with most notes missing.
 import * as strudelWebaudio from '@strudel/webaudio';
 import { detachLimiter, reattachLimiter } from './limiter';
+import { masterTap } from './masterTap';
 import { setMidiMuted } from './midi';
 import { type Recorder, recorder } from './recorder';
 
@@ -48,10 +49,6 @@ const OUTPUT_WAIT_MS = 2000;
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function outputTap(): AudioNode | undefined {
-	return (strudelWebaudio.getSuperdoughAudioController() as { output?: { destinationGain?: AudioNode } } | undefined)?.output?.destinationGain;
-}
-
 export class SongTakes {
 	/** One recorder for Record, Render and the test hook: they tap the same output. */
 	readonly takes = recorder();
@@ -91,7 +88,7 @@ export class SongTakes {
 			return;
 		}
 		if (!deps.scheduler()?.started) await deps.play();
-		for (let waited = 0; waited < OUTPUT_WAIT_MS && !outputTap(); waited += 100) await pause(100);
+		for (let waited = 0; waited < OUTPUT_WAIT_MS && !masterTap(); waited += 100) await pause(100);
 		const started = await takes.ready().then(
 			() => takes.start(),
 			(error) => `the recorder did not load (${error instanceof Error ? error.message : String(error)})`,
@@ -115,7 +112,7 @@ export class SongTakes {
 			await this.deps.wake();
 			if (context.state !== 'running') await Promise.race([context.resume().catch(() => undefined), pause(1500)]);
 			if (context.state !== 'running') throw new Error(`audio is not on yet: click once in ${this.deps.clickWhere}, then press Render again`);
-			tap = outputTap();
+			tap = masterTap();
 			if (!tap) throw new Error('the audio output is not there');
 			this.speakersOff(context, tap);
 			await this.playThrough(context, cycles);

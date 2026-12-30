@@ -1,17 +1,15 @@
 // `strdltn: Performance check` (also `strdltn.linuxPerformance`, its name before it covered every OS): gathers what
 // decides whether a song plays without breaking up and shows it as rows with a mark (src/shared/performanceCheck.ts),
-// in a modal with Copy and, on Linux, the action buttons of src/extension/linuxPerformance.ts. The same rows are the
+// in a modal with Copy and, on Linux, the action buttons of src/desktop/linuxPerformance.ts. The same rows are the
 // "performance check" block of Diagnostics.
-import * as os from 'node:os';
-import * as vscode from 'vscode';
+import { desktop } from '#desktop';
+import { actions, desk, type Disposable, machine, notices, settings } from '#host';
 import { pagePerf } from '../shared/diagnostics';
 import { enginePerf, type EngineState } from '../shared/engineControl';
 import { latencyLabel, latencyOf, LATENCY_SETTING } from '../shared/latency';
 import type { LinuxAdvice, LinuxFacts } from '../shared/linuxAdvice';
 import { type CheckFacts, checkLines, type CheckRow, checkRows, checkSummary, checkText } from '../shared/performanceCheck';
-import { parseActiveScheme } from '../shared/windowsPower';
 import { songFacts } from './diagnostics';
-import { run } from './linuxSystem';
 import { viewsInSight } from './measureAudio';
 import type { Parts } from './parts';
 
@@ -32,9 +30,9 @@ export class PerformanceCheck {
 	constructor(private readonly p: Parts) {}
 
 	/** `{ show: false }` returns the report without the dialog. */
-	commands(): vscode.Disposable[] {
+	commands(): Disposable[] {
 		const command = (options?: { show?: boolean }) => (options?.show === false ? this.report() : this.show());
-		return [vscode.commands.registerCommand('strdltn.performanceCheck', command), vscode.commands.registerCommand('strdltn.linuxPerformance', command)];
+		return [actions.register('strdltn.performanceCheck', command), actions.register('strdltn.linuxPerformance', command)];
 	}
 
 	async report(): Promise<CheckReport> {
@@ -46,11 +44,11 @@ export class PerformanceCheck {
 	async show(): Promise<void> {
 		const { facts, rows, advice } = await this.check();
 		const lines = checkLines(rows);
-		for (const line of lines) this.p.output.appendLine(line);
+		for (const line of lines) this.p.output.line(line);
 		const linux = advice && this.p.linux;
 		const notes = linux ? linux.buttonLines(advice) : [];
 		const detail = [...lines, ...(notes.length ? ['', ...notes] : [])].join('\n');
-		const chosen = await vscode.window.showInformationMessage(checkSummary(rows), { modal: true, detail }, 'Copy', ...(linux ? linux.buttons(advice) : []));
+		const chosen = await notices.confirm({ text: checkSummary(rows), detail }, 'Copy', ...(linux ? linux.buttons(advice) : []));
 		if (chosen === 'Copy') return this.copyText(await this.text(facts, rows));
 		if (linux) await linux.choose(advice, chosen);
 	}
@@ -79,33 +77,31 @@ export class PerformanceCheck {
 	}
 
 	private async copyText(text: string): Promise<void> {
-		await vscode.env.clipboard.writeText(text);
-		void vscode.window.showInformationMessage('strdltn: the performance check is on the clipboard.');
+		await desk.copy(text);
+		void notices.tell('strdltn: the performance check is on the clipboard.');
 	}
 
 	private async facts(linux: LinuxFacts | undefined): Promise<CheckFacts> {
-		const versions = process.versions as NodeJS.ProcessVersions & { electron?: string; chrome?: string };
-		const cpus = os.cpus();
 		const page = await this.page();
 		const browser = this.p.remoteEngine.active;
 		const pageThread = browser ? await this.p.audioThread.pageThread() : undefined;
 		return {
 			identity: this.p.identity,
 			at: new Date().toISOString(),
-			app: vscode.env.appName,
-			vscode: vscode.version,
-			electron: versions.electron,
-			chrome: versions.chrome,
-			platform: process.platform,
-			arch: process.arch,
-			os: linux ? linux.distro.name : process.platform === 'win32' ? `${os.version()} ${os.release()}` : `${os.type()} ${os.release()}`,
-			kernel: { release: os.release(), ...(linux ? { realtime: linux.kernel.realtime } : {}) },
-			cpu: linux?.cpu ?? { model: cpus[0]?.model.trim() ?? 'unknown', threads: cpus.length },
-			power: linux ? linux.power : await this.windowsPlan(),
+			app: desk.about.app,
+			vscode: desk.about.version,
+			electron: machine.versions.electron,
+			chrome: machine.versions.chrome,
+			platform: machine.system,
+			arch: machine.arch,
+			os: linux?.distro.name ?? machine.name,
+			kernel: { release: machine.release, ...(linux ? { realtime: linux.kernel.realtime } : {}) },
+			cpu: linux?.cpu ?? machine.cpu,
+			power: linux ? linux.power : await desktop?.windowsPlan(this.p.output),
 			threads: this.p.audioThread.status(),
 			...(linux ? { linux } : {}),
-			exe: process.execPath,
-			engine: { host: browser ? 'browser' : 'webview', latency: latencyLabel(latencyOf(vscode.workspace.getConfiguration().get(LATENCY_SETTING))), ...(page ? { page } : {}), ...(pageThread ? { pageThread } : {}) },
+			exe: machine.program,
+			engine: { host: browser ? 'browser' : 'webview', latency: latencyLabel(latencyOf(settings.get(LATENCY_SETTING))), ...(page ? { page } : {}), ...(pageThread ? { pageThread } : {}) },
 			views: viewsInSight(this.p),
 		};
 	}
@@ -116,23 +112,11 @@ export class PerformanceCheck {
 		if (remote.active) {
 			const playing = remote.playing;
 			const state = playing && ((await remote.page.state()) as EngineState | undefined);
-			return state ? { song: playing.uri.path.split('/').pop() ?? '?', ...enginePerf(state.audio) } : undefined;
+			return state ? { song: playing.name, ...enginePerf(state.audio) } : undefined;
 		}
 		const session = this.p.sessions.playingElsewhere();
 		if (!session?.ready) return undefined;
 		const [song] = await songFacts([session]);
 		return song && { song: song.file, ...pagePerf(song.page) };
-	}
-
-	/** Windows' active power plan; powercfg answers in some tens of ms. */
-	private async windowsPlan(): Promise<CheckFacts['power']> {
-		if (process.platform !== 'win32') return undefined;
-		try {
-			const profile = parseActiveScheme(await run('powercfg', ['/getactivescheme']));
-			return profile ? { profile, source: 'powercfg' } : undefined;
-		} catch (error) {
-			this.p.output.appendLine(`performance check: powercfg failed (${String(error)})`);
-			return undefined;
-		}
 	}
 }

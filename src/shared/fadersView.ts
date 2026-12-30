@@ -1,9 +1,9 @@
-// View state of the Faders that lives in the settings, not in the song.
+// View state of the Faders, never in the song.
 
-/** A part of the strips that takes room and drawing, so it is hidden until it is turned on: a setting under `strdltn.faders.`. */
+/** What the strips show only when asked, for the room and the drawing it takes: the jacks with their cables on the back, the scopes. */
 export type FadersExtra = 'cables' | 'scopes';
 
-/** A setting of FadersExtra as read: hidden unless it is set to true. */
+/** The setting of the scopes as read: hidden unless it is set to true. */
 export function extraOn(value: unknown): boolean {
 	return value === true;
 }

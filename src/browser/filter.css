@@ -1,0 +1,102 @@
+/* The chips of the Browser, its Filter, its dialogs and the help on FM-1 synths. */
+
+/* Not picked is an outline, picked is filled: a dimmed text looks switched off, and is hard to read. */
+.chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	min-height: 18px;
+	padding: 0 7px;
+	border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-bold));
+	border-radius: 9px;
+	font-size: 11px;
+	text-align: left;
+	color: var(--vscode-foreground);
+}
+.chip:hover { background: var(--vscode-toolbar-hoverBackground); }
+.chip.on { border-color: var(--vscode-badge-background); background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
+.chip.more { border-color: transparent; color: var(--vscode-textLink-foreground); }
+.chip .sq { background: var(--dot); }
+
+.active-tags { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 8px 6px; }
+
+.filter-pop {
+	/* Over the list and not on it: each pick shows what it leaves. */
+	max-height: min(45vh, 260px);
+	overflow-y: auto;
+	padding: 4px 8px;
+	border-top: 1px solid var(--line);
+}
+.filter-head { display: flex; align-items: center; gap: 6px; }
+.filter-title { flex: 1; font-weight: 600; }
+.chip-group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 5px 0; }
+.group-name { min-width: 56px; font-size: 11px; color: var(--vscode-descriptionForeground); }
+
+@media (pointer: coarse) {
+	.chip { min-height: 32px; padding: 0 11px; border-radius: 16px; font-size: 13px; }
+	.chip-group, .active-tags { gap: 6px; }
+	.group-name { width: 100%; }
+}
+
+.dialog {
+	position: fixed;
+	inset: auto 8px 8px 8px;
+	z-index: 40;
+	max-height: 60%;
+	padding: 8px;
+	overflow-y: auto;
+	border: 1px solid var(--vscode-editorWidget-border, var(--vscode-widget-border, transparent));
+	border-radius: 4px;
+	background: var(--vscode-editorWidget-background);
+	box-shadow: 0 2px 8px var(--vscode-widget-shadow);
+}
+.dialog h4 { margin: 0 0 6px; font-size: 1em; }
+.dialog label { display: flex; align-items: center; gap: 6px; padding: 1px 0; }
+.dialog input[type='text'] {
+	width: 100%;
+	margin: 6px 0;
+	padding: 3px 4px;
+	border: 1px solid var(--vscode-input-border, transparent);
+	background: var(--vscode-input-background);
+	color: var(--vscode-input-foreground);
+	font: inherit;
+}
+.dialog .buttons { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
+.dialog .buttons button { padding: 3px 10px; border-radius: 2px; background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
+.dialog .buttons button.primary { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+
+.plugin-popover {
+	position: fixed;
+	inset: 40px 8px auto;
+	z-index: 40;
+	max-height: 75vh;
+	padding: 8px 10px;
+	overflow-y: auto;
+	border: 1px solid var(--vscode-editorHoverWidget-border, var(--vscode-widget-border, var(--strdltn-neutral-bold)));
+	border-radius: 5px;
+	font-size: 11.5px;
+	line-height: 1.4;
+	color: var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground));
+	background: var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background, var(--strdltn-widget)));
+	box-shadow: 0 4px 14px var(--vscode-widget-shadow, var(--strdltn-shade-strong));
+}
+.plugin-popover .pop-head { display: flex; justify-content: space-between; margin-bottom: 6px; font-weight: 700; }
+.plugin-popover .pop-close { padding: 0 3px; font-size: 14px; line-height: 1; }
+.plugin-popover .pop-card { padding: 6px 8px; border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-soft)); border-radius: 4px; }
+.plugin-popover .pop-card + .pop-card { margin-top: 6px; }
+.plugin-popover .pop-title { display: flex; align-items: center; gap: 5px; margin-bottom: 4px; }
+.plugin-popover .badge { padding: 1px 4px; border-radius: 3px; font-size: 9px; font-weight: 600; color: var(--strdltn-on-bright); }
+.plugin-popover .runtime-vibe { background: var(--strdltn-green-bright); }
+.plugin-popover .runtime-fwsc { background: var(--strdltn-orange); }
+.plugin-popover .runtime-hardware { background: var(--strdltn-purple); }
+.plugin-popover p { margin: 0 0 4px; }
+.plugin-popover code { font-family: var(--vscode-editor-font-family, monospace); font-size: 10.5px; }
+.plugin-popover .pop-foot { display: flex; justify-content: flex-end; margin-top: 8px; }
+
+/* The buttons over the first screen: a line each, scrolled sideways. */
+.picks { flex: none; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.pick-line { display: flex; align-items: center; gap: 4px; padding: 2px 8px; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+.pick-line > * { flex: none; }
+/* The kinds all in sight: they are what a new part starts with. */
+.pick-line.kinds { flex-wrap: wrap; }
+.pick-line .group-name { position: sticky; left: 0; z-index: 1; width: 44px; background: var(--vscode-sideBar-background); }

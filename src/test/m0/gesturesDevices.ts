@@ -4,6 +4,7 @@ import * as vscode from 'vscode';
 import type { Ctx } from './context';
 import { gesture, look, lookUntil, maximizePanel, settled, type Gestured } from './gesture';
 import { must } from '../../shared/must';
+import { placeOf } from '../../host/vscode/places';
 
 type Results = Record<string, unknown>;
 const classes = (g: Gestured | undefined, i = 0) => must(g, 'a panel state').read?.elements[i]?.classes ?? [];
@@ -64,16 +65,16 @@ async function cards(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 	const opened = await until(() => api.clips().some((c) => c.visible), 5000);
 	expect('X20', 'Expand opens the step sequencer over the song', opened, true);
 	// A click near the top edge of the popup, left of Close, puts the focus in the song tab's page without editing.
-	const box = await look(t, '.clip-editor-box');
+	const box = await look(t, '.clip-window-box');
 	const top = -((box.read?.elements[0]?.rect.h ?? 40) / 2) + 6;
-	await gesture(t, '.clip-editor-box', [{ click: true, dy: top, dx: -100 }, { key: 'Escape' }]);
+	await gesture(t, '.clip-window-box', [{ click: true, dy: top, dx: -100 }, { key: 'Escape' }]);
 	await until(() => !api.clips().some((c) => c.visible), 3000);
-	expect('P21', 'Escape closes the clip editor popup', api.clips().some((c) => c.visible), false);
+	expect('P21', 'Escape closes the clip window', api.clips().some((c) => c.visible), false);
 	// The popup is over the song tab, which the maximized panel covers: the panel goes while Close is clicked.
 	await vscode.commands.executeCommand('workbench.action.closePanel');
-	await api.clipOpen(file, '$kick');
-	await lookUntil(t, '.clip-editor-close', (g) => (g.read?.count ?? 0) > 0, 3000);
-	await gesture(t, '.clip-editor-close', [{ click: true }]);
+	await api.clipOpen(placeOf(file), '$kick');
+	await lookUntil(t, '.clip-window-close', (g) => (g.read?.count ?? 0) > 0, 3000);
+	await gesture(t, '.clip-window-close', [{ click: true }]);
 	await until(() => !api.clips().some((c) => c.visible), 3000);
 	expect('P21', 'Close closes it', api.clips().some((c) => c.visible), false);
 	await vscode.commands.executeCommand('strdltn.devices.focus');

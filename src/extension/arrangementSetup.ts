@@ -1,47 +1,59 @@
 // The Arrangement and the Session (ArrangementView) made and wired, the view modes of a song tab, and the parts of the
 // code editor that go with them: function help, MIDI mappings, part shading.
-import * as vscode from 'vscode';
+import { actions, type Disposable, Signal, type Song, texts, views } from '#host';
 import { ArrangementView } from './arrangement';
 import { ClipMidi } from './clipMidi';
-import { registerFunctionHelp } from './functionHelp';
 import { registerMappings } from './mappings';
 import type { Parts } from './parts';
-import { PartLenses } from './partLenses';
-import { PartShading } from './partShading';
 import { SongSplit } from './songSplit';
+import { setupPartChoice, showDevices } from './partChoice';
 import { ViewModes } from './viewModes';
 
-export function setupArrangement(p: Parts): vscode.Disposable[] {
+/** What the text editor of the host shows of a song's parts, and Collapse and Expand in either editor. */
+function textEditorParts(p: Parts): Disposable[] {
+	const fold = (on: boolean) => (p.sessions.activeEditor()?.foldParts(on) ? undefined : texts.fold(on));
+	const waiting = new Signal<Song>();
+	return [
+		actions.register('strdltn.parts.collapse', () => fold(true)),
+		actions.register('strdltn.parts.expand', () => fold(false)),
+		p.knobs.onLearning(({ document }) => waiting.fire(document)),
+		texts.extend({ docs: () => p.browser.functionDocs(), waiting: (song) => p.knobs.waiting(song), onWaiting: waiting.on, learn: (song, from) => void p.knobs.learn(song, from, true), dropped: (song, offset, item) => p.edits.dropped(song, offset, item) }),
+	];
+}
+
+export function setupArrangement(p: Parts): Disposable[] {
 	const sessions = p.sessions;
 	p.clipMidi = new ClipMidi(p.output, p.midiExport, (document) => sessions.evaluateIfPlaying(document));
-	p.arrangement = new ArrangementView(p.context, p.output, {
+	p.arrangement = new ArrangementView(p.ends, p.output, {
 		want: (on) => sessions.wantActivity(on),
 		show: (mode) => p.viewModes.show(mode),
 		seek: (document, cycle) => sessions.ready(document)?.seek(cycle),
-		launch: (document, section) => {
+		launch: (document, message) => {
 			const session = sessions.readyAndPlaying(document);
-			session?.launch(section);
-			return !!session;
-		},
-		launchClip: (document, launch) => {
-			const session = sessions.readyAndPlaying(document);
-			session?.launchClip(launch);
+			session?.launch(message);
 			return !!session;
 		},
 		toggleChain: (document, chain, button) => p.edits.toggleChain(document, chain, button),
 		openClip: (document, chain, bar, clip) => void p.clipOpener.open(document, chain, { from: bar, clip }),
+		addPart: () => {
+			p.browser.show({ category: 'all', group: undefined, color: undefined, query: '', chips: [] });
+			void views.reveal('strdltn.browser');
+		},
+		devices: (chain) => void showDevices(p, chain),
 		reveal: (document, offset) => void p.edits.revealOffset(document, offset),
 		evaluate: (document) => sessions.evaluateIfPlaying(document),
 		isPlaying: (document) => sessions.isPlaying(document),
 		play: (document) => sessions.play(document),
 		clipMidi: (document, part, message) => p.clipMidi.handle(document, part, message),
+		dropSamples: (document, place, samples, scenes) => void p.sampleDrops.onGrid(document, place, samples, scenes),
+		dropOnClip: (document, chain, clip, samples) => void p.sampleDrops.onClip(document, chain, clip, samples),
 		// Parts made after this one are not there yet for the song that is in front at the start.
 		fronted: (document) => setTimeout(() => p.songSplit.fronted(document), 0),
 		automation: (document) => p.automation.view(document),
 		automationPoints: (document, key, points) => p.automation.setPoints(document, key, points),
 		automationOn: (document, key, on) => p.automation.setOn(document, key, on),
 	});
-	p.songSplit = new SongSplit(p.context, p.output, {
+	p.songSplit = new SongSplit(p.output, {
 		engineFor: (document) => p.transport.engineFor(document),
 		front: () => sessions.front()?.document ?? sessions.last()?.document,
 		stop: (document) => p.transport.stopAll(...[...sessions.all].filter((s) => s.document === document)),
@@ -50,22 +62,21 @@ export function setupArrangement(p: Parts): vscode.Disposable[] {
 		frontPage: () => sessions.activeEditor(),
 		pageOf: (uri) => sessions.find(uri, 'editor'),
 		toggleEditor: () => p.transport.toggleMode(),
-		toggleDetail: () => void vscode.commands.executeCommand('strdltn.clip.open'),
+		toggleDetail: () => void actions.run('strdltn.clip.open'),
 	});
 	return [
 		p.automation.onDidChange((uri) => {
 			p.mixer.refreshControls();
 			p.arrangement.automationChanged(uri);
 		}),
-		registerFunctionHelp(() => p.browser.functionDocs()),
 		p.viewModes,
+		...setupPartChoice(p),
 		...p.songSplit.register(),
 		...registerMappings({
 			front: () => p.mixer.front(),
 			pageOf: (document) => [...sessions.all].find((s) => s.document === document && s.mode === 'editor' && s.panel.visible),
 			knobs: p.knobs,
 		}),
-		new PartShading({ foldInPage: (fold) => !!sessions.activeEditor()?.foldParts(fold) }),
-		new PartLenses(),
+		...textEditorParts(p),
 	];
 }

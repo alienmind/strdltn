@@ -1,12 +1,10 @@
 // MIDI support is node-midi's binary for this machine, shipped in dist/native/ (src/shared/nativeBinaries.ts). The
-// workers load it from the path in MIDI_BINARY_ENV (src/extension/midiLoader.ts). Without one, MIDI stays off.
-import * as vscode from 'vscode';
+// workers load it from the path in MIDI_BINARY_ENV (src/desktop/midiLoader.ts). Without one, MIDI stays off. On the web
+// the ports are the browser's own.
+import { desktop } from '#desktop';
+import { home, type Log } from '#host';
 import { MIDI } from '../shared/nativeBinaries';
 import { MidiBridge } from './midi';
-import { bundledBinary } from './nativeBinaries';
 
 /** The MIDI bridge with the binary of this machine. */
-export function createMidi(context: vscode.ExtensionContext, output: vscode.OutputChannel): MidiBridge {
-	const dist = context.asAbsolutePath('dist');
-	return new MidiBridge(dist, output, bundledBinary(dist, MIDI, output));
-}
+export const createMidi = (output: Log): MidiBridge => new MidiBridge(output, desktop ? desktop.bundledBinary(home.tool.at('dist').disk, MIDI, output) : 'the browser');

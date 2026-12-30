@@ -1,10 +1,10 @@
+import { disk, type Place, project, settings, Signal } from '#host';
 import { gitIgnored } from './ignored';
-import * as vscode from 'vscode';
 import { parseSnippet, type SnippetInfo } from '../shared/snippet';
 import { STRDLTN_EXCLUDE_GLOB } from '../shared/workspace';
 
 export interface Snippet extends SnippetInfo {
-	uri: vscode.Uri;
+	uri: Place;
 }
 
 /**
@@ -14,22 +14,22 @@ export interface Snippet extends SnippetInfo {
  */
 export class SnippetLibrary {
 	private snippets: Snippet[] = [];
-	private readonly changed = new vscode.EventEmitter<void>();
-	readonly onDidChange = this.changed.event;
+	private readonly changed = new Signal<void>();
+	readonly onDidChange = this.changed.on;
 
 	static folderName(): string {
-		return vscode.workspace.getConfiguration('strdltn').get<string>('libFolder', 'lib');
+		return settings.get<string>('strdltn.libFolder', 'lib');
 	}
 
 	async refresh(): Promise<void> {
 		const folder = SnippetLibrary.folderName();
 		const ignored = await gitIgnored();
-		const files = (await vscode.workspace.findFiles(`**/${folder}/**/*.strudel`, STRDLTN_EXCLUDE_GLOB)).filter((uri) => !ignored(uri));
+		const files = (await project.find(`**/${folder}/**/*.strudel`, { without: STRDLTN_EXCLUDE_GLOB })).filter((uri) => !ignored(uri));
 		const marker = `/${folder}/`;
 		const snippets = await Promise.all(
 			files.map(async (uri) => {
 				const name = uri.path.slice(uri.path.lastIndexOf(marker) + marker.length).replace(/\.strudel$/, '');
-				const text = new TextDecoder().decode(await vscode.workspace.fs.readFile(uri));
+				const text = await disk.text(uri);
 				return { uri, ...parseSnippet(name, text) };
 			}),
 		);

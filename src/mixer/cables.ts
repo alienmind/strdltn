@@ -17,8 +17,8 @@ import { el } from '../ui/dom.ts';
 export interface CableSpec {
 	/** Stable across redraws, so a spring keeps its motion when the model is sent again. */
 	key: string;
-	from: Element;
-	to: Element;
+	from: HTMLElement;
+	to: HTMLElement;
 	/** `drag`: the cable in the hand, from a jack to the pointer. */
 	kind: 'sidechain' | 'drag';
 	/** Source chain index (for ducking pulse animation when that chain triggers). */
@@ -73,7 +73,7 @@ export class CableLayer {
 	private readonly strips = new ResizeObserver(() => this.wake());
 	/** The strips `strips` observes now. A drag sets the cables on every pointer move, so only a change is observed. */
 	private watched = new Set<Element>();
-	/** `strdltn.faders.cables`. Off, no cable is built and no frame loop runs; the specs wait for it to come back on. */
+	/** The strips show their back. Else no cable is built and no frame loop runs; the specs wait for it to come back on. */
 	private visible = false;
 	private specs: CableSpec[] = [];
 
@@ -190,11 +190,22 @@ export class CableLayer {
 		this.watched = next;
 	}
 
-	/** The center of a jack in the coordinates of the container's content. */
-	private center(element: Element): Point {
-		const box = element.getBoundingClientRect();
-		const origin = this.container.getBoundingClientRect();
-		return { x: box.left + box.width / 2 - origin.left + this.container.scrollLeft, y: box.top + box.height / 2 - origin.top + this.container.scrollTop };
+	/**
+	 * The center of a jack in the coordinates of the container's content. By offsets and not by the rectangle on the
+	 * screen, which is another one while the strips turn around (turn.ts).
+	 */
+	private center(element: HTMLElement): Point {
+		const point = { x: element.offsetWidth / 2, y: element.offsetHeight / 2 };
+		let at: HTMLElement | null = element;
+		while (at && at !== this.container) {
+			point.x += at.offsetLeft;
+			point.y += at.offsetTop;
+			at = at.offsetParent as HTMLElement | null;
+			if (!at || at === this.container) break;
+			point.x += at.clientLeft;
+			point.y += at.clientTop;
+		}
+		return point;
 	}
 
 	/** The jack centers of a cable, as measured after the last wake. */
@@ -260,7 +271,7 @@ export class CableLayer {
 }
 
 /** A jack: the socket of doc/jack.svg, with a plug in it when a cable ends there. */
-export function jack(plugged: boolean, title: string): Element {
+export function jack(plugged: boolean, title: string): HTMLElement {
 	const wrap = el('span', `jack${plugged ? ' plugged' : ''}`);
 	wrap.title = title;
 	wrap.innerHTML = `<svg viewBox="-12 -12 24 24" width="24" height="24"><use href="#jack-socket"/>${plugged ? '<use href="#jack-plug"/>' : ''}</svg>`;

@@ -6,12 +6,17 @@
 //
 // The first cut or insert in the Arrangement on a part that says nowhere when it plays writes this, when the setting
 // `strdltn.arrangementStyle` is "arrange" (the default; "mask" writes `.mask("<...>")` instead, runGestures.ts).
-// Later gestures rewrite only the arrange's entries. Note that `arrange` starts its pattern again in each entry, as
-// `pickRestart` does: a pattern that changes from cycle to cycle (`<a b c>`) starts over after a cut. See "Parts and
-// clips in other authors' forms" in doc/ARCHITECTURE.md.
+// Later gestures rewrite only the arrange's entries. `arrange` starts its pattern again in each entry, as `pickRestart`
+// does. So a piece of a part that is not the same in every bar (steady.ts) says which bars of it it plays:
+//
+//     $upper: arrange([7, silence], [76, upper.ribbon(32, 76)], [99, silence])
+//
+// 76 bars of `upper` from its bar 33 on. `.early(32)` would do that only once: the second time through the song, `arrange`
+// goes on with bar 109. See "Parts and clips in other authors' forms" in doc/ARCHITECTURE.md.
 import { type AstNode as Node, parseSong } from './ast.ts';
 import { walk } from './chainWalk.ts';
 import type { SelectorRun } from './runSelector.ts';
+import { steady } from './steady.ts';
 
 /** How the first cut of a part with no form is written. */
 export type ArrangementStyle = 'arrange' | 'mask';
@@ -83,23 +88,52 @@ export function arrangeForm(code: string, expression: Node): ArrangeForm | undef
 	const runs: SelectorRun[] = [];
 	for (const arg of args) {
 		const [bars, part] = arg?.type === 'ArrayExpression' && arg.elements?.length === 2 ? arg.elements : [];
-		if (bars?.type !== 'Literal' || typeof bars.value !== 'number' || !(bars.value > 0) || part?.type !== 'Identifier') return undefined;
-		runs.push({ ...(part.name === 'silence' ? {} : { key: part.name }), bars: bars.value, style: '@' });
+		const played = part && playedBars(part);
+		if (bars?.type !== 'Literal' || typeof bars.value !== 'number' || !(bars.value > 0) || !played) return undefined;
+		runs.push({ ...(played.name === 'silence' ? {} : { key: played.name, ...(played.offset === undefined ? {} : { offset: played.offset }) }), bars: bars.value, style: '@' });
 	}
 	const gap = args.length > 1 ? code.slice(args[0].end, args[1].start) : ', ';
 	const keys = [...new Set(runs.flatMap((r) => (r.key ? [r.key] : [])))];
 	return { runs, from: args[0].start, to: args.at(-1).end, gap, keys };
 }
 
-/** Whether an `arrange` places one part in time (its entries play one name, or silence), not the song's sections. */
+/** `upper` or `upper.ribbon(32, 76)`: the name an entry plays, and the bar of it that it starts with. */
+function playedBars(part: Node): { name: string; offset?: number } | undefined {
+	if (part.type === 'Identifier') return { name: part.name };
+	const callee = part.type === 'CallExpression' ? part.callee : undefined;
+	if (callee?.type !== 'MemberExpression' || callee.computed || callee.object?.type !== 'Identifier' || callee.property?.name !== 'ribbon') return undefined;
+	const [offset, bars] = part.arguments ?? [];
+	return typeof offset?.value === 'number' && typeof bars?.value === 'number' ? { name: callee.object.name, offset: offset.value } : undefined;
+}
+
+/** `const VERSE = upper.ribbon(32, 76)`, or `= upper`: a clip of `upper` with a name of its own. The name of its part. */
+function baseOf(code: string, name: string): string {
+	return new RegExp(String.raw`^[ \t]*const ${name.replace(/\$/g, '\\$')} = ([\w$]+)(?:\.ribbon\([\d., ]+\))?[ \t]*;?[ \t]*\r?$`, 'm').exec(code)?.[1] ?? name;
+}
+
+/** Whether an `arrange` places one part in time (its entries play one part or named clips of it, or silence), not the song's sections. */
 export function isPartArrange(code: string, node: Node): boolean {
 	const form = arrangeForm(code, node);
-	return !!form && form.keys.length === 1;
+	return !!form && new Set(form.keys.length > 1 ? form.keys.map((key) => baseOf(code, key)) : form.keys).size === 1;
+}
+
+/** The runs with those marked whose name plays something that is not the same in every bar. */
+export function markVaries(code: string, runs: readonly SelectorRun[]): SelectorRun[] {
+	const declared = new Map<string, Node>();
+	for (const statement of parseSong(code).body ?? []) {
+		for (const d of statement.type === 'VariableDeclaration' ? (statement.declarations ?? []) : []) if (d.id?.type === 'Identifier' && d.init) declared.set(d.id.name, d.init);
+	}
+	return runs.map((run) => {
+		const init = run.key === undefined ? undefined : declared.get(run.key);
+		return run.key === undefined || (init && steady(init)) ? run : { ...run, varies: true };
+	});
 }
 
 /** The entries for `runs`, written with the author's gap between them. */
 export function writeArrange(form: Pick<ArrangeForm, 'gap'>, runs: readonly SelectorRun[]): string {
-	return runs.map((run) => `[${Number.isInteger(run.bars) ? run.bars : Math.round(run.bars * 1000) / 1000}, ${run.key ?? 'silence'}]`).join(form.gap);
+	const count = (bars: number) => (Number.isInteger(bars) ? bars : Math.round(bars * 1000) / 1000);
+	const played = ({ key = 'silence', offset, bars }: SelectorRun) => (offset === undefined || key === 'silence' ? key : `${key}.ribbon(${count(offset)}, ${count(bars)})`);
+	return runs.map((run) => `[${count(run.bars)}, ${played(run)}]`).join(form.gap);
 }
 
 /** The spaces and tabs before `offset` on its line, when only those are there: the indent of a statement. */

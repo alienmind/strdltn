@@ -1,12 +1,14 @@
-import * as vscode from 'vscode';
-import { DocumentWrites, lf, SyncHost, type SyncUpdate } from '../shared/sync';
-import { songErrorDiagnostic } from './songError';
+import { type Disposable, home, notices, problems, settings, type Song, type SongChange, songs } from '#host';
+import { DocumentWrites, SyncHost, type SyncUpdate } from '../shared/sync';
 import type { EditorAction, EngineState, FromWebview, Mode, ToWebview } from '../shared/protocol';
 import type { TutorialHud } from '../shared/tutorial';
 import type { EvalTiming } from '../shared/quantize';
 import { pageMessageProblem } from '../shared/pageMessage';
 import { PageResources, songRoots } from './pageResources';
+import { homeOf } from './workspace';
 import { editorSettings, turnOnVisuals } from './editorSettings';
+import { pluginsFolder } from './plugins/library';
+import { readFromPlugins } from '../shared/plugins';
 import type { SessionHost } from './sessionHostApi';
 import { isMidiMessage } from './midi';
 import type { InsertArgument } from '../shared/context';
@@ -15,7 +17,7 @@ import type { DeviceRequest } from '../shared/devices';
 import type { SessionSurface } from './visuals';
 import type { PageMode } from '../shared/viewHistory';
 import { Answers } from '../shared/answers';
-import { editorPageHtml } from './editorPage';
+import { EDITOR_PAGE } from './editorPage';
 import { EngineWants } from '../shared/engineWants';
 import { readEngineClock } from '../shared/engineEvents';
 import type { ToClipPopup } from '../shared/clipView';
@@ -40,7 +42,7 @@ export class Session {
 	private stopping = false;
 	/** What the page is asked to stream: activity, meters, spectrum. */
 	private readonly wants = new EngineWants((message) => this.post(message), () => this.ready);
-	private readonly disposables: vscode.Disposable[] = [];
+	private readonly disposables: Disposable[] = [];
 	/** The samples, firmwares and packs the page loads. */
 	private readonly resources: PageResources;
 	/** False until the webview has its content. */
@@ -63,49 +65,44 @@ export class Session {
 	lastActiveAt = Date.now();
 
 	constructor(
-		context: vscode.ExtensionContext,
-		readonly document: vscode.TextDocument,
+		readonly document: Song,
 		readonly panel: SessionSurface,
 		readonly mode: Mode,
 		private readonly host: SessionHost,
 	) {
-		this.sync = new SyncHost(lf(document.getText()));
+		this.sync = new SyncHost(document.text);
 		this.writes = new DocumentWrites(this.sync.text);
-		panel.webview.options = {
-			enableScripts: true,
-			localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, 'dist'), vscode.Uri.joinPath(context.globalStorageUri, 'firmware'), ...songRoots(document.uri)],
-		};
-		panel.webview.html = editorPageHtml(panel.webview, context.extensionUri);
-		this.resources = new PageResources({ document, addresses: panel.webview, packs: host.packs, firmwareCache: host.firmwareCache, post: (message) => this.post(message), ready: () => this.ready });
+		panel.page.load({ ...EDITOR_PAGE, reads: [home.kept.at('firmware'), pluginsFolder(), ...songRoots(document)] });
+		this.resources = new PageResources({ document, addresses: panel.page, packs: host.packs, firmwareCache: host.firmwareCache, post: (message) => this.post(message), ready: () => this.ready });
 
 		this.disposables.push(
-			panel.webview.onDidReceiveMessage((message: FromWebview) => this.receive(message)),
-			vscode.workspace.onDidChangeTextDocument((event) => {
-				if (event.document !== document) return;
+			panel.page.hear((message: FromWebview) => this.receive(message)),
+			songs.onChange((event) => {
+				if (event.song !== document) return;
 				this.documentChanged(event);
 			}),
-			vscode.workspace.onDidChangeTextDocument((event) => {
+			songs.onChange((event) => {
 				// The squiggle marks a place of the text evaluated; after an edit it would mark something else.
-				if (event.document === document && event.contentChanges.length) host.diagnostics.delete(document.uri);
+				if (event.song === document) problems.show(document, undefined);
 			}),
 			// A pack downloaded: the webview plays it from the cache. The cache emptied: the webview goes back to the
 			// network, and nothing is downloaded again until the song is opened or edited.
 			host.packs.onDidChange((what) => void this.resources.sendPacks(what === 'cached')),
 			host.firmwareCache.onDidChange(() => void this.resources.sendFirmwareCache()),
-			vscode.workspace.onDidChangeConfiguration((event) => {
-				if (!event.affectsConfiguration('strdltn.editor') && !event.affectsConfiguration('strdltn.visuals') && !event.affectsConfiguration('strdltn.engine.latency') && !event.affectsConfiguration('strdltn.experimental.samplePrefetch') && !event.affectsConfiguration('editor.fontFamily') && !event.affectsConfiguration('editor.fontSize')) return;
+			settings.onChange((touches) => {
+				if (!touches('strdltn.editor') && !touches('strdltn.visuals') && !touches('strdltn.engine.latency') && !touches('strdltn.experimental.samplePrefetch') && !touches('editor.fontFamily') && !touches('editor.fontSize')) return;
 				this.post({ type: 'settings', settings: editorSettings(host.engineSilent()) });
 			}),
-			panel.onDidChangeViewState(() => {
+			panel.onSight(() => {
 				if (panel.active) this.lastActiveAt = Date.now();
 				host.onState(this);
 				host.onFront?.(this);
 			}),
 		);
-		panel.onDidDispose(() => {
+		panel.onClose(() => {
 			this.disposables.forEach((d) => d.dispose());
 			this.resources.dispose();
-			host.diagnostics.delete(document.uri);
+			problems.show(document, undefined);
 			host.midi.forget(this.midiId);
 			host.onDispose(this);
 		});
@@ -132,6 +129,8 @@ export class Session {
 
 	/** What the page's viewport shows: the code, the Arrangement or the Session. */
 	viewMode: PageMode = 'strudel';
+	/** The Arrangement or the Session shows beside the viewport too, on the web page. */
+	panes = false;
 
 	/** Collapse or Expand: every part of the song folds, or everything unfolds. */
 	foldParts(fold: boolean): true {
@@ -162,7 +161,7 @@ export class Session {
 
 	/** A key of VS Code reached our command: CodeMirror runs the action. Logged for the keybinding check. */
 	editorAction(action: EditorAction): void {
-		this.host.output.appendLine(`[keys] ${action}: the key reached VS Code, sent to the Strudel editor`);
+		this.host.output.line(`[keys] ${action}: the key reached VS Code, sent to the Strudel editor`);
 		this.post({ type: 'editorAction', action });
 	}
 
@@ -211,7 +210,7 @@ export class Session {
 		}, 2000);
 	}
 
-	/** The clip editor popup over the page's viewport (src/extension/clipSlot.ts). */
+	/** The clip window over the page's viewport (src/extension/clipSlot.ts). */
 	clipEditor(message: ToClipPopup): void {
 		this.post(message);
 	}
@@ -246,14 +245,9 @@ export class Session {
 		if (this.ready) this.post({ type: 'tutorialVerify' });
 	}
 
-	/** A cell of the Session grid: a part (its engine label) loops a section or a clip from the next bar line, or stops there. */
-	launchClip(launch: Omit<Extract<ToWebview, { type: 'launchClip' }>, 'type'>): void {
-		if (this.ready) this.post({ type: 'launchClip', ...launch });
-	}
-
-	/** Jumps to the start of a section at the next bar line: a scene launch of the Session grid. */
-	launch(section: number): void {
-		if (this.ready) this.post({ type: 'launch', section });
+	/** A launch of the Session grid: a scene, one part's clip, or Back to Arrangement. */
+	launch(message: Extract<ToWebview, { type: 'launch' | 'launchClip' | 'release' | 'loop' }>): void {
+		if (this.ready) this.post(message);
 	}
 
 	/** Scans the samples folder again, after files were added or removed. */
@@ -273,7 +267,7 @@ export class Session {
 		this.stopping = false;
 		if (this.ready) return this.post(at === 'now' ? { type: 'play', at } : { type: 'play' });
 		// A page that never loads takes every Play here and stays silent: the line is the trace of that.
-		this.host.output.appendLine(`[${this.mode}] play waits for the page to load`);
+		this.host.output.line(`[${this.mode}] play waits for the page to load`);
 		this.playWhenReady = true;
 	}
 
@@ -295,9 +289,7 @@ export class Session {
 		this.host.onState(this);
 	}
 
-	/** Ends the notification of a render in progress. */
 	private renderDone?: () => void;
-
 	/**
 	 * Renders the song: the engine plays it from the start with the speakers off and records it, so it takes as long
 	 * as the song. A notification says so, and its Cancel stops the song, which ends the render without a file.
@@ -308,24 +300,21 @@ export class Session {
 		this.rendering = true;
 		this.post({ type: 'render', cycles });
 		this.host.onState(this);
-		const name = this.document.uri.path.split('/').pop();
-		void vscode.window.withProgress(
-			{ location: vscode.ProgressLocation.Notification, title: `strdltn: rendering ${name}. It plays once from the start, with the sound off, and takes as long as the song`, cancellable: true },
-			(_progress, token) =>
-				new Promise<void>((resolve) => {
-					this.renderDone = resolve;
-					token.onCancellationRequested(() => this.stop());
-				}),
-		);
+		const name = this.document.name;
+		void notices.during({ title: `strdltn: rendering ${name}. It plays once from the start, with the sound off, and takes as long as the song`, cancellable: true }, (task) =>
+			new Promise<void>((resolve) => {
+				this.renderDone = resolve;
+				task.onCancel(() => this.stop());
+			}));
 	}
 
 	private logLine(line: string): void {
 		this.logs.push(line);
-		this.host.output.appendLine(line);
+		this.host.output.line(line);
 	}
 
 	post(message: ToWebview): void {
-		void this.panel.webview.postMessage(message);
+		void this.panel.page.post(message);
 		this.host.onPost?.(this, message);
 	}
 
@@ -335,6 +324,8 @@ export class Session {
 		if (problem) return this.logLine(`[${this.mode}] a message of the page was dropped: ${problem}`);
 		if (isMidiMessage(message)) return this.host.midi.receive(this.midiId, (m) => this.post(m), message);
 		if (message.type === 'ready') return this.pageReady();
+		const plugins = readFromPlugins(message);
+		if (plugins) return this.host.onPlugins?.(this, plugins);
 		if (this.relayPage(message) || this.relayPlayback(message)) return;
 		switch (message.type) {
 			case 'push':
@@ -354,20 +345,26 @@ export class Session {
 			case 'functionDoc':
 				this.post({ type: 'functionDoc', id: message.id, doc: this.host.functionDoc?.(message.name) });
 				break;
+			case 'songPanes':
+				this.panes = message.shown;
+				this.host.onSongPanes?.(this);
+				break;
+			case 'inserted':
+				this.host.onInserted?.(this.document, message.part);
+				break;
 			case 'viewJump':
 				this.viewMode = 'strudel';
 				this.host.onViewJump?.(this, message.offset);
 				break;
 			case 'wantEmuWasm':
 				void this.host.onWantEmuWasm?.().then(
-					(uri) => this.post({ type: 'emuWasm', url: uri ? this.panel.webview.asWebviewUri(uri).toString() : undefined }),
+					(uri) => this.post({ type: 'emuWasm', url: uri ? this.panel.page.address(uri) : undefined }),
 					() => this.post({ type: 'emuWasm', url: undefined }),
 				);
 				break;
 			case 'cacheFiles': {
-				const folder = vscode.workspace.getWorkspaceFolder(this.document.uri)?.uri;
-				const cached = folder && (await this.host.packs.files(message.base, message.files, folder));
-				this.post({ type: 'cachedFiles', id: message.id, base: cached && `${this.panel.webview.asWebviewUri(cached).toString()}/` });
+				const cached = await this.host.packs.files(message.base, message.files, homeOf(this.document.place));
+				this.post({ type: 'cachedFiles', id: message.id, base: cached && `${this.panel.page.address(cached)}/` });
 				break;
 			}
 			case 'cursor':
@@ -386,7 +383,7 @@ export class Session {
 				// In the log too: the notification alone left no trace for the Output channel or the test.
 				this.logLine(`[${this.mode}] error: ${message.kind} failed: ${message.message}`);
 				this.takeEnded(message.kind);
-				void vscode.window.showErrorMessage(`strdltn: ${message.kind === 'render' ? 'the render' : 'the recording'} failed: ${message.message}`);
+				void notices.fail(`strdltn: ${message.kind === 'render' ? 'the render' : 'the recording'} failed: ${message.message}`);
 				break;
 			case 'log':
 				this.logLine(`[${this.mode}] ${message.level}: ${message.message}`);
@@ -407,7 +404,7 @@ export class Session {
 	private async pageReady(): Promise<void> {
 		const samples = await this.resources.samples();
 		const firmware = await this.resources.firmware();
-		this.sync = new SyncHost(lf(this.document.getText()), this.sync.version + 1);
+		this.sync = new SyncHost(this.document.text, this.sync.version + 1);
 		this.writes = new DocumentWrites(this.sync.text);
 		this.post({ type: 'init', text: this.sync.text, version: this.sync.version, mode: this.mode, samples, firmware, settings: editorSettings(this.host.engineSilent()) });
 		if (this.host.limiterEnabled?.()) this.post({ type: 'limiter', on: true });
@@ -426,6 +423,7 @@ export class Session {
 	/** What the page asks of the views that sit around it: the tutorial, the clips, the gutter, a drop. True when the message was one of them. */
 	private relayPage(message: FromWebview): boolean {
 		if (message.type === 'songCompared') this.host.onSongCompared?.(message);
+		if (message.type === 'strip') this.host.onStrip?.(this, message.ask);
 		switch (message.type) {
 			case 'tutorial':
 				this.host.onTutorial?.(this, message.action);
@@ -475,6 +473,9 @@ export class Session {
 				return true;
 			case 'dropItem':
 				void this.host.onDrop?.(this.document, message.offset, message);
+				return true;
+			case 'dropSamples':
+				this.host.onDropSamples?.(this.document, message.offset, message.samples);
 				return true;
 			case 'pointerEnter':
 				this.host.onPointerEnter?.(this.document, message.offset);
@@ -539,8 +540,7 @@ export class Session {
 	/** The error of an evaluation as a problem of the document, or the old one taken away after a good evaluation. */
 	private showError(error?: { message: string; from?: number; to?: number }): void {
 		this.error = error?.message;
-		if (!error) this.host.diagnostics.delete(this.document.uri);
-		else this.host.diagnostics.set(this.document.uri, [songErrorDiagnostic(this.document, error)]);
+		problems.show(this.document, error);
 		this.host.onState(this);
 	}
 
@@ -564,10 +564,8 @@ export class Session {
 		if (this.writing) return;
 		const edits = this.writes.take();
 		if (!edits) return;
-		const edit = new vscode.WorkspaceEdit();
-		for (const e of edits) edit.replace(this.document.uri, new vscode.Range(e.start.line, e.start.character, e.end.line, e.end.character), e.text);
 		this.writing = true;
-		const landed = await vscode.workspace.applyEdit(edit);
+		const landed = await this.document.edit(edits);
 		this.writing = false;
 		if (landed) return this.write();
 		this.writes.failed();
@@ -577,11 +575,10 @@ export class Session {
 	}
 
 	/** A change of the document. Our own writes come back here too, and are recognized. */
-	private documentChanged(event: vscode.TextDocumentChangeEvent): void {
-		const text = lf(this.document.getText());
+	private documentChanged(event: SongChange): void {
+		const text = this.document.text;
 		if (text === this.writes.document) return;
-		const edits = event.contentChanges.map((c) => ({ start: c.range.start, end: c.range.end, text: c.text }));
-		const outside = this.writes.changed(text, edits);
+		const outside = this.writes.changed(text, event.edits);
 		if (outside) {
 			this.post({ type: 'changes', updates: [this.sync.change(outside)] });
 			this.resources.sendSoon();
@@ -591,9 +588,9 @@ export class Session {
 
 	/** The two sides could not be kept in step: the webview takes the document as it is. */
 	private resync(): void {
-		this.sync = new SyncHost(lf(this.document.getText()), this.sync.version + 1);
+		this.sync = new SyncHost(this.document.text, this.sync.version + 1);
 		this.writes = new DocumentWrites(this.sync.text);
-		this.host.output.appendLine(`[${this.mode}] text sync started over at version ${this.sync.version}`);
+		this.host.output.line(`[${this.mode}] text sync started over at version ${this.sync.version}`);
 		this.post({ type: 'reset', text: this.sync.text, version: this.sync.version });
 	}
 }

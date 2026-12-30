@@ -113,4 +113,25 @@ export function mountWaveform(container: HTMLElement, options: WaveformOptions):
 	};
 }
 
+/** The picture of a sample in the player: no handles, a click plays. */
+export function mountSmallWaveform(container: HTMLElement, url: string, onPlay: () => void): () => void {
+	const view = new WaveformView({ marks: { begin: 0, end: 1 }, handles: [], title: 'Click to play', onClick: onPlay, playhead: () => playheadOf(url) });
+	container.append(view.root);
+	const unsub = onSamplePlay((active) => (active?.url === url ? view.animate() : view.render()));
+	const state = { disposed: false };
+	decodeSampleUrl(url)
+		.then((decoded) => {
+			if (state.disposed) return;
+			view.setSamples(decoded.getChannelData(0));
+			view.animate();
+		})
+		// The details say why; the player stays without a picture.
+		.catch(() => undefined);
+	return () => {
+		state.disposed = true;
+		view.dispose();
+		unsub();
+	};
+}
+
 const trimOf = (view: WaveformView): TrimRange => ({ begin: view.marks.begin, end: view.marks.end });

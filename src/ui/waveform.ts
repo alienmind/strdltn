@@ -5,6 +5,7 @@
 import { moveMark, samplePeaks, viewFraction, viewPosition, type WaveMark, type WaveMarks, type WaveView, zoomAt } from '../shared/waveform.ts';
 import { cssContext, fitCanvas } from './canvas.ts';
 import { el } from './dom.ts';
+import { holdTouch } from './touch.ts';
 import './waveform.css';
 
 export interface WaveformViewOptions {
@@ -171,6 +172,7 @@ export class WaveformView {
 	}
 
 	private drag(which: WaveMark, handle: HTMLElement): void {
+		holdTouch(handle, () => true);
 		handle.addEventListener('pointerdown', (event) => {
 			if (event.button !== 0) return;
 			event.preventDefault();

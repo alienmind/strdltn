@@ -58,6 +58,7 @@ mkdirSync(shots, { recursive: true });
 const strdltnIgnore = join(root, '.strdltn', '.gitignore');
 if (!existsSync(strdltnIgnore)) writeFileSync(strdltnIgnore, '# Managed by strdltn (cache and temporary files). Safe to delete.\n*\n');
 env.STRDLTN_TEST_SHOTS = shots;
+env.STRDLTN_TEST_FIXTURES = join(root, 'src', 'test', 'fixtures');
 
 // A quiet window for the screenshots: no welcome tab, no git question, no chat panel.
 mkdirSync(join(profile, 'user', 'User'), { recursive: true });
@@ -72,7 +73,6 @@ writeFileSync(
 		// Off by default (a slow PC breaks the sound up with them); the test checks what they draw.
 		'strdltn.visuals.inEditor': true,
 		'strdltn.stage.showCode': true,
-		'strdltn.faders.cables': true,
 		'strdltn.faders.scopes': true,
 		// Pictures in another theme: STRDLTN_TEST_THEME="Default Light Modern", or "Default High Contrast".
 		...(process.env.STRDLTN_TEST_THEME ? { 'workbench.colorTheme': process.env.STRDLTN_TEST_THEME } : {}),
@@ -101,10 +101,10 @@ const args = [
 	'--skip-welcome',
 	'--skip-release-notes',
 	'--disable-updates',
-	...process.argv.slice(2).filter((argument) => !['--quick', '--smoke', '--audible', '--corpus', '--stress', '--no-build', '--isolated'].includes(argument)),
-	// The test's own copy of the template, so a change to the template does not change what the test plays.
-	workspace,
+	...process.argv.slice(2).filter((argument) => !['--quick', '--smoke', '--audible', '--corpus', '--stress', '--no-build', '--isolated', '--no-folder'].includes(argument)),
+	...(process.argv.includes('--no-folder') ? ['--new-window'] : [workspace]),
 ];
+if (process.argv.includes('--no-folder')) env.STRDLTN_TEST_ONLY = 'noFolder';
 
 // A webview only starts audio after a real click inside it (measured, see
 // doc/ARCHITECTURE.md). The extension shows a "Click to enable audio" overlay for that.
@@ -470,7 +470,7 @@ async function runGestures(targets) {
 }
 
 // The window at 1920x1200 (16:10, as the pictures in the docs). The default window of 1440x900
-// left the bottom panel too low for the Mixer and its cables, which scrolled in every picture.
+// left the bottom panel too low for the Mixer, which scrolled in every picture.
 // DevTools' Browser.setWindowBounds does
 // nothing in VS Code's Electron (measured: no bounds came back and the pictures stayed
 // 1440x900). On Windows the window is moved with SetWindowPos instead; elsewhere it keeps its size.

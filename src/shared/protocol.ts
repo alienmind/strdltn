@@ -9,14 +9,18 @@ import type { LatencyHint } from './latency';
 import type { MidiOut, MidiPorts } from './midi';
 import type { RenderHap } from './midiRender';
 import type { PackInfo } from './packs';
+import type { FromPlugins, ToPlugins } from './plugins';
 import type { PartHit } from './rack/hits';
 import type { LensHap } from './rack/lens';
+import type { SampleFile } from './sampleClip';
 import type { SyncUpdate } from './sync';
 import type { HudPlace, TutorialAction, TutorialHud } from './tutorial';
 import type { ClipLaunch, ClipLaunchView } from './clipLaunch';
 import type { FromClipPopup, ToClipPopup } from './clipView';
+import type { ControlsState } from './controls';
 import type { EngineClock, EngineEvent } from './engineEvents';
 import type { EvalTiming } from './quantize';
+import type { FromStrip } from './strip';
 
 /** 'editor': the webview is the editor of the file. 'stage': code hidden, visuals only. */
 export type Mode = 'editor' | 'stage';
@@ -70,7 +74,7 @@ export interface EditorSettings {
 	frameRate: number;
 	/** "Visuals in editor" (`strdltn.visuals.inEditor`): off, the song's tab draws no Hydra, no painters and no highlight. */
 	visualsInEditor: boolean;
-	/** The song sounds in the engine page of the standalone app, not here: the page evaluates and draws but makes no sound. */
+	/** The song sounds in the engine page, not here: the page evaluates and draws but makes no sound. */
 	silent?: boolean;
 	/** The output buffer of the page's AudioContext (`strdltn.engine.latency`), taken when the page makes it. */
 	latency: LatencyHint;
@@ -96,6 +100,8 @@ export interface MappingRow {
 }
 
 export type ToWebview =
+	/** The song's master plugins and what their pages say (src/shared/plugins.ts). */
+	| ToPlugins
 	/** From the engine that plays the song, for a page that only draws it. See src/shared/engineEvents.ts. */
 	| EngineEvent
 	/** `text` with `\n` line endings, as every text and offset between the two sides. `version` starts the sync, see src/shared/sync.ts. */
@@ -126,7 +132,9 @@ export type ToWebview =
 	| { type: 'select'; offset: number }
 	/** The song's central viewport: the code, the Arrangement or the Session (src/shared/viewHistory.ts). */
 	| { type: 'viewMode'; mode: 'strudel' | 'arrangement' | 'session' }
-	/** Collapse or Expand of the title bar: every part of the song folds, or everything unfolds. */
+	/** What the strip on top of the song shows (src/strip/strip.ts). */
+	| { type: 'controls'; state: ControlsState }
+	/** Collapse or Expand in the strip's menu: every part of the song folds, or everything unfolds. */
 	| { type: 'foldParts'; fold: boolean }
 	/** The answer to `functionDoc`: the reference of a function, or nothing when the name is none. */
 	| { type: 'functionDoc'; id: number; doc?: FunctionDoc }
@@ -167,8 +175,17 @@ export type ToWebview =
 	| { type: 'limiter'; on: boolean }
 	/** Jump the running scheduler to `cycle`. */
 	| { type: 'seek'; cycle: number }
-	/** A scene of the Session grid: jump to the start of section `section` at the next bar line. Answered with `jump`. */
-	| { type: 'launch'; section: number }
+	/**
+	 * A scene of the Session grid: jump to the start of section `section` at the next bar line, or at once (`now`), and
+	 * stay in it. Answered with `jump`.
+	 */
+	| { type: 'launch'; section: number; now?: boolean }
+	/** Back to Arrangement: no scene stays and no part is launched by hand any more, the song plays on. */
+	| { type: 'release' }
+	/** The loop brace of the Arrangement: these bars play again and again; none without `range`. */
+	| { type: 'loop'; range?: { start: number; bars: number } }
+	/** To a silent webview: the engine page's time line moved, its launched parts are at these cycles now. */
+	| { type: 'clipsMoved'; launches: ClipLaunchView[] }
 	/**
 	 * One clip of the Session grid: part `chain` loops `section` from the next bar line, or stops there (nothing given).
 	 * A clip `clip` of a part in clip form loops its run `span` of the song, or plays from `solo`, code evaluated beside
@@ -191,7 +208,7 @@ export type ToWebview =
 	 * `lensHaps`.
 	 */
 	| { type: 'lensQuery'; id: number; source: string; code: string; steps: number[]; from?: number }
-	/** The clip editor popup over the viewport: open it on a part (`title`), a message for it, or take it away. */
+	/** The clip window over the viewport: open it on a part (`title`), a message for it, or take it away. */
 	| ToClipPopup
 	/**
 	 * Render to .mid: every hap with an onset that the parts `chains` (labels as `clipQuery` takes them; every part when
@@ -252,6 +269,7 @@ export interface ScopeFrame {
 }
 
 export type FromWebview =
+	| FromPlugins
 	| { type: 'ready' }
 	/** A message of the Arrangement or Session drawn in the viewport, for strdltn::Arrangement's host. */
 	| { type: 'arrangement'; message: FromArrangement }
@@ -259,6 +277,12 @@ export type FromWebview =
 	| { type: 'functionDoc'; id: number; name: string }
 	/** A click in a clip's popup moved the viewport to the code at this offset (`\n` line ends): a step of the history. */
 	| { type: 'viewJump'; offset: number }
+	/** An insert of the Browser is in the code: as the part `part`, or at the cursor. */
+	| { type: 'inserted'; part?: string }
+	/** The Arrangement or the Session shows beside the code too (src/webview/songPanes.ts), whatever the viewport shows. */
+	| { type: 'songPanes'; shown: boolean }
+	/** A button of the strip on top of the song. */
+	| { type: 'strip'; ask: FromStrip }
 	/** The webview's unconfirmed changes, on top of `version`. Dropped by the host when it has moved on. */
 	| { type: 'push'; version: number; updates: SyncUpdate[] }
 	| { type: 'state'; state: EngineState }
@@ -303,7 +327,7 @@ export type FromWebview =
 	| { type: 'mappingRemove'; cc: number; line: number }
 	/** The clip button of chain `chain` in the gutter: open its piano roll or step sequencer. `cursor`: the page's cursor, which picks the clip. */
 	| { type: 'openClip'; chain: number; cursor?: number }
-	/** A message of the clip editor popup, or its Close. */
+	/** A message of the clip window, or its Close. */
 	| FromClipPopup
 	/** The answer to `clipQuery`; no `haps` when the engine has no pattern for the part (not evaluated yet). */
 	| { type: 'clipHaps'; id: number; haps?: ClipHap[]; error?: string }
@@ -316,6 +340,8 @@ export type FromWebview =
 	/** M or S button clicked in the code editor's line-actions gutter for chain `chain`. */
 	| { type: 'toggleChain'; chain: number; button: 'mute' | 'solo' }
 	/** Something (a Browser synth/sound/firmware or plain text) was dropped onto the Strudel editor at `offset`. */
+	/** Audio files dropped on the code. */
+	| { type: 'dropSamples'; samples: SampleFile[]; offset: number }
 	| { type: 'dropItem'; id?: string; index?: number; text?: string; offset: number }
 	/** The pointer came into the editor from outside its page, over `offset`. The host's drop relay reads it. */
 	| { type: 'pointerEnter'; offset: number }
@@ -327,9 +353,9 @@ export type FromWebview =
 	| { type: 'activity'; report: ActivityReport }
 	/**
 	 * A launch of section `section`: `queued` waits for bar `at`, `landed` jumped there to cycle `to`, `dropped` was
-	 * replaced by another launch, or the song stopped before the bar.
+	 * replaced by another launch, or the song stopped before the bar. From `landed` on the scene stays, until `released`.
 	 */
-	| { type: 'jump'; state: 'queued' | 'landed' | 'dropped'; section: number; at: number; to: number }
+	| { type: 'jump'; state: 'queued' | 'landed' | 'dropped' | 'released'; section: number; at: number; to: number }
 	/** The parts launched by hand and what each does from when: sent on each launch, and empty when they are cleared. */
 	| { type: 'clipLaunches'; launches: ClipLaunchView[] }
 	/** The answer to `askCursor`: the offset of the main cursor in the code. */

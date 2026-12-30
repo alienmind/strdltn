@@ -16,9 +16,12 @@ export interface RowActs {
 export function rowGestures(row: HTMLElement, cells: readonly HTMLElement[], length: number, act: RowActs): void {
 	let from: number | undefined;
 	let to = 0;
-	const at = (x: number) => {
-		const i = cells.findIndex((cell) => x < cell.getBoundingClientRect().right);
-		return i < 0 ? cells.length - 1 : i;
+	// A narrow grid breaks a row over several lines.
+	const at = (x: number, y: number) => {
+		const boxes = cells.map((cell) => cell.getBoundingClientRect());
+		const line = boxes.find((box) => y < box.bottom) ?? boxes.at(-1);
+		const i = boxes.findIndex((box) => box.top === line?.top && x < box.right);
+		return i < 0 ? boxes.findLastIndex((box) => box.top === line?.top) : i;
 	};
 	const mark = (end: number) => cells.forEach((cell, i) => cell.classList.toggle('beyond', i > end));
 	row.addEventListener('pointerdown', (event) => {
@@ -30,7 +33,7 @@ export function rowGestures(row: HTMLElement, cells: readonly HTMLElement[], len
 	});
 	row.addEventListener('pointermove', (event) => {
 		if (from === undefined) return;
-		const i = at(event.clientX);
+		const i = at(event.clientX, event.clientY);
 		if (i === to) return;
 		to = i;
 		mark(i);

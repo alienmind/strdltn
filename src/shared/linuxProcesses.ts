@@ -1,5 +1,5 @@
 // Which processes in `/proc` belong to this VS Code, and which of them are renderers: for the Linux ThreadHost
-// (src/extension/linuxThreads.ts). Pure, so the choice is tested with fixtures of real machines on Windows.
+// (src/desktop/linuxThreads.ts). Pure, so the choice is tested with fixtures of real machines on Windows.
 //
 // Chromium forks every renderer from its zygote and then rewrites the renderer's argv area with one title
 // (`SetProcessTitleFromCommandLine` after the fork in zygote_linux.cc, `setproctitle("-%s")`): `/proc/<pid>/cmdline`

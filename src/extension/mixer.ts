@@ -1,4 +1,5 @@
-import * as vscode from 'vscode';
+import { type Disposable, disposable, type Log, type Page, project, type Song, songs, tabs, texts } from '#host';
+import { isSong } from './workspace';
 import { type Edits, gainEdit, labelEdit, memberToggleEdits, type MixerChain, type MixerModel, readChains, scopeEdit } from '../shared/chains';
 import { controlEdits, isSongControl, type SongControl, songControlsView } from '../shared/controlEdits';
 import { type ClockSnapshot, type ControlsState, type FromControls, isTransportAction, type MachineControl, parseArrangement, type TransportAction } from '../shared/controls';
@@ -11,7 +12,6 @@ import { ScopeTally } from '../shared/scopeTally';
 import { gainTexts, sightLabels, stackBuses } from '../shared/songParts';
 import { FADERS_EXTRAS, type FadersExtras } from './fadersExtras';
 import { withMapped } from '../shared/fadersSight';
-import { lf } from '../shared/sync';
 import { viewMessageProblem } from '../shared/viewMessages';
 import { SliderWrites } from './sliderWrite';
 import { VersionMemo } from './versionMemo';
@@ -25,18 +25,18 @@ import type { MachineControls } from './machine';
 
 export interface MixerActions {
 	/** Puts the cursor at an offset of a song, in whichever editor shows it. */
-	reveal(document: vscode.TextDocument, offset: number): void;
+	reveal(document: Song, offset: number): void;
 	/** Gives a slider move to the engine of the song, which changes the sound and writes the number; false when none has it. */
-	moveSlider(document: vscode.TextDocument, index: number, from: number | undefined, value: string): boolean;
+	moveSlider(document: Song, index: number, from: number | undefined, value: string): boolean;
 	/** Evaluates the song again when it is playing, so a mute or solo is heard at once. */
-	evaluate(document: vscode.TextDocument): void;
+	evaluate(document: Song): void;
 	/** MIDI learn for the slider whose number starts at `from`; `toggle` takes a knob that is there off instead. */
-	learnKnob(document: vscode.TextDocument, from: number, toggle?: boolean): Promise<void>;
+	learnKnob(document: Song, from: number, toggle?: boolean): Promise<void>;
 	/** Plays, stops, records or renders the song, as the buttons of Music Controls ask. Stop comes also with no song. */
-	transport(document: vscode.TextDocument | undefined, action: Exclude<TransportAction, 'undo' | 'redo'>): void;
-	isPlaying(document: vscode.TextDocument): boolean;
+	transport(document: Song | undefined, action: Exclude<TransportAction, 'undo' | 'redo'>): void;
+	isPlaying(document: Song): boolean;
 	/** Record is on, or a render is being made, for the song. */
-	busy(document: vscode.TextDocument): { recording: boolean; rendering: boolean };
+	busy(document: Song): { recording: boolean; rendering: boolean };
 	/** What Music Controls show changed. */
 	controls(state: ControlsState): void;
 	/** The speaker guard: the LIM button of the Master strip. */
@@ -46,23 +46,23 @@ export interface MixerActions {
 	/** The machine's settings in Music Controls (MAP, recording); MAP also maps faders here. */
 	machine?: MachineControls;
 	/** A of a strip: arms the part's recording with no editor open, or ends the take. */
-	armPart?(document: vscode.TextDocument, chain: number): void;
+	armPart?(document: Song, chain: number): void;
 	/** Whether the active document currently has an evaluation error. */
-	hasError?(document: vscode.TextDocument): boolean;
+	hasError?(document: Song): boolean;
 	/** A Browser item was dropped onto the Mixer to append as a new chain. */
-	dropItem?(document: vscode.TextDocument, info: { id?: string; index?: number; text?: string }): Promise<void>;
+	dropItem?(document: Song, info: { id?: string; index?: number; text?: string }): Promise<void>;
 	/** The pointer came into the Mixer's strips: the drop relay of the Browser decides whether it was a drop. */
-	pointerEntered?(document: vscode.TextDocument): void;
+	pointerEntered?(document: Song): void;
 	/** Record Automation or Re-enable Automation, from Music Controls. */
-	automation?(document: vscode.TextDocument | undefined, action: 'record' | 'reenable'): void;
+	automation?(document: Song | undefined, action: 'record' | 'reenable'): void;
 	/** What the automation buttons of Music Controls show for a song. */
-	automationState?(document: vscode.TextDocument | undefined): { armed: boolean; overridden: boolean };
+	automationState?(document: Song | undefined): { armed: boolean; overridden: boolean };
 	/** The Faders view can be seen. The streams that only animate it (clock, live sliders, meters) are not posted otherwise. */
 	visible?(): boolean;
 	/** The song the Faders show changed. */
 	frontChanged?(): void;
 	/** The parts whose strips are shown, among `chains` of the song as last read: those the editor's cursor or selection touches. */
-	sight?(document: vscode.TextDocument, chains: readonly MixerChain[]): number[];
+	sight?(document: Song, chains: readonly MixerChain[]): number[];
 	/** Other strips are shown: the engine meters their parts. */
 	sightChanged?(): void;
 }
@@ -73,7 +73,7 @@ const PAUSE = 300;
 /**
  * The Mixer: a page in the bottom panel, or floating in a window of its own, with one strip per chain of the song in
  * front, its sliders as faders, and the sidechain cables. The host reads the model from
- * the text with `readChains`; the webview draws it.
+ * the text with `readChains`; the page draws it.
  *
  * The song in front is the `.strudel` file of the active tab, in either editor. When the
  * focus goes to something else (the Mixer itself, a terminal, a stage) the Mixer keeps the
@@ -81,8 +81,8 @@ const PAUSE = 300;
  */
 export class MixerView implements Surface {
 	/** The Mixer's page, docked or floating. */
-	private webview?: vscode.Webview;
-	private document?: vscode.TextDocument;
+	private page?: Page;
+	private document?: Song;
 	private model?: MixerModel;
 	private error?: string;
 	private timer?: ReturnType<typeof setTimeout>;
@@ -110,25 +110,24 @@ export class MixerView implements Surface {
 	});
 
 	constructor(
-		private readonly context: vscode.ExtensionContext,
-		private readonly output: vscode.OutputChannel,
+		ends: Disposable[],
+		private readonly output: Log,
 		private readonly actions: MixerActions,
 	) {
 		actions.limiter?.onChange((on) => this.post({ type: 'limiter', on }));
 		for (const extra of FADERS_EXTRAS) actions.extras?.[extra].onChange((on) => this.post({ type: 'extra', extra, on }));
 		actions.machine?.onChange(() => (this.sendControls(), this.sendParts()));
 		actions.machine?.mapMode.onChange((on) => this.post({ type: 'mapMode', on }));
-		context.subscriptions.push(
-			vscode.window.tabGroups.onDidChangeTabs(() => this.follow()),
-			vscode.window.tabGroups.onDidChangeTabGroups(() => this.follow()),
-			vscode.window.onDidChangeActiveTextEditor(() => this.follow()),
-			vscode.workspace.onDidChangeTextDocument((event) => {
-				if (event.document !== this.document) return;
+		ends.push(
+			tabs.onChange(() => this.follow()),
+			texts.onFront(() => this.follow()),
+			songs.onChange((event) => {
+				if (event.song !== this.document) return;
 				if (this.history.changed(event)) this.sendControls();
 				clearTimeout(this.timer);
 				this.timer = setTimeout(() => this.read(), PAUSE);
 			}),
-			vscode.workspace.onDidCloseTextDocument((document) => {
+			songs.onClose((document) => {
 				this.history.forget(document);
 				if (document !== this.document) return;
 				this.document = this.model = this.error = undefined;
@@ -140,19 +139,19 @@ export class MixerView implements Surface {
 		this.follow();
 	}
 
-	/** Gives the Mixer a page, docked or floating (see `Place`). It sends the model at once and again on `ready`. */
-	attach(webview: vscode.Webview): vscode.Disposable {
-		this.webview = webview;
-		setPage(this.context, webview, 'mixer');
-		const listener = webview.onDidReceiveMessage((message: FromMixer) => this.receive(message));
-		return new vscode.Disposable(() => {
+	/** Gives the Mixer a page, docked or floating (see `Mount`). It sends the model at once and again on `ready`. */
+	attach(page: Page): Disposable {
+		this.page = page;
+		setPage(page, { name: 'mixer' });
+		const listener = page.hear((message: FromMixer) => this.receive(message));
+		return disposable(() => {
 			listener.dispose();
-			if (this.webview === webview) this.webview = undefined;
+			if (this.page === page) this.page = undefined;
 		});
 	}
 
 	current(): { song?: string; model?: MixerModel; error?: string; state?: Extract<FromMixer, { type: 'state' }>; pages: number; scopeFrames: number; lastScopes: number; meterPeaks: Record<string, [number | null, number | null]>; lastChains: string[]; sight: number[] } {
-		return { song: this.document && vscode.workspace.asRelativePath(this.document.uri), model: this.model, error: this.error, state: this.lastState, pages: this.pages, scopeFrames: this.scopes.frames, lastScopes: this.scopes.lastScopes, meterPeaks: { ...this.scopes.meterPeaks }, lastChains: [...this.scopes.lastChains], sight: this.inSight() };
+		return { song: this.document && project.label(this.document.place), model: this.model, error: this.error, state: this.lastState, pages: this.pages, scopeFrames: this.scopes.frames, lastScopes: this.scopes.lastScopes, meterPeaks: { ...this.scopes.meterPeaks }, lastChains: [...this.scopes.lastChains], sight: this.inSight() };
 	}
 
 	/** What Music Controls were sent last. For the integration test. */
@@ -183,7 +182,7 @@ export class MixerView implements Surface {
 	 */
 	control(message: Exclude<FromControls, MachineControl>): void {
 		const problem = viewMessageProblem('controls', message);
-		if (problem) return this.output.appendLine(`controls: message dropped: ${problem}`);
+		if (problem) return this.output.line(`controls: message dropped: ${problem}`);
 		if (isSongControl(message)) return void this.editSong(message);
 		if (message.type === 'automation') return this.actions.automation?.(this.document, message.action);
 		if (!isTransportAction(message.action)) return;
@@ -196,7 +195,7 @@ export class MixerView implements Surface {
 	 * A sound hot-swap starts or ends: its steps make one stop of the Undo of Music Controls, and a swap that ends where
 	 * it began (Escape) leaves none (UndoStack.beginGroup).
 	 */
-	undoGroup(document: vscode.TextDocument, on: boolean): void {
+	undoGroup(document: Song, on: boolean): void {
 		const stack = this.history.of(document);
 		if (on) stack.beginGroup();
 		else stack.endGroup();
@@ -204,7 +203,7 @@ export class MixerView implements Surface {
 	}
 
 	/** How many Undo steps Music Controls hold for a song. For the integration test. */
-	undoDepth(document: vscode.TextDocument): number {
+	undoDepth(document: Song): number {
 		return this.history.depth(document);
 	}
 
@@ -220,7 +219,7 @@ export class MixerView implements Surface {
 	/** Latest scheduler clock snapshot of the active song for the Browser Transport HUD. */
 	private clock?: ClockSnapshot;
 
-	setClock(document: vscode.TextDocument, clock: ClockSnapshot): void {
+	setClock(document: Song, clock: ClockSnapshot): void {
 		if (document !== this.document) return;
 		this.clock = clock;
 		this.sendControls();
@@ -245,13 +244,13 @@ export class MixerView implements Surface {
 	}
 
 	/** The song the Faders view and Music Controls act on. */
-	front(): vscode.TextDocument | undefined {
+	front(): Song | undefined {
 		return this.document;
 	}
 
 	/** What Music Controls show. Sent on every change of the song, its model, clock, or playing state. */
 	private sendControls(): void {
-		const song = this.document?.uri.path.split('/').pop();
+		const song = this.document?.name;
 		const busy = this.document ? this.actions.busy(this.document) : { recording: false, rendering: false };
 		const stack = this.document ? this.history.of(this.document) : undefined;
 		const { lengthCycles, lengthFixed } = this.document ? this.arrangement.of(this.document) : { lengthCycles: undefined, lengthFixed: undefined };
@@ -270,7 +269,7 @@ export class MixerView implements Surface {
 			lengthFixed,
 			automation: this.actions.automationState?.(this.document),
 			...this.actions.machine?.state(),
-			...(this.document ? songControlsView(lf(this.document.getText())) : {}),
+			...(this.document ? songControlsView(this.document.text) : {}),
 		};
 		const sent = JSON.stringify(this.lastControls);
 		if (sent === this.sentControls) return;
@@ -281,10 +280,12 @@ export class MixerView implements Surface {
 	/** A message of the Mixer's page, or as the page would send it (the integration test). */
 	receive(message: FromMixer): void {
 		const problem = viewMessageProblem('mixer', message);
-		if (problem) return this.output.appendLine(`mixer: message dropped: ${problem}`);
+		if (problem) return this.output.line(`mixer: message dropped: ${problem}`);
 		switch (message.type) {
 			case 'ready':
 				return this.ready();
+			case 'turn':
+				return this.actions.extras?.cables.set(!this.actions.extras.cables.on);
 			case 'limiter':
 			case 'mapMode':
 				return (message.type === 'limiter' ? this.actions.limiter : this.actions.machine?.mapMode)?.set(message.on);
@@ -331,7 +332,7 @@ export class MixerView implements Surface {
 				if (message.strips.length) this.unfolded = message.strips.filter((strip) => strip.unfolded).map((strip) => strip.name);
 				return;
 			case 'log':
-				this.output.appendLine(`mixer: ${message.message}`);
+				this.output.line(`mixer: ${message.message}`);
 				return;
 			case 'title':
 				return setMixerTitle(message);
@@ -350,7 +351,7 @@ export class MixerView implements Surface {
 	moveSlider(index: number, value: string): void {
 		const document = this.document;
 		if (!document) return;
-		const now = readChains(lf(document.getText()));
+		const now = readChains(document.text);
 		const slider = 'error' in now ? undefined : now.sliders[index];
 		this.recent.set(index, { value: Number(value), at: Date.now() });
 		if (this.actions.moveSlider(document, index, slider?.from, value)) return;
@@ -367,7 +368,7 @@ export class MixerView implements Surface {
 	async toggle(chain: number, button: 'mute' | 'solo' | 'gain' | 'scope'): Promise<void> {
 		const document = this.document;
 		if (!document) return;
-		const text = lf(document.getText());
+		const text = document.text;
 		await this.write(document, text, button === 'gain' ? gainEdit(text, chain) : button === 'scope' ? scopeEdit(text, chain) : labelEdit(text, chain, button));
 	}
 
@@ -395,21 +396,21 @@ export class MixerView implements Surface {
 	/** L and A of the strips: the parts with `.midiin`, and the part armed for recording when it is of this song. */
 	private sendParts(): void {
 		const armed = this.actions.machine?.armedPart();
-		const mine = armed && armed.uri === this.document?.uri.toString() ? { armed: { chain: armed.chain, phase: armed.phase } } : {};
-		this.post({ type: 'parts', live: this.document ? liveChains(lf(this.document.getText())) : [], ...mine });
+		const mine = armed && armed.uri === this.document?.key ? { armed: { chain: armed.chain, phase: armed.phase } } : {};
+		this.post({ type: 'parts', live: this.document ? liveChains(this.document.text) : [], ...mine });
 	}
 
 	/** M or S of a member of a stack: `.hush()` on it, or on the other members (`memberToggleEdits`). One undo step. */
 	async toggleMember(member: number, button: 'mute' | 'solo'): Promise<void> {
 		const document = this.document;
 		if (!document) return;
-		const text = lf(document.getText());
+		const text = document.text;
 		await this.writeAll(document, text, memberToggleEdits(text, member, button));
 	}
 
 	/** The stack groups of the song in front and what the page drew of them. For the integration test. */
 	stacksState(): { stacks: MixerModel['stacks']; members: (MixerModel['members'][number] & { text: string })[]; page?: Extract<FromMixer, { type: 'state' }>['groups'] } {
-		const text = this.document ? lf(this.document.getText()) : '';
+		const text = this.document ? this.document.text : '';
 		return {
 			stacks: this.model?.stacks ?? [],
 			members: (this.model?.members ?? []).map((m) => ({ ...m, text: text.slice(m.from, m.to) })),
@@ -447,7 +448,7 @@ export class MixerView implements Surface {
 	private async editSong(message: SongControl): Promise<void> {
 		const document = this.document;
 		if (!document) return;
-		const text = lf(document.getText());
+		const text = document.text;
 		await this.writeAll(document, text, controlEdits(text, message));
 	}
 
@@ -456,7 +457,7 @@ export class MixerView implements Surface {
 	 * after the last change of the text, and a turning knob writes every 150 ms, so without
 	 * this the fader waited until the knob stopped.
 	 */
-	sliderLive(document: vscode.TextDocument, from: number, value: number): void {
+	sliderLive(document: Song, from: number, value: number): void {
 		if (document !== this.document) return;
 		const slider = this.model?.sliders.find((s) => s.from === from);
 		if (slider) this.recent.set(slider.index, { value, at: Date.now() });
@@ -464,25 +465,25 @@ export class MixerView implements Surface {
 	}
 
 	/** Where a knob that waits for pickup is: a dim second handle on its fader. */
-	knobGhost(document: vscode.TextDocument, from: number, value: number | undefined): void {
+	knobGhost(document: Song, from: number, value: number | undefined): void {
 		if (document === this.document) this.post({ type: 'knobGhost', from, value });
 	}
 
 	/** Which slider of the song waits for a CC: its knob button is red. */
-	knobLearning(document: vscode.TextDocument, from: number | undefined): void {
+	knobLearning(document: Song, from: number | undefined): void {
 		if (document === this.document) this.post({ type: 'knobLearning', from });
 	}
 
 	/** The waves of the scopes of a song, passed on when it is the song the Mixer shows. */
-	setScopes(document: vscode.TextDocument, scopes: ScopeFrame[]): void {
+	setScopes(document: Song, scopes: ScopeFrame[]): void {
 		if (document !== this.document) return;
 		const line = this.scopes.add(scopes, Date.now());
 		this.post({ type: 'scopes', scopes });
-		if (line) this.output.appendLine(line);
+		if (line) this.output.line(line);
 	}
 
 	/** Says whether a song plays. The Play and Stop buttons show it when it is the song in front. */
-	setPlaying(document: vscode.TextDocument, on: boolean): void {
+	setPlaying(document: Song, on: boolean): void {
 		if (document !== this.document) return;
 		this.playing = on;
 		if (!on) {
@@ -495,7 +496,7 @@ export class MixerView implements Surface {
 	private playing = false;
 
 	/** One edit of the song, by line and column of its `\n` text, then evaluated if it plays. */
-	private async write(document: vscode.TextDocument, text: string, change: { from: number; to: number; insert: string } | undefined): Promise<void> {
+	private async write(document: Song, text: string, change: { from: number; to: number; insert: string } | undefined): Promise<void> {
 		if (change) await this.writeAll(document, text, { edits: [change] });
 	}
 
@@ -503,15 +504,15 @@ export class MixerView implements Surface {
 	 * Several edits as one, so one undo takes back a cable with the orbit it gave its target.
 	 * All offsets are of `text`, as it was read. A refused cable says why in the status bar.
 	 */
-	private async writeAll(document: vscode.TextDocument, text: string, result: Edits): Promise<void> {
-		if (await applyEdits(document, text, result)) this.actions.evaluate(document);
+	private async writeAll(document: Song, text: string, result: Edits): Promise<void> {
+		if (await applyEdits(document, result)) this.actions.evaluate(document);
 	}
 
 	/** An edit the page asks for (an LFO, a cable, L, a color), as one undo step. Awaited by the integration test. */
 	async edit(message: SongEdit): Promise<void> {
 		const document = this.document;
 		if (!document) return;
-		const text = lf(document.getText());
+		const text = document.text;
 		await this.writeAll(document, text, mixerSongEdits(text, message, this.actions.machine?.recordInput.value ?? 'all'));
 	}
 
@@ -520,7 +521,7 @@ export class MixerView implements Surface {
 		lfos: { index: number; chain?: string; call?: string; shape: string; period: number; min: number; max: number; source: string; text: string }[];
 		page?: Pick<Extract<FromMixer, { type: 'state' }>, 'macros' | 'macrosMapped' | 'snapshots' | 'snapshotsFilled' | 'lfos'>;
 	} {
-		const text = this.document ? lf(this.document.getText()) : '';
+		const text = this.document ? this.document.text : '';
 		const name = (chain: number | undefined) => (chain === undefined ? undefined : this.model?.chains[chain]?.name);
 		const state = this.lastState;
 		return {
@@ -531,19 +532,19 @@ export class MixerView implements Surface {
 
 	/** Finds the song of the active tab. Anything that is not a song keeps the last one. */
 	private follow(): void {
-		const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
-		const uri = input instanceof vscode.TabInputText || input instanceof vscode.TabInputCustom ? input.uri : undefined;
-		if (!uri || !uri.path.endsWith('.strudel')) return;
-		if (this.document?.uri.toString() === uri.toString() && !this.document.isClosed) return;
-		const document = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString());
+		const place = tabs.front?.place;
+		if (!isSong(place)) return;
+		if (this.document?.key === place.key && !this.document.closed) return;
+		const document = songs.find(place);
 		if (document) return this.use(document);
-		void vscode.workspace.openTextDocument(uri).then(
+		void songs.read(place).then(
 			(opened) => this.use(opened),
 			() => undefined,
 		);
 	}
 
-	private use(document: vscode.TextDocument): void {
+	/** The Faders show this song from now on, and the controls act on it. */
+	use(document: Song): void {
 		this.document = document;
 		this.model = this.error = undefined;
 		this.lfos = [];
@@ -558,22 +559,22 @@ export class MixerView implements Surface {
 	private read(): void {
 		if (!this.document) return;
 		// Read with `\n` line endings, as the editors' offsets are, whatever the file has.
-		const result = readChains(lf(this.document.getText()));
+		const result = readChains(this.document.text);
 		if ('error' in result) {
 			// Half typed code. The strips stay as they were, marked as old.
 			this.error = result.error;
 		} else {
 			this.model = result;
 			this.error = undefined;
-			const text = lf(this.document.getText());
+			const text = this.document.text;
 			this.lfos = readLfos(text);
 		}
 		this.send();
 	}
 
 	private send(): void {
-		const song = this.document?.uri.path.split('/').pop();
-		const text = this.document && lf(this.document.getText());
+		const song = this.document?.name;
+		const text = this.document && this.document.text;
 		this.post({ type: 'model', song, model: this.model, error: this.error, lfos: this.lfos, buses: text === undefined ? undefined : stackBuses(text), gains: text === undefined ? undefined : gainTexts(text) });
 		this.sendSight();
 		// The names of the sliders come with the model.
@@ -600,6 +601,6 @@ export class MixerView implements Surface {
 	}
 
 	post(message: ToMixer): void {
-		void this.webview?.postMessage(message);
+		void this.page?.post(message);
 	}
 }

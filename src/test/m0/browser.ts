@@ -5,6 +5,12 @@ import { type Ctx, sleep } from './context';
 /** For the pictures only: browserShow resolves on the page's report, the rows and their pictures fill in after. */
 const forPicture = () => sleep(300);
 
+interface Shown {
+	results: number;
+	rows: number;
+	places: number;
+}
+
 /** The engine's sound list, the filters, a color, previews and inserts. */
 export async function runBrowser(t: Ctx): Promise<void> {
 	const { api, steps, folder, demo, save, session, until, has, problems, text, shot, restore } = t;
@@ -41,11 +47,16 @@ export async function runBrowser(t: Ctx): Promise<void> {
 	);
 	// What the Browser shows for a few filters, as the webview reports it, and the same
 	// filters worked out in the host.
-	const everything = { query: '', chips: [], color: undefined, place: undefined, scope: undefined };
-	steps.browserAll = await api.browserShow({ ...everything, category: 'all' });
+	const everything = { query: '', chips: [], color: undefined, place: undefined };
+	const first = (await api.browserShow({ ...everything, category: 'all' })) as Shown;
+	steps.browserAll = first;
+	// A side bar is narrow: its first screen is the places, which hold everything, not the items.
+	t.expect('BP1', 'the first screen of the Browser is its places', first.places > 5 && first.places === first.rows && first.results > 500, true);
 	await forPicture();
 	await shot('browser');
-	// A group picked in the Library tree: Contents shows that subset alone.
+	const machines = (await api.browserShow({ ...everything, category: 'drums' })) as Shown;
+	t.expect('BP2', 'Drums shows its machines first', machines.places > 20 && machines.places === machines.rows, true);
+	// A place without places in it: its items alone.
 	steps.browserSongs = await api.browserShow({ ...everything, category: 'songs', group: 'examples' });
 	await forPicture();
 	await shot('files-view');
@@ -53,10 +64,12 @@ export async function runBrowser(t: Ctx): Promise<void> {
 	steps.browserDrums = await api.browserShow({ ...everything, category: 'drums', group: tr909 });
 	await forPicture();
 	await shot('sounds-view');
-	steps.browserSearch = await api.browserShow({ ...everything, category: 'all', query: '909 bd' });
+	const search = (await api.browserShow({ ...everything, category: 'all', query: '909 bd' })) as Shown;
+	steps.browserSearch = search;
+	t.expect('BP3', 'a search shows items', search.places === 0 && search.rows > 0, true);
 	steps.browserSearchHost = api.browserFind({ category: 'all', query: '909 bd' }).slice(0, 5);
 	steps.browserChips = await api.browserShow({ ...everything, category: 'drums', chips: ['Drums/Kick', 'Maker/Roland'] });
-	// The tags live in the Filter popup; only the picked ones show as pills under the colors.
+	// The tags live in the Filter popup; only the picked ones show as pills under the place.
 	steps.browserFilterPopup = await api.browserFilterPopup(true);
 	await shot('browser-filter');
 	steps.browserFilterClosed = await api.browserFilterPopup(false);
@@ -70,11 +83,7 @@ export async function runBrowser(t: Ctx): Promise<void> {
 	steps.browserSearchAll = await api.browserShow({ ...everything, category: 'all', query: 'lpf' });
 	await forPicture();
 	await shot('browser-global');
-	// "All" of the Library: sounds only, so lpf finds nothing there.
-	steps.browserLibraryOnly = await api.browserShow({ ...everything, category: 'all', scope: 'library', query: 'lpf' });
-	// "All" of the Reference.
-	steps.browserReferenceOnly = await api.browserShow({ ...everything, category: 'all', scope: 'reference', query: 'filter' });
-	// A color from the dots of the details pane: the project file keeps it. The file is
+	// A color, as the star of the player gives it: the project file keeps it. The file is
 	// removed again when the test made it, so the template stays as it is in git.
 	const indexFile = vscode.Uri.joinPath(folder, 'strdltn.index.json');
 	const indexExisted = await vscode.workspace.fs.stat(indexFile).then(() => true, () => false);

@@ -11,9 +11,11 @@ import { runBatchB } from './m0/batchB';
 import { runBrowser } from './m0/browser';
 import { runClipReading } from './m0/clipReading';
 import { runClipEditors, runPartClips } from './m0/clips';
+import { runSessionClips } from './m0/sessionClips';
 import { createContext, type Ctx } from './m0/context';
 import { type Snapshot, snapshotSongs } from './m0/workspaceSnapshot';
 import { runCorpus } from './m0/corpus';
+import { runControlSurfaces } from './m0/controlSurfaces';
 import { runControlsEdits, runControlsWhilePlaying } from './m0/controls';
 import { runDocShots } from './m0/docShots';
 import { runDropRelay } from './m0/dropRelay';
@@ -24,6 +26,7 @@ import { runFiles, runHydra } from './m0/files';
 import { runGesturesDevices } from './m0/gesturesDevices';
 import { runGesturesViews } from './m0/gesturesViews';
 import { runIdle } from './m0/idle';
+import { runHostContract } from './m0/hostContract';
 import { runHandControls } from './m0/handControls';
 import { runInlineScopes } from './m0/inlineScopes';
 import { runLiveArm } from './m0/liveArm';
@@ -33,6 +36,7 @@ import { runMidiClips } from './m0/midiClips';
 import { runMixerButtons, runMixerModel, runMixerPlaces } from './m0/mixer';
 import { runNativeEditor } from './m0/nativeEditor';
 import { runOneEngine } from './m0/oneEngine';
+import { runPlugins } from './m0/plugins';
 import { runPacks } from './m0/packs';
 import { runPanels } from './m0/panels';
 import { runSongSplit } from './m0/songSplit';
@@ -47,6 +51,8 @@ import { runTransport } from './m0/transport';
 import { runTutorial } from './m0/tutorial';
 import { runTour } from './m0/tour';
 import { runTyping } from './m0/typing';
+import { runNoFolder } from './m0/noFolder';
+import { runUnsavedSong } from './m0/unsavedSong';
 
 const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['editor', runEditor],
@@ -58,9 +64,11 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['dropRelay', runDropRelay],
 	['panels', runPanels],
 	['arrangement', runArrangement],
+	['controlSurfaces', runControlSurfaces],
 	['quantize', runQuantize],
 	['clipEditors', runClipEditors],
 	['partClips', runPartClips],
+	['sessionClips', runSessionClips],
 	['clipReading', runClipReading],
 	['midiClips', runMidiClips],
 	['songSplit', runSongSplit],
@@ -89,6 +97,11 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['enginePage', runEnginePage],
 	['nativeEditor', runNativeEditor],
 	['oneEngine', runOneEngine],
+	['unsavedSong', runUnsavedSong],
+	['hostContract', runHostContract],
+	// A window without a folder: node scripts/test-vscode.mjs --no-folder
+	['noFolder', runNoFolder],
+	['plugins', runPlugins],
 	['packs', runPacks],
 	['firmware', runFirmware],
 	['files', runFiles],
@@ -98,14 +111,14 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 ];
 
 /** Steps that run only when named: Hydra, and every song of src/test/corpus/ (pnpm test:corpus). */
-const ONLY_NAMED = ['hydra', 'corpus'];
+const ONLY_NAMED = ['hydra', 'corpus', 'noFolder'];
 
 /**
  * The smoke suite (pnpm test:smoke): one step per area, the most used paths, for a check during the work. The editor
  * (load, play, an error and its fix), Music Controls, the Faders model as its buttons edit it, the Arrangement and
  * Session, the clip editors, the tour and the Rack. They run in the order of STEPS, each leaving the demo playing for the next.
  */
-const SMOKE = ['editor', 'controls', 'mixerButtons', 'controlsEdits', 'arrangement', 'clipEditors', 'tour', 'rack', 'idle', 'oneEngine'];
+const SMOKE = ['editor', 'controls', 'mixerButtons', 'controlsEdits', 'arrangement', 'clipEditors', 'tour', 'rack', 'idle', 'oneEngine', 'unsavedSong', 'hostContract'];
 
 /** The longest a step may take; the full run plays every example in one step, so it gets more. */
 const STEP_LIMIT_MS = 4 * 60_000;

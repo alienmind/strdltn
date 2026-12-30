@@ -175,6 +175,20 @@ body.stage #dock {
 	opacity: 0.72;
 }
 
+/* On a phone a column of their own took a fifth of the width. The line of a part has its buttons over its number there, and
+   each takes a finger that lands a little above or below it. MIDI capture is left to the strips. */
+@media (pointer: coarse) {
+	.cm-gutters .strdltn-actions.cm-gutter { position: relative; z-index: 1; overflow: visible; width: 5px; }
+	.strdltn-actions .cm-gutterElement { padding: 0; }
+	.cm-gutters .cm-lineNumbers .cm-gutterElement { min-width: 40px; }
+	.strdltn-act-row { position: absolute; display: flex; gap: 1px; }
+	.strdltn-act-row > .strdltn-act-color { margin-right: 0; }
+	.strdltn-act-row:has(> .strdltn-act-m) { width: 45px; background: var(--vscode-editor-background); }
+	.strdltn-act-row > :is(.strdltn-act-gap, .strdltn-act-c) { display: none; }
+	.strdltn-act { position: relative; flex: 1; width: auto; height: 18px; font-size: 10px; }
+	.strdltn-act::after { content: ''; position: absolute; inset: -6px -1px; }
+}
+
 .strdltn-act:hover {
 	opacity: 1;
 	border-color: var(--strdltn-glass-line-hover);
@@ -362,3 +376,21 @@ body.stage #dock {
 	line-height: 1;
 	cursor: pointer;
 }
+
+/* The color of a `// @color` line (colorSquares.ts). The area to press is larger than the square. */
+.color-square {
+	position: relative;
+	display: inline-block;
+	width: 1em;
+	height: 1em;
+	margin: 0 .35em 0 0;
+	border: 1px solid color-mix(in srgb, var(--swatch) 55%, var(--strdltn-white));
+	border-radius: 4px;
+	background: linear-gradient(180deg, color-mix(in srgb, var(--swatch) 80%, var(--strdltn-white)), var(--swatch) 60%);
+	box-shadow: 0 0 7px color-mix(in srgb, var(--swatch) 60%, transparent);
+	vertical-align: -.15em;
+	cursor: pointer;
+}
+.color-square::after { content: ''; position: absolute; inset: -5px; }
+.color-square:hover { box-shadow: 0 0 11px var(--swatch); }
+@media (pointer: coarse) { .color-square::after { inset: -8px -14px; } }

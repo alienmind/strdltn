@@ -4,6 +4,7 @@
 import type { ClipKind } from './clip.ts';
 import type { DrumGroup } from './drumScene.ts';
 import type { NoteStyle, PlayedNote, RollNote } from './pianoroll.ts';
+import type { SampleFile } from './sampleClip.ts';
 import type { Drums } from './steps.ts';
 
 export interface ClipModel {
@@ -86,6 +87,8 @@ export type FromClip =
 	| { type: 'notes'; notes: RollNote[]; velocity: boolean }
 	/** The step sequencer's rows after a gesture; `part`: of another drum part's group, which becomes the selected part. */
 	| { type: 'drums'; drums: Drums; part?: { label: string; clip?: string } }
+	/** An audio file dropped on the editor: the clip plays it. */
+	| { type: 'samples'; samples: SampleFile[] }
 	/** A clip tab of the toolbar: edit that clip of the part. */
 	| { type: 'clip'; clip: string }
 	/** The Follow toggle of the toolbar. */
@@ -109,8 +112,8 @@ export type FromClip =
 	/** "Render .mid" of the toolbar: this part to a MIDI file. */
 	| { type: 'renderMidi' };
 
-/** The host to the Strudel editor's page that draws the clip editor popup over its viewport (src/webview/clipEditorPopup.ts). */
-export type ToClipPopup = { type: 'clipEditorOpen'; title: string } | { type: 'clipEditor'; message: ToClip } | { type: 'clipEditorClose' };
+/** The host to the Strudel editor's page that draws the clip window over its viewport (src/webview/clipWindow.ts). */
+export type ToClipPopup = { type: 'clipEditorOpen'; title: string; chain: number; clip?: string } | { type: 'clipEditor'; message: ToClip } | { type: 'clipEditorClose' };
 
 /** That page to the host: a message of the editor, or the popup closed by hand (Close, Escape, a click outside). */
 export type FromClipPopup = { type: 'clipEditor'; message: FromClip } | { type: 'clipEditorClosed' };

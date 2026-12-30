@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ChangeSet } from '@codemirror/state';
-import { applyChanges, changesFromDiff, changesFromEdits, DocumentWrites, editsFromChanges, lineColumn, offsetAt, SyncClient, SyncHost, type SyncUpdate } from './sync.ts';
+import { applyChanges, changesFromDiff, changesFromEdits, DocumentWrites, editsOf, lineColumn, offsetAt, SyncClient, SyncHost, type SyncUpdate } from './sync.ts';
 
 /**
  * A host and one webview editing at the same time, with messages in flight both ways.
@@ -129,10 +129,10 @@ test('a document event read line by line, with CRLF text from VS Code', () => {
 test('a change back into edits by line and column, all on the old text', () => {
 	const before = 'one\ntwo\nthree';
 	const changes = changesFromDiff(before, 'one\ntwo!\nthree').compose(ChangeSet.of({ from: 0, insert: '> ' }, 14));
-	const edits = editsFromChanges(before, changes);
+	const edits = editsOf(changes);
 	assert.deepEqual(edits, [
-		{ start: { line: 0, character: 0 }, end: { line: 0, character: 0 }, text: '> ' },
-		{ start: { line: 1, character: 3 }, end: { line: 1, character: 3 }, text: '!' },
+		{ from: 0, to: 0, insert: '> ' },
+		{ from: 7, to: 7, insert: '!' },
 	]);
 });
 
@@ -159,7 +159,7 @@ test('writes into the document that cross edits from elsewhere: nothing lost, do
 			flying = undefined;
 			// VS Code refuses a write made for an older version of the document.
 			if (version !== documentVersion || !edits) return writes.failed();
-			const changes = ChangeSet.of(edits.map((e) => ({ from: offsetAt(document, e.start.line, e.start.character), to: offsetAt(document, e.end.line, e.end.character), insert: e.text })), document.length);
+			const changes = ChangeSet.of(edits, document.length);
 			const before = document;
 			document = applyChanges(document, changes);
 			documentVersion++;
@@ -227,7 +227,7 @@ test('a write that changes nothing does not hold back the ones after it', () => 
 	assert.equal(writes.take(), undefined);
 	writes.add(ChangeSet.of({ from: start.length, insert: '.gain(1)' }, start.length));
 	const edits = writes.take();
-	assert.deepEqual(edits, [{ start: { line: 0, character: 7 }, end: { line: 0, character: 7 }, text: '.gain(1)' }]);
+	assert.deepEqual(edits, [{ from: 7, to: 7, insert: '.gain(1)' }]);
 	assert.equal(writes.changed('s("bd").gain(1)', edits ?? []), undefined);
 	assert.equal(writes.take(), undefined);
 });

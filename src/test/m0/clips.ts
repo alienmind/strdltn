@@ -4,6 +4,7 @@ import { setEuclid, toggleStep } from '../../shared/steps';
 import type { ClipGesture } from '../../shared/clipEdit';
 import { clipEditorChecks, partClipChecks } from './clipReading';
 import { type Ctx, EDITOR } from './context';
+import { placeOf } from '../../host/vscode/places';
 
 /** The piano roll and the step sequencer on a scratch song, an edit through each, scale lock. */
 export async function runClipEditors(t: Ctx): Promise<void> {
@@ -30,7 +31,7 @@ export async function runClipEditors(t: Ctx): Promise<void> {
 			await vscode.commands.executeCommand('strdltn.play');
 			await until(() => !!session('editor', file)?.started, 20000);
 
-			results.leadOpened = await api.clipOpen(file, '$lead');
+			results.leadOpened = await api.clipOpen(placeOf(file), '$lead');
 			// The tab asks the engine what the part plays; the answer comes with the next model.
 			await until(() => (clip('$lead')?.model?.played?.length ?? 0) > 0, 8000);
 			const lead = clip('$lead');
@@ -60,7 +61,7 @@ export async function runClipEditors(t: Ctx): Promise<void> {
 			results.unscaleLine = await lineOf('$lead');
 			results.scaleRefused = clip('$lead')?.refused;
 
-			results.drumsOpened = await api.clipOpen(file, '$drums');
+			results.drumsOpened = await api.clipOpen(placeOf(file), '$drums');
 			await until(() => (clip('$drums')?.model?.played?.length ?? 0) > 0, 8000);
 			const drums = clip('$drums')?.model?.drums;
 			// `groups`: every drum part of the song, as the step sequencer shows them together.

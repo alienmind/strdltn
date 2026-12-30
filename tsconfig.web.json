@@ -1,0 +1,8 @@
+{
+	// The web build's types: `#host` is the model on the page. scripts/build-web.mjs reads it too.
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"paths": { "#host": ["./src/host/web/index.ts"], "#desktop": ["./src/host/web/desktop.ts"] }
+	},
+	"exclude": ["src/test", "src/host/vscode"]
+}

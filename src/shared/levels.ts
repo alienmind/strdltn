@@ -1,6 +1,5 @@
-// The levels of the tutorial game (#6d), written by us. The reading tutorial (music/reference/strudel-tutorial.md, made
-// from upstream's AGPL docs by `pnpm tutorial`) stays as it is; no text of it is copied here. Every solution passes its
-// own checks and every starter fails one: src/shared/levels.test.ts runs them against upstream Strudel in Node.
+// The levels of the tutorial game (#6d), written by us: no text of upstream's AGPL docs is copied here. Every solution passes
+// its own checks and every starter fails one: src/shared/levels.test.ts runs them against upstream Strudel in Node.
 import type { TutorialChapter, TutorialStage } from './tutorial.ts';
 
 /** C minor and C major as pitch classes, for the `notes` check. */

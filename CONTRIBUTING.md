@@ -10,18 +10,22 @@ For a larger change, open an issue first, so we can agree on it before you spend
 
 You need Node (the version in `.nvmrc`) and pnpm.
 
-    git clone --recurse-submodules https://github.com/alienmind/strdltn.git
+    git clone https://github.com/alienmind/strdltn.git
     cd strdltn
     pnpm install
     pnpm build
 
-F5 in VS Code opens a second window with the extension and the music template.
+F5 in VS Code opens a second window with the extension. The demos, examples and snippets it ships are in `content/`; what you send
+for `content/snippets/` and `content/examples/` goes out under CC0 (`content/LICENSE.md`).
 
 | Command | What it does |
 |---|---|
 | `pnpm typecheck`, `pnpm lint`, `pnpm test:unit` | Fast checks. Run them before a pull request |
-| `pnpm test:smoke` | The main areas in a real VS Code window, about 2 minutes |
-| `pnpm test:vscode` | The whole integration test in a real window, about 14 minutes |
+| `pnpm web` | Builds the web editor and serves it on http://localhost:4190 |
+| `pnpm test:lanes rack,rackMore` | Named steps of the integration test in a real VS Code window, to work on one that fails |
+
+The end-to-end tests run on GitHub for every pull request: the whole integration test in VS Code windows, and the web editor in
+Chrome (`.github/workflows/e2e.yml`). You do not need to run them on your computer.
 
 How everything works is in [doc/ARCHITECTURE.md](doc/ARCHITECTURE.md).
 

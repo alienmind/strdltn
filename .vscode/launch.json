@@ -2,10 +2,10 @@
 	"version": "0.2.0",
 	"configurations": [
 		{
-			"name": "Run strdltn on strdltn-template/",
+			"name": "Run strdltn without a folder",
 			"type": "extensionHost",
 			"request": "launch",
-			"args": ["--extensionDevelopmentPath=${workspaceFolder}", "${workspaceFolder}/strdltn-template"],
+			"args": ["--extensionDevelopmentPath=${workspaceFolder}"],
 			"outFiles": ["${workspaceFolder}/dist/**/*.cjs"],
 			"preLaunchTask": "build"
 		}

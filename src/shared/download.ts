@@ -1,4 +1,4 @@
-// The text of the warning before a third-party binary is downloaded (src/extension/download.ts asks with it).
+// The text of the warning before a third-party binary is downloaded (src/desktop/download.ts asks with it).
 // Kept apart from the vscode code so a unit test can quote it exactly.
 
 export interface DownloadOffer {

@@ -6,16 +6,20 @@ import type { ArrangementSection } from './controls.ts';
 import type { AutomationView, Point } from './automation.ts';
 import type { ClipLaunchView } from './clipLaunch';
 import type { ClipGesture } from './clipEdit.ts';
+import type { BlockGesture } from './sessionBlock.ts';
+import type { SampleFile, SamplePlace } from './sampleClip.ts';
+import type { SongKey } from './songKeys.ts';
+import type { RingView } from './controlSurface/ring.ts';
 import type { PlacedRun } from './partClips.ts';
 
 /** At most this many bars of one section are queried. A longer section is sampled at even steps. */
-export const MAX_SAMPLED_BARS = 64;
+export const MAX_SAMPLED_BARS = 256;
 /** At most this many bars of the whole song are queried, so a song of 30 parts and 500 bars stays bounded. */
 export const MAX_SONG_BARS = 1024;
 /** Hits kept per bar for the preview of a clip. The count of the bar is exact; only the drawing is thinned. */
 export const MAX_HITS_PER_BAR = 16;
 /** Notes kept per clip for its preview. */
-export const MAX_CLIP_NOTES = 256;
+export const MAX_CLIP_NOTES = 1024;
 /**
  * A song without `arrange()`, `// @length` or selectors says nowhere how long it is: it plays on and on. The
  * Arrangement shows it as one endless section of this many bars, fading out to the right, and its first cut gives it
@@ -253,11 +257,6 @@ export function runLane(chain: string, runs: readonly PlacedRun[], sections: Arr
 	return { chain, clips, ...(range.low <= range.high ? { low: range.low, high: range.high } : {}) };
 }
 
-/** Whether a lane plays anywhere in a section: a filled cell of the Session grid. */
-export function playsIn(lane: Lane | undefined, section: number): boolean {
-	return !!lane?.clips.some((clip) => clip.section === section);
-}
-
 /** Where the song is, in bars from its start: the scheduler counts on past the end, and `arrange()` loops. */
 export function songPosition(cycle: number, sections: ArrangementSection[]): number {
 	const length = songBars(sections);
@@ -329,7 +328,7 @@ export interface ArrangementTrack {
 
 /** A launch of a section, as the engine reports it. */
 export interface JumpState {
-	state: 'queued' | 'landed' | 'dropped';
+	state: 'queued' | 'landed' | 'dropped' | 'released';
 	section: number;
 	at: number;
 	to: number;
@@ -347,35 +346,65 @@ export type ToArrangement =
 	| { type: 'clock'; cycle: number; cps: number; at: number; lands?: number }
 	| { type: 'playing'; on: boolean }
 	| ({ type: 'jump' } & JumpState)
-	/** The parts launched by hand from the Session grid, and from when. */
-	| { type: 'clipLaunches'; launches: ClipLaunchView[] }
+	/** The parts launched by hand from the Session grid, and from when; `rows`: the cells they were launched from. */
+	| { type: 'clipLaunches'; launches: ClipLaunchView[]; rows?: [column: number, row: number][] }
+	/** The scene that stays, none after Back to Arrangement or a stop. */
+	| { type: 'held'; section?: number }
+	/** The loop brace, also of another page of the same song. */
+	| { type: 'loop'; loop?: LoopBrace }
+	/** The frames of the connected control surfaces around the cells their pads hold. */
+	| { type: 'rings'; rings: RingView[] }
 	/** The answer to `clipMidi` `drag`: the clip at these bars as a .mid file, base64. */
 	| { type: 'clipFile'; chain: number; start: number; bars: number; name: string; data: string }
 	/** Asks the page for a `state` report. For the integration test. */
 	| { type: 'report' }
-	/** Scroll the timeline so this bar is at its left (a section picked over the code or in the title bar). */
+	/** Scroll the timeline so this bar is at its left (a section picked from the list). */
 	| { type: 'showBar'; bar: number };
+
+/** The loop brace: bars that play again and again while it is `on`. It keeps its place while it is off. */
+export interface LoopBrace {
+	start: number;
+	bars: number;
+	on: boolean;
+}
 
 export type FromArrangement =
 	| { type: 'ready' }
+	/** A key for the whole song. The page answers it, it does not reach the host's Arrangement. */
+	| { type: 'songKey'; key: SongKey }
 	/** A click on the ruler or on a section: play from `cycle`, at once. */
 	| { type: 'seek'; cycle: number }
-	/** A scene launch: jump to the section at the next bar line. */
+	/** Space with a cursor in the Arrangement: the song starts at `cycle`. */
+	| { type: 'play'; cycle: number }
+	| { type: 'loop'; loop?: LoopBrace }
+	/** A scene launch: jump to the section at the next bar line and stay in it. */
 	| { type: 'launch'; section: number }
+	/** Back to Arrangement: the song plays on, with no scene that stays and no part launched by hand. */
+	| { type: 'release' }
 	/**
 	 * One cell of the Session grid: part `chain` loops `section` from the next bar line, or stops there (no section). A
-	 * part in clip form launches its clip `clip` instead.
+	 * part in clip form launches its clip `clip` instead. `row`: the cell's row, where a clip of several scenes lights.
 	 */
-	| { type: 'launchClip'; chain: number; section?: number; clip?: string }
-	/** A gesture on the clips of part `chain` in the Arrangement or the Session: written as one edit. `part`: the label the page shows there, refused when the code has another part there now. */
-	| { type: 'clipEdit'; chain: number; part?: string; gesture: ClipGesture }
+	| { type: 'launchClip'; chain: number; section?: number; clip?: string; row?: number }
+	/** A gesture on the clips of part `chain` in the Arrangement or the Session: written as one edit. `part`: the label the page shows there, refused when the code has another part there now. `scenes`: the song keeps its scenes, also when the edit moves the bars they were read from. */
+	| { type: 'clipEdit'; chain: number; part?: string; gesture: ClipGesture; scenes?: boolean }
+	/** Gestures on several cells of the Session, written as one edit. `keep`: what they copy stays for a later paste. */
+	| { type: 'clipBlock'; gestures: BlockGesture[]; keep?: boolean }
+	/** Whole scenes of the song: again, taken out, or longer and shorter; without `bars` the host asks how long. */
+	| { type: 'sceneEdit'; op: 'duplicate' | 'delete' | 'length' | 'insert' | 'move' | 'rename'; first: number; last: number; bars?: number; /** `move`: the bar the scenes go in front of. */ at?: number; /** `rename`. */ label?: string }
+	/** A time command: bars of all parts again, elsewhere, or taken out, or silent bars put in (without `bars` the host asks how many). */
+	| { type: 'timeEdit'; op: 'repeat' | 'move' | 'remove' | 'silence'; from: number; to: number; at?: number; bars?: number }
+	/** How long clip `key` of a part plays from bar `start`: the host asks, 1 to `max` bars. */
+	| { type: 'clipLength'; chain: number; part?: string; start: number; bars: number; max: number; scenes?: boolean }
+	/** Audio files dropped on a part (`chain`) or beside the parts. `scenes`: as of `clipEdit`. */
+	| ({ type: 'dropSamples'; samples: SampleFile[]; scenes?: boolean; /** The clip whose sound the file becomes. */ clip?: string } & SamplePlace)
 	/**
 	 * The clip's MIDI menu: the clip at these bars on the system clipboard as a .mid file, or written where the user
 	 * says; a .mid file from there put in at bar `start`. `drag`: the file's bytes, for a drag out of the page.
 	 */
 	| { type: 'clipMidi'; op: 'copy' | 'export' | 'drag'; chain: number; start: number; bars: number }
 	| { type: 'clipMidi'; op: 'paste' | 'import'; chain: number; start: number }
-	/** Ctrl+R or F2 on a clip: the host asks for its new name. */
+	/** Rename... in the clip's window: the host asks for its new name. */
 	| { type: 'clipRename'; chain: number; key: string }
 	/** M or S of a track: the host flips `_` or `S` in its label, as the Faders view does. */
 	| { type: 'toggle'; chain: number; button: 'mute' | 'solo' }
@@ -384,6 +413,10 @@ export type FromArrangement =
 	 * generated part's clip (`generated`) has no editor: it goes to the part's code.
 	 */
 	| { type: 'openClip'; chain: number; bar: number; clip?: string; generated?: boolean }
+	/** The title of a part in the Session: the Devices view shows that part. */
+	| { type: 'devices'; chain: number }
+	/** A sound for a new part: the Browser. */
+	| { type: 'addPart' }
 	/** A lane after an edit of its breakpoints (sent on mouse-up). No points: the lane is taken out. */
 	| { type: 'automationPoints'; key: string; points: Point[] }
 	/** The LED of a lane. */
@@ -414,15 +447,26 @@ export type FromArrangement =
 
 /** Text color on a track color fill: dark on a light color, white on a dark one (relative luminance, WCAG). */
 export function textOn(hex: string | undefined): '#111' | '#fff' {
-	const match = /^#([0-9a-f]{6})$/i.exec(hex ?? '');
-	const digits = match?.[1];
-	if (!digits) return '#fff';
-	const channel = (i: number) => {
-		const c = parseInt(digits.slice(i, i + 2), 16) / 255;
-		return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-	};
-	const luminance = 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
-	return luminance > 0.3 ? '#111' : '#fff';
+	const rgb = channels(hex);
+	return rgb && luminance(rgb) > 0.3 ? '#111' : '#fff';
+}
+
+/** The same on `share` of the color over a dark or a light panel: whichever of the two reads better there. */
+export function textOnTint(hex: string, share: number, light: boolean): '#111' | '#fff' {
+	const panel = light ? 243 : 37;
+	const mixed = luminance((channels(hex) ?? [128, 128, 128]).map((one) => one * share + panel * (1 - share)));
+	const [dark, white] = [(mixed + 0.05) / (luminance([17, 17, 17]) + 0.05), 1.05 / (mixed + 0.05)];
+	return dark > white ? '#111' : '#fff';
+}
+
+function channels(hex: string | undefined): number[] | undefined {
+	const digits = /^#([0-9a-f]{6})$/i.exec(hex ?? '')?.[1];
+	return digits ? [0, 2, 4].map((i) => parseInt(digits.slice(i, i + 2), 16)) : undefined;
+}
+
+function luminance(rgb: number[]): number {
+	const [r = 0, g = 0, b = 0] = rgb.map((one) => (one / 255 <= 0.03928 ? one / 255 / 12.92 : ((one / 255 + 0.055) / 1.055) ** 2.4));
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
 /**

@@ -13,9 +13,9 @@ import {
 	MAX_ZOOM,
 	noteNameToMidi,
 	pitchOf,
-	playsIn,
 	rulerStep,
 	textOn,
+	textOnTint,
 	sampleBars,
 	sectionAt,
 	songBars,
@@ -115,10 +115,6 @@ test('buildLanes makes one clip per section a part plays in, from its first to i
 	assert.deepEqual(must(kick.clips[0], 'clips[0]').ticks, [0]);
 	assert.deepEqual(must(bass.clips[0], 'clips[0]').ticks, []);
 	assert.equal(quiet.clips.length, 0);
-	assert.equal(playsIn(bass, 0), true);
-	assert.equal(playsIn(bass, 2), false);
-	assert.equal(playsIn(kick, 2), true);
-	assert.equal(playsIn(undefined, 0), false);
 });
 
 test('sectionAt and songPosition take the loop of the song off', () => {
@@ -147,6 +143,12 @@ test('timeline geometry: zoom limits, fit, zoom around the pointer, scroll limit
 	assert.equal(rulerStep(30), 1);
 	assert.equal(rulerStep(10), 4);
 	assert.equal(rulerStep(2), 16);
+});
+
+test('the name of a clip reads on its tint, on a dark and on a light panel', () => {
+	assert.equal(textOnTint('#f08c2e', 0.55, false), '#fff');
+	assert.equal(textOnTint('#f08c2e', 0.55, true), '#111');
+	assert.equal(textOnTint('#d8c036', 1, false), '#111');
 });
 
 test('textOn picks dark text on light track colors and white on dark ones', () => {

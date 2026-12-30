@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>strdltn control surfaces</title>
+<link rel="stylesheet" href="/page.css">
+<style>
+	html { --vscode-editor-background: #1b1b1f; --vscode-foreground: #ddd; --vscode-editor-foreground: #ddd; --vscode-font-family: system-ui, sans-serif; --vscode-font-size: 13px; }
+	body { margin: 0; background: #1b1b1f; color: #ddd; font: 13px system-ui, sans-serif; }
+	#app { display: flex; flex-direction: column; gap: 8px; height: 100vh; box-sizing: border-box; padding: 8px; }
+	#app > .bar, .levels, .devices { display: flex; gap: 8px; flex-wrap: wrap; }
+	.levels .level { display: grid; justify-items: center; font-size: 11px; }
+	.levels meter { width: 80px; }
+	.session { flex: 1; min-height: 240px; position: relative; overflow: auto; }
+	.device { border: 1px solid #444; border-radius: 6px; padding: 8px; }
+	.device .screen { margin: 0 0 6px; min-height: 2.6em; color: #9fe; }
+	.pads { display: grid; grid-template-columns: repeat(8, 40px); gap: 4px; }
+	.pad { height: 32px; border: 0; border-radius: 4px; }
+	.faders { display: grid; grid-template-columns: repeat(8, 40px); gap: 4px; margin: 6px 0; }
+	.faders input { width: 40px; }
+	.log { margin: 0; height: 90px; overflow: auto; color: #aaa; }
+</style>
+</head>
+<body><div id="app"></div><script src="/page.js"></script></body>
+</html>

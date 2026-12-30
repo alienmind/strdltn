@@ -1,7 +1,7 @@
 // What plays in a column of the Session grid (src/arrangement/grid.ts), by row of src/shared/sessionGrid.ts. The song's
 // position says which scene plays, and so which cell of each column; a launch from the grid overrides it for its part.
 import { type Lane, songPosition } from './arrangement.ts';
-import type { ClipLaunchView } from './clipLaunch.ts';
+import { type ClipLaunchView, launchSpan } from './clipLaunch.ts';
 import type { ArrangementSection } from './controls.ts';
 import { isFilled, keyRow, type SessionCell } from './sessionGrid.ts';
 
@@ -42,12 +42,14 @@ function clipUnder(lane: Lane, bar: number): Lane['clips'][number] | undefined {
 }
 
 /**
- * How far into its run the clip `key` that plays is, 0 to 1. Launched by hand it loops its first run of the song, or one
- * bar at a time when it has none (the clip plays from code of its own then, and its length is not known here).
+ * How far into its run the clip `key` that plays is, 0 to 1. Launched by hand from scene `scene` it loops its run there
+ * (`launchSpan`), or one bar at a time when it has none (the clip plays from code of its own then, and its length is not
+ * known here).
  */
-export function clipProgress(lane: Lane, key: string, own: ClipLaunchView | undefined, position: number, sections: readonly ArrangementSection[]): number {
+export function clipProgress(lane: Lane, key: string, own: ClipLaunchView | undefined, position: number, sections: readonly ArrangementSection[], scene?: ArrangementSection): number {
 	if (own && position >= own.at) {
-		const length = lane.clips.find((clip) => clip.key === key)?.bars ?? 1;
+		const runs = lane.clips.map(({ start, bars, key: run }) => ({ start, bars, ...(run === undefined ? {} : { key: run }) }));
+		const length = launchSpan(runs, key, scene)?.length ?? 1;
 		return ((position - own.at) % length) / length;
 	}
 	return runProgress(lane, position, sections);

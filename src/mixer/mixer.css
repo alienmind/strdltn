@@ -66,24 +66,22 @@ button:disabled { cursor: default; opacity: .35; }
 
 .main { flex: 1; display: flex; min-height: 0; }
 .main .strips { flex: 1; }
-/* The strips scroll sideways. Every strip, in a group or not, puts its parts in the same eight rows (subgrid), so the
+/* The strips scroll sideways. Every strip, in a group or not, puts its parts in the same seven rows (subgrid), so the
    faders and the meters of all of them start and end at the same height, and a row that no strip uses takes no room:
-   color, name, stack, faders, LFOs, buttons, scope, jack. The faders take all the height that is left. */
+   color, name, stack, faders, LFOs, buttons, scope. The faders take all the height that is left. */
 .strips {
 	position: relative;
 	flex: 1;
 	display: grid;
 	grid-auto-flow: column;
 	grid-auto-columns: max-content;
-	grid-template-rows: auto auto auto minmax(110px, 1fr) auto auto auto auto;
+	grid-template-rows: auto auto auto minmax(110px, 1fr) auto auto auto;
 	justify-content: start;
 	column-gap: 5px;
 	padding: 6px 10px 10px;
 	overflow: auto;
 	min-height: 0;
 }
-/* The cables hang under the strips. */
-.strips.with-cables { padding-bottom: 100px; }
 .strip, .group, .group-members { display: grid; grid-row: 1 / -1; grid-template-rows: subgrid; }
 .color-bar { grid-row: 1; }
 .strip header { grid-row: 2; }
@@ -92,7 +90,7 @@ button:disabled { cursor: default; opacity: .35; }
 .lfos { grid-row: 5; }
 .ms { grid-row: 6; }
 .scope-box { grid-row: 7; }
-.strip footer { grid-row: 8; }
+.back-plate { grid-row: 4 / -1; }
 .strips.drop-ready {
 	outline: 2px dashed var(--vscode-focusBorder, var(--strdltn-blue));
 	outline-offset: -4px;
@@ -259,7 +257,27 @@ output.value:hover, .add-gain:hover { border-color: var(--strdltn-dim); }
 .strip .scope.off { color: var(--strdltn-faint); opacity: .6; }
 .strip .scope:hover { border-color: var(--track-color, var(--vscode-focusBorder, var(--strdltn-blue))); }
 
-.strip footer { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px; padding: 4px 6px; min-height: 32px; }
+/* The back of a strip: a plate with a screw at each corner and a grille, the orbit, the jack. */
+.back-plate {
+	--screw: radial-gradient(circle, var(--strdltn-line-strong) 0 2px, transparent 2.5px);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 3px;
+	margin: 3px;
+	padding: 8px 4px;
+	border: 1px solid var(--strdltn-line);
+	border-radius: 3px;
+	background:
+		var(--screw) 3px 3px / 6px 6px no-repeat,
+		var(--screw) calc(100% - 3px) 3px / 6px 6px no-repeat,
+		var(--screw) 3px calc(100% - 3px) / 6px 6px no-repeat,
+		var(--screw) calc(100% - 3px) calc(100% - 3px) / 6px 6px no-repeat,
+		repeating-linear-gradient(var(--strdltn-line) 0 2px, transparent 2px 6px) center bottom 14px / calc(100% - 24px) 26px no-repeat,
+		var(--strdltn-well);
+}
+.back-label { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--strdltn-dim); }
+.back-orbit { font-size: 15px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; color: var(--track-color, var(--strdltn-text)); }
 .route { flex: 1; font-size: 10px; color: var(--strdltn-dim); }
 .note { width: 100%; text-align: center; font-size: 10px; color: var(--strdltn-dim); }
 .jack { display: block; width: 24px; height: 24px; color: var(--sidechain); cursor: grab; border-radius: 50%; }
@@ -267,7 +285,7 @@ output.value:hover, .add-gain:hover { border-color: var(--strdltn-dim); }
 .jack svg { display: block; }
 
 /* The layer of the cables, over the strips, scrolled and clipped with them. */
-.cables { position: absolute; left: 0; top: 0; width: 1px; height: 1px; pointer-events: none; overflow: visible; }
+.cables { position: absolute; z-index: 1; left: 0; top: 0; width: 1px; height: 1px; pointer-events: none; overflow: visible; }
 .cable path.cable-halo { fill: none; stroke: var(--strdltn-shade-strong); stroke-width: 5.5; stroke-linecap: round; }
 .cable path.cable-wire { fill: none; stroke-width: 2.5; stroke-linecap: round; transition: stroke-width 90ms ease, filter 90ms ease; }
 /* A solid cable in the track color of the strip it plugs into (--cable, set per cable), so every ducked orbit has its own color. */
@@ -303,9 +321,6 @@ output.value:hover, .add-gain:hover { border-color: var(--strdltn-dim); }
 /* The dB numbers once, on Master: on every strip they were the same column of numbers eleven times.
    The tick marks stay on every meter. */
 .strip:not(.master) .meter-scale { display: none; }
-@media (max-height: 320px) {
-	.strips.with-cables { padding-bottom: 64px; }
-}
 .meter-well canvas.meter { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* The colors of the meter and scope canvases, read by themeColors() in src/ui/canvas.ts. */
 .probe-meter-tick { color: var(--strdltn-dim); }
@@ -319,7 +334,7 @@ output.value:hover, .add-gain:hover { border-color: var(--strdltn-dim); }
 .probe-meter-six { color: var(--strdltn-meter-six); }
 .probe-meter-hold { color: var(--strdltn-meter-hold); }
 .probe-scope-on { color: var(--strdltn-play); }
-.probe-scope-off { color: var(--strdltn-faint); }
+.probe-scope-off { color: var(--strdltn-dim); }
 .fader.metered .meter-well input {
 	position: absolute;
 	left: 0;
@@ -356,17 +371,7 @@ output.value:hover, .add-gain:hover { border-color: var(--strdltn-dim); }
 .ms { display: flex; justify-content: center; gap: 5px; margin: 4px 6px 0; }
 .scope-box { position: relative; }
 
-/* Track color palette popover when clicking a strip's top accent bar. */
-.color-grid { display: grid; grid-template-columns: repeat(7, 18px); gap: 5px; }
-.color-swatch {
-	width: 18px;
-	height: 18px;
-	border-radius: 50%;
-	border: 2px solid transparent;
-	transition: transform 90ms ease;
-}
-.color-swatch:hover { transform: scale(1.16); }
-.color-swatch.active { border-color: var(--strdltn-white); box-shadow: 0 0 0 1px var(--strdltn-shade-heavy); }
+/* Under the color picker (src/ui/colorPicker.css) of a strip's top edge. */
 .color-actions { display: flex; gap: 4px; justify-content: space-between; border-top: 1px solid var(--strdltn-neutral-soft); padding-top: 5px; }
 .color-actions button {
 	font-size: 11px;
@@ -389,7 +394,7 @@ output.value:hover, .add-gain:hover { border-color: var(--strdltn-dim); }
 .macro-bar { flex: none; display: flex; align-items: center; gap: 10px; padding: 3px 10px; border-bottom: 1px solid var(--strdltn-line); color: var(--strdltn-text); background: var(--strdltn-panel); overflow-x: auto; }
 .macro-bar:empty { display: none; }
 .macros { display: flex; gap: 4px; }
-.knob-cell.macro { position: relative; display: flex; flex-direction: column; align-items: center; width: 48px; padding: 1px 0; border-radius: 5px; cursor: ns-resize; --track-color: var(--strdltn-dim); touch-action: none; }
+.knob-cell.macro { position: relative; display: flex; flex-direction: column; align-items: center; width: 48px; padding: 1px 0; border-radius: 5px; cursor: ns-resize; --track-color: var(--strdltn-dim); }
 .knob-cell.macro.used { --track-color: var(--strdltn-solo); }
 .knob-cell.macro.chosen { outline: 2px solid var(--strdltn-rec); outline-offset: -1px; }
 .tool.map.on { background: var(--strdltn-rec); color: var(--strdltn-on-accent); border-color: transparent; }
@@ -466,6 +471,12 @@ output.value:hover, .add-gain:hover { border-color: var(--strdltn-dim); }
 /* L and A beside M and S (src/mixer/stripButtons.ts): four buttons share the strip's width. */
 .ms { gap: 3px; }
 .ms .head-btn { flex: 1; max-width: 22px; }
+/* A finger: M and S over L and A, so a mute never arms a recording. */
+@media (pointer: coarse) {
+	.ms { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+	.ms .head-btn { width: auto; max-width: none; height: 36px; font-size: 13px; }
+	.tool.turn { height: 36px; padding: 0 14px; font-size: 13px; }
+}
 /* MIDI map mode: a fader mapped to a knob shows its CC as a badge. */
 .strips.midi-map .fader .knob .cc { padding: 0 3px; border-radius: 3px; color: var(--strdltn-on-accent); background: var(--strdltn-midi); }
 .strips.midi-map .fader .knob .cc::before { content: 'CC '; }

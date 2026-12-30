@@ -59,6 +59,17 @@ export function installTestHook({ editor, mode, record, perf }: TestHookDeps): v
 }
 
 /**
+ * The element that scrolls: the editor grows with its text, so it is not CodeMirror's own scroller but the page in VS
+ * Code, and an element around the editor in the web editor.
+ */
+function scrollerOf(view: EditorView): HTMLElement {
+	for (let node: HTMLElement | null = view.scrollDOM; node; node = node.parentElement) {
+		if (node.scrollHeight > node.clientHeight + 10 && node !== document.scrollingElement && /auto|scroll/.test(getComputedStyle(node).overflowY)) return node;
+	}
+	return document.scrollingElement as HTMLElement;
+}
+
+/**
  * Scrolls so the line that holds `text` sits a third of the way down, gliding over `ms` with an ease in and out, as a
  * hand on the wheel does; a reveal jumps.
  */
@@ -66,12 +77,8 @@ function scrollTo(view: EditorView, text: string, ms: number): Promise<boolean> 
 	return new Promise<boolean>((done) => {
 		const at = view.state.doc.toString().indexOf(text);
 		if (at < 0) return done(false);
-		// The element that scrolls: in this page the editor grows with its text and the page scrolls, not CodeMirror's
-		// own scroller.
-		const scroller = ([view.scrollDOM, document.scrollingElement, document.body] as (HTMLElement | null)[]).find(
-			(e) => e && e.scrollHeight > e.clientHeight + 10,
-		) ?? (document.scrollingElement as HTMLElement);
-		const isPage = scroller === document.scrollingElement || scroller === document.body;
+		const scroller = scrollerOf(view);
+		const isPage = scroller === document.scrollingElement;
 		const top = isPage ? 0 : scroller.getBoundingClientRect().top;
 		const height = isPage ? window.innerHeight : scroller.clientHeight;
 		const lineY = view.documentTop + view.lineBlockAt(at).top;

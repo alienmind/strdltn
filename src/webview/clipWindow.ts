@@ -1,0 +1,218 @@
+// The window of one clip, over the viewport of the song's page: its name and its length, and the clip as notes, as steps, as
+// the shape of its sample, or as code. A double click on a clip, its menu, the Rack's Expand and the gutter of the code all
+// open this one. The notes and the steps are the clip editor (src/clip/editor.ts), which the host opens and feeds
+// (src/extension/clipSlot.ts); the rest is read from the text here (src/shared/clipFacts.ts), again after every edit.
+import type { EditorState } from '@codemirror/state';
+import { type ClipEditor, mountClipEditor } from '../clip/editor';
+import type { FromArrangement } from '../shared/arrangement';
+import { type ClipAsked, type ClipFacts, clipFacts, type ClipLook, laneOfChain } from '../shared/clipFacts';
+import type { FromClipPopup, ToClipPopup } from '../shared/clipView';
+import { type SongKey, songKeyOf } from '../shared/songKeys';
+import type { SampleFile } from '../shared/sampleClip';
+import { takeAudioDrop } from '../ui/audioFiles';
+import { el } from '../ui/dom';
+import { type ClipCode, showClipCode } from './clipCode';
+import { showClipSample } from './clipSample';
+import './clipWindow.css';
+
+export interface ClipWindowOptions {
+	host: HTMLElement;
+	/** The editor's state now: its text and extensions. */
+	state(): EditorState | undefined;
+	toHost(message: FromClipPopup): void;
+	toArrangement(message: FromArrangement): void;
+	/** A key of the whole song, pressed in the window. */
+	onSongKey(key: SongKey): void;
+	/** A click in the code: that place in the song. */
+	go(offset: number): void;
+	/** Plays a sound once. */
+	preview(sound: string): void;
+	say(problem: string): void;
+}
+
+const LOOKS: Record<ClipLook, string> = { notes: 'Notes', steps: 'Steps', sample: 'Sample', code: 'Code' };
+
+export class ClipWindow {
+	private readonly root = el('div', 'clip-window');
+	private readonly box = this.root.appendChild(el('div', 'clip-window-box'));
+	private readonly head = this.box.appendChild(el('div', 'clip-window-head'));
+	private readonly editorPlace = this.box.appendChild(el('div', 'clip-window-body editor'));
+	private readonly otherPlace = this.box.appendChild(el('div', 'clip-window-body'));
+	private asked: ClipAsked = {};
+	private facts: ClipFacts | undefined;
+	private look: ClipLook = 'code';
+	private editor: ClipEditor | undefined;
+	private other: ClipCode | undefined;
+	private timer: ReturnType<typeof setTimeout> | undefined;
+	private readonly onKey = (event: KeyboardEvent) => {
+		const typing = event.target instanceof Element && event.target.closest('input, select, textarea, [contenteditable]');
+		const key = typing || event.key === 'Tab' ? undefined : songKeyOf(event);
+		if (event.key !== 'Escape' && key?.do !== 'play') return;
+		event.stopPropagation();
+		event.preventDefault();
+		// Space plays the song over the clip too; Escape leaves the picked notes first.
+		if (key) this.options.onSongKey(key);
+		else if (!this.editor?.unpick()) this.close();
+	};
+
+	constructor(private readonly options: ClipWindowOptions) {
+		this.root.hidden = true;
+		options.host.appendChild(this.root);
+		this.root.addEventListener('pointerdown', (event) => event.target === this.root && this.close());
+		takeAudioDrop(this.root, (samples) => this.takeSample(samples), options.say);
+	}
+
+	/** A clip of the Arrangement or the Session. */
+	open(lane: number, asked: ClipAsked): void {
+		this.close();
+		this.asked = asked;
+		this.facts = this.read(lane);
+		if (!this.facts) return;
+		this.show(this.facts.look);
+	}
+
+	/** The host opened the clip editor, or sends it something. */
+	handle(message: ToClipPopup): void {
+		if (message.type === 'clipEditorOpen') this.mount(message.chain, message.clip);
+		else if (message.type === 'clipEditorClose') this.closed();
+		else {
+			this.editor?.set(message.message);
+			if (message.message.type === 'model') this.follow(message.message.model.clip);
+		}
+	}
+
+	/** The text of the song changed. */
+	changed(): void {
+		if (this.root.hidden) return;
+		clearTimeout(this.timer);
+		this.timer = setTimeout(() => this.reread(), 60);
+	}
+
+	close(): void {
+		if (this.editor) this.options.toHost({ type: 'clipEditorClosed' });
+		this.closed();
+	}
+
+	private closed(): void {
+		clearTimeout(this.timer);
+		this.editor?.dispose();
+		this.editor = undefined;
+		this.other?.dispose();
+		this.other = undefined;
+		this.facts = undefined;
+		this.root.hidden = true;
+		document.removeEventListener('keydown', this.onKey, true);
+	}
+
+	/** Mounts a new editor; it asks the host for its model at once. */
+	private mount(chain: number, clip: string | undefined): void {
+		const code = this.options.state()?.doc.toString() ?? '';
+		// Opened from here: what was asked for stays. Opened by the host: the clip it says.
+		if (this.facts?.chain !== chain || this.root.hidden) {
+			this.closed();
+			this.asked = { clip };
+			this.facts = this.read(laneOfChain(code, chain));
+		}
+		if (!this.facts) return;
+		this.editor?.dispose();
+		this.editor = mountClipEditor(this.editorPlace, (message) => this.options.toHost({ type: 'clipEditor', message }));
+		this.display(this.editing);
+		this.options.toHost({ type: 'clipEditor', message: { type: 'ready' } });
+	}
+
+	/** What the open editor shows. */
+	private get editing(): ClipLook {
+		return this.facts?.editor ?? 'notes';
+	}
+
+	private read(lane: number): ClipFacts | undefined {
+		const text = this.options.state()?.doc.toString();
+		return text === undefined ? undefined : clipFacts(text, lane, this.asked);
+	}
+
+	private show(look: ClipLook): void {
+		const facts = this.facts;
+		if (!facts) return;
+		// The host opens the editor and `mount` shows it.
+		if ((look === 'notes' || look === 'steps') && !this.editor) this.options.toArrangement({ type: 'openClip', chain: facts.lane, bar: facts.run?.start ?? 0, ...(facts.key ? { clip: facts.key } : {}) });
+		this.display(look);
+	}
+
+	private display(look: ClipLook): void {
+		const facts = this.facts;
+		const state = this.options.state();
+		if (!facts || !state) return;
+		this.look = look;
+		const editing = look === 'notes' || look === 'steps';
+		this.root.hidden = false;
+		this.root.dataset.look = look;
+		this.editorPlace.hidden = !editing;
+		this.otherPlace.hidden = editing;
+		this.other?.dispose();
+		this.other = undefined;
+		this.otherPlace.replaceChildren();
+		if (look === 'code') this.other = showClipCode(this.otherPlace, { state, from: facts.from, to: facts.to, go: (offset) => (this.close(), this.options.go(offset)) });
+		if (look === 'sample' && facts.sound) this.other = showClipSample(this.otherPlace, facts.sound, this.options.preview);
+		this.drawHead(facts);
+		// Capture: Escape closes the window before the Arrangement or the code under it sees the key.
+		document.addEventListener('keydown', this.onKey, true);
+	}
+
+	private drawHead(facts: ClipFacts): void {
+		const { toArrangement } = this.options;
+		const button = (text: string, title: string, run: () => void, on = false) => {
+			const node = el('button', `tool${on ? ' on' : ''}`, text);
+			node.title = title;
+			node.addEventListener('click', run);
+			return node;
+		};
+		const { key, run } = facts;
+		const parts: HTMLElement[] = [el('span', 'clip-window-title', key ? `${facts.name} / ${key}` : facts.name)];
+		if (key) parts.push(button('Rename...', 'Give the clip another name', () => toArrangement({ type: 'clipRename', chain: facts.lane, key })));
+		if (run) {
+			const { start, bars, max } = run;
+			const scenes = !!this.asked.scenes;
+			parts.push(button(`Length: ${bars} bar${bars === 1 ? '' : 's'}`, `It plays from bar ${start + 1}. Click to make it longer or shorter, up to ${max} bars${scenes ? ', the length of its scene' : ''}`, () => toArrangement({ type: 'clipLength', chain: facts.lane, part: facts.part, start, bars, max, scenes })));
+		}
+		const views = el('span', 'clip-window-views');
+		const looks: ClipLook[] = [...new Set<ClipLook>([facts.look, ...(facts.editor ? [facts.editor] : []), 'code'])];
+		for (const look of looks) views.append(button(LOOKS[look], `Show the clip as ${LOOKS[look].toLowerCase()}`, () => this.show(look), look === this.look));
+		const close = button('Close', 'Close (Escape)', () => this.close());
+		close.classList.add('clip-window-close');
+		this.head.replaceChildren(...parts, el('span', 'gap'), ...(looks.length > 1 ? [views] : []), close);
+	}
+
+	/** A clip tab of the editor, or Follow, went to another clip. */
+	private follow(clip: string | undefined): void {
+		if (!this.facts || clip === this.facts.key) return;
+		this.asked = { clip, scenes: this.asked.scenes };
+		this.reread();
+	}
+
+	/** The clip as the text has it now. A clip with a new name is the one that starts at the same bar. */
+	private reread(): void {
+		const old = this.facts;
+		if (!old) return;
+		const start = old.run?.start;
+		let now = this.read(old.lane);
+		if (old.key && now?.key !== old.key && start !== undefined) {
+			this.asked = { bar: start, scenes: this.asked.scenes };
+			now = this.read(old.lane);
+			if (now?.key && this.editor) this.options.toHost({ type: 'clipEditor', message: { type: 'clip', clip: now.key } });
+		}
+		if (!now) return this.close();
+		this.facts = now;
+		const wasEditing = this.look === 'notes' || this.look === 'steps';
+		if (now.look !== old.look && this.look === old.look) this.show(now.look);
+		else if (wasEditing) this.drawHead(now);
+		else this.display(this.look);
+	}
+
+	private takeSample(samples: SampleFile[]): void {
+		const { facts } = this;
+		if (!facts) return;
+		if (this.editor) this.options.toHost({ type: 'clipEditor', message: { type: 'samples', samples } });
+		else if (facts.key) this.options.toArrangement({ type: 'dropSamples', samples, chain: facts.lane, clip: facts.key });
+		else this.options.say('This part has no clip that can take the sample: drop it on the code');
+	}
+}

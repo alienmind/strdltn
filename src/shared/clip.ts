@@ -151,11 +151,12 @@ function kindOf(code: string, expression: Node, program: Node): ClipKind | undef
 	if (calls) {
 		const names = new Set(calls.map((c) => c.name));
 		const sound = calls.find((c) => c.name === 's' || c.name === 'sound');
+		const clipTexts = selectorClipTexts(code, program, sound?.args[0]);
 		const soundText =
 			(offGenerator(code, sound?.args[0])?.kept ?? literalOf(code, sound?.args[0]))?.text ??
-			selectorClipTexts(code, program, sound?.args[0])?.join(' ') ??
 			drumStringsOf(code, sound?.args[0])?.strings.map((d) => d.literal.text).join(' ');
-		const drumSound = names.has('bank') || (soundText !== undefined && drumWords(soundText));
+		// A part of clips is a drum part when one clip is: a sample of the user in another clip does not change that.
+		const drumSound = names.has('bank') || (clipTexts ? clipTexts.some(drumWords) : soundText !== undefined && drumWords(soundText));
 		const head = calls[0]?.name ?? '';
 		if ((head === 's' || head === 'sound') && drumSound) return 'drums';
 		if (names.has('note') || names.has('chord') || (names.has('n') && names.has('scale'))) return 'melody';

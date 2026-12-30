@@ -12,28 +12,33 @@ import * as strudelHydra from '@strudel/hydra';
 import { getWidgetID, transpiler } from '@strudel/transpiler';
 import * as strudelWebaudio from '@strudel/webaudio';
 import { LensEngine } from './lens';
-import { type ActivityReport, audible, type BarActivity, pitchOf, sampleBars, songSections } from '../shared/arrangement';
+import { type ActivityReport, type BarActivity, pitchOf, sampleBars, songSections } from '../shared/arrangement';
 import { activities, countBar, memberCounts, tagStacks } from './stackTags';
 import { parseArrangement } from '../shared/controls';
-import { chooseInsertEdits, type InsertArgument, visualLabel } from '../shared/context';
-import { locateError } from '../shared/diagnostic';
-import { DROP_MIME } from '../shared/drop';
+import { visualLabel } from '../shared/context';
+import type { Inserted } from '../shared/newPart';
+import { insertCode } from './insert';
+import { explainError } from '../shared/errorWords';
 import { SyncClient, type SyncUpdate } from '../shared/sync';
-import { type ClipHap, type EditorSettings, type FirmwareInfo, type FromWebview, type Mode, type SampleMap, type SoundInfo, type ToWebview } from '../shared/protocol';
+import { type EditorSettings, type FirmwareInfo, type FromWebview, type Mode, type SampleMap, type SoundInfo, type ToWebview } from '../shared/protocol';
 import { initMidi, listenEverywhere, midiMessage, midiScope, midiStopped, onControlChange, withMidiIn } from './midi';
 import { findKnobs, type KnobBinding, type Pickup, pickup, sliderAt } from '../shared/knob';
 import { addFirmware, deviceRequest, firmwareTransport, initSongFirmware, previewFirmwares, pruneFm1, setFirmwareCache, setFirmwareList, stopFirmwares } from './songFirmware';
 import { initTutorial, setTutorialHud, tutorialExtension, verifyFromPage } from './tutorial';
 import { initLimiter, setMasterLimiter, syncMasterLimiter } from './limiter';
 import { foldParts, partBlocksExtension } from './partFold';
+import { noCompletionInComments } from './commentCompletion';
+import { codeDrop } from './codeDrop';
+import { colorSquares } from './colorSquares';
 import { slashComment } from './slashComment';
 import { LineActionsGutter } from './lineActionsGutter';
+import { readPlaces } from './songPanes';
 import { Viewport } from './viewport';
 import { FunctionHelp } from './functionHover';
 import { captureErrors, diagnoseMessage } from './diagnose';
 import { applyEditorSettings, sound } from './editorSettings';
 import { signatureHelp } from './signatureHelp';
-import { Launches } from './launches';
+import { isLaunchMessage, Launches } from './launches';
 import { playPreview } from './songPreview';
 import { PartHaps } from './partHaps';
 import { labelNotes, tagParts } from './partTags';
@@ -43,7 +48,8 @@ import { StutterProbe } from './stutterProbe';
 import { AudioProbePage } from './audioProbePage';
 import { FirmwareStoreReads } from './firmwareStoreReads';
 import { playNote, prebakeEngine } from './engineScope';
-import { probeBrowser } from './browserProbes';
+import { reportEnvironment } from './environment';
+import { openText } from './openText';
 import { SamplePrefetch } from './samplePrefetch';
 import { SongSounds } from './songSounds';
 import { IdleAudio } from './idleAudio';
@@ -57,6 +63,8 @@ import { installTestHook } from './testHook';
 import { installSilentScopes } from './silentScopes';
 import { sliderGestures } from './sliderGestures';
 import { SongTakes } from './songTakes';
+import { clipHaps } from './clipHaps';
+import { clapTransport, SongPlugins } from './plugins/songPlugins';
 import { VisualsNote } from './visualsNote';
 import { installWidgetIdentity } from './widgetIdentity';
 
@@ -133,10 +141,12 @@ initMidi(post, log);
 
 window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 	const message = event.data;
-	if (midiMessage(message) || functionHelp.message(message) || diagnoseMessage(message, log) || firmwareStore.message(message) || audioProbe.message(message) || songClock.message(message)) return;
+	if (midiMessage(message) || functionHelp.message(message) || diagnoseMessage(message, log) || firmwareStore.message(message) || audioProbe.message(message) || songClock.message(message) || songPlugins.message(message)) return;
+	if (isLaunchMessage(message)) return void launches.handle(message);
 	switch (message.type) {
 		case 'init':
 			sync = new SyncClient(message.version, syncId);
+			if (message.mode === 'editor') viewport().showStrip();
 			init(message.text, message.mode, message.samples, message.firmware, message.settings);
 			break;
 		case 'settings':
@@ -188,7 +198,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			void preview(message.name, message.index);
 			break;
 		case 'insert':
-			insert(message.text, message.bare, message.argument, message.bank);
+			insert(message);
 			break;
 		case 'editorAction':
 			// VS Code resolves Ctrl+D of the Arrangement (a view, or this page's viewport) to select-next-match here too:
@@ -220,8 +230,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			if (mirror && mode === 'editor') post({ type: 'knobLearnAt', from: sliderAt(mirror.editor.state.doc.toString(), mirror.editor.state.selection.main.head) });
 			break;
 		case 'select':
-			if (mirror && mode === 'editor') viewport().goTo(message.offset);
-			break;
+			return void (mirror && mode === 'editor' && viewport().goTo(message.offset));
 		case 'sliderValue':
 			moveSlider(message.index, message.from, message.value);
 			break;
@@ -231,21 +240,12 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 		case 'foldParts':
 			if (mirror) foldParts(mirror.editor, message.fold);
 			break;
+		case 'controls':
+			return viewport().strip.show(message.state);
 		case 'viewMode':
-			viewport().show(message.mode);
-			break;
+			return viewport().show(message.mode);
 		case 'arrangement':
-			viewport().handle(message.message);
-			break;
-		case 'seek':
-			launches.sections.seek(message.cycle);
-			break;
-		case 'launch':
-			launches.sections.launch(message.section);
-			break;
-		case 'launchClip':
-			void launches.clips.launch(message);
-			break;
+			return viewport().handle(message.message);
 		case 'askCursor':
 			post({ type: 'cursor', id: message.id, offset: mirror ? mirror.editor.state.selection.main.head : 0 });
 			break;
@@ -255,7 +255,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			if (mode === 'editor') viewport().clipEditor(message);
 			break;
 		case 'clipQuery':
-			post(clipHaps(message.id, message.chain, message.from, message.cycles));
+			post(clipHaps(message.id, chainPatterns.get(message.chain) ?? (message.chain === '' ? songPatterns()[0]?.[1] : undefined), Number(mirror?.repl?.scheduler?.cps ?? 0.5), message.from, message.cycles));
 			break;
 		case 'lensQuery':
 			void lens.answer(message, Number(mirror?.repl?.scheduler?.cps ?? 0.5)).then(post);
@@ -308,11 +308,15 @@ function resetFromHost(version: number, text: string): void {
 }
 
 function init(text: string, initialMode: Mode, samples: SampleMap, firmware: FirmwareInfo[], settings: EditorSettings): void {
+	if (mirror) return openAnother(text, samples, firmware, settings);
 	mode = initialMode;
 	document.body.classList.toggle('stage', mode === 'stage');
 	applyEditorSettings(settings, mirror, log, visualBudget);
 	samplePrefetch.setEnabled(settings.samplePrefetch === true);
-	reportEnvironment();
+	reportEnvironment(log, strudelWebaudio.getAudioContext(), (running) => {
+		if (running) audioUnlocked();
+		postState();
+	});
 
 	initSongFirmware({
 		log,
@@ -360,6 +364,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		// StrudelMirror 1.3.0 calls this without arguments, so the code comes from the mirror.
 		beforeEval: () => {
 			launches.evaluating(String(mirror.code ?? ''));
+			viewport().evaluating(String(mirror.code ?? ''));
 			visuals.beforeEval();
 			collecting.clear();
 			tagParts<any>(strudelCore.Pattern.prototype, { collect: (label, pattern) => collecting.set(label, pattern), wrap: (label, pattern) => launches.clips.wrap(label, pattern) });
@@ -376,7 +381,9 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			rememberKnobs(mirror.code);
 			if (mode === 'stage') fillDock(meta?.widgets ?? []);
 			showErrorToast(undefined);
+			viewport().evaluated();
 			syncMasterLimiter();
+			songPlugins.transportChanged();
 			postClock();
 			post({ type: 'evaluated', ...(sound.here ? {} : { code: mirror.code, at: launches.timing }) });
 			chainPatterns = new Map(collecting);
@@ -387,10 +394,10 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		onEvalError: (error: Error & { pos?: unknown }) => {
 			visuals.afterEval(false);
 			log('error', `eval: ${error.message}`);
-			const place = locateError(mirror.code, error);
-			partHaps.evalFailed({ message: String(error.message), from: place?.from });
-			showErrorToast(String(error.message), place);
-			post({ type: 'evaluated', error: { message: String(error.message), from: place?.from, to: place?.to } });
+			const { message, place } = explainError(mirror.code, error);
+			partHaps.evalFailed({ message, from: place?.from });
+			showErrorToast(message, place);
+			post({ type: 'evaluated', error: { message, from: place?.from, to: place?.to } });
 		},
 	});
 
@@ -430,8 +437,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			}),
 		),
 	});
-	mirror.editor.dispatch({ effects: StateEffect.appendConfig.of(slashComment()) });
-	mirror.editor.dispatch({ effects: StateEffect.appendConfig.of(browserDrop()) });
+	mirror.editor.dispatch({ effects: StateEffect.appendConfig.of([slashComment(), noCompletionInComments(), colorSquares(), codeDrop(post, () => mirror.editor, showErrorToast), EditorView.updateListener.of((update: { docChanged: boolean }) => void (update.docChanged && songViewport?.changed()))]) });
 
 	installTestHook({
 		editor: () => mirror.editor,
@@ -453,6 +459,30 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 	sliderGestures(mirror.editor.dom, (from) => post({ type: 'knobLearnAt', from }));
 
 	unlockElement.addEventListener('click', audioUnlocked);
+	postState();
+}
+
+/**
+ * A second `init`: a host with one page for all its songs (the web editor) puts another song in it. The engine, its sounds
+ * and the audio context stay; everything read from the song before is dropped.
+ */
+function openAnother(text: string, samples: SampleMap, firmware: FirmwareInfo[], settings: EditorSettings): void {
+	stopEverything();
+	showErrorToast(undefined);
+	rememberSliders([]);
+	for (const { writeTimer } of pendingWrites.splice(0)) clearTimeout(writeTimer);
+	knobs = [];
+	codeKnobs = undefined;
+	chainPatterns = new Map();
+	activityStale = true;
+	pushing = false;
+	if (viewport().mode !== 'strudel') viewport().show('strudel');
+	viewport().songChanged();
+	openText(mirror, text);
+	applyEditorSettings(settings, mirror, log, visualBudget);
+	void songSounds.loadLocal(samples).then(publishSoundsSoon);
+	setFirmwareList(firmware);
+	listenIfTheCodeHasKnobs();
 	postState();
 }
 
@@ -481,6 +511,7 @@ function transportChanged(started: boolean): void {
 		syncMasterLimiter();
 		postClock();
 	}
+	songPlugins.transportChanged();
 	songMeters.update();
 	postState();
 }
@@ -555,82 +586,8 @@ function applyFromHost(changes: unknown): void {
 	mirror.editor.dispatch({ changes, annotations: [fromHost.of(true), Transaction.addToHistory.of(false)] });
 }
 
-function insert(text: string, bare?: string, argument?: InsertArgument, bank?: string): void {
-	if (!mirror) return;
-	const state = mirror.editor.state;
-	const sel = state.selection.main;
-	const changes = chooseInsertEdits(state.doc.toString(), sel.from, sel.to, text, bare, argument, bank);
-	const [only] = changes;
-	if (only && changes.length === 1 && only.from === sel.from && only.to === sel.to) {
-		mirror.editor.dispatch(state.replaceSelection(only.insert));
-	} else {
-		const primary = changes.find((c) => c.from === sel.from && c.to === sel.to);
-		const deltaBefore = changes.filter((c) => c.to <= sel.from).reduce((sum, c) => sum + c.insert.length - (c.to - c.from), 0);
-		const anchor = sel.from + deltaBefore + (primary ? primary.insert.length : 0);
-		mirror.editor.dispatch({ changes, selection: { anchor }, userEvent: 'input' });
-	}
-	mirror.editor.focus();
-}
-
-/**
- * Accepts items dragged from the Browser (synths, firmwares, drums, samples, snippets) onto the Strudel editor,
- * letting the host expand them into a full playable `$name:` line at the drop position. Internal text drags inside
- * CodeMirror itself are left to CodeMirror.
- */
-function browserDrop() {
-	let internal = false;
-	// A drag from the Browser never gets here (see the drop relay in src/extension/browser.ts):
-	// the pointer coming in from outside the page is what the host matches to it.
-	window.addEventListener('pointerover', (event) => {
-		if (event.relatedTarget !== null || event.buttons !== 0) return;
-		const view = mirror.editor;
-		post({ type: 'pointerEnter', offset: view.posAtCoords({ x: event.clientX, y: event.clientY }, false) });
-	});
-	return EditorView.domEventHandlers({
-		dragstart: () => {
-			internal = true;
-			return false;
-		},
-		dragend: () => {
-			internal = false;
-			return false;
-		},
-		dragover: (event, view) => {
-			if (internal) return false;
-			const types = event.dataTransfer?.types;
-			if (!types || (!types.includes(DROP_MIME) && !types.includes('text/plain'))) return false;
-			event.preventDefault();
-			if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
-			const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
-			if (pos !== null) view.dispatch({ selection: { anchor: pos } });
-			return true;
-		},
-		drop: (event, view) => {
-			if (internal) {
-				internal = false;
-				return false;
-			}
-			const raw = event.dataTransfer?.getData(DROP_MIME);
-			const text = event.dataTransfer?.getData('text/plain');
-			if (!raw && !text) return false;
-			event.preventDefault();
-			const offset = view.posAtCoords({ x: event.clientX, y: event.clientY }) ?? view.state.selection.main.head;
-			let id: string | undefined;
-			let index: number | undefined;
-			if (raw) {
-				try {
-					const parsed = JSON.parse(raw) as { id?: string; index?: number };
-					id = parsed.id;
-					index = parsed.index;
-				} catch {
-					// Fall back to text/plain + host's lastDrag.
-				}
-			}
-			view.focus();
-			post({ type: 'dropItem', id, index, text: text || undefined, offset });
-			return true;
-		},
-	});
+function insert(what: Inserted): void {
+	if (mirror) post({ type: 'inserted', part: insertCode(mirror.editor, what) });
 }
 
 /**
@@ -987,7 +944,7 @@ const visuals = new Visuals(strudelCore as unknown as ConstructorParameters<type
 const visualBudget = new VisualBudget({ context: () => strudelWebaudio.getAudioContext(), visuals, meters: songMeters, note: (line) => log('warn', line) });
 const idleAudio = new IdleAudio({
 	context: () => strudelWebaudio.getAudioContext(),
-	busy: () => playing() || songTakes.rendering || songTakes.recording,
+	busy: () => playing() || songTakes.rendering || songTakes.recording || songPlugins.awake,
 	log: (level, message) => log(level, message),
 });
 
@@ -1068,37 +1025,6 @@ async function sampleActivity(run: number): Promise<void> {
 	activityStale = false;
 	log('info', `activity: ${chains.length} parts, ${sampled.length} bars, ${report.ms} ms`);
 	post({ type: 'activity', report });
-}
-
-/**
- * What one part plays from cycle `from` for `cycles` cycles, for a clip editor: every onset that makes a sound, with its
- * pitch or its sound. From the part's pattern of the last good evaluation, kept before upstream silences a muted part,
- * so the piano roll shows what the code plays, transforms after the string (`.fast`, `.add`, `.mask`) included.
- */
-function clipHaps(id: number, chain: string, from: number, cycles: number): Extract<FromWebview, { type: 'clipHaps' }> {
-	const pattern = chainPatterns.get(chain) ?? (chain === '' ? (launches.sections.songPattern ?? mirror?.repl?.scheduler?.pattern) : undefined);
-	if (!pattern) return { type: 'clipHaps', id };
-	try {
-		const cps = Number(mirror?.repl?.scheduler?.cps ?? 0.5);
-		const haps: ClipHap[] = [];
-		for (const hap of pattern.queryArc(from, from + cycles, { _cps: cps })) {
-			if (!hap?.hasOnset?.() || !audible(hap.value) || haps.length >= 2000) continue;
-			const value = hap.value && typeof hap.value === 'object' ? hap.value : { s: hap.value };
-			const note = pitchOf(value);
-			const sound = typeof value.s === 'string' ? (value.n !== undefined && typeof value.n === 'number' ? `${value.s}:${value.n}` : value.s) : undefined;
-			const velocity = typeof value.velocity === 'number' ? value.velocity : undefined;
-			haps.push({
-				begin: Number(hap.whole.begin),
-				end: Number(hap.whole.end),
-				...(note === undefined ? {} : { note }),
-				...(sound === undefined ? {} : { sound }),
-				...(velocity === undefined ? {} : { velocity }),
-			});
-		}
-		return { type: 'clipHaps', id, haps };
-	} catch (error) {
-		return { type: 'clipHaps', id, error: (error as Error).message };
-	}
 }
 
 const lens = new LensEngine();
@@ -1191,37 +1117,18 @@ function postState(): void {
 	});
 }
 
-/** Records the platform facts (codecs, isolation, audio state) in the log. */
-function reportEnvironment(): void {
-	const audio = document.createElement('audio');
-	const codecs = {
-		wav: 'audio/wav',
-		mp3: 'audio/mpeg',
-		ogg: 'audio/ogg; codecs="vorbis"',
-		opus: 'audio/ogg; codecs="opus"',
-		flac: 'audio/flac',
-		aac: 'audio/mp4; codecs="mp4a.40.2"',
-	};
-	const support = Object.entries(codecs)
-		.map(([name, type]) => `${name}=${audio.canPlayType(type) || 'no'}`)
-		.join(' ');
-	const context: AudioContext = strudelWebaudio.getAudioContext();
-	log('info', `userAgent: ${navigator.userAgent}`);
-	log('info', `codecs: ${support}`);
-	log('info', `crossOriginIsolated=${crossOriginIsolated} audioWorklet=${'audioWorklet' in context} sampleRate=${context.sampleRate} state=${context.state}`);
-	context.addEventListener('statechange', () => {
-		log('info', `AudioContext state -> ${context.state}`);
-		if (context.state === 'running') audioUnlocked();
-		postState();
-	});
-	probeBrowser(log);
-}
+window.addEventListener('message', ({ data }) => {
+	const places = readPlaces(data);
+	if (places) viewport().place(places);
+});
 
 /** The code, the Arrangement or the Session in this page, made on the first switch away from the code. */
 let songViewport: Viewport | undefined;
 function viewport(): Viewport {
 	const code = document.getElementById('editor')!;
 	songViewport ??= new Viewport({
+		say: showErrorToast,
+		preview: (sound) => void preview(sound.split(':')[0] ?? sound, Number(sound.split(':')[1] ?? 0)),
 		code,
 		host: document.body,
 		post,
@@ -1236,6 +1143,16 @@ installWidgetIdentity(strudelCodemirror.BlockWidget);
 installSilentScopes(strudelCore.Pattern.prototype as unknown as Record<string, unknown>);
 
 const mappingsPopup = new MappingsPopup(document.body, post);
+
+const songPlugins = new SongPlugins({
+	context: () => strudelWebaudio.getAudioContext(),
+	post,
+	transport: () => clapTransport(mirror?.repl?.scheduler, songTakes.recording, songTakes.rendering),
+	wake: () => void withAudio(() => undefined),
+	log,
+	here: () => sound.here,
+	batchMs: 0,
+});
 
 /** Record and Render: the song's sound, recorded here (the engine page has its own, src/engine/pageTakes.ts). */
 const songTakes = new SongTakes({
@@ -1256,7 +1173,7 @@ const songTakes = new SongTakes({
 
 /** A silent page's song sounds in the engine page, which records it: here Record and Render only play the song. */
 async function take(message: { type: 'record'; on: boolean } | { type: 'render'; cycles: number }): Promise<void> {
-	if (sound.here) return message.type === 'record' ? songTakes.record(message.on) : songTakes.render(message.cycles);
+	if (sound.here) return (message.type === 'record' ? songTakes.record(message.on) : songTakes.render(message.cycles)).finally(() => songPlugins.transportChanged());
 	if (message.type === 'render') mirror?.stop();
 	if (message.type === 'render' || (message.on && !playing())) await play();
 }

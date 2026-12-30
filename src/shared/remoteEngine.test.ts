@@ -1,26 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { externalEngine, remoteStep } from './remoteEngine.ts';
-
-const TOKEN = 'abcdefghijklmnop1234';
-const at = (address: string) => ({ STRDLTN_ENGINE_URL: address });
-
-test('a launcher gives the server its loopback port and its token', () => {
-	assert.deepEqual(externalEngine(at(`http://127.0.0.1:8801/${TOKEN}/`)), { port: 8801, token: TOKEN });
-	assert.deepEqual(externalEngine(at(` http://127.0.0.1:9000/${TOKEN} `)), { port: 9000, token: TOKEN });
-});
-
-test('no variable, another host, https, no port or a short token: no external engine page', () => {
-	assert.equal(externalEngine({}), undefined);
-	assert.equal(externalEngine(at('')), undefined);
-	assert.equal(externalEngine(at(`http://example.com:8801/${TOKEN}/`)), undefined);
-	assert.equal(externalEngine(at(`http://localhost:8801/${TOKEN}/`)), undefined);
-	assert.equal(externalEngine(at(`https://127.0.0.1:8801/${TOKEN}/`)), undefined);
-	assert.equal(externalEngine(at(`http://127.0.0.1/${TOKEN}/`)), undefined);
-	assert.equal(externalEngine(at('http://127.0.0.1:8801/short/')), undefined);
-	assert.equal(externalEngine(at('http://127.0.0.1:8801/')), undefined);
-	assert.equal(externalEngine(at('not a url')), undefined);
-});
+import { remoteStep } from './remoteEngine.ts';
 
 test('a playing song that evaluated plays there, also a live update of the same song', () => {
 	assert.deepEqual(remoteStep(undefined, { id: 'a', started: true, fresh: 's("bd")' }), { send: [{ type: 'play', code: 's("bd")' }], owner: 'a' });

@@ -46,7 +46,7 @@ export function engineApi(d: { remoteEngine: RemoteEngine; audioThread: AudioThr
 		enginePing: () => d.remoteEngine.page.ping(),
 		audioWorkletThreads: () => d.audioThread.workletThreads(),
 		engineSongMessage: (uri, message) => {
-			const session = [...d.sessions].find((s) => s.mode === 'editor' && s.document.uri.toString() === uri);
+			const session = [...d.sessions].find((s) => s.mode === 'editor' && s.document.key === uri);
 			session?.post(message);
 			return !!session;
 		},

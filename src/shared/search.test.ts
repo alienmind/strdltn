@@ -1,8 +1,8 @@
 // Cases for the search and the chips of the Browser, in search.ts. Run with `pnpm test:unit`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { emptyUserIndex, firmwareItems, readUserIndex, snippetItem, songItem, soundCode, soundItems, writeUserIndex } from './catalog.ts';
-import { chipGroups, filterItems, groupItems, parseQuery } from './search.ts';
+import { emptyUserIndex, firmwareItems, functionItem, readUserIndex, snippetItem, songItem, soundCode, soundItems, writeUserIndex } from './catalog.ts';
+import { chipGroups, filterItems, groupItems, parseQuery, searchItems } from './search.ts';
 import { knownCategory } from './catalog.ts';
 import { must } from './must.ts';
 
@@ -48,6 +48,60 @@ test('every word must match, in the name, the text or a tag', () => {
 	// A firmware's author finds it in Plugins only.
 	assert.deepEqual(find('zvenson'), []);
 	assert.deepEqual(find('zvenson', { category: 'plugins' }), ['firmware:obervave']);
+});
+
+/** A small Library with what the searches of a beginner meet. */
+const library = [
+	...soundItems([
+		...['ajkpercusyn_bd', 'rolandtr909_bd', 'tr909_bd', 'rolandtr909_hh', 'rolandtr808_bd', 'yamahatg33_bd', 'yamahatg33_cb', 'rhodespolaris_sd'].map((name) => ({ name, type: 'sample', tag: 'drum-machines', count: 2, urls: [`https://pack/${name.replace(/^tr/, 'rolandtr')}.wav`] })),
+		...['808', 'bass', 'bass1', 'clubkick', 'hh27'].map((name) => ({ name, type: 'sample', count: 1 })),
+		...['gm_acoustic_bass', 'gm_bassoon', 'gm_epiano1', 'gm_voice_oohs', 'gm_pad_warm', 'gm_lead_2_sawtooth'].map((name) => ({ name, type: 'soundfont', count: 1 })),
+		...['sawtooth', 'saw', 'supersaw'].map((name) => ({ name, type: 'synth', count: 1 })),
+	]),
+	snippetItem({ name: 'bass/acid', folder: 'bass', title: 'Acid bass line', category: 'bass', fields: [], code: 'note("c2").s("sawtooth").lpf(400).room(.2).delay(.3)' }),
+	functionItem({ name: 'lpf', synonyms: ['cutoff', 'ctf', 'lp'], description: 'Applies the cutoff frequency of the low-pass filter.' }),
+	functionItem({ name: 'applyGradualLowpass', description: 'Applies a gradual lowpass.' }),
+	functionItem({ name: 'room', description: 'Sets the level of reverb.' }),
+	functionItem({ name: 'delay', description: 'Sets the level of the delay signal.' }),
+];
+const first = (query: string, count = 3) => searchItems(library, { query, category: 'all', chips: [] }, user).items.slice(0, count).map((item) => item.id.replace(/^\w+:/, ''));
+
+test('a search is ranked: the exact name, names that start with it, words, tags, then what is written about it', () => {
+	assert.deepEqual(first('lpf', 1), ['lpf']);
+	assert.deepEqual(first('lowpass', 1), ['lpf']);
+	assert.deepEqual(first('delay', 1), ['delay']);
+	assert.deepEqual(first('reverb', 1), ['room']);
+	assert.deepEqual(first('bass'), ['bass', 'bass1', 'gm_acoustic_bass']);
+	assert.deepEqual(first('saw'), ['saw', 'sawtooth', 'gm_lead_2_sawtooth']);
+});
+
+test('drums are found by their words, the machines people know first', () => {
+	assert.deepEqual(first('kick'), ['rolandtr909_bd', 'rolandtr808_bd', 'ajkpercusyn_bd']);
+	assert.deepEqual(first('kicks'), first('kick'));
+	assert.deepEqual(first('hi hat'), ['rolandtr909_hh']);
+	assert.deepEqual(first('TR-909'), ['rolandtr909_bd', 'rolandtr909_hh']);
+	assert.deepEqual(first('909 kick'), ['rolandtr909_bd']);
+	assert.deepEqual(first('an 808', 2), ['808', 'rolandtr808_bd']);
+});
+
+test('words nothing is called by: the same thing under its name here, the nearest word, the best of several', () => {
+	assert.deepEqual(first('vocal'), ['gm_voice_oohs']);
+	assert.deepEqual(first('rhodes', 1), ['gm_epiano1']);
+	const close = searchItems(library, { query: 'dealy', category: 'all', chips: [] }, user);
+	assert.deepEqual([close.how, close.words, close.items[0]?.label], ['close', ['delay'], 'delay']);
+	const some = searchItems(library, { query: 'warm bass', category: 'all', chips: [] }, user);
+	assert.deepEqual([some.how, some.items[0]?.label, some.items.some((item) => item.label === 'gm_pad_warm')], ['some', 'bass', true]);
+	assert.deepEqual(searchItems(library, { query: 'zzzz', category: 'all', chips: [] }, user), { items: [] });
+});
+
+test('a drum machine is there once, by the name on it; its short name finds it and brings its colors', () => {
+	const kicks = library.filter((item) => item.id.endsWith('909_bd'));
+	assert.deepEqual(kicks.map(({ id, aliases, groupLabel, names }) => ({ id, aliases, groupLabel, names })), [{ id: 'sound:rolandtr909_bd', aliases: ['sound:tr909_bd'], groupLabel: 'Roland TR-909', names: ['Kick'] }]);
+	// Another kit that is called so too has other files.
+	const kits = soundItems(['rolandtr909_bd', 'tr909_bd'].map((name) => ({ name, type: 'sample', tag: 'drum-machines', count: 1, urls: [`https://pack/${name}.wav`] })));
+	assert.deepEqual(kits.map(({ id }) => id), ['sound:rolandtr909_bd', 'sound:tr909_bd']);
+	const mine = readUserIndex({ items: { 'sound:tr909_bd': { colors: [1] } } });
+	assert.deepEqual(filterItems(library, { query: '', category: 'all', chips: [], color: 1 }, mine).map((item) => item.id), ['sound:rolandtr909_bd']);
 });
 
 test('categories and places', () => {
@@ -105,8 +159,8 @@ test('results under their headings: the bank, with its .bank() button', () => {
 	const drums = filterItems(items, { query: '', category: 'drums', chips: [] }, user);
 	const groups = groupItems(drums, false);
 	assert.deepEqual(groups.map((g) => [g.label, g.insert, g.items.map((i) => i.label)]), [
-		['linndrum', '.bank("linndrum")', ['bd']],
-		['rolandtr909', '.bank("rolandtr909")', ['bd', 'sd']],
+		['LinnDrum', '.bank("linndrum")', ['bd']],
+		['Roland TR-909', '.bank("rolandtr909")', ['bd', 'sd']],
 	]);
 });
 

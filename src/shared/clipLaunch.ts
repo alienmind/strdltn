@@ -70,6 +70,18 @@ export function launchSegment(segments: readonly ClipSegment[], at: number, mode
 	return [...kept.slice(Math.max(0, current)), { from: at, mode }];
 }
 
+/**
+ * The bars of the song a launch of clip `key` loops: its run in scene `scene`, cut to that scene, else its first run.
+ * What the song does over its bars (a gain by scene) is then heard as in the scene the clip was launched from.
+ */
+export function launchSpan(runs: readonly { key?: string; start: number; bars: number }[], key: string, scene?: { start: number; cycles: number }): { start: number; length: number } | undefined {
+	const own = runs.filter((run) => run.key === key);
+	const here = scene && own.find((run) => scene.start >= run.start && scene.start < run.start + run.bars);
+	if (here) return { start: scene.start, length: Math.min(scene.cycles, here.start + here.bars - scene.start) };
+	const first = own[0];
+	return first && { start: first.start, length: first.bars };
+}
+
 /** A part's last launch, as the Session grid shows it: from cycle `at`, section `section` loops, or (none) it stops. */
 export interface ClipLaunchView {
 	chain: string;

@@ -4,6 +4,7 @@
 import type { MixerModel, MixerSlider } from '../shared/chains.ts';
 import { el } from '../ui/dom.ts';
 import { foldButton } from '../ui/fold.ts';
+import { backPlate } from './chainStrip.ts';
 import { post } from './dom.ts';
 
 export const MASTER = '@master';
@@ -16,11 +17,13 @@ export interface MasterParts {
 	toggleFold(): void;
 	fader(slider: MixerSlider): HTMLElement;
 	addMeter(box: HTMLElement, key: string): void;
+	/** The strips show their back: nothing to set on Master there. */
+	behind: boolean;
 }
 
 export function masterStrip(m: MixerModel | undefined, parts: MasterParts): HTMLElement {
 	const globals = m?.global ?? [];
-	const open = parts.unfolded.has(MASTER) && globals.length > 0;
+	const open = !parts.behind && parts.unfolded.has(MASTER) && globals.length > 0;
 	const strip = el('section', `strip panel master${open ? ' open' : ''}${m ? '' : ' disabled'}`);
 	strip.appendChild(el('span', 'color-bar'));
 	const head = strip.appendChild(el('header'));
@@ -29,6 +32,10 @@ export function masterStrip(m: MixerModel | undefined, parts: MasterParts): HTML
 	fold.title = !globals.length ? 'No global sliders: none in setcps() and none unused' : open ? 'Fold: only the meter' : `Unfold: the ${globals.length} global sliders (in setcps(), or used by no chain)`;
 	fold.addEventListener('click', () => parts.toggleFold());
 	head.appendChild(el('span', 'name', 'Master')).title = 'The whole mix, as it goes to the speakers';
+	if (parts.behind) {
+		backPlate(strip, 'out');
+		return strip;
+	}
 	const faders = strip.appendChild(el('div', 'body')).appendChild(el('div', 'faders'));
 	const box = faders.appendChild(el('div', 'fader'));
 	parts.addMeter(box, 'master');

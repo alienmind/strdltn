@@ -1,29 +1,23 @@
-import * as vscode from 'vscode';
+import { type Disposable, type Page, type PageContent, type PageTab, Signal, type View, views } from '#host';
 import { tourPages } from './tourPages';
 
-/**
- * Fills a webview with one of our pages: a script and a style from `dist/`, a nonce and a
- * strict CSP. The same for a view in a side bar or the bottom panel and for an editor tab,
- * since both hand over a `vscode.Webview`.
- */
-export function setPage(context: vscode.ExtensionContext, webview: vscode.Webview, name: string, more: { roots?: vscode.Uri[]; csp?: string[]; script?: string[] } = {}): void {
-	const dist = vscode.Uri.joinPath(context.extensionUri, 'dist');
-	webview.options = { enableScripts: true, localResourceRoots: [dist, ...(more.roots ?? [])] };
-	const nonce = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
-	const script = webview.asWebviewUri(vscode.Uri.joinPath(dist, `${name}.js`));
-	const style = webview.asWebviewUri(vscode.Uri.joinPath(dist, `${name}.css`));
-	const csp = [`default-src 'none'`, `script-src 'nonce-${nonce}'${(more.script ?? []).map((source) => ` ${source}`).join('')}`, `style-src ${webview.cspSource} 'unsafe-inline'`, `img-src ${webview.cspSource} data:`, `font-src ${webview.cspSource}`, ...(more.csp ?? [])].join('; ');
-	webview.html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="${csp}">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="${style}"></head>
-<body><div id="app"></div><script nonce="${nonce}" src="${script}"></script></body></html>`;
-	tourPages.attach(name, webview);
+/** The policy of a page that plays previews itself: samples from the network, and worklets. */
+export const PREVIEWS = {
+	'script-src': "'self' data: blob: 'unsafe-eval'",
+	'worker-src': "'self' data: blob:",
+	'connect-src': "'self' https: data: blob:",
+	'media-src': "'self' https: data: blob:",
+};
+
+/** Loads one of the pages the guided tour can draw in. */
+export function setPage(page: Page, content: PageContent): void {
+	page.load(content);
+	tourPages.attach(content.name, page);
 }
 
-/** A page that does not care where it is shown. `attach` gives it a webview; the returned disposable takes it away. */
+/** A page that does not care where it is shown. `attach` gives it a place; the returned disposable takes it away. */
 export interface Surface {
-	attach(webview: vscode.Webview): vscode.Disposable;
+	attach(page: Page): Disposable;
 }
 
 export interface PlaceOptions {
@@ -34,78 +28,83 @@ export interface PlaceOptions {
 	title: string;
 	/** A context key, true while floating. The view's `when` hides the docked place with it. */
 	contextKey: string;
-	/** Keep the tab's page while it is hidden. Off for a page that stops its own work while hidden. Default on. */
-	retain?: boolean;
-	/** Where the tab opens. Default: the active editor group. */
-	column?: vscode.ViewColumn;
+	/** The page lives on while it is hidden, docked or floating. Off for a page that stops its own work while hidden. */
+	keep: boolean;
+	/** The tab opens next to the one in front. */
+	beside?: boolean;
 }
 
 /**
- * Shows a `Surface` docked, as a webview view, or floating, as an editor tab that VS Code
- * moves into a window of its own. One at a time: the surface has one page. A move makes a
+ * Shows a `Surface` docked, as a view, or floating, as a tab that can go into a window of its own. One at a time: the surface has one page. A move makes a
  * new page, so a surface keeps its state on the host side and sends it again on `ready`.
  * See "Dock and float" in doc/ARCHITECTURE.md.
  */
-export class Place implements vscode.WebviewViewProvider {
-	private panel?: vscode.WebviewPanel;
-	private view?: vscode.WebviewView;
-	private attached?: vscode.Disposable;
-	private readonly visibility = new vscode.EventEmitter<boolean>();
+export class Mount {
+	private tab?: PageTab;
+	private view?: View;
+	private attached?: Disposable;
+	private readonly visibility = new Signal<boolean>();
 	private wasVisible = false;
 	/** Fires with `visible` when the surface comes into sight or goes out of it, docked or floating. */
-	readonly onDidChangeVisible = this.visibility.event;
+	readonly onDidChangeVisible = this.visibility.on;
 
 	constructor(
 		private readonly surface: Surface,
 		private readonly options: PlaceOptions,
 	) {
-		void vscode.commands.executeCommand('setContext', options.contextKey, false);
+		views.flag(options.contextKey, false);
 	}
 
 	get floating(): boolean {
-		return !!this.panel;
+		return !!this.tab;
 	}
 
 	/** True while the surface can be seen, docked or floating. */
 	get visible(): boolean {
-		return this.panel?.visible ?? this.view?.visible ?? false;
+		return this.tab?.visible ?? this.view?.visible ?? false;
 	}
 
-	resolveWebviewView(view: vscode.WebviewView): void {
+	/** The docked place. */
+	fill(): Disposable {
+		return views.fill(this.options.viewId, (view) => this.docked(view), { keep: this.options.keep });
+	}
+
+	private docked(view: View): void {
 		this.view = view;
-		view.onDidChangeVisibility(() => this.sayVisible());
-		view.onDidDispose(() => {
+		view.onSight(() => this.sayVisible());
+		view.onClose(() => {
 			if (this.view !== view) return;
 			this.view = undefined;
-			if (!this.panel) this.drop();
+			if (!this.tab) this.drop();
 		});
-		// The view is hidden while floating, but VS Code may still resolve it once.
-		if (!this.panel) this.use(view.webview);
-		// A view resolved in sight sends no change of visibility: say it here.
+		// The view is hidden while floating, but the host may still make it once.
+		if (!this.tab) this.use(view.page);
+		// A view made in sight sends no change of visibility: say it here.
 		this.sayVisible();
 	}
 
 	/** Takes the surface out of the panel into an editor tab, and that tab into a new window when `window` is set. */
 	async float(window = true): Promise<void> {
-		if (!this.panel) {
-			const panel = vscode.window.createWebviewPanel(this.options.tabType, this.options.title, this.options.column ?? vscode.ViewColumn.Active, { retainContextWhenHidden: this.options.retain ?? true });
-			this.panel = panel;
-			this.use(panel.webview);
-			panel.onDidChangeViewState(() => this.sayVisible());
+		if (!this.tab) {
+			const { tabType: kind, title, beside, keep } = this.options;
+			const tab = views.tab({ kind, title, beside, keep });
+			this.tab = tab;
+			this.use(tab.page);
+			tab.onSight(() => this.sayVisible());
 			// A new tab is in sight without a change of view state.
 			queueMicrotask(() => this.sayVisible());
-			panel.onDidDispose(() => {
-				if (this.panel !== panel) return;
-				this.panel = undefined;
+			tab.onClose(() => {
+				if (this.tab !== tab) return;
+				this.tab = undefined;
 				this.drop();
-				if (this.view) this.use(this.view.webview);
+				if (this.view) this.use(this.view.page);
 				this.sayVisible();
-				void this.setFloating(false);
+				this.setFloating(false);
 			});
-			await this.setFloating(true);
+			this.setFloating(true);
 		}
-		this.panel.reveal();
-		if (window) await vscode.commands.executeCommand('workbench.action.moveEditorToNewWindow');
+		this.tab.reveal();
+		if (window) await views.popOut();
 	}
 
 	/** Docks the surface, or floats it into an editor tab, in a new window for `float`. */
@@ -116,30 +115,28 @@ export class Place implements vscode.WebviewViewProvider {
 
 	/**
 	 * Brings the surface to the front without taking the focus, so typing goes on in the
-	 * editor. A view that was never opened has no `show`: its focus command opens it, and
-	 * the focus goes back to the editor group.
+	 * editor. A view that was never opened is not here yet: the host opens it.
 	 */
 	async reveal(): Promise<void> {
 		// Already in sight: nothing to do. Seen in the integration test: revealing on every
 		// Play took the keyboard focus from the Strudel editor, and the first keys typed after
-		// Play were lost. Skipping the reveal when visible fixed it; whether `show(true)` alone
+		// Play were lost. Skipping the reveal when visible fixed it; whether the reveal alone
 		// takes the focus was not isolated.
-		if (this.panel) return this.panel.visible ? undefined : this.panel.reveal(undefined, true);
-		if (this.view) return this.view.visible ? undefined : this.view.show(true);
-		await vscode.commands.executeCommand(`${this.options.viewId}.focus`);
-		await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
+		if (this.tab) return this.tab.visible ? undefined : this.tab.reveal({ quietly: true });
+		if (this.view) return this.view.visible ? undefined : this.view.reveal();
+		await views.reveal(this.options.viewId, { quietly: true });
 	}
 
 	/** Puts the surface back into its view. Closing the floating tab does the same. */
 	async dock(): Promise<void> {
-		const panel = this.panel;
-		this.panel = undefined;
+		const { tab } = this;
+		this.tab = undefined;
 		this.drop();
-		panel?.dispose();
+		tab?.close();
 		// A view that kept its page while hidden is not resolved again: give it the surface here.
-		if (this.view) this.use(this.view.webview);
-		await this.setFloating(false);
-		await vscode.commands.executeCommand(`${this.options.viewId}.focus`);
+		if (this.view) this.use(this.view.page);
+		this.setFloating(false);
+		await views.reveal(this.options.viewId);
 		this.sayVisible();
 	}
 
@@ -150,9 +147,9 @@ export class Place implements vscode.WebviewViewProvider {
 		this.visibility.fire(this.wasVisible);
 	}
 
-	private use(webview: vscode.Webview): void {
+	private use(page: Page): void {
 		this.drop();
-		this.attached = this.surface.attach(webview);
+		this.attached = this.surface.attach(page);
 	}
 
 	private drop(): void {
@@ -160,7 +157,7 @@ export class Place implements vscode.WebviewViewProvider {
 		this.attached = undefined;
 	}
 
-	private async setFloating(on: boolean): Promise<void> {
-		await vscode.commands.executeCommand('setContext', this.options.contextKey, on);
+	private setFloating(on: boolean): void {
+		views.flag(this.options.contextKey, on);
 	}
 }

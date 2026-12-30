@@ -2,7 +2,7 @@
 // sends the model it read from the code and which parts are in sight (the editor's cursor or selection); this page
 // draws the Master and the strips in sight, and keeps which strips are unfolded. A fader changes the
 // sound at once and the number in the code after a moment; M, S, G, the scope boxes and the cables are edits the host
-// carries out. Play, Stop, BPM and MAP are in Music Controls (src/browser/controls.ts).
+// carries out. Play, Stop, BPM and MAP are in Music Controls (src/strip/strip.ts).
 import './mixer.css';
 import type { MixerChain, MixerModel, MixerSlider, StackGroup, StackMember } from '../shared/chains.ts';
 import type { ClockSnapshot } from '../shared/controls.ts';
@@ -12,11 +12,12 @@ import type { ToMixer } from '../shared/mixer.ts';
 import { must } from '../shared/must.ts';
 import { busButton, formatValue } from './bus.ts';
 import { CableDrag } from './cableDrag.ts';
-import { ChainStrip } from './chainStrip.ts';
+import { backPlate, ChainStrip } from './chainStrip.ts';
 import { ColorPopover } from './colorPopover.ts';
 import { chainOfLabel, StripLevels } from './levels.ts';
 import { listenForDrops } from './stripDrop.ts';
 import { type CableSpec, CableLayer, jack, jackSymbols } from './cables.ts';
+import { Turn } from './turn.ts';
 import { el } from '../ui/dom.ts';
 import { foldButton } from '../ui/fold.ts';
 import { showMenu } from '../ui/menu.ts';
@@ -47,6 +48,10 @@ app.insertAdjacentHTML('beforeend', jackSymbols());
 const bar = app.appendChild(el('div', 'bar'));
 const songName = bar.appendChild(el('span', 'song'));
 const staleNote = bar.appendChild(el('span', 'stale', 'code does not parse, showing the last good state'));
+bar.appendChild(el('span', 'spacer'));
+/** Turns the strips around: their faders in front, the jacks and the cables behind. */
+const turnButton = bar.appendChild(el('button', 'tool turn', 'Cables'));
+turnButton.addEventListener('click', () => post({ type: 'turn' }));
 /** The parts whose strips are shown, by index: those the editor's cursor or selection touches (`sight` from the host). */
 const sight = new Set<number>();
 const names = () => model?.chains.map((chain) => chain.name) ?? [];
@@ -70,6 +75,7 @@ const postTitle = () =>
 const main = app.appendChild(el('div', 'main'));
 const strips = main.appendChild(el('div', 'strips'));
 const cables = new CableLayer(strips);
+const turn = new Turn(strips);
 const meters = new Meters((label) => chainOfLabel(model, label));
 const pumpScopes = new PumpScopes();
 const setMidiMap = listenForMidiMap(strips);
@@ -208,14 +214,22 @@ window.addEventListener('message', (event: MessageEvent<ToMixer>) => {
 	}
 });
 
-/** The scopes, or the jacks with their cables, are shown or not. */
+/** The scopes are shown or not; the strips show their back, with the jacks and the cables, or their front. */
 function setExtra(extra: FadersExtra, on: boolean): void {
-	if (extra === 'scopes') scopesShown = on;
-	else {
-		cables.setShown(on);
-		strips.classList.toggle('with-cables', on);
-	}
+	if (extra === 'cables') return showBack(on);
+	scopesShown = on;
 	redraw();
+}
+
+function showBack(on: boolean): void {
+	turnButton.textContent = on ? 'Faders' : 'Cables';
+	turnButton.title = on ? 'Turn around: the faders' : 'Turn around: the jacks behind the strips, each part\'s orbit, and the duck cables';
+	const swap = () => {
+		cables.setShown(on);
+		redraw();
+	};
+	if (on === cables.shown) swap();
+	else turn.to(on, swap);
 }
 
 /** Unfolds or folds one strip or group, keeps it and draws again. */
@@ -260,7 +274,7 @@ function draw(): void {
 	strips.classList.toggle('old', !!error);
 	strips.querySelectorAll('.strip, .group, .empty').forEach((node) => node.remove());
 	postTitle();
-	strips.appendChild(masterStrip(model, { unfolded, limiter, toggleFold: () => setFold(unfolded, MASTER, !unfolded.has(MASTER)), fader, addMeter: (box, key) => meters.add(box, key) }));
+	strips.appendChild(masterStrip(model, { unfolded, limiter, toggleFold: () => setFold(unfolded, MASTER, !unfolded.has(MASTER)), fader, addMeter: (box, key) => meters.add(box, key), behind: cables.shown }));
 	if (!model) {
 		strips.appendChild(el('div', 'empty', song ? '' : 'Open a .strudel file to see its chains here.'));
 		cables.set([]);
@@ -270,7 +284,7 @@ function draw(): void {
 	else if (model.chains.length && !sight.size) strips.appendChild(el('div', 'empty', 'Put the cursor in a part to see its strip. Select several parts, or the whole song, to see theirs.'));
 
 	const ducked = new Set(model.ducks.map((duck) => duck.to).filter((to) => to !== undefined));
-	const jacks: Element[] = [];
+	const jacks: HTMLElement[] = [];
 	memberJacks = new Map();
 	model.chains.forEach((chain, index) => {
 		// A strip not shown is not drawn: no meter, no scope, and the engine does not meter its part.
@@ -305,7 +319,7 @@ function draw(): void {
 // ---- stack groups --------------------------------------------------------------------
 
 /** The jacks of member strips, by `StackMember.index`: a duck cable to one member lands there. */
-let memberJacks = new Map<number, Element>();
+let memberJacks = new Map<number, HTMLElement>();
 
 /** The sliders a stack's members use are on the member strips: the group strip keeps the part's own, its outer gain. */
 function ownSliders(m: MixerModel, chain: MixerChain, index: number): MixerChain {
@@ -387,6 +401,13 @@ function memberStrip(m: MixerModel, chain: MixerChain, index: number, member: St
 	if (sliders.length) head.appendChild(name);
 	name.title = `A pattern of the stack of ${chain.name}. Click to show the part in the code`;
 	name.addEventListener('click', () => post({ type: 'reveal', chain: index }));
+	if (cables.shown) {
+		head.replaceChildren(name);
+		strip.classList.remove('open', 'bare');
+		const cabled = m.ducks.some((d) => d.member === member.index);
+		memberJacks.set(member.index, backPlate(strip, String(member.orbit ?? '?'), jack(cabled, `Orbit ${member.orbit ?? 'unknown'}${cabled ? ': ducked on this pattern' : ''}`)));
+		return strip;
+	}
 	const body = strip.appendChild(el('div', 'body'));
 	const faders = body.appendChild(el('div', 'faders'));
 	const shown = open ? sliders : member.gain !== undefined ? [member.gain] : [];
@@ -404,11 +425,6 @@ function memberStrip(m: MixerModel, chain: MixerChain, index: number, member: St
 	};
 	button('M', member.muted, 'mute', member.muted ? 'Muted: .hush() at its end. Click to take it off' : 'Mute: writes .hush() at the end of this pattern');
 	button('S', soloed, 'solo', soloed ? 'Solo in the stack: the other patterns are hushed. Click to bring them back' : 'Solo in the stack: writes .hush() on the other patterns');
-	if (!cables.shown) return strip;
-	const foot = strip.appendChild(el('footer'));
-	const cabled = m.ducks.some((d) => d.member === member.index);
-	const socket = foot.appendChild(jack(cabled, `Orbit ${member.orbit ?? 'unknown'}${cabled ? ': ducked on this pattern' : ''}`));
-	memberJacks.set(member.index, socket);
 	return strip;
 }
 

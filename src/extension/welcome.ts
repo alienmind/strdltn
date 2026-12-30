@@ -1,12 +1,10 @@
-import * as vscode from 'vscode';
+import { type Disposable, home, machine, type PageTab, stores, views } from '#host';
 import { type FromWelcome, shouldAutoShowWelcome, type ToWelcome, type WelcomeAction, WELCOME_CARDS } from '../shared/welcome';
 import { setPage } from './surface';
 
 const WELCOME_DISMISSED_KEY = 'strdltn.welcomeDismissed';
 
 export interface WelcomeHost {
-	hasDemo(): boolean;
-	hasProfile(): boolean;
 	/** The "Linux performance" row, on Linux only. */
 	linux(): ToWelcome['linux'];
 	runAction(action: WelcomeAction): Promise<void>;
@@ -17,18 +15,17 @@ export interface WelcomeHost {
  * dismissed or inside an automated test host) and can be reopened anytime via `strdltn: Open Welcome Screen`. On Linux
  * it also shows what the performance helper found.
  */
-export class WelcomeScreen implements vscode.Disposable {
-	private panel?: vscode.WebviewPanel;
+export class WelcomeScreen implements Disposable {
+	private panel?: PageTab;
 	/** The tab opened by itself in this start already. */
 	private started = false;
 
 	constructor(
-		private readonly context: vscode.ExtensionContext,
 		private readonly host: WelcomeHost,
 	) {}
 
 	get dismissed(): boolean {
-		return this.context.globalState.get<boolean>(WELCOME_DISMISSED_KEY, false);
+		return stores.user.get<boolean>(WELCOME_DISMISSED_KEY, false);
 	}
 
 	/** Whether the tab already opened by itself in this start. */
@@ -43,7 +40,7 @@ export class WelcomeScreen implements vscode.Disposable {
 
 	/** Opens once per start, unless dismissed, and never inside an automated test host. */
 	maybeShowOnStartup(): void {
-		const isTestHost = Boolean(process.env.STRDLTN_TEST_OUT) || this.context.extensionMode === vscode.ExtensionMode.Test;
+		const isTestHost = !!machine.variable('STRDLTN_TEST_OUT') || home.mode === 'test';
 		this.startup(isTestHost);
 	}
 
@@ -58,19 +55,14 @@ export class WelcomeScreen implements vscode.Disposable {
 	/** Opens or reveals the Welcome Screen tab. */
 	open(): void {
 		if (this.panel) {
-			this.panel.reveal(vscode.ViewColumn.Active, false);
+			this.panel.reveal({ here: true });
 			this.sendInit();
 			return;
 		}
-		const panel = vscode.window.createWebviewPanel('strdltn.welcome', 'strdltn: Welcome', vscode.ViewColumn.Active, {
-			retainContextWhenHidden: false,
-		});
-		panel.iconPath = vscode.Uri.joinPath(this.context.extensionUri, 'media', 'strdltn.svg');
-		setPage(this.context, panel.webview, 'welcome', {
-			roots: [vscode.Uri.joinPath(this.context.extensionUri, 'media')],
-		});
-		panel.webview.onDidReceiveMessage((message: FromWelcome) => void this.handle(message));
-		panel.onDidDispose(() => {
+		const panel = views.tab({ kind: 'strdltn.welcome', title: 'strdltn: Welcome' });
+		setPage(panel.page, { name: 'welcome', reads: [home.tool.at('media')] });
+		panel.page.hear((message: FromWelcome) => void this.handle(message));
+		panel.onClose(() => {
 			if (this.panel === panel) this.panel = undefined;
 		});
 		this.panel = panel;
@@ -82,31 +74,29 @@ export class WelcomeScreen implements vscode.Disposable {
 	}
 
 	dispose(): void {
-		this.panel?.dispose();
+		this.panel?.close();
 		this.panel = undefined;
 	}
 
 	private sendInit(): void {
 		if (!this.panel) return;
-		const webview = this.panel.webview;
-		const distWelcome = vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'welcome');
+		const { page } = this.panel;
+		const distWelcome = home.tool.at('dist', 'welcome');
 		const images: Record<string, string> = {};
 		for (const card of WELCOME_CARDS) {
-			images[card.id] = webview.asWebviewUri(vscode.Uri.joinPath(distWelcome, card.imageFile)).toString();
+			images[card.id] = page.address(distWelcome.at(card.imageFile));
 		}
-		const logoUrl = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'media', 'strdltn.svg')).toString();
+		const logoUrl = page.address(home.tool.at('media', 'strdltn.svg'));
 		const linux = this.host.linux();
 		const message: ToWelcome = {
 			type: 'init',
-			version: String(this.context.extension.packageJSON.version ?? ''),
+			version: home.version,
 			dismissed: this.dismissed,
 			logoUrl,
 			images,
-			hasDemo: this.host.hasDemo(),
-			hasProfile: this.host.hasProfile(),
 			...(linux ? { linux } : {}),
 		};
-		void webview.postMessage(message);
+		void page.post(message);
 	}
 
 	private async handle(message: FromWelcome): Promise<void> {
@@ -115,7 +105,7 @@ export class WelcomeScreen implements vscode.Disposable {
 				this.sendInit();
 				return;
 			case 'setDismissed':
-				await this.context.globalState.update(WELCOME_DISMISSED_KEY, message.dismissed);
+				await stores.user.set(WELCOME_DISMISSED_KEY, message.dismissed);
 				return;
 			case 'action':
 				await this.host.runAction(message.action);

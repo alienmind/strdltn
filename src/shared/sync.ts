@@ -114,7 +114,14 @@ export interface LineColumn {
 	character: number;
 }
 
-/** An edit of the document by line and column, as VS Code gives and takes them. */
+/** The text from `from` to `to` becomes `insert`. Offsets are in a text with `\n` line endings. */
+export interface TextEdit {
+	from: number;
+	to: number;
+	insert: string;
+}
+
+/** An edit of the document by line and column, as VS Code reports them. */
 export interface DocumentEdit {
 	start: LineColumn;
 	end: LineColumn;
@@ -156,24 +163,14 @@ export function changesFromDiff(before: string, after: string): ChangeSet {
 	return ChangeSet.of({ from: start, to: endBefore, insert: after.slice(start, endAfter) }, before.length);
 }
 
-/** The edits of the document that make a change of its text `before`. All on the document as it was, as one `WorkspaceEdit` wants them. */
-export function editsFromChanges(before: string, changes: ChangeSet): DocumentEdit[] {
-	const starts = lineStarts(before);
-	const position = (offset: number): LineColumn => {
-		let low = 0;
-		let high = starts.length - 1;
-		while (low < high) {
-			const middle = (low + high + 1) >> 1;
-			// low <= middle <= high stay inside `starts`, which always holds line 0.
-			if ((starts[middle] ?? Infinity) <= offset) low = middle;
-			else high = middle - 1;
-		}
-		return { line: low, character: offset - (starts[low] ?? 0) };
-	};
-	const edits: DocumentEdit[] = [];
-	changes.iterChanges((fromA, toA, _fromB, _toB, inserted) => edits.push({ start: position(fromA), end: position(toA), text: inserted.toString() }));
+/** The edits that make a change, with offsets in the text before it. */
+export function editsOf(changes: ChangeSet): TextEdit[] {
+	const edits: TextEdit[] = [];
+	changes.iterChanges((from, to, _fromB, _toB, inserted) => edits.push({ from, to, insert: inserted.toString() }));
 	return edits;
 }
+
+const editsFit = (edits: readonly TextEdit[], text: string) => edits.every(({ from, to }) => from <= to && to <= text.length);
 
 /**
  * The host's writes into the VS Code document, which can lag behind the text the two
@@ -199,11 +196,11 @@ export class DocumentWrites {
 	}
 
 	/**
-	 * The next write, when none is on its way: the edits on the document, by line and column. A change that leaves the
+	 * The next write, when none is on its way: the edits on the document. A change that leaves the
 	 * text as it is (a closing quote typed over the one the editor put there) is not written: VS Code reports no change
 	 * for it, so it would count as on its way for ever and nothing typed after it would reach the document.
 	 */
-	take(): DocumentEdit[] | undefined {
+	take(): TextEdit[] | undefined {
 		if (this.writing || !this.queued) return undefined;
 		if (applyChanges(this.document, this.queued) === this.document) {
 			this.queued = undefined;
@@ -211,7 +208,7 @@ export class DocumentWrites {
 		}
 		this.writing = this.queued;
 		this.queued = undefined;
-		return editsFromChanges(this.document, this.writing);
+		return editsOf(this.writing);
 	}
 
 	/** The write did not land. It goes back to the front of the queue. */
@@ -226,13 +223,14 @@ export class DocumentWrites {
 	 * change from elsewhere, moved over what we have not written yet, which is how the
 	 * agreed text has to change. At the same place the edit from elsewhere goes first.
 	 */
-	changed(text: string, edits: readonly DocumentEdit[]): ChangeSet | undefined {
+	changed(text: string, edits: readonly TextEdit[]): ChangeSet | undefined {
 		if (this.writing && text === applyChanges(this.document, this.writing)) {
 			this.document = text;
 			this.writing = undefined;
 			return undefined;
 		}
-		const outside = changesFromEdits(this.document, edits, text) ?? changesFromDiff(this.document, text);
+		const told = editsFit(edits, this.document) ? ChangeSet.of([...edits], this.document.length) : undefined;
+		const outside = told && applyChanges(this.document, told) === text ? told : changesFromDiff(this.document, text);
 		this.document = text;
 		const unwritten = this.writing && this.queued ? this.writing.compose(this.queued) : (this.writing ?? this.queued);
 		// The write on its way was made for the old document. VS Code refuses it, and it is written again from the queue.

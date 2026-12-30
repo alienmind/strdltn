@@ -7,6 +7,17 @@ export function variationLabel(item: CatalogItem, index: number): string {
 	return `${item.label}:${item.variations?.[index] ?? index}`;
 }
 
+/** The word for a drum's short name: `Kick` beside `bd`, which the code needs. */
+export const wordOf = (item: CatalogItem): string => (item.category === 'drums' ? (item.names?.find((name) => name.toLowerCase() !== item.label.toLowerCase()) ?? '') : '');
+
+/** Where a row's item is from: its machine, pack or folder. Nothing in a picked group, which says it already. */
+export function sourceOf(item: CatalogItem, filter: BrowserFilterState): string {
+	if (filter.group && (!item.detail || item.detail === item.groupLabel || item.detail === item.group)) return '';
+	const from = item.detail ?? (item.group === '.' ? '' : item.group);
+	// `github:tidalcycles/dirt-samples` is `dirt-samples`; what comes with Strudel needs no word.
+	return from === 'Default samples' ? '' : from.replace(/^github:[^/]+\//, '');
+}
+
 /** The icon of a row: its kind, or for a sound the icon of its category. */
 export function iconOf(item: CatalogItem): string {
 	if (item.kind === 'render') return 'render';

@@ -5,7 +5,7 @@ import { type Ctx, EDITOR, sleep } from './context';
 /** Toggle to the text editor, inserts there, play with the stage, an edit, and back. */
 export async function runNativeEditor(t: Ctx): Promise<void> {
 	const { api, steps, folder, demo, save, session, until, has, problems, text, count, last, shot, restore, tabs, expect } = t;
-	const everything = { query: '', chips: [], color: undefined, place: undefined, scope: undefined };
+	const everything = { query: '', chips: [], color: undefined, place: undefined };
 	const previewCount = (mode: string) => session(mode, demo)?.logs.filter((line) => line.includes('preview: bd:0')).length ?? 0;
 	// 4. Switch to the native editor.
 	await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);

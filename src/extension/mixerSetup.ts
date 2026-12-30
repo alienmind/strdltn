@@ -1,8 +1,7 @@
 // The Faders (MixerView) made and wired, with what it needs first: MIDI learn of knobs, the master limiter and
-// automation. Its view docks in the panel or floats in a tab (Place), and its commands.
-import * as vscode from 'vscode';
+// automation. Its view docks in the panel or floats in a tab (Mount), and its commands.
+import { actions, type Disposable, type Song, stores, tabs } from '#host';
 import { Switch } from '../shared/switch';
-import { lf } from '../shared/sync';
 import { Automation } from './automation';
 import { KnobLearn } from './knobs';
 import { fadersExtras, registerFadersExtras } from './fadersExtras';
@@ -11,26 +10,30 @@ import { registerMixerTitle } from './mixerTitle';
 import type { Parts } from './parts';
 import { followMeters } from './meterFollow';
 import { FadersSight } from './fadersSight';
-import { Place } from './surface';
+import { makePartsShown } from './partChoice';
+import { StripHost } from './strip';
+import { Mount } from './surface';
 import { transportOn } from './transport';
 
 const LIMITER_KEY = 'strdltn.masterLimiter';
 
-export function setupMixer(p: Parts): vscode.Disposable[] {
-	const { context, output, sessions } = p;
-	const evaluate = (document: vscode.TextDocument) => sessions.evaluateIfPlaying(document);
+export function setupMixer(p: Parts): Disposable[] {
+	const { ends, output, sessions } = p;
+	const evaluate = (document: Song) => sessions.evaluateIfPlaying(document);
 	p.knobs = new KnobLearn(p.midi, output, evaluate, (document, chain, button) => p.edits.toggleChain(document, chain, button));
-	p.limiter = new Switch(context.globalState.get<boolean>(LIMITER_KEY, false), (on) => void context.globalState.update(LIMITER_KEY, on));
+	p.limiter = new Switch(stores.user.get<boolean>(LIMITER_KEY, false), (on) => void stores.user.set(LIMITER_KEY, on));
 	p.limiter.onChange((on) => sessions.all.forEach((session) => session.setLimiter(on)));
 	p.fadersExtras = fadersExtras();
 	// Before the Mixer: its first read asks for the automation buttons of Music Controls.
-	p.automation = new Automation(context, output, { evaluate });
+	p.automation = new Automation(ends, output, { evaluate });
+	p.strip = new StripHost(p);
+	p.partsShown = makePartsShown(p);
 	p.fadersSight = new FadersSight();
-	p.mixer = new MixerView(context, output, { ...mixerSongs(p), ...mixerControls(p) });
+	p.mixer = new MixerView(ends, output, { ...mixerSongs(p), ...mixerControls(p) });
 	p.fadersSight.onChange((document) => {
 		if (document === p.mixer.front()) p.mixer.sendSight();
 	});
-	p.mixerPlace = new Place(p.mixer, { viewId: 'strdltn.mixer', tabType: 'strdltn.mixerTab', title: 'strdltn::Faders', contextKey: 'strdltn.mixerFloating' });
+	p.mixerPlace = new Mount(p.mixer, { viewId: 'strdltn.mixer', tabType: 'strdltn.mixerTab', title: 'strdltn::Faders', contextKey: 'strdltn.mixerFloating', keep: true });
 	p.mixerPlace.onDidChangeVisible((visible) => {
 		followMeters(p);
 		if (visible) p.mixer.shown();
@@ -60,17 +63,17 @@ function mixerSongs(p: Parts): Pick<MixerActions, 'reveal' | 'moveSlider' | 'eva
 			return { recording: of.some((s) => s.recording), rendering: of.some((s) => s.rendering) };
 		},
 		hasError: (document) => [...sessions.all].some((s) => s.document === document && !!s.error),
-		dropItem: (document, info) => p.edits.dropOntoDocument(document, lf(document.getText()).length, info),
-		pointerEntered: (document) => p.browser.pointerEntered(() => void p.edits.dropOntoDocument(document, lf(document.getText()).length, {})),
+		dropItem: (document, info) => p.edits.dropOntoDocument(document, document.text.length, info),
+		pointerEntered: (document) => p.browser.pointerEntered(() => void p.edits.dropOntoDocument(document, document.text.length, {})),
 		armPart: (document, chain) => p.clips.armPart(document, chain),
 		visible: () => p.mixerPlace?.visible ?? false,
-		// Before the Place exists, the first song is read with no engine to tell.
+		// Before the Mount exists, the first song is read with no engine to tell.
 		frontChanged: () => {
 			p.stageCode.follow();
 			if (p.mixerPlace) followMeters(p);
 		},
-		// The strips shown follow the editor's cursor; until the Place exists no engine is told what to meter.
-		sight: (document, chains) => p.fadersSight.of(document, chains),
+		// The strips shown follow the editor's cursor; until the Mount exists no engine is told what to meter.
+		sight: (document, chains) => p.partsShown.of('mixer', document, chains.length) ?? p.fadersSight.of(document, chains),
 		sightChanged: () => {
 			if (p.mixerPlace) followMeters(p);
 		},
@@ -88,9 +91,12 @@ function mixerControls(p: Parts): Omit<MixerActions, keyof ReturnType<typeof mix
 			if (action === 'renderMidi') return void p.midiExport.render(document, {});
 			if (session) return transportOn(session, action);
 			// No engine has the song yet: open it and do it there, as the buttons of its title would.
-			void vscode.commands.executeCommand('vscode.open', document.uri).then(() => vscode.commands.executeCommand(`strdltn.${action}`));
+			void tabs.show(document.place).then(() => actions.run(`strdltn.${action}`));
 		},
-		controls: (state) => p.browser.setControls(state),
+		controls: (state) => {
+			p.browser.setControls(state);
+			p.strip.show(state);
+		},
 		limiter: p.limiter,
 		extras: p.fadersExtras,
 		machine: p.machine,
@@ -102,17 +108,19 @@ function mixerControls(p: Parts): Omit<MixerActions, keyof ReturnType<typeof mix
 	};
 }
 
-export function registerMixer(p: Parts): vscode.Disposable[] {
+export function registerMixer(p: Parts): Disposable[] {
 	return [
 		// The Mixer keeps its page too, so its strips stay unfolded behind the Terminal tab.
-		vscode.window.registerWebviewViewProvider('strdltn.mixer', p.mixerPlace, { webviewOptions: { retainContextWhenHidden: true } }),
-		vscode.commands.registerCommand('strdltn.automation.record', () => p.automation.setArmed(!p.automation.armed)),
-		vscode.commands.registerCommand('strdltn.automation.reenable', () => {
+		p.mixerPlace.fill(),
+		// Without an entry in the palette: Ctrl+Z on the web page, where a view of the song has the keys and no editor does.
+		...(['undo', 'redo'] as const).map((action) => actions.register(`strdltn.song.${action}`, () => p.mixer.control({ type: 'transport', action }))),
+		actions.register('strdltn.automation.record', () => p.automation.setArmed(!p.automation.armed)),
+		actions.register('strdltn.automation.reenable', () => {
 			const document = p.mixer.front();
 			if (document) return p.automation.reenable(document);
 		}),
-		vscode.commands.registerCommand('strdltn.mixer.float', () => p.mixerPlace.float()),
-		vscode.commands.registerCommand('strdltn.mixer.dock', () => p.mixerPlace.dock()),
+		actions.register('strdltn.mixer.float', () => p.mixerPlace.float()),
+		actions.register('strdltn.mixer.dock', () => p.mixerPlace.dock()),
 		...registerMixerTitle(p.mixer),
 		...registerFadersExtras(p.fadersExtras),
 	];

@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto';
-import * as vscode from 'vscode';
+import { disk, type Disposable, home, type Log, type Place, settings, Signal } from '#host';
 import {
 	DEFAULT_FIRMWARE_REPOS,
 	type FirmwareRepo,
@@ -8,6 +7,7 @@ import {
 	parseCustomRepos,
 	parseRepoPayload,
 } from '../shared/firmware';
+import { sha256Hex } from '../shared/sha256';
 
 /** Remote JSON repositories are refreshed at most once a day, as The Firmware Hub asks (kb/#catalog). */
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -17,24 +17,23 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * external vendor repos like SHRUB on shrub.audio) combined with user-configured URLs in
  * `strdltn.firmware.repositories`. Remote JSON catalogs are cached once a day in global storage for offline use.
  */
-export class HubCatalog implements vscode.Disposable {
+export class HubCatalog implements Disposable {
 	private list: HubFirmware[] = [];
-	private readonly changed = new vscode.EventEmitter<HubFirmware[]>();
-	readonly onDidChange = this.changed.event;
-	private readonly repoDir: vscode.Uri;
-	private readonly configSub: vscode.Disposable;
+	private readonly changed = new Signal<HubFirmware[]>();
+	readonly onDidChange = this.changed.on;
+	private readonly repoDir: Place;
+	private readonly configSub: Disposable;
 	private loading?: Promise<void>;
 	readAt?: number;
 	error?: string;
 
 	constructor(
-		context: vscode.ExtensionContext,
-		private readonly output: vscode.OutputChannel,
+		private readonly output: Log,
 		private readonly userAgent: string,
 	) {
-		this.repoDir = vscode.Uri.joinPath(context.globalStorageUri, 'firmware', 'repos');
-		this.configSub = vscode.workspace.onDidChangeConfiguration((event) => {
-			if (event.affectsConfiguration('strdltn.firmware.repositories')) void this.reload();
+		this.repoDir = home.kept.at('firmware', 'repos');
+		this.configSub = settings.onChange((touches) => {
+			if (touches('strdltn.firmware.repositories')) void this.reload();
 		});
 	}
 
@@ -44,7 +43,7 @@ export class HubCatalog implements vscode.Disposable {
 
 	/** All active repositories: built-in defaults plus user-configured custom URLs. */
 	repos(): FirmwareRepo[] {
-		const raw = vscode.workspace.getConfiguration('strdltn').get<unknown>('firmware.repositories', []);
+		const raw = settings.get<unknown>('strdltn.firmware.repositories', []);
 		return [...DEFAULT_FIRMWARE_REPOS, ...parseCustomRepos(raw)];
 	}
 
@@ -81,9 +80,9 @@ export class HubCatalog implements vscode.Disposable {
 		this.changed.fire(merged);
 	}
 
-	private cacheFileFor(url: string): vscode.Uri {
-		const key = createHash('sha256').update(url).digest('hex').slice(0, 16);
-		return vscode.Uri.joinPath(this.repoDir, `${key}.json`);
+	private cacheFileFor(url: string): Place {
+		const key = sha256Hex(url).slice(0, 16);
+		return this.repoDir.at(`${key}.json`);
 	}
 
 	private async readRepo(repo: FirmwareRepo, force: boolean): Promise<{ list: HubFirmware[]; readAt?: number; error?: string }> {
@@ -95,7 +94,7 @@ export class HubCatalog implements vscode.Disposable {
 		let kept: { readAt: number; json: unknown } | undefined;
 		if (!force) {
 			try {
-				kept = JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(file)));
+				kept = JSON.parse(await disk.text(file));
 			} catch {
 				// Never read yet.
 			}
@@ -108,14 +107,14 @@ export class HubCatalog implements vscode.Disposable {
 			if (!response.ok) throw new Error(`${response.status}`);
 			const json = await response.json();
 			const readAt = Date.now();
-			await vscode.workspace.fs.createDirectory(this.repoDir);
-			await vscode.workspace.fs.writeFile(file, new TextEncoder().encode(JSON.stringify({ readAt, json })));
+			await disk.makeFolder(this.repoDir);
+			await disk.write(file, JSON.stringify({ readAt, json }));
 			const list = parseRepoPayload(repo, json);
-			this.output.appendLine(`[firmware] repo "${repo.name}" (${repo.url}) lists ${list.length} firmwares`);
+			this.output.line(`[firmware] repo "${repo.name}" (${repo.url}) lists ${list.length} firmwares`);
 			return { list, readAt };
 		} catch (error) {
 			const msg = (error as Error).message;
-			this.output.appendLine(`[firmware] repo "${repo.name}" could not be read (${msg})${kept ? ', using cached copy' : ''}`);
+			this.output.line(`[firmware] repo "${repo.name}" could not be read (${msg})${kept ? ', using cached copy' : ''}`);
 			return { list: kept ? parseRepoPayload(repo, kept.json) : [], readAt: kept?.readAt, error: msg };
 		}
 	}

@@ -2,10 +2,10 @@
 // page that holds the target, and the progress in globalState. A code step is met when the song is evaluated (Play on
 // the bubble, Ctrl+Enter) and the engine's probe passes; a view step by a message a page sends anyway (tourPages.ts
 // hears every page). See "Guided tour" in doc/ARCHITECTURE.md.
-import * as vscode from 'vscode';
+import { disk, type Disposable, type Log, notices, type Place, type Song, songs, stores, tabs } from '#host';
+import { workFolder } from './workspace';
 import type { CatalogItem } from '../shared/catalog';
 import type { SongProbe } from '../shared/tutorial';
-import { lf } from '../shared/sync';
 import {
 	codeMet,
 	fixCode,
@@ -36,15 +36,15 @@ export interface TourActions {
 	/** Shows a view a step needs, when it is not on screen. */
 	open(view: TourOpen): Promise<void>;
 	/** The Rack shows this part of the song. */
-	showPart(document: vscode.TextDocument, part: string): void;
+	showPart(document: Song, part: string): void;
 	/** A section finished: the game's rows open a chapter. */
 	unlocksChanged(): void;
 	/** Opens the first stage of the game not passed yet. */
 	playGame(): Promise<void>;
 	/** What the engine plays for the song now, as the game's Verify reads it. */
-	probe(document: vscode.TextDocument, cycles: number): Promise<SongProbe | undefined>;
+	probe(document: Song, cycles: number): Promise<SongProbe | undefined>;
 	/** Plays (evaluates, as Ctrl+Enter) or stops the song. */
-	transport(document: vscode.TextDocument, play: boolean): Promise<void>;
+	transport(document: Song, play: boolean): Promise<void>;
 }
 
 /** How long the green "Done." stays before the next step. */
@@ -53,7 +53,7 @@ const MET_MS = 1200;
 const DOCK_MS = 1500;
 const STEPS = flatSteps(TOUR_SECTIONS);
 
-export class GuidedTour implements vscode.Disposable {
+export class GuidedTour implements Disposable {
 	private progress: TourProgress;
 	private active = false;
 	/** A code step is checked on entry when the tour comes forward to it, not when it comes Back. */
@@ -67,15 +67,14 @@ export class GuidedTour implements vscode.Disposable {
 	private dockedStep: string | undefined;
 	/** What each page drew for the step shown, by view. For the integration test. */
 	private shown: Partial<Record<TourView, { step: string; found: boolean; docked: boolean }>> = {};
-	private readonly disposables: vscode.Disposable[] = [];
+	private readonly disposables: Disposable[] = [];
 
 	constructor(
-		private readonly context: vscode.ExtensionContext,
-		private readonly output: vscode.OutputChannel,
+		private readonly output: Log,
 		private readonly pages: TourPages,
 		private readonly actions: TourActions,
 	) {
-		this.progress = readTour(context.globalState.get(TOUR_KEY), STEPS.length);
+		this.progress = readTour(stores.user.get(TOUR_KEY), STEPS.length);
 		this.disposables.push(pages.onMessage((page, message) => this.heard(page, message)));
 	}
 
@@ -84,14 +83,13 @@ export class GuidedTour implements vscode.Disposable {
 		for (const d of this.disposables) d.dispose();
 	}
 
-	/** The song of the tour: `tutorial/tour.strudel` of the first workspace folder. */
-	uri(): vscode.Uri | undefined {
-		const root = vscode.workspace.workspaceFolders?.[0]?.uri;
-		return root && vscode.Uri.joinPath(root, TUTORIAL_FOLDER, TOUR_FILE);
+	/** The song of the tour: `tutorial/tour.strudel` of the first workspace folder, or of strdltn's own without one. */
+	uri(): Place {
+		return workFolder().at(TUTORIAL_FOLDER, TOUR_FILE);
 	}
 
-	private isSong(uri: vscode.Uri | string | undefined): boolean {
-		return !!uri && uri.toString() === this.uri()?.toString();
+	private isSong(uri: Place | string | undefined): boolean {
+		return !!uri && String(uri) === this.uri().key;
 	}
 
 	/** Chapters of the game the finished sections opened. */
@@ -105,24 +103,17 @@ export class GuidedTour implements vscode.Disposable {
 	}
 
 	/** Opens the song (written from the start when it is missing) and shows the step where the tour was left. */
-	async start(options: { restart?: boolean } = {}): Promise<vscode.Uri | undefined> {
+	async start(options: { restart?: boolean } = {}): Promise<Place | undefined> {
 		const uri = this.uri();
-		if (!uri) {
-			void vscode.window.showInformationMessage('strdltn: open a folder first. The tour writes its song into a tutorial/ folder there.');
-			return undefined;
-		}
-		const exists = await vscode.workspace.fs.stat(uri).then(
-			() => true,
-			() => false,
-		);
+		const exists = !!(await disk.facts(uri));
 		if (!exists) {
-			await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(uri, '..'));
-			await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(TOUR_SONG));
+			await disk.makeFolder(uri.folder);
+			await disk.write(uri, TOUR_SONG);
 		}
 		if (options.restart || this.progress.finished) this.save({ ...this.progress, step: 0, finished: false });
 		this.active = true;
-		await vscode.commands.executeCommand('vscode.openWith', uri, 'strdltn.editor');
-		this.output.appendLine(`tour: started at step ${this.progress.step + 1}`);
+		await tabs.show(uri, 'song');
+		this.output.line(`tour: started at step ${this.progress.step + 1}`);
 		await this.show(true);
 		return uri;
 	}
@@ -134,8 +125,8 @@ export class GuidedTour implements vscode.Disposable {
 	}
 
 	/** The song tab switched to the code, the Arrangement or the Session: the editor's page hears it from the host. */
-	viewMode(document: vscode.TextDocument, mode: string): void {
-		const page = this.pages.all().find((p) => p.view === 'editor' && this.isSong(p.uri) && p.uri === document.uri.toString());
+	viewMode(document: Song, mode: string): void {
+		const page = this.pages.all().find((p) => p.view === 'editor' && this.isSong(p.uri) && p.uri === document.key);
 		if (page) this.heard(page, { type: 'viewMode', mode });
 	}
 
@@ -175,20 +166,20 @@ export class GuidedTour implements vscode.Disposable {
 	 * A code step checked against what the engine makes of the song: the text, an evaluation without error, sound, and
 	 * the step's `hears`. Not on every edit: a half typed line is not a mistake, and the step asks for the song to play.
 	 */
-	private async judge(document: vscode.TextDocument): Promise<void> {
+	private async judge(document: Song): Promise<void> {
 		const here = this.current();
 		if (!here || here.step.until.kind !== 'code' || this.judging === here.step.id) return;
 		this.judging = here.step.id;
 		const probe = await this.actions
 			.probe(document, 2)
 			.catch((error: unknown) => {
-				this.output.appendLine(`tour: the probe of ${here.step.id} failed: ${String(error)}`);
+				this.output.line(`tour: the probe of ${here.step.id} failed: ${String(error)}`);
 				return undefined;
 			})
 			.finally(() => (this.judging = undefined));
 		if (!this.active || this.meeting || this.current()?.step.id !== here.step.id) return;
 		const result = probe ? judgeCode(here.step.until, probe) : { ok: false, note: 'The engine did not answer. Press Play again.' };
-		this.output.appendLine(`tour: ${here.step.id} checked: ${result.ok ? 'met' : result.note}`);
+		this.output.line(`tour: ${here.step.id} checked: ${result.ok ? 'met' : result.note}`);
 		if (result.ok) return this.met();
 		this.note = result.note;
 		this.send(here.step);
@@ -198,7 +189,7 @@ export class GuidedTour implements vscode.Disposable {
 	private met(): void {
 		const here = this.current();
 		if (!here) return;
-		this.output.appendLine(`tour: ${here.step.id} met`);
+		this.output.line(`tour: ${here.step.id} met`);
 		this.send(here.step, { met: true });
 		this.meeting = setTimeout(() => {
 			this.meeting = undefined;
@@ -223,26 +214,24 @@ export class GuidedTour implements vscode.Disposable {
 	private async writeCode(write: (step: TourStep, code: string) => string | undefined): Promise<void> {
 		const here = this.current();
 		const document = this.songDocument();
-		const fixed = here && document && write(here.step, lf(document.getText()));
+		const fixed = here && document && write(here.step, document.text);
 		if (!document || fixed === undefined) return;
-		const edit = new vscode.WorkspaceEdit();
-		edit.replace(document.uri, new vscode.Range(0, 0, document.lineCount, 0), fixed);
-		await vscode.workspace.applyEdit(edit);
+		await document.edit([{ from: 0, to: document.text.length, insert: fixed }]);
 	}
 
 	private sectionDone(ids: string[]): void {
 		this.actions.unlocksChanged();
 		for (const id of ids) {
 			const section = TOUR_SECTIONS.find((s) => s.id === id);
-			this.output.appendLine(`tour: section ${id} done`);
-			if (section?.chapter !== undefined) void vscode.window.showInformationMessage(`strdltn: chapter ${section.chapter} of the tutorial game is open: practice ${section.title} there as often as you like.`);
+			this.output.line(`tour: section ${id} done`);
+			if (section?.chapter !== undefined) void notices.tell(`strdltn: chapter ${section.chapter} of the tutorial game is open: practice ${section.title} there as often as you like.`);
 		}
 	}
 
 	private finish(): void {
 		this.stop();
-		this.output.appendLine('tour: finished');
-		void vscode.window.showInformationMessage('strdltn: that was the tour. Every chapter of the tutorial game is open now.', 'Play the game').then((pick) => {
+		this.output.line('tour: finished');
+		void notices.tell('strdltn: that was the tour. Every chapter of the tutorial game is open now.', 'Play the game').then((pick) => {
 			if (pick) void this.actions.playGame();
 		});
 	}
@@ -260,17 +249,17 @@ export class GuidedTour implements vscode.Disposable {
 		if (step.part && document) this.actions.showPart(document, step.part);
 		this.send(step);
 		// Code written ahead of the step (or kept after Back) is checked by the engine at once.
-		if (forward && document && codeMet(step.until, lf(document.getText()))) void this.judge(document);
+		if (forward && document && codeMet(step.until, document.text)) void this.judge(document);
 	}
 
-	private songDocument(): vscode.TextDocument | undefined {
-		return vscode.workspace.textDocuments.find((d) => this.isSong(d.uri));
+	private songDocument(): Song | undefined {
+		return songs.open.find((song) => this.isSong(song.place));
 	}
 
 	private callout(step: TourStep, more: Partial<TourCallout> = {}): TourCallout {
 		const section = STEPS[this.progress.step]?.section;
 		const document = this.songDocument();
-		const offset = step.target.line && document ? lineOffset(lf(document.getText()), step.target.line) : undefined;
+		const offset = step.target.line && document ? lineOffset(document.text, step.target.line) : undefined;
 		const hasTarget = offset !== undefined || !!step.target.selector;
 		return {
 			step: step.id,
@@ -316,7 +305,7 @@ export class GuidedTour implements vscode.Disposable {
 	/** The bubble docked in the pages of `wanted` (the song's tab when the Browser has no page); the target's page keeps a ring. */
 	private dock(step: TourStep, callout: TourCallout, wanted: TourView): void {
 		const into: TourView = wanted === 'browser' && !this.hasPage('browser') ? 'editor' : wanted;
-		this.output.appendLine(`tour: ${step.id}: no page shows ${step.target.selector ?? 'the line'}, the bubble docks in ${into === 'editor' ? "the song's tab" : 'the Browser'}`);
+		this.output.line(`tour: ${step.id}: no page shows ${step.target.selector ?? 'the line'}, the bubble docks in ${into === 'editor' ? "the song's tab" : 'the Browser'}`);
 		this.dockedStep = step.id;
 		const docked = { ...callout, docked: true, where: step.target.where ?? (step.target.view === 'editor' ? 'the code of the song' : `strdltn::${step.target.view}`) };
 		const ring = { ...callout, ringOnly: true };
@@ -359,7 +348,7 @@ export class GuidedTour implements vscode.Disposable {
 
 	private save(progress: TourProgress): void {
 		this.progress = progress;
-		void this.context.globalState.update(TOUR_KEY, progress);
+		void stores.user.set(TOUR_KEY, progress);
 	}
 
 	/** The row of the tour in Reference > Tutorial, before the game's stages. */
@@ -394,7 +383,7 @@ export class GuidedTour implements vscode.Disposable {
 	async reset(): Promise<void> {
 		this.stop();
 		this.progress = readTour(undefined, STEPS.length);
-		await this.context.globalState.update(TOUR_KEY, undefined);
+		await stores.user.set(TOUR_KEY, undefined);
 		this.actions.unlocksChanged();
 	}
 }

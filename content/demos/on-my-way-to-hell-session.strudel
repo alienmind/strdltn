@@ -1,0 +1,102 @@
+// @title On My Way to Hell (Session)
+// @by AlienMind
+// @license CC BY-NC-SA 4.0
+// @credits Tinnitus, whose track this is
+// @details On My Way to Hell as clips and scenes, to play live: it starts with the sub and the growl, and each scene brings the
+// next layer, in the order of the song. Open the Session, press Play, and launch scenes and clips. Left alone, it plays the
+// whole song
+//
+// Tempo 137 bpm at 4/4: one cycle is one bar
+await samples('github:tidalcycles/dirt-samples')
+setcpm(137/4)
+
+// The scenes and their bars. What each brings:
+//   INTRO sub and growl, KICK the kick, UPPER the stab, BREAK the first break, HATS the drums, DOWN drums and break alone,
+//   DROP everything, with ghost kicks and fills, STOP two bars without sub and kick, ROLL the chopped break and the stab,
+//   BELLS the three bells, PEAK bells over the chopped break, AIR no sub and no kick, LAST the drop again, OUTRO growl and bells
+// INTRO 16, KICK 16, UPPER 8, BREAK 8, HATS 16, DOWN 8, DROP 14, STOP 2, ROLL 24, BELLS 16, PEAK 16, AIR 16, LAST 8, OUTRO 8 = 176 bars
+
+// The clips of each part. Notes are MIDI numbers, with a fraction where the sound is between two keys
+const SUB = { Sub: "28*4" }
+const GROWL = { Growl: "[42.64 31.11@3]*2" }
+const KICK = { Four: "bd*4" }
+const UPPER = { Stab: "43.35*2" }
+const DRUMS = {
+  Groove: "[~ hh oh hh]*4",
+  Drop: "[~ hh oh hh]*4, ~ ~ ~ bd ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ bd",
+  Hats: "[~ hh ~ hh]*4"
+}
+// Slices 0 to 15 of a break. Turn, Main and Climb end with a fill in their last bar
+const BREAKS = {
+  Soft: "~ ~ 6 ~ 4 ~ 6 ~ ~ ~ 6 11 12 ~ 14 [7 7]",
+  Turn: "<[~ ~ 6 ~ 4 ~ 6 ~ ~ ~ 6 11 12 ~ 14 [7 7]]!7 [2 3 ~ 11 4 ~ 6 7 10 ~ 11 3 12 [4 4] [7 11] 12*4]>",
+  Main: "<[2 3 6 11 4 5 6 [7 7] 2 9 10 11 12 13 14 15]!7 [2 3 ~ 11 4 ~ 6 7 10 ~ 11 3 12 [4 4] [7 11] 12*4]>",
+  Chop: "2 ~ 6 3 12 [5 5] ~ 7 10 9 ~ [11 3] 4 ~ 6 15",
+  Climb: "<[2 3 6 11 4 5 6 [7 7] 2 9 10 11 12 13 14 15]!8 [2 ~ 6 3 12 [5 5] ~ 7 10 9 ~ [11 3] 4 ~ 6 15]!7 [2 3 ~ 11 4 ~ 6 7 10 ~ 11 3 12 [4 4] [7 11] 12*4]>"
+}
+const FILLS = { Fill: "~ ~ ~ 3 4 ~ ~ ~ ~ 9 10 3 4 ~ ~ ~" }
+const RING = { Ring: "~ 67.82 ~ 67.44 67.99@2 ~ 72.09 ~ 67.82 ~ 67.44 67.99@2 ~ ~" }
+const EDGE = { Edge: "~@3 68.96 68.19@2 ~@3 68.19 ~ 68.96 68.19@2 ~@2" }
+const GLINT = { Glint: "~@3 75.99 ~@3 81.86 ~@3 75.99 ~@4" }
+
+// The low-pass of the growl, drawn by hand: [bar, Hz] points over the 176 bars, with a slow wobble
+const air=signal(t=>{
+ const p=(t%176+176)%176
+ const k=[[0,480],[8,780],[14,1580],[28,1160],[32,1910],[40,910],[56,1250],[64,680],[72,990],[86,1370],[88,830],[96,1650],[108,730],[112,1050],[128,1930],[144,1070],[152,790],[160,1640],[168,1180],[176,480]]
+ const i=k.findIndex(x=>x[0]>p)
+ const [a,b]=k[i-1],[c,d]=k[i]
+ return b+(d-b)*(p-a)/(c-a)+55*Math.sin(t*2.7)
+})
+// The drums of the 909 other than the kick: the pitch and length of the ghost kick and the open hat
+const TUNE={bd:{speed:1.23,clip:.68},oh:{clip:1.4}}
+const tune=v=>({...v,...TUNE[v.s]})
+// Plays number n of a pattern as slice n of 16 of its sample
+const slices=v=>({...v,n:0,begin:v.n/16,end:(v.n+1)/16})
+// The level of the three bells, over the song
+const bells="<0.19@128 0.15@16 0.1@8 0.2@16 0.28@8>"
+
+// @color #f76b15
+$sub: note("<Sub@64 ~@8 Sub@14 ~@2 Sub@56 ~@16 Sub@8 ~@8>".pickRestart(SUB)).s('sine')
+  .attack(.006).release(.012).pattack(0).penv(19.2).pdecay(.26).psustain(0)
+  .gain("<0.22@8 0.28 0.35 0.41 0.49 0.56 0.6 0.64@162>").orbit(2)
+
+// @color #ffb224
+$growl: note("<Growl@64 ~@8 Growl@104>".pickRestart(GROWL)).s('sawtooth')
+  .attack(.006).release(.012).pattack(0).penv("[4 1.7@3]*2").pdecay("[0.2 0.65@3]*2").psustain(0)
+  .hpf(cosine.slow(13).range(196,88)).hpenv(.35).hpattack(.01).hpdecay(.16)
+  .lpf(air).lpq(sine.slow(7).range(.8,2.4)).lpenv(.52).lpattack(.035).lpdecay(.26).distort(.7)
+  .gain("<0.12@4 0.18@4 0.22 0.26 0.3 0.36 0.42@28 0.36@32 0.38@20 0.44@16 0.32@4 0.42@32 0.35@24 0.44@8>").orbit(4)
+
+// @color #e5484d
+$kick: s("<~@16 Four@48 ~@8 Four@14 ~@2 Four@56 ~@16 Four@8 ~@8>".pickRestart(KICK)).bank('RolandTR909')
+  .gain(.29).orbit(1).duckorbit(2).duckdepth(.46).duckonset(.004).duckattack(.14)
+
+// @color #d6409f
+$upper: note("<~@32 Stab@32 ~@24 Stab@24 ~@64>".pickRestart(UPPER)).s('sawtooth')
+  .attack(.006).release(.012).pattack(0).penv(3.3).pdecay(.46).psustain(0).sustain(0.875)
+  .hpf(218).lpf(1250).lpq(1.7).gain("<0.21@48 0.05@24 0.12@104>").orbit(4)
+
+// @color #46a758
+$breaks: n("<~@40 Soft@8 Turn@24 Main@14 Chop@26 Main@16 Chop@16 Climb@16 Main@8 Soft@8>".pickRestart(BREAKS)).s("breaks165")
+  .fmap(slices).speed(137/165).hpf(135).gain(.23)
+
+// @color #12a594
+$drums: s("<~@48 Groove@24 Drop@14 Groove@2 Drop@56 Hats@16 Drop@8 ~@8>".pickRestart(DRUMS)).bank('RolandTR909')
+  .fmap(tune).gain("[.14 .09 .14 .14]*4")
+
+// @color #e38ec3
+$fills: n("<~@72 Fill@96 ~@8>".pickRestart(FILLS)).s("breaks125")
+  .fmap(slices).speed(137/125).hpf(160).gain(.14)
+
+// @color #0091ff
+$ring: note("<~@112 Ring@64>".pickRestart(RING)).s('sine')
+  .attack(.006).release(.115).pattack(0).penv(.65).pdecay(.051).psustain(0)
+  .postgain(bells).orbit(3).delay(.24).delaytime(45/137).delayfeedback(.57)
+
+// @color #6e56cf
+$edge: note("<~@112 Edge@64>".pickRestart(EDGE)).s('triangle').hpf(280).release(.09).gain(.48)
+  .postgain(bells).orbit(3).delay(.24).delaytime(45/137).delayfeedback(.57)
+
+// @color #978365
+$glint: note("<~@112 Glint@64>".pickRestart(GLINT)).s('sine').attack(.008).release(.09).gain(.32)
+  .postgain(bells).orbit(3).delay(.24).delaytime(45/137).delayfeedback(.57)

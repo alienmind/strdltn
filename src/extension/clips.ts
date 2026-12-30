@@ -1,4 +1,4 @@
-import * as vscode from 'vscode';
+import { type Disposable, type Log, notices, project, type Song, songs } from '#host';
 import { laneKey } from '../shared/arrangement';
 import { type MixerChain, readChains } from '../shared/chains';
 import { type ClipSource, readClipSource, type TextEdit } from '../shared/clip';
@@ -11,10 +11,10 @@ import { KEY_VELOCITY } from '../shared/midiRecord';
 import { clipCycle, partForms } from '../shared/partClips';
 import { melodyEdits, readMelody } from '../shared/pianoroll';
 import type { ClipHap } from '../shared/protocol';
+import type { SampleFile } from '../shared/sampleClip';
 import { scaleLockEdits, scaleUnlockEdits } from '../shared/scaleLock';
 import { withSongScale } from '../shared/songScale';
 import { drumPartEdits } from '../shared/rack/drums';
-import { lf } from '../shared/sync';
 import { viewMessageProblem } from '../shared/viewMessages';
 import { ClipRecorder } from './clipRecorder';
 import type { MachineControls } from './machine';
@@ -24,24 +24,26 @@ import { applyEdits } from './textEdits';
 
 export interface ClipActions {
 	/** What the engine of the song plays of part `label` (`$#0` for the first `$:`), or undefined when no engine has it. */
-	query(document: vscode.TextDocument, label: string, from: number, cycles: number): Promise<ClipHap[] | undefined>;
+	query(document: Song, label: string, from: number, cycles: number): Promise<ClipHap[] | undefined>;
 	/** Evaluates the song again where it plays, so an edit is heard at once. */
-	evaluate(document: vscode.TextDocument): void;
-	isPlaying(document: vscode.TextDocument): boolean;
+	evaluate(document: Song): void;
+	isPlaying(document: Song): boolean;
 	/** Starts the song, for a recording armed while it is stopped. */
-	play(document: vscode.TextDocument): void;
+	play(document: Song): void;
 	/** The inputs a recording hears (`onInput`), opens (`listenInputs`: `all` or a port's name) and lists in Music Controls. */
 	midi: Pick<MidiBridge, 'onInput' | 'onPorts' | 'listenInputs'>;
 	/** The engine of the song plays the armed part's input through the part while armed (undefined: none), at once. */
-	monitor(document: vscode.TextDocument, monitor: MidiMonitor | undefined): void;
+	monitor(document: Song, monitor: MidiMonitor | undefined): void;
 	/** Overdub and the input a recording takes, from Music Controls; it shows the clip armed. */
 	machine: MachineControls;
+	/** Audio files dropped on the editor of a clip. */
+	dropSamples(document: Song, chain: number, clip: string | undefined, samples: SampleFile[]): void;
 	/** Render to .mid of one part (its engine label). */
-	renderMidi(document: vscode.TextDocument, label: string): void;
+	renderMidi(document: Song, label: string): void;
 	/** A place to draw the editor of a part, closing the one that was open: the popup over the song's viewport. Undefined without a page. */
-	surface(document: vscode.TextDocument, title: string): ClipSurface | undefined;
+	surface(document: Song, title: string, chain: number, clip?: string): ClipSurface | undefined;
 	/** Another drum part's group was clicked in the step sequencer, so that part is edited now: the Rack follows. */
-	selected(document: vscode.TextDocument, chain: number): void;
+	selected(document: Song, chain: number): void;
 }
 
 export type { ClipSurface } from './clipTab';
@@ -91,8 +93,8 @@ export class ClipEditors {
 	private readonly recorder: ClipRecorder;
 
 	constructor(
-		context: vscode.ExtensionContext,
-		private readonly output: vscode.OutputChannel,
+		ends: Disposable[],
+		private readonly output: Log,
 		private readonly actions: ClipActions,
 	) {
 		this.recorder = new ClipRecorder({
@@ -108,23 +110,23 @@ export class ClipEditors {
 			armed: (tab) => this.monitor(tab),
 		});
 		for (const setting of [actions.machine.overdub, actions.machine.recordInput]) setting.onChange(() => this.recorder.followSettings());
-		context.subscriptions.push(
+		ends.push(
 			// Recording into a clip hears every open input, and Music Controls list the inputs.
 			actions.midi.onInput((message) => this.recorder.midiIn(message.port, message.bytes, message.at)),
 			actions.midi.onPorts((ports) => this.recorder.setInputs(ports.inputs)),
-			vscode.workspace.onDidChangeTextDocument((event) => {
-				if (!event.contentChanges.length) return;
-				const uri = event.document.uri.toString();
-				if (![...this.tabs].some((t) => t.document === event.document)) return;
+			songs.onChange((event) => {
+				if (!event.edits.length) return;
+				const uri = event.song.key;
+				if (![...this.tabs].some((t) => t.document === event.song)) return;
 				clearTimeout(this.timers.get(uri));
 				this.timers.set(
 					uri,
 					setTimeout(() => {
-						for (const tab of this.tabs) if (tab.document === event.document) this.send(tab);
+						for (const tab of this.tabs) if (tab.document === event.song) this.send(tab);
 					}, 250),
 				);
 			}),
-			vscode.workspace.onDidCloseTextDocument((document) => {
+			songs.onClose((document) => {
 				for (const tab of [...this.tabs]) if (tab.document === document) tab.surface.close();
 			}),
 		);
@@ -134,21 +136,21 @@ export class ClipEditors {
 	 * Opens the clip of chain `chain` (an index of `readChains`), or brings its editor to the front. `from`: the first
 	 * cycle shown. `clip`: which clip of a part in clip form; else the one `cursor` (an offset of the text) is in.
 	 */
-	open(document: vscode.TextDocument, chain: number, { from = 0, clip, cursor }: { from?: number; clip?: string; cursor?: number } = {}): boolean {
-		const text = lf(document.getText());
+	open(document: Song, chain: number, { from = 0, clip, cursor }: { from?: number; clip?: string; cursor?: number } = {}): boolean {
+		const text = document.text;
 		const source = readClipSource(text, chain, this.openingClip(document, text, chain, clip, cursor));
 		// A clip asked for by a double click shows the scene of its bar; else the bar playing now, if any.
 		const now = this.cycleNow(document);
 		const scene = clip !== undefined ? from : now === undefined ? undefined : Math.floor(now);
 		if (!source) {
-			void vscode.window.showInformationMessage('strdltn: this part plays no notes or drums a clip editor can show.');
+			void notices.tell('strdltn: this part plays no notes or drums a clip editor can show.');
 			return false;
 		}
 		const key = laneKey(source.label);
 		const existing = [...this.tabs].find((t) => t.document === document && laneKey(t.label) === key);
 		if (existing?.surface instanceof ArmSurface) {
 			// The part was armed by its A button: the editor shows the take under way.
-			const surface = this.actions.surface(document, source.label || source.name);
+			const surface = this.actions.surface(document, source.label || source.name, chain, source.clip);
 			if (surface) this.attach(existing, surface);
 		}
 		if (existing) {
@@ -162,7 +164,7 @@ export class ClipEditors {
 			return true;
 		}
 		// One editor at a time, as the clip view of Live: the surface closes the one that was open.
-		const surface = this.actions.surface(document, source.label || source.name);
+		const surface = this.actions.surface(document, source.label || source.name, chain, source.clip);
 		if (!surface) return false;
 		const tab: ClipTab = { surface, document, label: source.label, clip: source.clip, follow: false, scene, from, rows: [], writes: 0, octave: 0 };
 		this.tabs.add(tab);
@@ -180,7 +182,7 @@ export class ClipEditors {
 			this.tabs.delete(tab);
 			// A take under way is written as the Record button would write it; an arm that has not started is called off.
 			// A closed document has nowhere to write to.
-			if (tab.recording?.phase === 'recording' && !tab.document.isClosed) void this.recorder.finishRecording(tab);
+			if (tab.recording?.phase === 'recording' && !tab.document.closed) void this.recorder.finishRecording(tab);
 			else this.recorder.stopRecording(tab);
 		});
 	}
@@ -189,12 +191,12 @@ export class ClipEditors {
 	 * A of part `chain`: arms its recording as the editor's Rec does, with no editor open (or in the open one), or ends
 	 * the take armed (written when it was recording). One part is armed at a time: arming another ends the first.
 	 */
-	armPart(document: vscode.TextDocument, chain: number): void {
-		const text = lf(document.getText());
+	armPart(document: Song, chain: number): void {
+		const text = document.text;
 		const model = readChains(text);
 		const label = 'error' in model ? undefined : model.chains[chain]?.label;
 		if (label === undefined || !readClipSource(text, chain)) {
-			void vscode.window.setStatusBarMessage('strdltn: this part plays no notes or drums to record into', 5000);
+			void notices.hint('strdltn: this part plays no notes or drums to record into', 5000);
 			return;
 		}
 		let tab = [...this.tabs].find((t) => t.document === document && laneKey(t.label) === laneKey(label));
@@ -210,7 +212,7 @@ export class ClipEditors {
 
 	/** The grid a take of a part with no editor snaps to: the step count of drums, else the notes' own grid. */
 	private snapOf(tab: ClipTab): number {
-		const found = this.find(tab, lf(tab.document.getText()));
+		const found = this.find(tab, tab.document.text);
 		if (!found) return 16;
 		if (found.source.kind === 'drums') return this.drumsNow(tab)?.steps ?? 16;
 		const melody = readMelody(found.source, this.cyclesOf(tab, found.source), found.at);
@@ -218,12 +220,12 @@ export class ClipEditors {
 	}
 
 	/** What the engine of the armed part's song plays of the input; sent only when it changes, each change evaluated. */
-	private monitored?: { document: vscode.TextDocument; key: string };
+	private monitored?: { document: Song; key: string };
 	private monitor(tab: ClipTab | undefined): void {
-		const found = tab?.recording && this.find(tab, lf(tab.document.getText()));
+		const found = tab?.recording && this.find(tab, tab.document.text);
 		const input = tab?.recording?.input;
 		const next = tab && found && input && input !== 'keys' ? { document: tab.document, chain: found.chain, port: input } : undefined;
-		const key = next ? `${next.document.uri}#${next.chain}#${next.port}` : '';
+		const key = next ? `${next.document.key}#${next.chain}#${next.port}` : '';
 		if (key === (this.monitored?.key ?? '')) return;
 		if (this.monitored && this.monitored.document !== next?.document) this.actions.monitor(this.monitored.document, undefined);
 		this.monitored = next && { document: next.document, key };
@@ -231,8 +233,8 @@ export class ClipEditors {
 	}
 
 	/** The part under an offset of the text: the chain whose statement holds it, or whose clips object does. */
-	chainAt(document: vscode.TextDocument, offset: number): number | undefined {
-		const text = lf(document.getText());
+	chainAt(document: Song, offset: number): number | undefined {
+		const text = document.text;
 		const model = readChains(text);
 		if ('error' in model) return undefined;
 		const index = model.chains.findIndex((c) => c.from <= offset && offset <= c.to);
@@ -242,31 +244,31 @@ export class ClipEditors {
 	}
 
 	/** The clip of chain `chain` that plays now, else its first: what the Rack's Sequence card shows. */
-	playingClip(document: vscode.TextDocument, chain: number): string | undefined {
-		return this.openingClip(document, lf(document.getText()), chain, undefined, undefined);
+	playingClip(document: Song, chain: number): string | undefined {
+		return this.openingClip(document, document.text, chain, undefined, undefined);
 	}
 
 	/** The clip an editor opens on (src/shared/drumScene.ts `openingClip`), with the cursor of either editor. */
-	private openingClip(document: vscode.TextDocument, text: string, chain: number, asked: string | undefined, cursor: number | undefined): string | undefined {
+	private openingClip(document: Song, text: string, chain: number, asked: string | undefined, cursor: number | undefined): string | undefined {
 		const form = partForms(text)[chain];
 		if (form?.form !== 'clips') return asked;
 		return openingClip(form.clips, { asked, cursor, cycle: this.cycleNow(document) });
 	}
 
 	/** The song's cycle now, from the last clock of the engine; undefined while it does not play. */
-	private cycleNow(document: vscode.TextDocument): number | undefined {
-		const clock = this.clocks.get(document.uri.toString());
+	private cycleNow(document: Song): number | undefined {
+		const clock = this.clocks.get(document.key);
 		if (!clock || !this.actions.isPlaying(document)) return undefined;
 		return clock.cycle + ((Date.now() - clock.at) / 1000) * clock.cps;
 	}
 
 	/** An evaluation of the song ended: ask again what each of its parts plays. */
-	evaluated(document: vscode.TextDocument): void {
+	evaluated(document: Song): void {
 		for (const tab of this.tabs) if (tab.document === document) void this.refresh(tab);
 	}
 
-	setClock(document: vscode.TextDocument, clock: ClockSnapshot): void {
-		this.clocks.set(document.uri.toString(), clock);
+	setClock(document: Song, clock: ClockSnapshot): void {
+		this.clocks.set(document.key, clock);
 		for (const tab of this.tabs) {
 			if (tab.document !== document) continue;
 			tab.clock = clock;
@@ -280,7 +282,7 @@ export class ClipEditors {
 		const bar = Math.floor(cycle);
 		if (bar === tab.followBar) return;
 		tab.followBar = bar;
-		const text = lf(tab.document.getText());
+		const text = tab.document.text;
 		const found = this.find(tab, text);
 		const form = found && partForms(text)[found.chain];
 		if (!found || form?.form !== 'clips') return;
@@ -293,8 +295,8 @@ export class ClipEditors {
 		} else if (found.source.kind === 'drums') this.send(tab, true);
 	}
 
-	setPlaying(document: vscode.TextDocument, on: boolean): void {
-		if (!on) this.clocks.delete(document.uri.toString());
+	setPlaying(document: Song, on: boolean): void {
+		if (!on) this.clocks.delete(document.key);
 		for (const tab of this.tabs) {
 			if (tab.document !== document) continue;
 			if (!on) {
@@ -309,8 +311,8 @@ export class ClipEditors {
 	}
 
 	/** Stop in Music Controls or the title bar: a take being recorded is written, an armed one is called off. The songs of those takes, which stop too. */
-	stopTakes(): vscode.TextDocument[] {
-		const songs = new Set<vscode.TextDocument>();
+	stopTakes(): Song[] {
+		const songs = new Set<Song>();
 		for (const tab of [...this.tabs]) {
 			if (!tab.recording) continue;
 			songs.add(tab.document);
@@ -322,10 +324,10 @@ export class ClipEditors {
 	/** What the tabs show, for the integration test. */
 	current(): { label: string; song: string; line?: string; model?: ClipModel; state?: Extract<FromClip, { type: 'state' }>; refused?: string; writes: number; visible: boolean; record: RecordView }[] {
 		return [...this.tabs].map((tab) => {
-			const text = lf(tab.document.getText());
+			const text = tab.document.text;
 			const found = this.find(tab, text);
 			const model = found ? this.model(tab, text, found) : undefined;
-			return { label: tab.label, song: vscode.workspace.asRelativePath(tab.document.uri), line: model?.line, model, state: tab.state, refused: tab.refused, writes: tab.writes, visible: tab.surface.visible, record: this.recorder.recordView(tab) };
+			return { label: tab.label, song: project.label(tab.document.place), line: model?.line, model, state: tab.state, refused: tab.refused, writes: tab.writes, visible: tab.surface.visible, record: this.recorder.recordView(tab) };
 		});
 	}
 
@@ -357,7 +359,7 @@ export class ClipEditors {
 
 	/** The drums the tab shows now: the string's rows, with the rows the tab keeps and its step count. */
 	private drumsNow(tab: ClipTab) {
-		const text = lf(tab.document.getText());
+		const text = tab.document.text;
 		const found = this.find(tab, text);
 		if (!found) return undefined;
 		const drums = this.model(tab, text, found, false).drums;
@@ -366,13 +368,13 @@ export class ClipEditors {
 
 	/** Runs `job` after the writes before it, so each reads the text the last one left. */
 	private queue(job: () => Promise<void>): Promise<unknown> {
-		this.writing = this.writing.then(job).catch((error) => this.output.appendLine(`clip: ${(error as Error).message}`));
+		this.writing = this.writing.then(job).catch((error) => this.output.line(`clip: ${(error as Error).message}`));
 		return this.writing;
 	}
 
 	private async handle(tab: ClipTab, message: FromClip): Promise<void> {
 		const problem = viewMessageProblem('clip', message);
-		if (problem) return this.output.appendLine(`clip: message dropped: ${problem}`);
+		if (problem) return this.output.line(`clip: message dropped: ${problem}`);
 		switch (message.type) {
 			case 'ready':
 				await this.refresh(tab);
@@ -387,10 +389,15 @@ export class ClipEditors {
 				tab.octave = message.octave;
 				return this.recorder.sendRecord(tab);
 			case 'renderMidi': {
-				const text = lf(tab.document.getText());
+				const text = tab.document.text;
 				const model = readChains(text);
 				const found = this.find(tab, text);
 				if (found && !('error' in model)) this.actions.renderMidi(tab.document, engineLabel(model.chains, found.chain));
+				return;
+			}
+			case 'samples': {
+				const found = this.find(tab, tab.document.text);
+				if (found) this.actions.dropSamples(tab.document, found.chain, found.source.clip, message.samples);
 				return;
 			}
 			case 'length':
@@ -418,7 +425,7 @@ export class ClipEditors {
 				tab.state = message;
 				return;
 			case 'log':
-				this.output.appendLine(`clip: ${message.message}`);
+				this.output.line(`clip: ${message.message}`);
 				return;
 		}
 	}
@@ -427,14 +434,14 @@ export class ClipEditors {
 	private async select(tab: ClipTab, message: Extract<FromClip, { type: 'drums' }>): Promise<void> {
 		const part = message.part!;
 		Object.assign(tab, { label: part.label, clip: part.clip, rows: [], steps: undefined, cycles: undefined, played: undefined, refused: undefined });
-		const found = this.find(tab, lf(tab.document.getText()));
+		const found = this.find(tab, tab.document.text);
 		if (found) this.actions.selected(tab.document, found.chain);
 		await this.queue(() => this.write(tab, message));
 		await this.refresh(tab);
 	}
 
 	private async write(tab: ClipTab, message: Extract<FromClip, { type: 'notes' | 'drums' }>): Promise<void> {
-		const text = lf(tab.document.getText());
+		const text = tab.document.text;
 		const found = this.find(tab, text);
 		if (!found) return this.refuse(tab, 'the part is gone from the code');
 		const { source } = found;
@@ -454,7 +461,7 @@ export class ClipEditors {
 
 	/** The Scale button: the part's string converted to degrees of a scale, or back to note names. */
 	private async scaleLock(tab: ClipTab, message: Extract<FromClip, { type: 'scaleLock' }>): Promise<void> {
-		const text = lf(tab.document.getText());
+		const text = tab.document.text;
 		const found = this.find(tab, text);
 		if (!found) return this.refuse(tab, 'the part is gone from the code');
 		const result = message.scale ? scaleLockEdits(text, found.source, { name: message.scale, follow: !!message.follow }) : scaleUnlockEdits(text, found.source);
@@ -468,7 +475,7 @@ export class ClipEditors {
 		const changes = result.edits.filter((e) => text.slice(e.from, e.to) !== e.insert);
 		tab.refused = undefined;
 		if (!changes.length) return this.send(tab);
-		if (!(await applyEdits(tab.document, text, { edits: changes }))) return this.refuse(tab, 'VS Code did not take the edit');
+		if (!(await applyEdits(tab.document, { edits: changes }))) return this.refuse(tab, 'VS Code did not take the edit');
 		tab.writes++;
 		this.actions.evaluate(tab.document);
 		this.send(tab);
@@ -476,7 +483,7 @@ export class ClipEditors {
 
 	private refuse(tab: ClipTab, reason: string): void {
 		tab.refused = reason;
-		this.output.appendLine(`clip: ${tab.label}: not written: ${reason}`);
+		this.output.line(`clip: ${tab.label}: not written: ${reason}`);
 		this.post(tab, { type: 'refused', reason });
 		this.send(tab);
 	}
@@ -510,7 +517,7 @@ export class ClipEditors {
 
 	/** Asks the engine what the part plays, then sends the model. */
 	private async refresh(tab: ClipTab): Promise<void> {
-		const text = lf(tab.document.getText());
+		const text = tab.document.text;
 		const found = this.find(tab, text);
 		if (found) {
 			const model = readChains(text);
@@ -530,7 +537,7 @@ export class ClipEditors {
 
 	/** Sends the model; `changed`: only when it differs from the last one sent (a bar of Follow). */
 	private send(tab: ClipTab, changed = false): void {
-		const text = lf(tab.document.getText());
+		const text = tab.document.text;
 		const found = this.find(tab, text);
 		if (!found) {
 			this.post(tab, { type: 'refused', reason: `${tab.label} is gone from the code` });
@@ -553,7 +560,7 @@ export class ClipEditors {
 	private model(tab: ClipTab, text: string, { chain, source, at }: { chain: number; source: ClipSource; at: number }, withGroups = true): ClipModel {
 		const chains = readChains(text);
 		const span = 'error' in chains ? undefined : chains.chains[chain];
-		const song = tab.document.uri.path.split('/').pop() ?? '';
+		const song = tab.document.name;
 		const built = buildClipModel({ song, text, source, span, from: tab.from, stringFrom: at, cycles: this.cyclesOf(tab, source), played: tab.played, rows: tab.rows, steps: tab.steps, follow: tab.follow, ...(withGroups && source.kind === 'drums' ? this.scene(tab, text, chain, source) : {}) });
 		tab.rows = built.rows;
 		return built.model;

@@ -1,19 +1,19 @@
-import * as vscode from 'vscode';
+import { type Disposable, home, type Log, type Page, type PageTab, project, type Place, views } from '#host';
 import type { CatalogItem, UserIndex } from '../shared/catalog';
 import type { FromGallery, GalleryTab, ToGallery } from '../shared/gallery';
 import { galleryItems } from '../shared/gallery';
 import type { PreviewPlan } from '../shared/preview';
-import { setPage } from './surface';
+import { PREVIEWS, setPage } from './surface';
 
 export interface GalleryHost {
-	/** Returns catalog items with image URIs rewritten for the given webview. */
-	itemsFor(webview: vscode.Webview): CatalogItem[];
+	/** Returns catalog items with pictures at the addresses of the given page. */
+	itemsFor(page: Page): CatalogItem[];
 	user(): UserIndex;
 	nativeRunning(): string[];
 	flashEnabled(): boolean;
 	wantFirmware(): void;
-	/** Plays a preview; if standalone preview is needed, returns a PreviewPlan for the Gallery webview. */
-	playForWebview(id: string, webview: vscode.Webview): Promise<PreviewPlan | undefined>;
+	/** Plays a preview; the plan when the Gallery's own page plays it. */
+	playFor(id: string, page: Page): Promise<PreviewPlan | undefined>;
 	insert(id: string): Promise<void>;
 	copy(id: string): Promise<void>;
 	install(id: string): Promise<void>;
@@ -30,18 +30,17 @@ export interface GalleryHost {
  * Reuses the Browser's catalog items, audio preview engine, and firmware actions without
  * interrupting playback or the sidebar Browser when closed.
  */
-export class SynthsGallery implements vscode.Disposable {
-	private panel?: vscode.WebviewPanel;
+export class SynthsGallery implements Disposable {
+	private panel?: PageTab;
 	private initialTab: GalleryTab = 'all';
 
 	constructor(
-		private readonly context: vscode.ExtensionContext,
-		private readonly output: vscode.OutputChannel,
+		private readonly output: Log,
 		private readonly host: GalleryHost,
 	) {}
 
-	private get imageRoot(): vscode.Uri {
-		return vscode.Uri.joinPath(this.context.globalStorageUri, 'firmware');
+	private get imageRoot(): Place {
+		return home.kept.at('firmware');
 	}
 
 	/** Opens or reveals the Synths Gallery editor tab, optionally focusing a tab slice. */
@@ -49,25 +48,14 @@ export class SynthsGallery implements vscode.Disposable {
 		this.initialTab = tab;
 		this.host.wantFirmware();
 		if (this.panel) {
-			this.panel.reveal(vscode.ViewColumn.Active, false);
+			this.panel.reveal({ here: true });
 			this.post({ type: 'tab', tab });
 			return;
 		}
-		const panel = vscode.window.createWebviewPanel('strdltn.synthsGallery', 'strdltn::Synths Gallery', vscode.ViewColumn.Active, {
-			retainContextWhenHidden: true,
-		});
-		panel.iconPath = vscode.Uri.joinPath(this.context.extensionUri, 'media', 'strdltn.svg');
-		setPage(this.context, panel.webview, 'gallery', {
-			roots: [...(vscode.workspace.workspaceFolders ?? []).map((folder) => folder.uri), this.imageRoot],
-			script: [panel.webview.cspSource, 'data:', 'blob:', "'unsafe-eval'"],
-			csp: [
-				`worker-src ${panel.webview.cspSource} data: blob:`,
-				`connect-src ${panel.webview.cspSource} https: data: blob:`,
-				`media-src ${panel.webview.cspSource} https: data: blob:`,
-			],
-		});
-		panel.webview.onDidReceiveMessage((message: FromGallery) => void this.handle(message));
-		panel.onDidDispose(() => {
+		const panel = views.tab({ kind: 'strdltn.synthsGallery', title: 'strdltn::Synths Gallery', keep: true });
+		setPage(panel.page, { name: 'gallery', reads: [...project.folders.map((folder) => folder.place), this.imageRoot], policy: PREVIEWS });
+		panel.page.hear((message: FromGallery) => void this.handle(message));
+		panel.onClose(() => {
 			if (this.panel === panel) this.panel = undefined;
 		});
 		this.panel = panel;
@@ -76,7 +64,7 @@ export class SynthsGallery implements vscode.Disposable {
 	/** Pushes updated items whenever the Browser catalog changes (e.g. install, thumbnail ready, sounds loaded). */
 	refreshItems(): void {
 		if (!this.panel) return;
-		this.post({ type: 'items', items: galleryItems(this.host.itemsFor(this.panel.webview)) });
+		this.post({ type: 'items', items: galleryItems(this.host.itemsFor(this.panel.page)) });
 	}
 
 	setUser(user: UserIndex): void {
@@ -96,12 +84,12 @@ export class SynthsGallery implements vscode.Disposable {
 	}
 
 	dispose(): void {
-		this.panel?.dispose();
+		this.panel?.close();
 		this.panel = undefined;
 	}
 
 	private post(message: ToGallery): void {
-		void this.panel?.webview.postMessage(message);
+		void this.panel?.page.post(message);
 	}
 
 	private async handle(message: FromGallery): Promise<void> {
@@ -111,7 +99,7 @@ export class SynthsGallery implements vscode.Disposable {
 				this.host.wantFirmware();
 				this.post({
 					type: 'init',
-					items: galleryItems(this.host.itemsFor(this.panel.webview)),
+					items: galleryItems(this.host.itemsFor(this.panel.page)),
 					user: this.host.user(),
 					tab: this.initialTab,
 					nativeRunning: this.host.nativeRunning(),
@@ -121,7 +109,7 @@ export class SynthsGallery implements vscode.Disposable {
 			}
 			case 'play': {
 				if (!this.panel) return;
-				const plan = await this.host.playForWebview(message.id, this.panel.webview);
+				const plan = await this.host.playFor(message.id, this.panel.page);
 				if (plan) this.post({ type: 'playPreview', plan });
 				return;
 			}
@@ -144,7 +132,7 @@ export class SynthsGallery implements vscode.Disposable {
 			case 'flashHardware':
 				return this.host.flashHardware(message.id);
 			case 'log':
-				this.output.appendLine(`gallery: ${message.message}`);
+				this.output.line(`gallery: ${message.message}`);
 				return;
 		}
 	}

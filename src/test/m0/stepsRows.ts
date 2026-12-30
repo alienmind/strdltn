@@ -6,6 +6,7 @@ import { must } from '../../shared/must';
 import { setRate, setSwing } from '../../shared/stepRows';
 import { type Ctx, EDITOR, sleep } from './context';
 import { gesture, lookUntil, maximizePanel, settled } from './gesture';
+import { placeOf } from '../../host/vscode/places';
 
 type Results = Record<string, unknown>;
 
@@ -43,7 +44,7 @@ async function stepRows(t: Ctx, out: Results): Promise<void> {
 	await vscode.commands.executeCommand('strdltn.devices.focus');
 	expectMatch('STEPS3', 'ping-pong splits the hats out as their own string', String(out.pong), /s\(stack\("\{bd ~ ~ ~ bd\}%16, ~ sd ~ sd", "hh\*8"\.palindrome\(\)\)\)/);
 	// The popup: the // @drums row, then a rate and a swing as its page sends them.
-	await api.clipOpen(file, '$beat');
+	await api.clipOpen(placeOf(file), '$beat');
 	await until(() => !!api.clips().find((c) => c.label === '$beat')?.model?.drums, 5000);
 	const model = api.clips().find((c) => c.label === '$beat')?.model?.drums;
 	out.popupRows = model?.rows.map((r) => r.sound);
@@ -115,7 +116,7 @@ async function videoSong(t: Ctx, out: Results): Promise<void> {
 	const video = vscode.Uri.joinPath(folder, 'examples', '12-video.strudel');
 	await vscode.commands.executeCommand('vscode.openWith', video, EDITOR);
 	await until(() => has('editor', video, 'local samples'), 30000);
-	await api.clipOpen(video, '$perc');
+	await api.clipOpen(placeOf(video), '$perc');
 	await until(() => !!api.clips().find((c) => c.label === '$perc')?.model?.drums, 5000);
 	const drums = api.clips().find((c) => c.label === '$perc')?.model?.drums;
 	out.videoPerc = drums?.rows.map((r) => ({ sound: r.sound, length: r.hits.length, rate: r.rate, dir: r.dir }));
@@ -131,7 +132,7 @@ async function videoSong(t: Ctx, out: Results): Promise<void> {
 	out.videoKit = api.rack()?.rack?.drums?.drumRack;
 	await shot('video-perc-rack');
 	expect('STEPS6', 'its Drum Rack is the TR-808 with a pad per row', [out.videoKit && (out.videoKit as { bank?: string }).bank, (out.videoKit as { sounds?: string[] } | undefined)?.sounds], ['RolandTR808', ['rim', 'mt', 'ht']]);
-	await api.clipOpen(video, '$bass');
+	await api.clipOpen(placeOf(video), '$bass');
 	await until(() => !!api.clips().find((c) => c.label === '$bass')?.model?.melody, 5000);
 	// The clip tab of the toolbar, as the page sends it.
 	await api.clipMessage('$bass', { type: 'clip', clip: 'Verse' });

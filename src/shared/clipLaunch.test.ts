@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { type ClipSegment, clipPieces, launchSegment, modeAt } from './clipLaunch.ts';
+import { type ClipSegment, clipPieces, launchSpan, launchSegment, modeAt } from './clipLaunch.ts';
 
 test('a part without segments plays as the song', () => {
 	assert.deepEqual(clipPieces([], 3, 3.25), [{ begin: 3, end: 3.25, offset: 0 }]);
@@ -45,4 +45,12 @@ test('an alt segment plays its own pattern from its own start', () => {
 		{ begin: 5.5, end: 6, offset: 0 },
 		{ begin: 6, end: 6.5, offset: -6, alt: 3 },
 	]);
+});
+
+test('a clip is launched as it plays in the scene of its cell', () => {
+	const runs = [{ key: 'A', start: 0, bars: 4 }, { start: 4, bars: 4 }, { key: 'A', start: 8, bars: 16 }];
+	assert.deepEqual(launchSpan(runs, 'A', { start: 16, cycles: 4 }), { start: 16, length: 4 });
+	assert.deepEqual(launchSpan(runs, 'A', { start: 4, cycles: 4 }), { start: 0, length: 4 }, 'it does not play in that scene');
+	assert.deepEqual(launchSpan(runs, 'A'), { start: 0, length: 4 });
+	assert.equal(launchSpan(runs, 'B'), undefined);
 });

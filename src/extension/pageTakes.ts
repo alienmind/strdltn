@@ -3,7 +3,7 @@
 // once the page plays that song, Render in place of the play the webview's evaluation would send. Every take gets a
 // number that maps it to its song, so a recording that ends because another song took the page over still lands
 // next to the song it was made of.
-import type * as vscode from 'vscode';
+import type { Log } from '#host';
 import type { EngineCommandBody } from '../shared/engineControl';
 import type { EvalTiming } from '../shared/quantize';
 import type { ToWebview } from '../shared/protocol';
@@ -17,7 +17,7 @@ export interface PageTakesDeps {
 	/** Sends a command to the page after those already on their way. */
 	send(command: EngineCommandBody): void;
 	owner(): Session | undefined;
-	output: vscode.OutputChannel;
+	output: Log;
 }
 
 export class PageTakes {
@@ -86,7 +86,7 @@ export class PageTakes {
 	ended(take: number, result: TakeResult): void {
 		const song = this.songs.get(take);
 		this.songs.delete(take);
-		if (!song) return void this.deps.output.appendLine(`engine page: take ${take} came back for no song`);
+		if (!song) return void this.deps.output.line(`engine page: take ${take} came back for no song`);
 		const { session } = song;
 		// The silent webview played the render along: it stops with the page, which stopped at the song's end.
 		if (result.kind === 'render' && session.state.started) session.stop();

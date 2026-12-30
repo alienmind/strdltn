@@ -1,7 +1,7 @@
 // Track colors (`// @color <name>` or `// @color #rrggbb`) shared across Mixer, Editor gutter, and Devices.
 // Colors stay fixed across light/dark/high-contrast themes so tracks are recognized at a glance.
 import { must } from './must.ts';
-import { findTagComment, tagCommentEdit } from './tagComment.ts';
+import { findTagComment, tagCommentEdit, tagLine } from './tagComment.ts';
 
 export interface TrackColor {
 	name: string;
@@ -73,6 +73,17 @@ export function findColorComment(code: string, statementStart: number): ColorCom
 	return found && resolved ? { raw: found.value, ...resolved, lineFrom: found.lineFrom, lineTo: found.lineTo } : undefined;
 }
 
+const COLOR_LINE = tagLine('color');
+
+/** The color value of one line of code, when the line is a `// @color <value>`, and where the value is in it. */
+export function colorInLine(line: string): { raw: string; hex: string; from: number; to: number } | undefined {
+	const place = COLOR_LINE.exec(line)?.indices?.[1];
+	if (!place) return undefined;
+	const raw = line.slice(...place);
+	const hex = resolveTrackColor(raw)?.hex;
+	return hex ? { raw, hex, from: place[0], to: place[1] } : undefined;
+}
+
 /**
  * Computes the single edit that sets, updates, or removes `// @color <value>` directly above the chain
  * starting at `statementStart` in `\n`-normalized `code`.
@@ -103,6 +114,33 @@ export function parseCssColor(color: string): [number, number, number, number] {
 	}
 	const [r = 128, g = 128, b = 128, a = 1] = numbers;
 	return [r, g, b, a];
+}
+
+/** Hue in degrees (0 to 360), saturation and value from 0 to 1. */
+export interface Hsv {
+	h: number;
+	s: number;
+	v: number;
+}
+
+export function toHsv(color: string): Hsv {
+	const [r, g, b] = parseCssColor(color);
+	const max = Math.max(r, g, b);
+	const range = max - Math.min(r, g, b);
+	let h = 0;
+	if (range && max === r) h = ((g - b) / range + 6) % 6;
+	else if (range && max === g) h = (b - r) / range + 2;
+	else if (range) h = (r - g) / range + 4;
+	return { h: h * 60, s: max ? range / max : 0, v: max / 255 };
+}
+
+/** `#rrggbb` of a hue, saturation and value. */
+export function fromHsv({ h, s, v }: Hsv): string {
+	const channel = (n: number) => {
+		const k = (n + h / 60) % 6;
+		return Math.round(255 * v * (1 - s * Math.max(0, Math.min(k, 4 - k, 1))));
+	};
+	return `#${[5, 3, 1].map((n) => channel(n).toString(16).padStart(2, '0')).join('')}`;
 }
 
 /** `a` laid over `b` by `amount` (0 to 1), as `color-mix(in srgb, a amount, b)`. A canvas cannot use `color-mix` itself. */

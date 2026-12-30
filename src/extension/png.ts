@@ -1,6 +1,6 @@
 // A PNG from a firmware's display, for the pictures of the Library's FM-1 Synths. Only what that needs: 8-bit RGB, no
-// filter, one IDAT. Node's zlib does the compression; the CRC is ours, so the file does not need a recent Node.
-import { deflateSync } from 'node:zlib';
+// filter, one IDAT. fflate does the compression; the CRC is ours.
+import { zlibSync } from 'fflate';
 
 const CRC_TABLE = (() => {
 	const table = new Uint32Array(256);
@@ -45,7 +45,7 @@ export function rgb565ToPng(px: Uint16Array, width: number, height: number): Uin
 	view.setUint32(0, width);
 	view.setUint32(4, height);
 	header.set([8, 2, 0, 0, 0], 8); // 8 bits, RGB, deflate, no filter method, no interlace
-	const parts = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', deflateSync(raw, { level: 9 })), chunk('IEND', new Uint8Array(0))];
+	const parts = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', zlibSync(raw, { level: 9 })), chunk('IEND', new Uint8Array(0))];
 	const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
 	let at = 0;
 	for (const part of parts) {

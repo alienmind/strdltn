@@ -11,6 +11,7 @@ import { songParts } from '../../shared/songParts';
 import { type Ctx, EDITOR } from './context';
 import { arrangementOf, clipEditorsOf, engineCpu, loudest, racksOf, roundTrip, sessionOf } from './corpusProbes';
 import { type SongRecord, verdicts } from './corpusVerdicts';
+import { placeOf } from '../../host/vscode/places';
 
 interface Song {
 	slug: string;
@@ -143,7 +144,7 @@ async function roundTrips(t: Ctx, uri: vscode.Uri, lanes: Lanes): Promise<SongRe
 	const chain = model.chains[0]!;
 	const part = { from: chain.from, to: chain.to };
 	const out: SongRecord['roundTrip'] = [];
-	await t.api.rackSelect(uri, 0);
+	await t.api.rackSelect(placeOf(uri), 0);
 	const card = t.api.rack().rack?.cards.find((c) => c.params.some((p) => p.kind === 'literal' && typeof p.value === 'number'));
 	const param = card?.params.find((p) => p.kind === 'literal' && typeof p.value === 'number');
 	if (card && param) out.push(await roundTrip(t, uri, { view: 'rack', allowed: part, act: () => t.api.rackKnob(card.id, param.name, (param.value || 0.5) * 1.25, 'end') }));
@@ -164,7 +165,7 @@ async function roundTrips(t: Ctx, uri: vscode.Uri, lanes: Lanes): Promise<SongRe
 
 /** The clip editor of the first part: its first note one step up, or its first drum step toggled. */
 async function clipNoteTrip(t: Ctx, uri: vscode.Uri, label: string, part: { from: number; to: number }): Promise<SongRecord['roundTrip'][number]> {
-	await t.api.clipOpen(uri, label);
+	await t.api.clipOpen(placeOf(uri), label);
 	const model = t.api.clips().find((c) => c.label === label)?.model;
 	try {
 		if (!model?.editable) return { view: 'clipEditor', ok: false, refused: model?.reason ?? 'no clip editor' };

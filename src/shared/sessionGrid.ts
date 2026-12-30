@@ -2,8 +2,9 @@
 // is section i of the song, and each part's cell in it is what that part plays in that section. A part in clip form
 // (src/shared/partClips.ts) shows the key of its run there, so a clip that lasts several sections shows in each of
 // their rows; its clips that no section plays get rows of their own below the scenes, one per key, still launchable.
-import { type Lane, playsIn } from './arrangement.ts';
+import type { Lane } from './arrangement.ts';
 import type { ArrangementSection } from './controls.ts';
+import type { ColumnState } from './sessionColumn.ts';
 
 export type SessionCell =
 	/** A section of a part that is not in clip form: filled when the part plays in it. */
@@ -27,6 +28,22 @@ export function isFilled(cell: SessionCell | undefined): boolean {
 	return cell?.kind === 'clip' || cell?.kind === 'code' || (cell?.kind === 'section' && cell.filled);
 }
 
+/** What a press on a cell does to its part: loops a section or a clip, stops it, or nothing for the reason given. */
+export type CellPress = { section: number } | { clip: string } | 'stop' | 'code' | 'empty';
+
+/**
+ * A press on the cell in `row` of a part whose column is in `state` (sessionColumn.ts): the part loops that section or
+ * clip. A cell that plays, by hand or because its scene does, stops, and so does one that waits to play and a section the
+ * part is silent in. One that waits to stop plays on. `empty`: a part in clip form has no clip there.
+ */
+export function pressCell(cell: SessionCell | undefined, row: number, state?: ColumnState): CellPress {
+	if (cell?.kind === 'code') return 'code';
+	if (cell?.kind !== 'clip' && cell?.kind !== 'section') return 'empty';
+	const plays = state?.queued === row || (state?.playing === row && state.queued === undefined);
+	if (plays || !isFilled(cell)) return 'stop';
+	return cell.kind === 'clip' ? { clip: cell.key } : { section: row };
+}
+
 /** The clip a part in clip form plays in `section`: the key of its run at the section's first bar. */
 export function sceneKey(lane: Lane, section: ArrangementSection): string | undefined {
 	return lane.clips.find((clip) => section.start >= clip.start && section.start < clip.start + clip.bars)?.key;
@@ -46,7 +63,7 @@ export function sessionRows(sections: readonly ArrangementSection[], lanes: read
 	return [...sections.map((section, index) => ({ label: section.label, section: index })), ...extra.map((label) => ({ label }))];
 }
 
-/** Whether a part made by code plays anywhere in a section: a clip of its lane overlaps it. */
+/** Whether a part plays anywhere in a section: a clip of its lane overlaps it. */
 function overlaps(lane: Lane, section: ArrangementSection): boolean {
 	return lane.clips.some((clip) => clip.start < section.start + section.cycles && clip.start + clip.bars > section.start);
 }
@@ -58,8 +75,10 @@ export function cellOf(lane: Lane | undefined, sections: readonly ArrangementSec
 		return key === undefined ? EMPTY : { kind: 'clip', key };
 	}
 	if (!section || row.section === undefined) return EMPTY;
-	if (lane?.generated) return overlaps(lane, section) ? { kind: 'code' } : EMPTY;
-	return { kind: 'section', filled: playsIn(lane, row.section) };
+	// By its bars: before the engine has sampled the part, one clip lasts over all the scenes it plays in.
+	const filled = !!lane && overlaps(lane, section);
+	if (lane?.generated) return filled ? { kind: 'code' } : EMPTY;
+	return { kind: 'section', filled };
 }
 
 /** The cells of one part's column, by row. */

@@ -1,11 +1,11 @@
-import * as vscode from 'vscode';
+import { disk, type Log, notices, type Place, settings, Signal } from '#host';
 import { cacheSegments, hasOwnBases, packAddress, packFileUrls, packFiles, relocateMap, remoteFolder, unsafeFile, type PackFile, type PackInfo } from '../shared/packs';
-import { ensureStrdltnDir, strdltnCacheDir } from './workspace';
+import { ensureStrdltnDir, listed, strdltnCacheDir } from './workspace';
 import type { PageAddresses } from './pageResources';
 
 interface PackState {
 	source: string;
-	folder: vscode.Uri;
+	folder: Place;
 	/** Number of audio files the map names. 0 until the map is known. */
 	files: number;
 	complete: boolean;
@@ -14,9 +14,9 @@ interface PackState {
 
 /** Where a pack is kept: its folder, the copy of its map, and the file that says the copy is whole. */
 interface PackPlace {
-	folder: vscode.Uri;
-	map: vscode.Uri;
-	marker: vscode.Uri;
+	folder: Place;
+	map: Place;
+	marker: Place;
 	/** The address of the map on the network, and of the folder it sits in. */
 	mapAddress: string;
 	folderAddress: string;
@@ -39,17 +39,17 @@ export interface CacheUsage {
 export class PackCache {
 	private readonly states = new Map<string, PackState>();
 	private readonly running = new Map<string, Promise<void>>();
-	private readonly changed = new vscode.EventEmitter<'cached' | 'cleared'>();
+	private readonly changed = new Signal<'cached' | 'cleared'>();
 	/** Fires when a pack finished downloading, and when the cache was emptied. Sessions then send the new state to their webview. */
-	readonly onDidChange = this.changed.event;
+	readonly onDidChange = this.changed.on;
 
-	constructor(private readonly output: vscode.OutputChannel) {}
+	constructor(private readonly output: Log) {}
 
 	list(): { source: string; files: number; complete: boolean; note?: string }[] {
 		return [...this.states.values()].map(({ source, files, complete, note }) => ({ source, files, complete, note }));
 	}
 
-	private static cacheRoot(workspaceFolder: vscode.Uri): vscode.Uri {
+	private static cacheRoot(workspaceFolder: Place): Place {
 		return strdltnCacheDir(workspaceFolder);
 	}
 
@@ -58,48 +58,48 @@ export class PackCache {
 	 * The map of a `github:` pack is always `strudel.json`. An `https://` pack can have
 	 * any name, and two maps can sit in one folder, so each has its own marker.
 	 */
-	private static place(source: string, workspaceFolder: vscode.Uri): PackPlace | undefined {
+	private static place(source: string, workspaceFolder: Place): PackPlace | undefined {
 		const address = packAddress(source);
 		const segments = address && cacheSegments(address.folder);
 		if (!address || !segments) return undefined;
-		const folder = vscode.Uri.joinPath(PackCache.cacheRoot(workspaceFolder), ...segments);
+		const folder = PackCache.cacheRoot(workspaceFolder).at(...segments);
 		const marker = address.name === 'strudel.json' ? '.complete' : `.complete.${address.name}`;
 		return {
 			folder,
-			map: vscode.Uri.joinPath(folder, address.name),
-			marker: vscode.Uri.joinPath(folder, marker),
+			map: folder.at(address.name),
+			marker: folder.at(marker),
 			mapAddress: address.map,
 			folderAddress: address.folder,
 		};
 	}
 
 	/** What a webview needs to play `source` from the cache, or only the name when it is not cached yet. */
-	async info(source: string, workspaceFolder: vscode.Uri, webview: PageAddresses): Promise<PackInfo> {
+	async info(source: string, workspaceFolder: Place, page: PageAddresses): Promise<PackInfo> {
 		const place = PackCache.place(source, workspaceFolder);
 		if (!place) return { source };
 		try {
-			await vscode.workspace.fs.stat(place.marker);
-			const text = new TextDecoder().decode(await vscode.workspace.fs.readFile(place.map));
+			if (!(await disk.facts(place.marker))) return { source };
+			const text = await disk.text(place.map);
 			// The copy in the cache is already relocated: its paths are below the cache folder and it has no `_base`.
 			const map = JSON.parse(text) as Record<string, unknown>;
 			delete map._base;
-			this.states.set(place.marker.toString(), { source, folder: place.folder, files: packFiles(map).length, complete: true });
-			return { source, cached: { map, base: `${webview.asWebviewUri(place.folder).toString()}/` } };
+			this.states.set(place.marker.key, { source, folder: place.folder, files: packFiles(map).length, complete: true });
+			return { source, cached: { map, base: `${page.address(place.folder)}/` } };
 		} catch {
 			return { source };
 		}
 	}
 
 	/** Downloads a pack unless it is there already or on its way. Never throws: a pack that cannot be cached still plays from the network. */
-	ensure(source: string, workspaceFolder: vscode.Uri): Promise<void> {
+	ensure(source: string, workspaceFolder: Place): Promise<void> {
 		const place = PackCache.place(source, workspaceFolder);
 		if (!place) return Promise.resolve();
-		const key = place.marker.toString();
+		const key = place.marker.key;
 		if (this.states.get(key)?.complete) return Promise.resolve();
 		return this.once(key, () =>
 			this.download(source, workspaceFolder, place).catch((error: Error) => {
 				this.states.set(key, { source, folder: place.folder, files: this.states.get(key)?.files ?? 0, complete: false, note: error.message });
-				this.output.appendLine(`[packs] ${source}: not cached (${error.message})`);
+				this.output.line(`[packs] ${source}: not cached (${error.message})`);
 			}),
 		);
 	}
@@ -115,24 +115,18 @@ export class PackCache {
 	}
 
 	private static enabled(): boolean {
-		return vscode.workspace.getConfiguration('strdltn').get('remoteSamples.cache', true);
+		return settings.get('strdltn.remoteSamples.cache', true);
 	}
 
 	private static limit(count: number): void {
-		const limit = vscode.workspace.getConfiguration('strdltn').get('remoteSamples.maxFiles', 600);
+		const limit = settings.get('strdltn.remoteSamples.maxFiles', 600);
 		if (count > limit) throw new Error(`${count} files, more than the limit of ${limit} (setting strdltn.remoteSamples.maxFiles)`);
 	}
 
-	private async download(source: string, workspaceFolder: vscode.Uri, place: PackPlace): Promise<void> {
+	private async download(source: string, workspaceFolder: Place, place: PackPlace): Promise<void> {
 		if (!PackCache.enabled()) return;
-		const key = place.marker.toString();
-		const fs = vscode.workspace.fs;
-		try {
-			await fs.stat(place.marker);
-			return; // Cached by an earlier session.
-		} catch {
-			// Not complete yet.
-		}
+		const key = place.marker.key;
+		if (await disk.facts(place.marker)) return; // Cached by an earlier session.
 
 		const mapBytes = await get(place.mapAddress);
 		const map = JSON.parse(new TextDecoder().decode(mapBytes)) as Record<string, unknown>;
@@ -151,11 +145,11 @@ export class PackCache {
 		const failed = await this.fetchInto(workspaceFolder, place.folder, located, source);
 		if (failed) throw new Error(`${failed} of ${files.length} files did not download`);
 
-		await fs.writeFile(place.map, new TextEncoder().encode(JSON.stringify(relocateMap(map, located))));
+		await disk.write(place.map, JSON.stringify(relocateMap(map, located)));
 		// Written last: info() only trusts a folder that has it.
-		await fs.writeFile(place.marker, new TextEncoder().encode(`${source}\n`));
+		await disk.write(place.marker, `${source}\n`);
 		this.states.set(key, { source, folder: place.folder, files: files.length, complete: true });
-		this.output.appendLine(`[packs] ${source}: cached ${files.length} files`);
+		this.output.line(`[packs] ${source}: cached ${files.length} files`);
 		this.changed.fire('cached');
 	}
 
@@ -165,72 +159,62 @@ export class PackCache {
 	 * downloaded in the background and the next evaluation finds them. There is no map
 	 * to keep here, the song has it.
 	 */
-	async files(base: string, files: string[], workspaceFolder: vscode.Uri): Promise<vscode.Uri | undefined> {
+	async files(base: string, files: string[], workspaceFolder: Place): Promise<Place | undefined> {
 		const address = remoteFolder(base);
 		const segments = cacheSegments(address);
 		if (!segments || !files.length || files.some(unsafeFile)) return undefined;
-		const folder = vscode.Uri.joinPath(PackCache.cacheRoot(workspaceFolder), ...segments);
+		const folder = PackCache.cacheRoot(workspaceFolder).at(...segments);
 		const missing = await this.missing(folder, files);
 		const located = missing.map((file) => ({ file, url: address + file, path: file }));
 		if (!missing.length) return folder;
 		if (!PackCache.enabled()) return undefined;
-		const key = `files ${folder.toString()}`;
+		const key = `files ${folder.key}`;
 		void this.once(key, async () => {
 			try {
 				PackCache.limit(files.length);
 				const failed = await this.fetchInto(workspaceFolder, folder, located, base);
-				this.output.appendLine(`[packs] ${base}: cached ${missing.length - failed} of ${missing.length} files`);
+				this.output.line(`[packs] ${base}: cached ${missing.length - failed} of ${missing.length} files`);
 				this.states.set(key, { source: base, folder, files: files.length, complete: !failed, note: failed ? `${failed} files did not download` : undefined });
 			} catch (error) {
 				this.states.set(key, { source: base, folder, files: files.length, complete: false, note: (error as Error).message });
-				this.output.appendLine(`[packs] ${base}: not cached (${(error as Error).message})`);
+				this.output.line(`[packs] ${base}: not cached (${(error as Error).message})`);
 			}
 		});
 		return undefined;
 	}
 
-	private async missing(folder: vscode.Uri, files: string[]): Promise<string[]> {
-		const there = await Promise.all(
-			files.map((file) =>
-				vscode.workspace.fs.stat(vscode.Uri.joinPath(folder, ...file.split('/'))).then(
-					() => true,
-					() => false,
-				),
-			),
-		);
+	private async missing(folder: Place, files: string[]): Promise<string[]> {
+		const there = await Promise.all(files.map((file) => disk.facts(folder.at(...file.split('/'))).catch(() => undefined)));
 		return files.filter((_, index) => !there[index]);
 	}
 
 	/** Downloads each file from its `url` to its `path` below `folder`, six at a time. Returns how many failed. */
-	private async fetchInto(workspaceFolder: vscode.Uri, folder: vscode.Uri, files: PackFile[], title: string): Promise<number> {
-		const fs = vscode.workspace.fs;
+	private async fetchInto(workspaceFolder: Place, folder: Place, files: PackFile[], title: string): Promise<number> {
 		await ensureStrdltnDir(workspaceFolder, 'cache');
-		await fs.createDirectory(folder);
+		await disk.makeFolder(folder);
 		let failed = 0;
-		await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: `strdltn: caching ${title}` }, async (progress) => {
+		await notices.during({ title: `strdltn: caching ${title}`, quiet: true }, async (task) => {
 			let done = 0;
 			const queue = [...files];
 			const worker = async () => {
 				for (let entry = queue.shift(); entry !== undefined; entry = queue.shift()) {
 					const { file, url, path } = entry;
-					const target = vscode.Uri.joinPath(folder, ...path.split('/'));
-					try {
-						await fs.stat(target);
-					} catch {
+					const target = folder.at(...path.split('/'));
+					if (!(await disk.facts(target).catch(() => undefined))) {
 						try {
 							// The names in a map are plain text, so a space or a "#" has to be escaped for the request.
 							const bytes = await get(url.slice(0, url.length - file.length) + file.split('/').map(encodeURIComponent).join('/'));
 							// Written under another name first. A file with the right name is then
 							// always whole, also when the window was closed in the middle.
-							const part = target.with({ path: `${target.path}.part` });
-							await fs.writeFile(part, bytes);
-							await fs.rename(part, target, { overwrite: true });
+							const part = target.at('..', `${target.name}.part`);
+							await disk.write(part, bytes);
+							await disk.move(part, target, { replace: true });
 						} catch (error) {
 							failed++;
-							this.output.appendLine(`[packs] ${title}: ${file} failed (${(error as Error).message})`);
+							this.output.line(`[packs] ${title}: ${file} failed (${(error as Error).message})`);
 						}
 					}
-					progress.report({ message: `${++done} of ${files.length}` });
+					task.report(`${++done} of ${files.length}`);
 				}
 			};
 			await Promise.all(Array.from({ length: 6 }, worker));
@@ -244,25 +228,18 @@ export class PackCache {
 	}
 
 	/** How much the caches of these workspace folders hold. */
-	async usage(workspaceFolders: readonly vscode.Uri[]): Promise<CacheUsage> {
+	async usage(workspaceFolders: readonly Place[]): Promise<CacheUsage> {
 		const usage: CacheUsage = { bytes: 0, files: 0, packs: [] };
-		const fs = vscode.workspace.fs;
-		const walk = async (folder: vscode.Uri): Promise<void> => {
-			let entries: [string, vscode.FileType][];
-			try {
-				entries = await fs.readDirectory(folder);
-			} catch {
-				return; // No cache here.
-			}
+		const walk = async (folder: Place): Promise<void> => {
 			await Promise.all(
-				entries.map(async ([name, type]) => {
-					const uri = vscode.Uri.joinPath(folder, name);
-					if (type & vscode.FileType.Directory) return walk(uri);
+				(await listed(folder)).map(async ({ name, folder: isFolder }) => {
+					const uri = folder.at(name);
+					if (isFolder) return walk(uri);
 					// The marker holds the name the song uses for the pack.
-					if (name.startsWith('.complete')) usage.packs.push(new TextDecoder().decode(await fs.readFile(uri)).trim());
+					if (name.startsWith('.complete')) usage.packs.push((await disk.text(uri)).trim());
 					// Not `usage.bytes += (await ...)`: that reads the sum before the wait, and
 					// the files are read side by side, so most sizes would be lost.
-					const { size } = await fs.stat(uri);
+					const size = (await disk.facts(uri))?.size ?? 0;
 					usage.bytes += size;
 					usage.files++;
 				}),
@@ -274,15 +251,10 @@ export class PackCache {
 	}
 
 	/** Deletes the caches of these workspace folders. Open webviews are told, and go back to the network. */
-	async clear(workspaceFolders: readonly vscode.Uri[]): Promise<void> {
+	async clear(workspaceFolders: readonly Place[]): Promise<void> {
 		for (const folder of workspaceFolders) {
 			const root = PackCache.cacheRoot(folder);
-			try {
-				await vscode.workspace.fs.stat(root);
-			} catch {
-				continue; // No cache here.
-			}
-			await vscode.workspace.fs.delete(root, { recursive: true });
+			if (await disk.facts(root)) await disk.remove(root);
 		}
 		this.states.clear();
 		this.changed.fire('cleared');

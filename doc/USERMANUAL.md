@@ -1,19 +1,21 @@
 ---
 title: "[str]dltn Live[code] - User manual"
-subtitle: "Version 0.6"
+subtitle: "Version 0.9"
 ---
 
 ![[str]dltn Live[code]](logo.jpg)
 
 # [str]dltn Live[code] - User manual
 
-[str]dltn Live[code], pronounced "Stroo-del-ton", brings [Strudel](https://strudel.cc), the
+[str]dltn Live[code] brings [Strudel](https://strudel.cc), the
 language for making music with code, into VS Code, with the same editor and sound engine, and
 adds a few things on top:
 
 - a searchable library of sounds, snippets, songs, examples and techniques, with your own
-  colors and tags;
+  colors and tags, and demo songs to start from;
+- a timeline and a grid of clips for the song, a piano roll and a step sequencer for its parts;
 - the Faders view, with a strip per part of your song, level meters and sidechain cables;
+- a rack of devices for each part, with a knob for every effect in its code;
 - MIDI knobs on any slider of your code, with mappings you can list and reset;
 - hundreds of synths made for the M-VAVE FM-1, installed with one click, each with its own
   screen, keys and knobs in the Devices tab;
@@ -37,11 +39,11 @@ What that means for you:
 - **A few things work only here.** MIDI hardware, the FM-1 synths and knobs on sliders need
   [str]dltn. In strudel.cc they do nothing, and the rest of the song plays as before.
 - **Outside the song.** Some things are not part of any song and are kept elsewhere: how the
-  views are laid out, the colors and tags of your Library, downloaded sounds, and the master
+  views are laid out, the colors and tags of your sounds, downloaded sounds, and the master
   limiter, a guard for your speakers that strudel.cc does not have.
 
 This manual walks through everything you can see and do, one part of the screen at a
-time. It does not teach Strudel itself: for that, the Reference in the side bar holds every
+time. It does not teach Strudel itself: for that, **Functions** in the Browser holds every
 function, and strudel.cc has the workshop.
 
 [str]dltn Live[code] is an independent project. It is not part of Strudel and not endorsed by
@@ -52,7 +54,7 @@ its authors.
 1. Getting started
 2. The screen at a glance
 3. The code: two editors
-4. The Library
+4. The Browser
 5. The Faders view
 6. MIDI knobs on sliders
 7. MIDI devices
@@ -63,15 +65,15 @@ its authors.
 12. Keys
 13. Settings
 14. When something goes wrong
+15. The web editor
 
 ## 1. Getting started
 
-**Install.** Download `strdltn.vsix` from the
-[latest release](https://github.com/alienmind/strdltn/releases/latest). In VS Code, open the
-Extensions view, press `...` and choose "Install from VSIX...".
+**Install.** In VS Code, open the Extensions view, search for `strdltn` and press Install. Or download `strdltn.vsix` from the
+[latest release](https://github.com/alienmind/strdltn/releases/latest), press `...` in that view and choose "Install from VSIX...".
 
 **Welcome.** The first time the extension starts, a Welcome tab opens with a short tour:
-**Play the demo song** opens `demo.strudel` and plays it, and each card has a **Try it**
+**Play the demo song** opens the song "On My Way to Hell" and plays it, and each card has a **Try it**
 button. Tick "Do not show me this again" to keep it closed. It opens by itself only once; the
 home button in the title of the [str]dltn side bar brings it back any time.
 
@@ -87,13 +89,23 @@ press Ctrl+Enter again: the song changes without stopping. **Ctrl+.** stops it.
 The first time, the page may say "Click to enable audio". Browsers start no sound
 without a click inside the page; one click is enough.
 
-**Start from the template.** The repository
-[alienmind/strdltn-template](https://github.com/alienmind/strdltn-template) is a ready music project ("Use this
-template" on GitHub, or clone it): `demo.strudel` (a full song), `examples/` (songs to learn from, from a first beat
-to full tracks), `lib/` (snippets) and `samples/` (your own sounds). Open the folder in VS
-Code and open `demo.strudel`.
+**Start from a song that comes with it.** The Browser has demos and examples under **Songs** and short pieces under
+**Snippets**, whether a folder is open or not. A double click on a song opens a copy of it that has no file yet. It plays
+and you can change it as any other. **Ctrl+S**, or the Save button above the code, asks for a name and puts it in your folder;
+closing the tab without that throws the copy away. The snippets and the examples are free for any use (CC0). The demos are
+CC BY-NC-SA: name the authors, do not sell it, share it alike.
 
-**A clean music profile.** The music folder holds `strdltn.code-profile`, a VS Code profile
+**A folder for your music.** Any folder does. Songs are `.strudel` files, `lib/` holds your own snippets and `samples/`
+your own sounds. Without a folder everything plays too, and Save asks where a song goes.
+
+**Learn step by step.** Under **Tutorial** in the Browser, and on the Welcome tab, are two ways in:
+
+- The **guided tour** ("strdltn: Start the guided tour") walks through sounds, rhythm, notes, effects, parts, clips and
+  sliders in 23 steps. A bubble points at what to use and goes on when you have done it. Skip writes the code for you.
+- The **tutorial game** has 20 short stages in 5 chapters. Each is a song with comments that say what to write.
+  **Ctrl+Alt+V** plays it, checks it and says what is still wrong ("I hear 2 kicks per cycle, the stage wants 4").
+
+**A clean music profile.** The extension comes with `strdltn.code-profile`, a VS Code profile
 called "strdltn": the extension on, autosave off for songs, and the bottom panel tidied
 (Ports, Comments and Debug Console unpinned, Faders, Devices and Visuals first). Import it from the
 Welcome tab, or by hand: **Preferences: Open Profiles (UI)** in the Command Palette, the arrow next to
@@ -108,33 +120,99 @@ Windows you can also make `.strudel` files open with it: point the file type at
 hide while another kind of file is in front and no song plays, and come back with a
 `.strudel` file. The setting `strdltn.panels.autoHide` turns this off.
 
-**In the browser, with nothing installed.** Fork the repository on GitHub, then Code,
-Codespaces, `...`, "New with options", and choose "[str]dltn Live[code] music (released
-extension)". The sound comes out of your browser. MIDI works on desktop VS Code only.
+**In GitHub Codespaces, with nothing installed.** Put a `.devcontainer/devcontainer.json` that names the extension
+`alienmind.strdltn` in your music repository
+([the lines are in the README](https://github.com/alienmind/strdltn#install)), then press Code, Codespaces, "Create
+codespace". The sound comes out of your browser. MIDI works on desktop VS Code only.
+
+### What it needs
+
+**Editor:** VS Code 1.95 or later, on the desktop, in a browser (vscode.dev) or in Codespaces. VSCodium and other
+builds of Code - OSS work too (install the `.vsix` as above). The experimental engine page
+(`strdltn.experimental.engineHost`) needs a desktop VS Code with the integrated browser, 1.109 or later (only 1.149
+was tried); a build without it, a remote window or vscode.dev plays the songs in their editors and says so once.
+
+**Operating system:**
+
+| System | Works | Notes |
+|---|---|---|
+| Windows 10 or 11, x64 | Yes, the system we test on | MIDI and the audio priority helper are in the extension |
+| Windows on ARM (arm64) | Expected | Its binaries are built, not tried on a device |
+| macOS, Intel or Apple silicon | Expected | MIDI is in the extension, unsigned like upstream's; the priority helper does not exist for macOS |
+| Linux x64 or arm64, glibc | Yes, tried on CachyOS | MIDI needs `libasound.so.2` (ALSA). Real-time priority needs your user in an `audio` or `realtime` group; strdltn says what to do |
+| Linux with musl (Alpine) | Partly | No MIDI |
+| Codespaces, vscode.dev | Yes | Sound plays in your browser; no MIDI hardware |
+
+**Hardware**, from what we measured with the 64-bar test song and every view open:
+
+| | Minimum | Better |
+|---|---|---|
+| CPU | 4 cores or threads at full clock | More cores. On 2 slow cores songs stutter without the priority helper |
+| Memory | 8 GB | 16 GB. VS Code with a song and every view open uses about 2-2.3 GB |
+| Power | A laptop on the performance or balanced power profile | On power saver a laptop can run at a fifth of its speed, and songs break up |
+
+What helps when a song stutters is in section 14, "Song stutters".
+
+### A song is a program
+
+Strudel code is JavaScript, here as on strudel.cc: playing a song runs it. In strdltn a song
+runs in a page of its own that reads only its samples, its firmwares and the pack cache, not the rest of your workspace,
+but it can use the network. Play songs from people you trust, or read them first. VS Code's Workspace Trust question
+covers the folder a song came in.
 
 ## 2. The screen at a glance
 
-![demo.strudel playing: the 4-pane Browser on the left, the Strudel editor with inline visuals in the center, and the Faders view with level meters and sidechain cables below](manual/doc-overview.png)
+![demo.strudel playing: the Browser on the left, the Strudel editor with inline visuals in the center, and the Faders view with level meters and sidechain cables below](manual/doc-overview.png)
 
 | Where | What |
 |---|---|
-| Activity bar, the [str]dltn icon | Opens the side bar with the Browser: Controls, Library, Contents and Reference |
+| Activity bar, the [str]dltn icon | Opens the side bar with the Browser: sounds, functions, songs and code |
 | Editor area | Your `.strudel` files, in the Strudel editor or the native VS Code editor |
 | Bottom panel, strdltn::Faders tab | A strip per part of the song in front |
 | Bottom panel, strdltn::Devices tab | A panel per firmware synth that plays |
 | Bottom panel, strdltn::Visuals tab | The visuals of a song played from the native editor |
 | Status bar, right | What the song in front does: playing, stopped, error. A click plays or stops |
 
-The editor's title bar has Play (green), Stop (red) and the button that switches between the
-two editors.
+On top of every song is one row, **Music Controls**: the three views of the song, Play, Stop, the tempo and the rest (below).
 
 ## 3. The code: two editors
 
 A `.strudel` file opens in the **Strudel editor**, the editor of strudel.cc. VS Code's own **Strudel editor**
-picker over the code (or **Ctrl+Alt+M**) switches the same file to the **native VS Code editor** and back. The tab's
-title bar has Arrangement, Session, Code (back to the code), the Sections list, Collapse all and Expand all; Back and
-Forward are **Alt+Left** and **Alt+Right**, Play and Stop are in Music Controls.
+picker over the code (or **Ctrl+Alt+M**) switches the same file to the **native VS Code editor** and back. The native
+editor has no room for Music Controls: its title bar has Play or Stop, and a menu with the views, the sections, Collapse and Expand.
+Back and Forward in the views are **Alt+Left** and **Alt+Right**.
 Both edit the same file; pick the one that suits the moment.
+
+### Music Controls
+
+The row on top of the song. When it is narrow, what does not fit moves into the menu at its right end (the two sliders); the
+views, Play, Stop, the counter and the menu always stay. A dot on the menu button says that something in the menu is on.
+
+| Control | Does |
+|---|---|
+| Clips, Arrange, Code | The three views of the song (section 6). On a phone they are in the bar at the bottom |
+| Play (green) | Plays the song. While it plays: takes your changes |
+| Stop (red) | Stops the song (and cuts off any running Browser preview immediately) |
+| Record (red circle) | Records what you hear (section 9) |
+| Record automation (empty red circle) | While the song plays, every move of a slider is written into the song (section 6). The arrow beside it lets a lane play again after you moved its slider by hand |
+| Counter | Where the song is: bar and beat, with four lights that blink on the beat. While a launch or an edit waits for the Quantization, a countdown in bars and beats (`0.3`: three beats) |
+| BPM | The tempo. Type a number, or drag the box up and down, to write `setcpm(<bpm>/4)` into the song; double click to go back to Strudel's 120. Click the BPM label four times in time to tap a tempo |
+| QUANT | The Quantization, as Live's: None, 8 Bars, 4 Bars, 2 Bars, 1 Bar, 1/2, 1/2T, 1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T, 1/32. A scene or clip launch, a jump to a section and code you evaluate in the playing song (Ctrl+Enter, Play) wait for its next boundary. Mute, Solo, a hot-swap and the edits of the Rack and the clip editors are heard at once, as in Live. 1 Bar when the song does not say; None plays your code at once too. The pick is written into the song as `// @quantize 1/4` |
+| Undo / Redo | Walks the song's edit history (typing, fader moves and toggles, cables, inserts, drops) without stealing focus |
+| The tools of the view | In the Arrangement: where the curves show, Snap, the clip as a `.mid`, Follow and the zoom |
+
+In the menu:
+
+| Control | Does |
+|---|---|
+| Bars | The length of the song in bars. Type or step a number and press Enter: the clips of every part and the automation curves end at the new length (or `// @length` is written). Escape puts the number back. Gray when `arrange(...)` in the code sets the length |
+| SCALE | The song's scale: a root and a mode. The button after them says how many parts follow it, and makes the others follow |
+| REC IN and OVR | How a clip is recorded, for every clip editor: the input (all MIDI inputs, the computer keyboard, or one port; a port that is not plugged in shows and records as all MIDI inputs until it is back) and Overdub (add to the clip instead of replacing it). Arm a part with Rec in its clip editor; the menu then shows "Armed" and the part, and Stop ends the take |
+| MIDI MAP | MIDI map mode: click a knob in any Rack of Devices, or a fader in Faders, then move a knob of your MIDI controller (section 6). A control that has a knob gets the new one. Click MIDI MAP again, or press Escape, to end: a knob moved after that maps nothing |
+| MAPPINGS | The MIDI mappings of the song: every controller knob and what it moves, with Remove. Right-click: remove them all |
+| AUDIO | Renders the whole song to a file (section 9) |
+| MIDI FILE | Writes the whole song to a MIDI file next to it, a track a part. One part: Render part .mid in its clip editor |
+| Sections, Collapse and Expand all parts, Settings | The list of the song's sections, the folds of the code, and the settings of strdltn |
 
 ### The Strudel editor
 
@@ -145,7 +223,7 @@ Both edit the same file; pick the one that suits the moment.
 - **Sliders in the code.** `slider(0.5, 0, 1)` becomes a small slider inside the line. Drag
   it while the song plays: the sound changes at once, and the number in the code follows
   when you let go. The arguments are the value, the lowest and the highest.
-- **Sections.** The list icon in the tab's title bar (in both editors) lists the song's sections with their bars; the
+- **Sections.** Sections... in the menu of Music Controls lists the song's sections with their bars; the
   one you pick shows in the Arrangement. The sections are the song's `arrange(...)`, or the places where the parts'
   clips change, named by a comment that lists them: `//   0 COUNTDOWN  1 INTRO  2 VERSE`.
 - **Notes light up.** The part of a pattern that is sounding is outlined in the code.
@@ -154,8 +232,11 @@ Both edit the same file; pick the one that suits the moment.
 - **Track colors.** Every labeled part has a thin color bar beside its lines, the same color
   as its strip in the Faders view.
 - **Errors.** A mistake in the code shows a message at the bottom of the editor, and the
-  song keeps playing the last version that worked. **Jump to error** selects the line; the
+  song keeps playing the last version that worked. Common mistakes are said in words, with the line: "Line 2: the ( is not
+  closed". **Jump to error** goes to the place; the
   message goes away once the code plays again.
+- **Changed since Play.** While the song plays, a dot on Play says that the code has changed and what you hear is the
+  version before. Press Play to hear the change. A slider needs no Play, nor does a comment.
 - **Line actions (`M` / `S` / `C`).** Left of the line numbers, every labeled chain line has
   **M** (Mute) and **S** (Solo) buttons, and every line with a `slider(...)` has a **C**
   (MIDI Capture) button — each with a hover tooltip (see section 6). Other lines keep empty
@@ -204,115 +285,66 @@ The stage plays in the **strdltn::Visuals** tab of the bottom panel, next to the
 Edits from outside, by git or another editor, show up at once, also while
 the song plays.
 
-## 4. The Library
+## 4. The Browser
 
-The [str]dltn icon in the activity bar opens the Browser, one view with four panes.
-**Controls** stays open at the top (collapsible, never auto-folded) with Music Controls,
-Back/Forward history, search, preview toggle, colors and the Built-in switch. **Library**
-and **Reference** pick what you want to see; **Contents** shows it, and is called
-**Results** while you search. A click on anything in the Library or the Reference folds
-Library and Reference so Contents fills the height below Controls; open Library again by
-its header or click Back (`Alt+Left`). Opening Reference folds Library and Contents. In a side
-bar wider than 440 px, Library and Reference sit in a column on the left and Contents on the
-right, with a divider you can drag (a double click resets it).
+The [str]dltn icon in the activity bar opens the Browser: every sound, function, song and piece of code, in one list. From the
+top it has the search, a line that says where you are, the list, and the sound you picked with its buttons.
 
-![The 4-pane Browser: Controls at top with Play/Stop/Record/Render/Undo/Redo/BPM, Back/Forward and search, Library tree, Contents with chips and details, and Reference](manual/browser.png)
+![The Browser: the search, the place with its count, the list and the picked sound with Play, the star and Add](manual/browser.png)
 
-### Controls and Music Controls
+**Look around.** The first screen has the places: Favorites, Sounds, Drums, Samples, Plugins, Render (the audio of your songs), MIDI
+(your devices), Songs, Snippets, Functions, Tutorial, and the searches you saved. A click walks into one: Drums, then Roland TR-909.
+The line under the search says where you are (All > Drums > Roland TR-909); a click on a step goes back there. **Alt+Left** and
+**Alt+Right**, or the side buttons of the mouse, go back and forward. In a side bar wider than 440 px the places stand in a
+tree beside the list, with a line between them you can drag.
 
-The **Controls** pane at the top of the Browser holds:
+**The buttons on top** of the first screen and of Drums are short ways: **Recent** has the sounds you added last, **Find** the usual kinds
+(Kick, Snare, Hats, Bass, Pad...), **Kits** the drum machines most used.
 
-| Control | Does |
-|---|---|
-| Play (green) | Plays the song in front |
-| Counter | Where the song is: bar and beat, with four lights that blink on the beat. While a launch or an edit waits for the Quantization, a countdown in bars and beats (`0.3`: three beats) |
-| QUANT | The Quantization, as Live's: None, 8 Bars, 4 Bars, 2 Bars, 1 Bar, 1/2, 1/2T, 1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T, 1/32. A scene or clip launch, a jump to a section and code you evaluate in the playing song (Ctrl+Enter, Play) wait for its next boundary. Mute, Solo, a hot-swap and the edits of the Rack and the clip editors are heard at once, as in Live. 1 Bar when the song does not say; None plays your code at once too. The pick is written into the song as `// @quantize 1/4` |
-| Bars | The length of the song in bars. Type or step a number and press Enter: the clips of every part and the automation curves end at the new length (or `// @length` is written). Escape puts the number back. Gray when `arrange(...)` in the code sets the length |
-| Stop (red) | Stops the song (and cuts off any running Browser preview immediately) |
-| Record (red circle) | Records what you hear (section 9) |
-| Render (arrow down) | Renders the whole song to a file (section 9) |
-| Undo / Redo | Walks the song's edit history (typing, fader moves and toggles, cables, inserts, drops) without stealing focus |
-| BPM | The tempo. Type a number, or drag the box up and down, to write `setcpm(<bpm>/4)` into the song; double click to go back to Strudel's 120. Click the BPM label four times in time to tap a tempo |
-| Render .mid (note) | Writes the whole song to a MIDI file next to it, a track a part. One part: Render part .mid in its clip editor |
-| MIDI MAP | MIDI map mode: click a knob in any Rack of Devices, or a fader in Faders, then move a knob of your MIDI controller (section 6). A control that has a knob gets the new one. Click MIDI MAP again, or press Escape, to end: a knob moved after that maps nothing |
-| MAPPINGS | The MIDI mappings of the song: every controller knob and what it moves, with Remove. Right-click: remove them all |
-| REC IN and OVR | How a clip is recorded, for every clip editor: the input (all MIDI inputs, the computer keyboard, or one port; a port that is not plugged in shows and records as all MIDI inputs until it is back) and Overdub (add to the clip instead of replacing it). Arm a part with Rec in its clip editor; Music Controls then shows "Armed" and the part, and Stop ends the take |
-| Back / Forward | Navigates Browser history (`Alt+Left` / `Alt+Right` or mouse side buttons): previous searches, categories and pane states |
-| Search and speaker | Filters everything (`Ctrl+F` / `Ctrl+Alt+F`, `Esc` clears); speaker toggles single-click preview |
-| Visuals in editor | Off: a playing song's Strudel editor draws no Hydra, scopes, piano rolls or highlight (setting `strdltn.visuals.inEditor`) |
-| Colors, Built-in and Filter | Seven color filter dots, the Built-in / Not built-in / All switch, and the Filter button. The tags you picked show as pills under them |
+**Search.** Type in the field: Ctrl+F in the Browser, Ctrl+Alt+F from anywhere. In a place it searches there first. Every word has to
+match a name, a bank, a folder, a description or a tag, and the best match comes first. It knows other words for a sound, and
+`#kick` looks only at tags. The line under the field then has the kinds it found with their numbers (Samples 4, Functions 4): a
+click shows only those. Esc clears the search.
 
-### Search, colors, categories
+**Filter.** The button beside the field opens the colors, **Built-in** or **Mine** (what comes with Strudel, or your project and the
+packs it loads), and the tags of what the list holds: the kind of sound, the maker of a drum machine, how a synth runs. A click
+picks a tag, Ctrl+click adds another of the same group. What you picked stays on screen as pills; a click on a pill takes it off.
 
-- **Search.** Ctrl+F in the side bar (opens Controls if folded), or Ctrl+Alt+F from
-  anywhere. It looks at names, banks, folders, descriptions and tags; every word must match.
-  `#kick` looks only at tags. Esc clears it.
-- **Colors.** Seven dots in Controls. A click shows everything with that color. Right
-  click a dot to rename it; the first is "Favorites". The keys 1 to 7 color the selected
-  rows, 0 clears.
-- **Filter.** The Filter button opens every tag group of what the list holds: the kind of
-  sound (Kick, Snare, Bass, Pad), the maker of a drum machine, how a synth runs, its
-  repository. A click picks a tag, Ctrl+click adds another of the same group; Clear takes them
-  all off. Close it with Esc or a click outside: only the tags you picked stay on screen, as
-  pills under the colors, and a click on a pill takes it off.
-- **Built-in.** Beside the colors: one click shows only what comes with Strudel, a second
-  only what does not (your project and the packs your songs load), a third everything.
-- **Collections.** Save a search with the button in Contents, and it becomes a row here.
-- **Categories.** All, Sounds (Synths, Soundfonts, Wavetables), Drums (by drum machine),
-  Samples, Plugins (FM-1 Synths: Installed, Available), Render (the audio
-  of your songs), MIDI (your devices), Songs, Snippets. A category opens into its parts.
-  Hover a drum machine to insert its `.bank("...")`. The Reference has Functions: every
-  function of Strudel with its documentation.
+**The picked sound** is at the foot: Play, its waveform, the star (Favorites), and one large button, **Add**. For a synth that is not here
+yet it says Install, for a song Open. The arrow opens the details: what it is, its code or an example, tags, the seven colors, and
+for a sample a large waveform. There the wheel zooms, two handles trim it, Play plays just that part, and **Insert trimmed** types it with
+`.begin(...)` and `.end(...)`.
 
-![The Reference pane open in the Browser showing Strudel Functions with parameters and examples](manual/reference.png)
-
-### Contents
-
-- One list of what you picked, with no headings: the part it belongs to (the drum machine,
-  the folder) is written after each name.
-- The **Filter** in Controls narrows the list by tags. Tags come by themselves from the
-  names (Kick, Snare, Hihat for drums; Bass, Pad, Keys for instruments; the maker of a drum
-  machine; how an FM-1 synth runs).
-- **Details** at the bottom: the selected item's tags, its description, a snippet's code, a
-  function's parameters and an example, FM-1 Screen/Editor buttons, and seven dots to put it
-  in a collection.
-- **Samples and drums show their waveform** in the details, 40 px high: the mouse wheel zooms,
-  a line moves while it plays, and two handles trim it. **Play** hears just the trimmed part;
-  **Insert trimmed** types it with `.begin(...)` and `.end(...)`, or drag that button into
-  the song.
-- The gallery button on Sounds and on FM-1 Synths opens the **Synths Gallery**, a tab with
-  every synth as a card with its picture, to hear, insert or install.
+![The Browser with the function lpf picked: its parameters and an example in the details](manual/reference.png)
 
 | Do on a row | What happens |
 |---|---|
-| Click a sound or synth | Plays a 1-loop preview with smooth 0.5 s fade-out and clean disposal when the speaker button is on (works even with no song open). Never types |
-| Drag into the Strudel editor | Inserts a complete playable `$name:` line with an example pattern and `.gain(slider(...))` (inside `"..."`, only the bare name; dragging an effect function like `lpf` or `room` onto an existing chain appends it to that chain; Available FM-1 synths install first) |
-| Drag onto the Faders view | Appends a new playable `$name:` strip at the bottom of the song |
-| Enter, or double click | Types the code that plays it at the cursor: `s("bd")`, `s("bd").bank("RolandTR909")`, `note("c3").s("sawtooth")`. Inside a string, only the name |
-| Double click a song or a snippet | Opens its file in the Strudel editor |
-| The second insert button of a song | Types the song's code, without its header, at the cursor |
-| "Insert an example" on a function | Types the function's example from the reference at the cursor |
-| Enter on a snippet | Inserts its code at the cursor |
-| Space | Plays |
-| Drag into the native editor | Not possible: VS Code passes no drop from the Browser to it. Use Enter or the insert button there |
-| Right click | Colors, insert, copy, open, "Edit tags..." |
+| Click a sound or a synth | Plays it once, for one cycle, also with no song open. Never types. "Listen on click" in the **...** menu turns it off |
+| Enter, double click, or **Add** | Types the code that plays it at the cursor: `s("bd")`, `s("bd").bank("RolandTR909")`, `note("c3").s("sawtooth")`. Inside a string, only the name. With the cursor in no part, the sound becomes a part of its own, `$cowbell: s("cowbell")` |
+| Drag into the Strudel editor | Adds a complete `$name:` line with a pattern and a fader. Inside `"..."` only the name; a function such as `lpf` dropped on a chain goes to its end |
+| Drag onto the Faders, the Arrangement or the Clips view | Adds a part, or a clip where you drop it |
+| Double click a song | Opens it. "Add its code at the cursor" is in its menu |
+| Space | Plays or stops the row |
+| 1 to 7, 0 | Gives the picked rows a color; takes it off. 1 is the star |
+| Right click, or **...** | Everything else: colors, hot-swap, copy, rename (F2), delete, "Edit tags..." |
 
-Every sound and synth — samples, drum machines, oscillators, wavetables, soundfonts,
-`supersaw`, `zzfx`, VIBE `.wasm`, emulated `.fwsc`, and hardware MIDI profiles — previews
-on single click with or without an open `.strudel` file. While a song plays, previews start
-on the next beat and run for 1 cycle of the song; with no song open, they run for 1 cycle
-at 120 BPM (2 s), fade out over 0.5 s, and dispose cleanly. Pressing Stop cuts a preview off
-at once.
+A drag into the native editor is not possible, because VS Code passes no drop to it. Use Enter there.
 
-Your colors, tags and saved searches are kept in `strdltn.index.json` at the root of your
-project. Commit it and they travel with your songs.
+While a song plays, a sound you click starts on the next beat. Stop cuts it off at once.
 
-"User manual (PDF)", under the Reference, opens this manual.
+**The ... menu** at the right of the line has the rest: listen on click, save this search (it becomes a place on the first screen), hot-swap,
+New track, the **Synths Gallery** (a tab with every synth as a card with its picture), this manual, WebCLAP plugins and firmware
+repositories.
+
+Your colors, tags and saved searches are kept in `strdltn.index.json` at the root of your project. Commit it and they travel with
+your songs.
 
 ## 5. The Faders view
 
 The Faders view tab in the bottom panel shows the song in front, as the Session view of Ableton
-Live does: one strip per part of the song.
+Live does: the Master strip and one strip per part of the song. It opens with every part. Then it follows the cursor: with the
+cursor in a part you see that part's strip, and with the whole song selected (Ctrl+A) you see all of them again. A cursor
+outside the parts (a comment, an empty line) changes nothing.
 
 ![The Faders view: Master strip first, strips per chain with level meters, gain faders, inner sliders, M/S, knob buttons, pump meters and orange sidechain cables](manual/mixer.png)
 
@@ -339,8 +371,9 @@ The Faders view reads your code. It never needs the song to play.
   all. A slider nothing uses is dimmed and says "not used": it changes nothing until a chain
   uses it.
 - **Track colors.** Each strip has a color bar on top, the same color as the bar beside its
-  lines in the code. A click on it picks another color and writes `// @color <name>` above the
-  chain; **Auto** takes it off. The palette icon in the view's title bar writes the automatic colors
+  lines in the code. A click on it picks another color, from the palette or any other, and writes
+  `// @color <name>` (or its hex code) above the chain. In the code that color is a square: a click
+  on it opens the same colors; **Auto** takes it off. The palette icon in the view's title bar writes the automatic colors
   of every chain into the song.
 - **Every change is code.** A fader writes the number in the code; M, S, G and the cables
   write labels and calls. Ctrl+Z in the editor takes any of them back.
@@ -354,12 +387,12 @@ The Faders view reads your code. It never needs the song to play.
 | Stack and bus | On a part made of `stack(...)`: "stack 3" unfolds a strip for each of its patterns, "bus 5" lists the effects on the whole stack |
 | Peak number | The loudest moment of the last 3 seconds, in dB below full scale. A dash before any sound. Orange once it went over 0 dB (clipping); a click clears it |
 | Meter and gain fader | Two bars, left and right, from 0 down to 60 dB. The triangle in the part's color is the gain fader: drag it. A click on it without a drag takes the gain fader out of the code |
-| Value | The gain. Click it to type a number: Enter sets it, Escape leaves it. On a part whose gain has no slider it shows what the code has (`.29`, "in code" for a pattern, "+ gain" for none), and a click puts a fader on it: the chain's own constant if one is named after it and unused (`KICK` for kick), else a `slider(...)` in its `.gain()` |
+| Value | The gain. Click it to type a number: Enter sets it, Escape leaves it. On a part whose gain has no slider it shows what the code has (`.29`, "+ fader" for a pattern, "+ gain" for none), and a click puts a fader on it: the chain's own constant if one is named after it and unused (`KICK` for kick), else a `slider(...)` in its `.gain()` |
 | Inner faders | One for each other slider, with its label above and its value below. The constant's name is in the tooltip |
 | Knob mark | Beside the track when a MIDI knob is mapped, or with the pointer on the fader: maps a MIDI knob to that slider (section 6) |
 | M, S | Mute and solo. They write upstream's labels: `_kick:` mutes, `Skick:` solos |
 | Scope | Hidden until the pulse button in the title bar shows it. It jumps with the chain's notes while the song plays. Green with `._scope()` in the chain, a grey flat line without; a click adds or removes `._scope()` |
-| Jack | Hidden until the eye in the title bar shows it. Its tooltip says the chain's orbit |
+| Back | **Cables**, at the top right, turns all the strips around: behind each is its orbit and its jack |
 
 ### How the numbers are made
 
@@ -373,15 +406,30 @@ The Faders view reads your code. It never needs the song to play.
 ### Sidechain cables
 
 A chain with `.duck("2:3")` turns orbits 2 and 3 down each time it hits: the classic
-pumping of a kick against a bass. With the eye in its title bar open, the Faders view draws it as a cable from the kick's jack to
+pumping of a kick against a bass. Press **Cables** at the top right of the Faders view, or the dot beside a strip's name, and the
+strips turn around as a rack does. Behind, a cable runs from the kick's jack to
 every strip on those orbits, each cable in the color of the strip it plugs into. A cable flashes
 when the kick hits.
 
 - **Add one:** drag from a strip's jack onto another strip. The code gets the `.duck()`,
   and the target gets an `.orbit()` of its own if it had none.
 - **Remove one:** drag the cable off by its end.
-- **Hide them:** the eye again (`strdltn.faders.cables`). Jacks and cables are hidden at first: the faders get the
-  room and the computer has less to draw. The ducks stay in the code and keep working.
+- **Back to the faders:** press **Faders** in the same place. The view always opens on the faders. The ducks work whichever
+  side you look at.
+
+### Macros, snapshots and LFOs
+
+- **Macros.** The eight knobs above the strips each turn several sliders at once. Press **Assign**, then click the faders a
+  macro should turn. In the code a macro is a slider that the others read through `.range()`.
+- **Snapshots.** Eight buttons store the value of every slider of the song, as `// @snapshot` lines. A click brings one
+  back, and **MORPH** goes from where you are toward it.
+- **LFO.** Right-click a fader and pick **Modulate (LFO)**: a wave, its rate and its range take the place of the slider, as
+  `sine.slow(4).range(...)`.
+
+### Playing a part from a controller
+
+**L** beside M and S lets your MIDI controller play the part in place of its notes; nothing is written. **A** arms the part:
+what you play is heard, and recorded into it. Desktop VS Code, or the web editor in a browser with MIDI.
 
 ### The bar above the strips
 
@@ -391,7 +439,6 @@ In the title bar of the Faders view, as icons (in the tab's title bar when the v
 |---|---|
 | Expand all / Collapse all (a box with + or -, the same icons as the song tab's Expand and Collapse of parts) | Unfolds every strip with all its sliders, or folds every strip back to its gain |
 | Palette | Writes the automatic track colors into the song as `// @color` comments. Greyed when every part has one |
-| Eye (open or closed) | Hides or shows the jacks and the sidechain cables (`strdltn.faders.cables`) |
 | Pulse | Hides or shows the scopes (`strdltn.faders.scopes`) |
 
 The dB numbers of the meters are on the Master strip; the other strips show the same tick marks without numbers.
@@ -405,19 +452,48 @@ or closing that window, puts it back. The Faders view comes to the front when a 
 
 ### The Arrangement and the Session
 
-The Arrangement and the Session are two modes of the song's own tab: the buttons in its title bar, or Ctrl+Alt+A and
-Ctrl+Alt+S, switch to them, and Tab switches between the two. The export button in that title bar renders the song to
-a MIDI file. The Arrangement shows the song on a timeline, a lane per part; the Session shows parts as columns. A part can hold
+The Arrangement and the Session are two modes of the song's own tab: Arrange and Clips in Music Controls, or Ctrl+Alt+A and
+Ctrl+Alt+S, switch to them, and Tab switches between the two. Space plays and stops the song in both. The tools of the Arrangement (automation, snap, follow, zoom) are
+in the same row. The Arrangement shows the song on a timeline, a lane per part; the Session shows parts as columns. A part can hold
 several clips, as a column of Live's Session view does:
 
     const BASS = { A: "c2 ~ c2 eb2", B: "<f2 ab2> ~ c3 g2" }
     $bass: note("<A@4 A@8 B@8>".pickRestart(BASS)).s("sawtooth")
 
-`A@4` plays clip A for 4 bars, `~@4` is 4 silent bars. In the Arrangement, click a clip to pick it, drag it to move it
-(Ctrl at the drop: a copy), drag its edge to make it longer or shorter, double-click empty space for a new empty clip,
-and use Delete, Ctrl+C, Ctrl+X, Ctrl+V (at the thin marker of the last click) and Ctrl+D. A part with one plain string
-turns into this form on its first edit. Each gesture is one Ctrl+Z. Double-click a clip to see its code; Edit notes
-there opens its piano roll or step sequencer in a large popup over the song (Escape closes it).
+`A@4` plays clip A for 4 bars, `~@4` is 4 silent bars. A part with one plain string turns into this form on its first
+edit. Each gesture in the Arrangement is one Ctrl+Z:
+
+| Do this | What happens |
+|---|---|
+| Click in a lane | The cursor, a white line, goes to the nearest bar line. A clip under it is picked. Space plays from the cursor |
+| Drag the title of a clip | Moves it; with Ctrl at the drop, a copy. Over the **Clips** button the Session comes up: drop it on a scene, and it plays there as long as the scene |
+| Drag the edge of a clip | Makes it longer or shorter |
+| Drag over a lane, or Shift and a click or an arrow key | Picks bars, or several clips |
+| Ctrl+E | Splits the clip at the cursor, or at both ends of the picked bars |
+| Ctrl+J | Joins the picked clips into one |
+| Ctrl+Shift+J | Crops the clip to its picked bars |
+| Ctrl+R | Renames the clip: type, Enter. A clip that plays in several places has one name, so it changes in all of them |
+| Delete, Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+D | Delete, cut, copy, paste at the cursor, duplicate |
+| Arrow keys | Move the cursor by a bar or to the next lane |
+| Double click empty space | A new empty clip of one bar |
+
+The time commands act on the picked bars in all parts, and move everything behind them, the scenes and the automation too:
+
+| Do this | What happens |
+|---|---|
+| Ctrl+Shift+D | The bars once more, right after themselves |
+| Ctrl+Shift+C or X, a click, Ctrl+Shift+V | The bars again at the cursor, or moved there. Cut bars stay where they are until you paste them |
+| Ctrl+Shift+Delete | Takes the bars out and closes the gap |
+| Ctrl+I | Puts silent bars in at the cursor |
+| Double click a scene's name on the ruler | Picks its bars |
+
+On the ruler a click plays from there, a drag to the side scrolls, and a drag up or down zooms. The thin row on top of it
+holds the loop: drag there, or pick bars and press Ctrl+L. The song plays on until it comes to the end of the loop, then
+goes around. Drag the loop to move it, or its ends. Click it, and the arrow keys move it; with Ctrl, Left and Right make it
+shorter and longer, Up and Down twice and half as long. The loop is no part of the song's code.
+
+With a finger, tap a clip to pick it and drag it anywhere to move it. Double-click a clip to open its window over the
+song: its name and Rename, its Length, and the clip as notes, as steps, as the shape of its sample, or as code. Escape closes it.
 
 Right-click a clip for the same actions and for MIDI files:
 
@@ -437,9 +513,48 @@ at any time. Past the end of the song, when it loops, a pattern longer than its 
 
 In the Session
 a part in this form has a cell per clip: click it to play that clip from the next boundary of the Quantization (the
-next bar at 1 Bar; the title of the scenes' column counts down to it), double-click an empty
-cell for a new clip, F2 to rename one. Songs arranged with `part(...)` lists play as before, but their clips are not
+next bar at 1 Bar; the title of the scenes' column counts down to it), and again to stop it there. Double-click an empty
+cell for a new clip, Ctrl+R to rename one. Drag a clip to another cell to move it, with Ctrl for a copy. The arrow keys move the selection from cell to cell, Enter plays the selected one, and
+Ctrl+X, Ctrl+C, Ctrl+V and Delete cut, copy, paste and delete its clip, and Ctrl+D puts it in the scene below; a right click (a long
+press on a phone) offers the same. Shift with an arrow key or a click selects several cells, and the keys act on all of them. A cell is one scene: a clip
+that plays in several scenes leaves only that one, and a pasted clip is as long as the scene it goes in. When an edit would
+move the scenes, they are written into the song as a comment, `// INTRO 4, VERSE 8 = 12 bars`.
+
+Click a scene's name, at the right, to launch it. It plays again and again until you launch another one, as in Live, so you
+can play the song live, scene by scene: the next scene is selected, so Enter launches it. **Back to Arrangement**, which lights beside Undo and Redo, lets the song play on from there, with
+every part back in it. A song that says nowhere how long it is does not stay in a scene.
+
+A scene is edited on its name: Ctrl+R renames it, Ctrl+D duplicates it, Delete takes it out, a drag or Ctrl+Up and Ctrl+Down
+move it, and a right click also has **Length...**. Ctrl+Shift+I makes a new scene of the clips that play now. The
++ and - beside the title Scenes add an empty scene below the selected one, and take the selected one out. The
+bars after it move in every part, in the automation and in everything else that lasts the whole song. Code that counts the bars of
+the song as a number cannot be moved: a notice says so.
+
+**How long a clip is.** In the Arrangement drag its right edge, or right-click it and pick **Length...**. In the Session a clip is as
+long as its scene: **Length...** in its menu makes it stop earlier, and the scene's own makes the scene longer.
+
+Songs arranged with `part(...)` lists play as before, but their clips are not
 edited here: the toolbar says why.
+
+### The piano roll and the step sequencer
+
+The button beside a melody or drum part, left of its line, opens the part in the clip window over the song. So does a double
+click on its clip in the Arrangement or the Session, or **Edit the clip** in its menu. Escape closes it.
+
+- **Piano roll:** draw, move and stretch notes, and set their velocity.
+- **Step sequencer:** a row per drum. + under the part's name adds a row for another sound, - takes the selected row out. A click sets or clears a step; a step can have a chance, and a row can be a Euclid ring.
+- **Rec** records your MIDI keyboard, or the computer keyboard from A to K, into the part after a bar of count-in, on the
+  grid. REC IN and OVR in Music Controls say from where, and whether it adds or replaces.
+- **Render part .mid** writes the part as a MIDI file.
+
+Every edit goes into the part's string as plain mini-notation.
+
+### Automation
+
+Arm **Record Automation**, the empty red circle in Music Controls, and move sliders while the song plays: in the code, on a
+fader or with a MIDI knob. When you stop, each move is written into the song as an `arrange()` curve in place of the
+slider. It shows as a curve under the parts in the Arrangement, where you can edit it. Move a slider that has a curve by hand
+and the curve steps aside until you click **Re-enable**.
 
 ## 6. MIDI knobs on sliders
 
@@ -512,10 +627,10 @@ follows once you play.
   says so. In a Codespace there is no MIDI: it needs desktop VS Code. The licenses are in
   `THIRD-PARTY-NOTICES.txt` in the extension's folder.
 - **Play a synth or a drum machine:** `.midi('name')` sends the notes of a pattern to a MIDI
-  device, in time with the sound. See `examples/09-midi-out.strudel`.
+  device, in time with the sound. See the example "MIDI out" in the Browser.
 - **Read a controller:** `const cc = await midin('MPK mini 3')`, then `cc(74)` is a pattern
   with the knob's value from 0 to 1. `midikeys()` reads a keyboard.
-- **Find your devices:** the MIDI category of the Library lists them; a click types
+- **Find your devices:** **MIDI** in the Browser lists them; a click types
   `.midi('name')` or `midin('name')`.
 - **See what a controller sends:** "strdltn: Show MIDI messages in the Output (on or off)" writes every
   message in and out to Output > strdltn, for example `CC 74 = 64 (ch 1)`.
@@ -523,19 +638,44 @@ follows once you play.
   raises VS Code's priority while MIDI plays. It is off by default because it raises every
   other extension too.
 
-## 8. FM-1 Synths and the Devices panel
+## 8. The Devices panel
+
+The **strdltn::Devices** tab of the bottom panel shows the Rack of the part you work on, and the FM-1 synths that play.
+
+### The Rack
+
+The Rack holds the part under the cursor, or the one you clicked in the Faders view, as cards from left to right in the
+order of the sound:
+
+1. the **pattern effects** (`.fast()`, `.rev()`, `.euclid()`) in the order of the code. Drag one onto another to change it;
+2. the **source**: a synth with its wave, a sample with its waveform, a drum machine with its pads;
+3. the **audio effects**, in the order the engine plays them;
+4. the **sends**: delay, reverb, DJ filter and duck.
+
+| Do | What happens |
+|---|---|
+| Turn a knob on a `slider(...)` | The sound changes at once, the number in the code a moment later |
+| Turn a knob on a plain number | The code changes when you let go. Right click, **Pin as slider**, makes it a slider |
+| Click the power light of a card | The effect is off: its calls go into a `/* comment */`. Again: back on |
+| **+ Add effect** | Adds an effect with its default values |
+| Drag a node on the filter curve | Left and right is the frequency, up and down the resonance. The curve shows all filters of the part over its live sound |
+
+A knob whose value is a pattern shows its code and stays as it is. Which device shows which function is in
+[DEVICES.md](https://github.com/alienmind/strdltn/blob/main/doc/DEVICES.md).
+
+### FM-1 synths
 
 Under **Plugins > FM-1 Synths** in the Browser, every FM-1 synth is listed in one unified
-category divided into **Installed** and **Available** (hover or click **`?`** on `Plugins`
-or `FM-1 Synths` for the technology guide, and click **`+`** or run **strdltn: Manage FM-1
-firmware repositories...** to inspect built-in repos or add custom repository URLs). Every
+category divided into **Installed** and **Available** (the **...** menu has "About FM-1 synths", which explains the kinds, and "Firmware
+repositories...", which shows the built-in ones and adds yours). Every
 row shows the synth's screen picture and a technology badge, and the Filter narrows the list
 by how it runs and by repository. A double click (or **Install** in the details) installs an
-Available synth into `firmware/`; **Download all (N)** installs every synth the list shows, with
+Available synth for you, so every project finds it; **Copy into this project** in its menu puts it
+into `firmware/` too, and **Uninstall** takes it away. **Download all of these firmwares (N)** in the **...** menu installs every synth the list shows, with
 a progress notification you can cancel:
 
 - **`WASM` (VIBE FM `.wasm`):** open-source VIBE FM `.wasm` builds played as
-  `s("vibefm1:<id>")` (from `firmware/` or `firmware('https://.../name.wasm')`). `.progNum(55)`
+  `s("vibefm1:<id>")` (an installed one, one in `firmware/` or `firmware('https://.../name.wasm')`). `.progNum(55)`
   picks a sound, and `s("vibefm1:<obervave sloop>")` switches per step. Each row shows a
   live screen thumbnail and opens the interactive **Screen** popup without sound.
 - **`FWSC` (FM-1 Firmware `.fwsc`):** real unmodified M-VAVE FM-1 hardware firmwares (~280+
@@ -587,6 +727,24 @@ fader in the Faders view. Two parts that play the same firmware on the same orbi
 these effects; give them their own orbits to set them apart. A `.fwsc` synth that is too
 heavy for VS Code stops with a message in Output > strdltn: use **Run Native** for it.
 
+### Plugins on the master (WebCLAP)
+
+**Plugins > WebCLAP** in the Browser lists plugins for the sound of the whole song: CLAP plugins made for the web, one
+`.wasm` file each. The search finds them by name, maker and what they do.
+
+| Do | What happens |
+|---|---|
+| Double click an **Available** plugin, or **Install** | It is downloaded and checked, and strdltn offers to put it on your song |
+| Double click an **Installed** one, or **Open** | It goes on the master of your song and its window opens |
+| **Uninstall** | It leaves this computer. A song that names it plays without it |
+| **+** in Plugins > WebCLAP, or **strdltn: Add a Master Plugin...** | Adds a plugin from a file or an address |
+
+The song keeps its plugins and their settings in a comment at the top (`// @master 1 wclap ...`), which strudel.cc skips.
+
+**DAWCamWeb** records your jam as a video: the screen, your camera in a corner and the sound of the song. Its window opens in
+Chrome or Edge, because VS Code gives an extension no camera. strdltn asks before it opens it, and the browser asks before
+it turns the camera on.
+
 ## 9. Recording and rendering
 
 - **Record** (the red circle in Music Controls) records what you hear, while you play and
@@ -596,7 +754,7 @@ heavy for VS Code stops with a message in Output > strdltn: use **Run Native** f
   and writes `<song>.wav` and `<song>.mp3`. It takes as long as the song; Cancel in its
   notification stops it. The length comes from `// @length <cycles>` in the song's header
   or from its `arrange()`, else 16 cycles (setting `strdltn.render.cycles`).
-- Both show under **Render** in the Library; a click plays one. The MP3's quality is the
+- Both show under **Render** in the Browser; a click plays one. The MP3's quality is the
   setting `strdltn.render.mp3Bitrate`.
 
 ## 10. Your project: samples, snippets, packs
@@ -604,15 +762,20 @@ heavy for VS Code stops with a message in Output > strdltn: use **Run Native** f
 - **Your samples.** Audio files in `samples/` are sounds, with no setup. A folder
   `samples/kick/` becomes `s("kick")`, and `s("kick:1")` is its second file. New files show
   up within seconds.
+- **Drop a sample on a song.** Drop an audio file from your computer on a cell of the Session, on a lane of the
+  Arrangement, on the code of a clip, in its step editor or on the code. It is copied into `samples/`, listed in
+  `strudel.json`, and the song gets the code that plays it. On a part of sounds (`s(...)`) it is a clip of that part; on a
+  part of notes, or on an empty place, it is a part of its own. A right click (a long press on a phone) has "Add a
+  sample...". In the web editor the files are kept in the browser, and Share says which sounds others will not hear.
 - **Sharing a song with its samples.** A `strudel.json` in the samples folder lists them, so
   `samples('github:<you>/<repo>/main/<path>')` loads them from GitHub. The demo does this for
   its vocals, so it plays when pasted into strudel.cc.
 - **Sample packs.** `samples('github:user/repo')` or `samples('https://.../strudel.json')`
-  load a pack. It is listed in the Library before you press play, and copied into
+  load a pack. It is listed in the Browser before you press play, and copied into
   `.strdltn/` in your project so it plays offline. "strdltn: Show sample pack cache size"
   and "strdltn: Clear sample pack cache" manage that copy. A pack that cannot be loaded is a
   warning in the Output, and the song plays on without it.
-- **Snippets.** `.strudel` files in `lib/` are the Snippets of the Library. A snippet
+- **Snippets.** `.strudel` files in `lib/` are the Snippets of the Browser. A snippet
   describes itself at the top:
 
 ```
@@ -644,7 +807,7 @@ s("bd*4, ~ cp ~ cp, [~ oh]*4").bank("RolandTR909")
 | Grey knob | Knob buttons | No knob mapped |
 | Red, blinking knob | Knob buttons | Listening: turn a knob now |
 | Green knob | Knob buttons | A knob is mapped; the Faders view's button shows its CC |
-| Seven color dots | Library | Your collections; their names are yours |
+| Seven colors | Browser | Your collections; their names are yours |
 | Red status bar item | Status bar | The code has an error; the song plays what worked last |
 
 ## 12. Keys
@@ -653,15 +816,68 @@ s("bd*4, ~ cp ~ cp, [~ oh]*4").bank("RolandTR909")
 |---|---|
 | Ctrl+Enter | Play, or update the playing song |
 | Ctrl+. | Stop the song in front; again, stop a song in another tab |
+| Ctrl+S | Save. A song that has no file yet asks for a name |
+| Ctrl+Alt+A, Ctrl+Alt+S | Show the song as Arrangement, as Session |
+| Alt+Left, Alt+Right | Back and forward between the views of the song |
+| Ctrl+Alt+H | Hot-swap the sound under the cursor: Up and Down try others in the playing song, Enter keeps, Escape puts it back |
+| Ctrl+Alt+V | In a tutorial stage: play it and check it |
 | Ctrl+Alt+M | Switch between the Strudel editor and the native editor |
-| Ctrl+Alt+F | Put the cursor in the Library's search |
+| Ctrl+Alt+F | Put the cursor in the Browser's search |
 | Ctrl+Alt+K | Map a MIDI knob to the slider under the cursor |
 | Ctrl+F, Ctrl+H, Ctrl+G | Find, replace, go to line, in the Strudel editor |
 | Ctrl+D, Ctrl+Shift+L | Select the next match, every match, in the Strudel editor |
-| 1 to 7, 0 | In Contents: color the selected rows, clear |
-| Space, Enter | In Contents: play, insert |
+| 1 to 7, 0 | In the Browser: color the picked rows, clear |
+| Space, Enter | In the Browser: play, add |
 
 On a Mac, Cmd in place of Ctrl.
+
+The Arrangement, the Session and the piano roll take the keys of Ableton Live, while the focus is in them:
+
+| Key | In the Arrangement and the Session |
+|---|---|
+| Space, Shift+Space | Play from the cursor or stop; play on from where the song stopped |
+| Tab, Shift+Tab or F12 | Change to the other one; open the clip. After Escape, Tab moves to the next button as everywhere |
+| F1 to F8, S | Mute parts 1 to 8; solo the part in hand |
+| F10 | Back to Arrangement |
+| Ctrl+6, 7, 8, 9, 0 | Quantization 1/16, 1/8, 1/4, 1 Bar, None |
+| Ctrl+Alt+B, Ctrl+Alt+M, Ctrl+Alt+3, Ctrl+Alt+4 | Show the Browser, the Faders, the clip, the Devices |
+| Ctrl+X, C, V, D, Delete | Cut, copy, paste, duplicate, delete the selected clips or scenes |
+| Ctrl+R | Rename the clip or the scene |
+| Ctrl+A, Escape | Select all; nothing |
+
+| Key | In the Arrangement |
+|---|---|
+| Arrow keys, Ctrl with Left and Right | The cursor along the grid and to the next part; to the next edge of a clip. Shift picks the bars it passes |
+| Home, End, Ctrl+Shift+Space | The cursor to the start, to the end, to where the song plays |
+| Ctrl+E, Ctrl+J, Ctrl+Shift+J | Split, join, crop |
+| Ctrl+Shift with X, C, V, D, Delete; Ctrl+I | The same on the bars of all parts; put silence in |
+| Ctrl+L, Ctrl+Shift+L | Loop the picked bars, on and off; pick the bars of the loop |
+| Ctrl+1, Ctrl+2, Ctrl+4 | Narrower grid, wider grid (1 to 16 bars), grid on and off. Alt while dragging goes by one bar |
+| + and -, Z, X, W | Zoom; zoom to what is picked, and back; the whole song |
+| A, U | Show or hide the automation; fold its lanes |
+| Ctrl+Shift+F or F | Follow the song |
+
+| Key | In the Session |
+|---|---|
+| Arrow keys, Page Up and Down, Home, End | Go to a cell. Shift selects several |
+| Enter, Ctrl+Enter | Launch; stop the part |
+| Ctrl+I, Ctrl+Shift+I | A new empty scene; a new scene of what plays |
+| Ctrl+Shift+M | A new empty clip |
+| Ctrl+Up, Ctrl+Down | On a scene: move it |
+
+| Key | In the piano roll |
+|---|---|
+| Arrow keys, Shift+Up and Down | Move the picked notes along the grid and by a semitone; by an octave |
+| Shift+Left and Right | Shorter, longer |
+| Alt and the arrow keys | Pick the note before or after |
+| Ctrl+Up and Down, Ctrl+Alt+Up and Down | Velocity; how often a note plays |
+| Ctrl+X, C, V, D, Delete | Cut, copy, paste behind, duplicate, delete |
+| Ctrl+E, Ctrl+J, Ctrl+U | Chop into grid steps, join, put on the grid |
+| Ctrl+A, Ctrl+Shift+A, Escape | Pick all, the others, none |
+| Ctrl+1, Ctrl+2 | Finer grid, wider grid |
+| F, Page Up and Down | Fold to the rows with notes; scroll |
+
+In a browser tab F5 mutes part 5 only while the focus is in one of these views. Anywhere else it loads the page again.
 
 ## 13. Settings
 
@@ -670,6 +886,10 @@ On a Mac, Cmd in place of Ctrl.
 | `strdltn.editor.theme` | The color theme of the Strudel editor, one of strudel.cc's |
 | `strdltn.editor.fontFamily`, `strdltn.editor.fontSize` | Its font. Empty and 0 take your VS Code editor's |
 | `strdltn.editor.autocomplete` | The list of names while typing in the Strudel editor. Default on |
+| `strdltn.editor.partShading` | How a part's lines are marked in its color: `tint` (a light shade behind them), `box` or `off` |
+| `strdltn.browser.folders` | More folders whose songs show under Songs, each as a Place |
+| `strdltn.faders.scopes` | The scopes of the Faders view. Default off |
+| `strdltn.devices.animations` | What moves by itself in the devices. Off saves CPU. Default on |
 | `strdltn.samplesFolder` | The folder of your samples. Default `samples` |
 | `strdltn.libFolder` | The folder of your snippets. Default `lib` |
 | `strdltn.firmwareFolder` | The folder of your firmwares. Default `firmware` |
@@ -695,7 +915,7 @@ On a Mac, Cmd in place of Ctrl.
 | A dim slider on the Master says "not used" | No chain uses it: the chain probably has its own slider in `.gain(...)` |
 | Two strips move together | They share one slider ("shared:" under the fader). Give each its own constant |
 | A sample pack is missing | Read the warning in Output > strdltn: offline, or a wrong address |
-| MIDI device not found | The Library's MIDI category lists the exact names; MIDI is desktop only. If the category is empty, look for a "[native]" or "[midi]" line in Output > strdltn |
+| MIDI device not found | **MIDI** in the Browser lists the exact names; MIDI is desktop only. If the category is empty, look for a "[native]" or "[midi]" line in Output > strdltn |
 | The music stutters | See "Song stutters" below |
 
 ### Song stutters
@@ -732,8 +952,44 @@ gaps in the sound, names the buffer in use, and copies the report to paste into 
 Report problems at [github.com/alienmind/strdltn/issues](https://github.com/alienmind/strdltn/issues),
 not to the Strudel project.
 
+## 15. The web editor
+
+The same tool runs as a web page, without VS Code: the Browser, the song tabs, Faders, Devices and Visuals are the ones of
+this manual. From the project's source, `pnpm web` builds it and serves it at http://localhost:4190.
+
+- **Your files** stay in the browser, on this computer. The **Files** view lists them; take them out one by one or all as a
+  `.zip`, and drop files in. Clearing the browser's data for the page deletes them, so keep a copy.
+- **An unsaved song** is still there after a reload. **Ctrl+S** gives it a name and puts it in Files.
+- **As an app.** Chrome and Edge can install the page, from **Install** in the status line. It then has a window of its own and
+  starts without a network.
+- **Without a network.** A sound you have heard once stays on the device. Before a flight, open the song and pick **Keep the sounds of the
+  song offline** in the Browser's **...** menu; "Keep these N sounds offline" does the same for a kit or a search of up to 200 sounds.
+  The Strudel soundfonts (`gm_...`) stay only once you have heard them. What you write is saved on the device as always.
+- **Is it safe there?** The note under **Files** says whether the browser promised to keep your files or may clear them when the disk is
+  full, and how much they take. Installing the page as an app helps. A downloaded copy is the only sure one.
+- **A new version** comes by itself when you open the page, or while it is in the background and nothing plays. While you work
+  the status line says "New version", and a click restarts with it. Your songs are saved first.
+- **On a phone** one part fills the screen. The bar at the bottom has the Browser (the strdltn logo), the clips, the arrangement, the
+  code, the devices and the faders. Music Controls are at the top, under the song's name; the dots beside them have the rest.
+- **A track by taps.** On a touch screen you need no keyboard, though one works as on a computer. **+ Part** in the Clips view opens the
+  Browser: pick a kind or a kit, a sound, then **Add**. A tap on a clip shows its buttons: Edit, its length in bars, Copy, Delete and more. A tap
+  on a scene's name shows Name, its length and Duplicate. Hold a clip and drag it to move or copy it. The menu beside Play
+  has - and + for the tempo. In the piano roll a tap writes a note, and buttons make it higher, lower, copy or delete it.
+- **MIDI** works in browsers with Web MIDI, such as Chrome and Edge: click **MIDI** in the status line once to allow it.
+- **Share** makes a link that holds the whole song. A song that comes by a link never plays by itself.
+- **Only in VS Code:** the native editor and its stage, plugins on the master, Run Native and flashing for the FM-1, copies of
+  sample packs in the project, and the performance check.
+
+One tab at a time: a second tab of the page says that the first is open.
+
+**The layout.** On a computer or a tablet any view can be beside any other. Drag a view's name to a side of another view, or into its
+tabs: the blue area shows where it goes. Drag the line between two views to change their sizes. A double click on a name, or the button
+with the two arrows, gives the view the full window; Escape puts it back. The layout button at the left shows and closes views (the
+Arrangement and the Session can stand beside the code), has ready layouts such as **Code and Session**, saves yours under a name, and
+resets to the default. The browser remembers it. A phone shows one view at a time.
+
 ## This manual as a PDF
 
-Every release carries this manual as `strdltn-manual.pdf`; "User manual (PDF)" under the
-Reference opens it. From the project's source, `pnpm manual` makes it with Chrome or
+Every release carries this manual as `strdltn-manual.pdf`; "User manual (PDF)" in the
+Browser's **...** menu opens it. From the project's source, `pnpm manual` makes it with Chrome or
 Edge.

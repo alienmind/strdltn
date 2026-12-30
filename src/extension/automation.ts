@@ -1,11 +1,11 @@
-import * as vscode from 'vscode';
+import { type Disposable, type Log, type Place, project, Signal, type Song, songs } from '#host';
+import { isSong } from './workspace';
 import { type AutoLane, autoWriteEdits, readAutoLanes, reduceForCode } from '../shared/autoCode';
 import { replacedSliders } from '../shared/marks';
 import { type AutomationView, clampValue, copyPoint, CURVE_GRID, gridPoints, MAX_RATE, mergeTake, type Point, SIMPLIFY, sliderKeys, songCycle, type TakeRun } from '../shared/automation';
 import { type Edits, type MixerModel, readChains } from '../shared/chains';
 import { type ClockSnapshot, parseArrangement } from '../shared/controls';
 import { sortEdits } from '../shared/marks';
-import { lf } from '../shared/sync';
 import { applyEdits } from './textEdits';
 
 /**
@@ -37,7 +37,8 @@ interface Take {
 	cps: number;
 }
 
-interface Song {
+/** What is known of a song while it is open. */
+interface Followed {
 	clock?: ClockSnapshot;
 	playing: boolean;
 	take?: Take;
@@ -68,7 +69,7 @@ function onCurveGrid(run: TakeRun): TakeRun {
 
 export interface AutomationActions {
 	/** Evaluates the song again where it plays, so a written curve is heard at once. */
-	evaluate(document: vscode.TextDocument): void;
+	evaluate(document: Song): void;
 }
 
 /**
@@ -79,14 +80,14 @@ export interface AutomationActions {
  * off (Live's override): the slider goes back, the curve waits in a comment, Re-enable writes it again. See "Automation"
  * in doc/ARCHITECTURE.md.
  */
-export class Automation implements vscode.Disposable {
+export class Automation implements Disposable {
 	armed = false;
-	private readonly songs = new Map<string, Song>();
+	private readonly songs = new Map<string, Followed>();
 	private readonly reads = new Map<string, Read>();
 	private timer?: ReturnType<typeof setInterval>;
-	private readonly changed = new vscode.EventEmitter<vscode.Uri | undefined>();
+	private readonly changed = new Signal<Place | undefined>();
 	/** A lane, the arming, or a take changed: Music Controls and the Arrangement view draw again. */
-	readonly onDidChange = this.changed.event;
+	readonly onDidChange = this.changed.on;
 	private writing: Promise<unknown> = Promise.resolve();
 	/** What the views draw of each song's lanes, as last announced: an edit that leaves them as they were announces nothing. */
 	private readonly announced = new Map<string, string>();
@@ -97,20 +98,20 @@ export class Automation implements vscode.Disposable {
 	takes = 0;
 
 	constructor(
-		context: vscode.ExtensionContext,
-		private readonly output: vscode.OutputChannel,
+		ends: Disposable[],
+		private readonly output: Log,
 		private readonly actions: AutomationActions,
 	) {
-		context.subscriptions.push(
-			vscode.workspace.onDidChangeTextDocument((event) => {
-				if (!event.document.uri.path.endsWith('.strudel') || !event.contentChanges.length) return;
-				const document = event.document;
-				const uri = document.uri.toString();
+		ends.push(
+			songs.onChange((event) => {
+				if (!isSong(event.song.place) || !event.edits.length) return;
+				const document = event.song;
+				const uri = document.key;
 				clearTimeout(this.textTimers.get(uri));
 				this.textTimers.set(uri, setTimeout(() => this.textChanged(document), PAUSE));
 			}),
-			vscode.workspace.onDidCloseTextDocument((document) => {
-				const uri = document.uri.toString();
+			songs.onClose((document) => {
+				const uri = document.key;
 				clearTimeout(this.textTimers.get(uri));
 				this.textTimers.delete(uri);
 				this.announced.delete(uri);
@@ -120,14 +121,14 @@ export class Automation implements vscode.Disposable {
 	}
 
 	/** The text of a song changed: its lanes are announced only when what the views draw of them changed. */
-	private textChanged(document: vscode.TextDocument): void {
-		const uri = document.uri.toString();
+	private textChanged(document: Song): void {
+		const uri = document.key;
 		this.textTimers.delete(uri);
-		if (document.isClosed) return;
+		if (document.closed) return;
 		const drawn = JSON.stringify(this.lanesOf(this.read(document)));
 		if (this.announced.get(uri) === drawn) return;
 		this.announced.set(uri, drawn);
-		this.changed.fire(document.uri);
+		this.changed.fire(document.place);
 	}
 
 	dispose(): void {
@@ -136,8 +137,8 @@ export class Automation implements vscode.Disposable {
 		this.changed.dispose();
 	}
 
-	private song(document: vscode.TextDocument): Song {
-		const key = document.uri.toString();
+	private song(document: Song): Followed {
+		const key = document.key;
 		let song = this.songs.get(key);
 		if (!song) {
 			song = { playing: false, turning: new Set() };
@@ -147,11 +148,11 @@ export class Automation implements vscode.Disposable {
 	}
 
 	/** The song's sliders, their names and its lanes, read once per version of the text. */
-	private read(document: vscode.TextDocument): Read {
-		const uri = document.uri.toString();
+	private read(document: Song): Read {
+		const uri = document.key;
 		const cached = this.reads.get(uri);
 		if (cached && cached.version === document.version) return cached;
-		const text = lf(document.getText());
+		const text = document.text;
 		const result = readChains(text);
 		const model = 'error' in result ? cached?.model : result;
 		const entry: Read = {
@@ -167,15 +168,15 @@ export class Automation implements vscode.Disposable {
 	}
 
 	/** Writes edits made on the text as it is now, one undo step, one at a time. */
-	private write(document: vscode.TextDocument, make: (read: Read) => Edits): Promise<boolean> {
+	private write(document: Song, make: (read: Read) => Edits): Promise<boolean> {
 		const next = this.writing.then(async () => {
 			const read = this.read(document);
-			const ok = await applyEdits(document, read.text, make(read));
+			const ok = await applyEdits(document, make(read));
 			if (ok) this.actions.evaluate(document);
-			this.changed.fire(document.uri);
+			this.changed.fire(document.place);
 			return ok;
 		});
-		this.writing = next.catch((error: unknown) => this.output.appendLine(`automation: write failed: ${(error as Error).message}`));
+		this.writing = next.catch((error: unknown) => this.output.line(`automation: write failed: ${(error as Error).message}`));
 		return next;
 	}
 
@@ -185,7 +186,7 @@ export class Automation implements vscode.Disposable {
 		for (const lane of lanes) {
 			const result = autoWriteEdits(read.text, lane.key, lane.points, { on: lane.on, length: read.length });
 			if ('refused' in result) {
-				this.output.appendLine(`automation: ${lane.key}: ${result.refused}`);
+				this.output.line(`automation: ${lane.key}: ${result.refused}`);
 				continue;
 			}
 			all.push(...result.edits);
@@ -196,11 +197,11 @@ export class Automation implements vscode.Disposable {
 
 	// ---- what the engines say ---------------------------------------------------------------------------------------
 
-	setClock(document: vscode.TextDocument, clock: ClockSnapshot): void {
+	setClock(document: Song, clock: ClockSnapshot): void {
 		this.song(document).clock = clock;
 	}
 
-	setPlaying(document: vscode.TextDocument, on: boolean): void {
+	setPlaying(document: Song, on: boolean): void {
 		const song = this.song(document);
 		if (song.playing === on) return;
 		song.playing = on;
@@ -209,15 +210,15 @@ export class Automation implements vscode.Disposable {
 			if (song.take) void this.finishTake(document, song);
 		} else if (this.armed) this.startTake(song);
 		this.schedule();
-		this.changed.fire(document.uri);
+		this.changed.fire(document.place);
 	}
 
 	/**
 	 * A slider moved live. While the song plays, a slider whose curve plays is turned off (its curve goes into a comment,
 	 * the slider comes back), and a move is recorded when armed.
 	 */
-	sliderLive(document: vscode.TextDocument, from: number, value: number): void {
-		const song = this.songs.get(document.uri.toString());
+	sliderLive(document: Song, from: number, value: number): void {
+		const song = this.songs.get(document.key);
 		if (!song?.playing) return;
 		const read = this.read(document);
 		const index = read.model?.sliders.findIndex((s) => s.from === from) ?? -1;
@@ -227,7 +228,7 @@ export class Automation implements vscode.Disposable {
 		if (lane?.on && !song.turning.has(key)) {
 			song.turning.add(key);
 			if (!song.take) this.overrides++;
-			this.output.appendLine(`automation: ${key} was moved by hand; its curve is off until re-enabled`);
+			this.output.line(`automation: ${key} was moved by hand; its curve is off until re-enabled`);
 			void this.write(document, (now) => this.lanesEdits(now, [{ key, points: now.lanes.find((l) => l.key === key)?.points ?? lane.points, on: false }])).finally(() => song.turning.delete(key));
 		}
 		const take = song.take;
@@ -242,7 +243,7 @@ export class Automation implements vscode.Disposable {
 	}
 
 	/** The song's cycle as heard now, from the engine's last clock. */
-	private heard(song: Song, length: number | undefined): number | undefined {
+	private heard(song: Followed, length: number | undefined): number | undefined {
 		const clock = song.clock;
 		if (!clock) return undefined;
 		return songCycle(clock.cycle + ((Date.now() - clock.at) / 1000) * clock.cps - HEARD * clock.cps, length);
@@ -257,17 +258,17 @@ export class Automation implements vscode.Disposable {
 		for (const [uri, song] of this.songs) {
 			if (on && song.playing) this.startTake(song);
 			if (!on && song.take) {
-				const document = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri);
+				const document = songs.find(uri);
 				if (document) void this.finishTake(document, song);
 				else song.take = undefined;
 			}
 		}
-		this.output.appendLine(`automation: record ${on ? 'armed' : 'off'}`);
+		this.output.line(`automation: record ${on ? 'armed' : 'off'}`);
 		this.schedule();
 		this.changed.fire(undefined);
 	}
 
-	private startTake(song: Song): void {
+	private startTake(song: Followed): void {
 		song.take = { runs: new Map(), open: new Map(), last: new Map(), cps: song.clock?.cps ?? 0.5 };
 	}
 
@@ -283,7 +284,7 @@ export class Automation implements vscode.Disposable {
 	}
 
 	/** The take goes into the song: each slider moved, merged into its curve when it has one, written as one edit. */
-	private async finishTake(document: vscode.TextDocument, song: Song): Promise<void> {
+	private async finishTake(document: Song, song: Followed): Promise<void> {
 		const take = song.take;
 		if (!take) return;
 		song.take = undefined;
@@ -305,7 +306,7 @@ export class Automation implements vscode.Disposable {
 		});
 		if (written.length) {
 			this.takes++;
-			this.output.appendLine(`automation: ${vscode.workspace.asRelativePath(document.uri)}: recorded ${written.join(', ')}`);
+			this.output.line(`automation: ${project.label(document.place)}: recorded ${written.join(', ')}`);
 		}
 	}
 
@@ -324,7 +325,7 @@ export class Automation implements vscode.Disposable {
 			const take = song.take;
 			const clock = song.clock;
 			if (!take || !song.playing || !clock) continue;
-			const document = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri);
+			const document = songs.find(uri);
 			if (!document) continue;
 			take.cps = clock.cps;
 			const heard = this.heard(song, this.read(document).length)!;
@@ -337,7 +338,7 @@ export class Automation implements vscode.Disposable {
 	// ---- the view's edits ---------------------------------------------------------------------------------------------
 
 	/** A lane edited in the Arrangement view: its points as they are after the gesture, held to the slider's range. No points: the slider goes back. */
-	async setPoints(document: vscode.TextDocument, key: string, points: Point[]): Promise<void> {
+	async setPoints(document: Song, key: string, points: Point[]): Promise<void> {
 		await this.write(document, (read) => {
 			const lane = read.lanes.find((l) => l.key === key);
 			const held = lane ? points.map((p) => heldPoint(p, lane)) : points;
@@ -346,7 +347,7 @@ export class Automation implements vscode.Disposable {
 	}
 
 	/** The LED of a lane. */
-	async setOn(document: vscode.TextDocument, key: string, on: boolean): Promise<void> {
+	async setOn(document: Song, key: string, on: boolean): Promise<void> {
 		await this.write(document, (read) => {
 			const lane = read.lanes.find((l) => l.key === key);
 			return lane && lane.on !== on ? this.lanesEdits(read, [{ key, points: lane.points, on }]) : { edits: [] };
@@ -354,12 +355,12 @@ export class Automation implements vscode.Disposable {
 	}
 
 	/** Re-enable Automation: every curve of the song on again, one edit. */
-	async reenable(document: vscode.TextDocument): Promise<void> {
+	async reenable(document: Song): Promise<void> {
 		await this.write(document, (read) => this.lanesEdits(read, read.lanes.filter((l) => !l.on).map((l) => ({ key: l.key, points: l.points, on: true }))));
 	}
 
 	/** What the Arrangement view and Music Controls show for a song. */
-	view(document: vscode.TextDocument): AutomationView {
+	view(document: Song): AutomationView {
 		const song = this.song(document);
 		const lanes = this.lanesOf(this.read(document));
 		return { lanes, armed: this.armed, recording: this.armed && song.playing, overridden: lanes.some((lane) => !lane.on) };
@@ -374,7 +375,7 @@ export class Automation implements vscode.Disposable {
 	}
 
 	/** For the integration test: the lanes with their point counts, the view as the Arrangement gets it, and the counts. */
-	current(document: vscode.TextDocument): {
+	current(document: Song): {
 		lanes: { key: string; points: number; on: boolean }[];
 		view: AutomationView;
 		overrides: number;
@@ -390,7 +391,7 @@ export class Automation implements vscode.Disposable {
 			overrides: this.overrides,
 			takes: this.takes,
 			recording: !!song.take,
-			code: lf(document.getText())
+			code: document.text
 				.split('\n')
 				.filter((line) => line.includes('/*auto ')),
 		};

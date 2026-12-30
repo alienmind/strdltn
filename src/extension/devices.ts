@@ -1,19 +1,18 @@
-import * as vscode from 'vscode';
+import { actions, desk, type Disposable, disposable, type Log, notices, type Page, type PageTab, project, type Song, songs, views } from '#host';
 import { readChains } from '../shared/chains';
 import type { DeviceInfo, FromDevices, ToDevices, ViewDevice } from '../shared/devices';
 import { type IdleFirmware, idleFirmware } from '../shared/idleFirmware';
-import { lf, lineColumn } from '../shared/sync';
 import { deviceChain, vpSliderEdits } from '../shared/vp';
 import type { RackHost } from './rack';
 import type { Session } from './session';
-import { Place, setPage, type Surface } from './surface';
+import { Mount, setPage, type Surface } from './surface';
 
 /** A page of the Devices bundle: the view in the bottom panel, or a tab with one device taken out (`only`). */
-interface Page {
-	webview: vscode.Webview;
+interface DevicePage {
+	page: Page;
 	only?: string;
-	panel?: vscode.WebviewPanel;
-	listener?: vscode.Disposable;
+	panel?: PageTab;
+	listener?: Disposable;
 }
 
 /**
@@ -26,13 +25,13 @@ interface Page {
  * flight per copy, whether the panel is in the view or taken out into a tab.
  */
 export class DevicesView implements Surface {
-	private readonly pages = new Set<Page>();
+	private readonly pages = new Set<DevicePage>();
 	private readonly lists = new Map<Session, DeviceInfo[]>();
 	/** Every engine that has reported, also with no copy: its firmware parts without a copy are shown as boxes. */
 	private readonly songs = new Set<Session>();
 	private readonly ids = new Map<Session, string>();
 	/** `<engine>/<key>` -> the page that draws it. */
-	private readonly owner = new Map<string, Page>();
+	private readonly owner = new Map<string, DevicePage>();
 	private next = 1;
 	/** Frames passed on, and what the view's page last reported. For the integration test. */
 	private frames = 0;
@@ -47,7 +46,7 @@ export class DevicesView implements Surface {
 	 * Where the view's page is shown: docked in the bottom panel, or floating in an editor tab the user can drag into
 	 * any split. The page is not kept while hidden, as docked: a hidden page draws nothing.
 	 */
-	readonly place = new Place(this, { viewId: 'strdltn.devices', tabType: 'strdltn.devicesTab', title: 'strdltn::Devices', contextKey: 'strdltn.devicesFloating', retain: false, column: vscode.ViewColumn.Beside });
+	readonly place = new Mount(this, { viewId: 'strdltn.devices', tabType: 'strdltn.devicesTab', title: 'strdltn::Devices', contextKey: 'strdltn.devicesFloating', keep: false, beside: true });
 
 	setRack(rack: RackHost): void {
 		this.rack = rack;
@@ -55,23 +54,23 @@ export class DevicesView implements Surface {
 
 	/** A message for the view's page, not for the tabs that show one device. */
 	postView(message: ToDevices): void {
-		for (const page of this.pages) if (!page.only) void page.webview.postMessage(message);
+		for (const page of this.pages) if (!page.only) void page.page.post(message);
 	}
 
 	constructor(
-		private readonly context: vscode.ExtensionContext,
-		private readonly output: vscode.OutputChannel,
+		ends: Disposable[],
+		private readonly output: Log,
 		/** Evaluates a song again where it plays: an inserted slider is heard at once. */
-		private readonly evaluate?: (document: vscode.TextDocument) => void,
+		private readonly evaluate?: (document: Song) => void,
 	) {
 		// The owning chain (its name and color in the header) is matched when the list is sent. A chain
 		// renamed or recolored while its firmware plays sends no new list, so the header kept the old
 		// name: the list goes again a moment after the song's text changes.
-		context.subscriptions.push(
-			vscode.commands.registerCommand('strdltn.devices.float', () => this.place.float(false)),
-			vscode.commands.registerCommand('strdltn.devices.dock', () => this.place.dock()),
-			vscode.workspace.onDidChangeTextDocument((event) => {
-				if (!event.contentChanges.length || ![...this.songs].some((session) => session.document === event.document)) return;
+		ends.push(
+			actions.register('strdltn.devices.float', () => this.place.float(false)),
+			actions.register('strdltn.devices.dock', () => this.place.dock()),
+			songs.onChange((event) => {
+				if (!event.edits.length || ![...this.songs].some((session) => session.document === event.song)) return;
 				clearTimeout(this.textTimer);
 				this.textTimer = setTimeout(() => this.send(), 300);
 			}),
@@ -85,10 +84,10 @@ export class DevicesView implements Surface {
 		return this.place.visible;
 	}
 
-	/** Gives the view a page, docked or floating (see `Place`). The page asks for everything again on `ready`. */
-	attach(webview: vscode.Webview): vscode.Disposable {
-		const page = this.open(webview);
-		return new vscode.Disposable(() => this.close(page));
+	/** Gives the view a page, docked or floating (see `Mount`). The page asks for everything again on `ready`. */
+	attach(shown: Page): Disposable {
+		const page = this.open(shown);
+		return disposable(() => this.close(page));
 	}
 
 	/** An engine reported its copies. */
@@ -113,7 +112,7 @@ export class DevicesView implements Surface {
 		this.values.set(`${engine}/${key}`, values);
 		if (!page) return;
 		this.frames++;
-		void page.webview.postMessage({ type: 'frame', engine, key, px, values } satisfies ToDevices);
+		void page.page.post({ type: 'frame', engine, key, px, values } satisfies ToDevices);
 	}
 
 	/**
@@ -138,22 +137,15 @@ export class DevicesView implements Surface {
 		const param = device?.params.find((p) => p.index === index);
 		if (!session || !device || !param) return (this.lastSlider = { error: 'no such device or parameter' });
 		const document = session.document;
-		const text = lf(document.getText());
+		const text = document.text;
 		const parsed = readChains(text);
 		if ('error' in parsed) return (this.lastSlider = { error: `the song does not parse: ${parsed.error}` });
 		const chain = deviceChain(text, parsed.chains, device);
 		const result = chain >= 0 ? vpSliderEdits(text, chain, param, value) : undefined;
 		if (!result) return (this.lastSlider = { error: `no part plays ${device.id} on orbit ${device.orbit}` });
-		const edit = new vscode.WorkspaceEdit();
-		const eol = document.eol === vscode.EndOfLine.CRLF ? '\r\n' : '\n';
-		for (const e of result.edits) {
-			const from = lineColumn(text, e.from);
-			const to = lineColumn(text, e.to);
-			edit.replace(document.uri, new vscode.Range(from.line, from.character, to.line, to.character), e.insert.replace(/\n/g, eol));
-		}
-		if (!(await vscode.workspace.applyEdit(edit))) return (this.lastSlider = { error: 'VS Code did not take the edit' });
+		if (!(await document.edit(result.edits))) return (this.lastSlider = { error: 'VS Code did not take the edit' });
 		this.evaluate?.(document);
-		const after = lf(document.getText()).split('\n');
+		const after = document.text.split('\n');
 		const line = after.find((l) => l.includes(`.vp("${param.id}", ${result.name})`)) ?? '';
 		return (this.lastSlider = { name: result.name, line });
 	}
@@ -163,16 +155,16 @@ export class DevicesView implements Surface {
 		return { devices: this.all(), frames: this.frames, tabs: [...this.pages].filter((p) => p.only).length, state: this.lastState };
 	}
 
-	private open(webview: vscode.Webview, only?: string, panel?: vscode.WebviewPanel): Page {
-		const page: Page = { webview, only, panel };
+	private open(shown: Page, only?: string, panel?: PageTab): DevicePage {
+		const page: DevicePage = { page: shown, only, panel };
 		this.pages.add(page);
 		// The Sampler card fetches its part's sample file to draw it, as the Library does: the project's files, packs from the network.
-		setPage(this.context, webview, 'devices', { roots: (vscode.workspace.workspaceFolders ?? []).map((folder) => folder.uri), csp: [`connect-src ${webview.cspSource} https: data: blob:`] });
-		page.listener = webview.onDidReceiveMessage((message: FromDevices) => this.handle(page, message));
+		setPage(shown, { name: 'devices', reads: project.folders.map((folder) => folder.place), policy: { 'connect-src': "'self' https: data: blob:" } });
+		page.listener = shown.hear((message: FromDevices) => this.handle(page, message));
 		return page;
 	}
 
-	private close(page: Page): void {
+	private close(page: DevicePage): void {
 		page.listener?.dispose();
 		if (!this.pages.delete(page)) return;
 		if (![...this.pages].some((p) => !p.only)) this.rack?.pageGone();
@@ -192,16 +184,13 @@ export class DevicesView implements Surface {
 		const existing = [...this.pages].find((p) => p.only === id);
 		if (existing?.panel) return existing.panel.reveal();
 		const device = this.all().find((d) => d.engine === engine && d.key === key);
-		const panel = vscode.window.createWebviewPanel('strdltn.deviceTab', `${device?.id.toUpperCase() ?? key} @${device?.orbit ?? ''}`, vscode.ViewColumn.Beside, {
-			enableScripts: true,
-		});
-		panel.iconPath = vscode.Uri.joinPath(this.context.extensionUri, 'media', 'strdltn.svg');
-		const page = this.open(panel.webview, id, panel);
-		panel.onDidDispose(() => this.close(page));
+		const panel = views.tab({ kind: 'strdltn.deviceTab', title: `${device?.id.toUpperCase() ?? key} @${device?.orbit ?? ''}`, beside: true });
+		const page = this.open(panel.page, id, panel);
+		panel.onClose(() => this.close(page));
 		this.sendPages();
 	}
 
-	private handle(page: Page, message: FromDevices): void {
+	private handle(page: DevicePage, message: FromDevices): void {
 		// Every other message of the Rack goes to its host, which reads and edits the song.
 		if (message.type.startsWith('rack')) {
 			void this.rack?.handle(message);
@@ -210,7 +199,7 @@ export class DevicesView implements Surface {
 		switch (message.type) {
 			case 'ready':
 				this.sendPage(page);
-				void page.webview.postMessage(this.devicesMessage(this.all()));
+				void page.page.post(this.devicesMessage(this.all()));
 				if (!page.only) this.rack?.pageReady();
 				return;
 			case 'request': {
@@ -228,12 +217,12 @@ export class DevicesView implements Surface {
 			case 'takeOut':
 				return this.takeOut(message.engine, message.key);
 			case 'copyText':
-				void vscode.env.clipboard.writeText(message.text);
-				void vscode.window.setStatusBarMessage(`strdltn: copied ${message.text}`, 2500);
+				void desk.copy(message.text);
+				void notices.hint(`strdltn: copied ${message.text}`, 2500);
 				return;
 			case 'insertSlider':
 				void this.insertSlider(message.engine, message.key, message.index, message.value).then((result) => {
-					if ('error' in result) void vscode.window.showInformationMessage(`strdltn: Insert slider: ${result.error}.`);
+					if ('error' in result) void notices.tell(`strdltn: Insert slider: ${result.error}.`);
 				});
 				return;
 			case 'state':
@@ -243,7 +232,7 @@ export class DevicesView implements Surface {
 				}
 				return;
 			case 'log':
-				this.output.appendLine(`devices: ${message.message}`);
+				this.output.line(`devices: ${message.message}`);
 				return;
 		}
 	}
@@ -261,8 +250,8 @@ export class DevicesView implements Surface {
 	private all(): ViewDevice[] {
 		return [...this.lists].flatMap(([session, list]) => {
 			const engine = this.engineId(session);
-			const song = session.document.uri.path.split('/').pop() ?? '';
-			const text = lf(session.document.getText());
+			const song = session.document.name;
+			const text = session.document.text;
 			const parsed = readChains(text);
 			const chains = 'error' in parsed ? [] : parsed.chains;
 			return list.map((device) => {
@@ -279,9 +268,9 @@ export class DevicesView implements Surface {
 		if (!this.pages.size) return;
 		const devices = this.all();
 		const message = this.devicesMessage(devices);
-		for (const page of this.pages) void page.webview.postMessage(message);
+		for (const page of this.pages) void page.page.post(message);
 		// A tab whose device is gone closes itself.
-		for (const page of this.pages) if (page.only && !devices.some((d) => `${d.engine}/${d.key}` === page.only)) page.panel?.dispose();
+		for (const page of this.pages) if (page.only && !devices.some((d) => `${d.engine}/${d.key}` === page.only)) page.panel?.close();
 	}
 
 	/** The copies, and the firmware parts of every song that have none (a box each, in the view's page). */
@@ -292,16 +281,16 @@ export class DevicesView implements Surface {
 	private idleOf(session: Session, devices: ViewDevice[]): IdleFirmware[] {
 		const engine = this.engineId(session);
 		const running = devices.flatMap((d) => (d.engine === engine && d.chain !== undefined ? [d.chain] : []));
-		return idleFirmware(lf(session.document.getText()), session.document.uri.path.split('/').pop() ?? '', running);
+		return idleFirmware(session.document.text, session.document.name, running);
 	}
 
 	private sendPages(): void {
 		for (const page of this.pages) this.sendPage(page);
 	}
 
-	private sendPage(page: Page): void {
+	private sendPage(page: DevicePage): void {
 		const out = [...this.pages].flatMap((p) => (p.only ? [p.only] : []));
-		void page.webview.postMessage({ type: 'page', only: page.only, out } satisfies ToDevices);
+		void page.page.post({ type: 'page', only: page.only, out } satisfies ToDevices);
 	}
 }
 

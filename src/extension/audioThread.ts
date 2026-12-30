@@ -2,11 +2,11 @@
 // page has it in Chromium and a webview has not, and its main thread, where the scheduler runs, above the other
 // pages. Why, and what it measured: src/shared/audioThread.ts.
 //
-// The OS part is a ThreadHost: on Windows the priority helper (src/extension/windowsThreads.ts), on Linux `/proc` and
-// `chrt` (src/extension/linuxThreads.ts). Without one a song plays as before. The threads live as long as the page's
+// The OS part is a ThreadHost: on Windows the priority helper (src/desktop/windowsThreads.ts), on Linux `/proc` and
+// `chrt` (src/desktop/linuxThreads.ts). Without one a song plays as before. The threads live as long as the page's
 // AudioContext, so a song is done once; a page loaded again has new threads and is done again on its next play.
 // Nothing happens in a remote window: the renderer is on another machine than this extension host.
-import * as vscode from 'vscode';
+import { desk, type Disposable, type Log, settings, Signal } from '#host';
 import { isAudioThread, isMainThread, liftPlan, type NamedThread, type ThreadLift } from '../shared/audioThread';
 import { type EngineThread, engineThreadLines, pageAudioThread, type PageThread } from '../shared/engineThreads';
 import type { ThreadOutcome, ThreadStatus } from '../shared/performanceCheck';
@@ -51,7 +51,7 @@ const FIRST_LOOK_MS = 1000;
 const RETRY_MS = 2000;
 const TRIES = 6;
 
-export class AudioThread implements vscode.Disposable {
+export class AudioThread implements Disposable {
 	/** The sessions whose threads were raised, or were looked for as often as it is worth. */
 	private done = new WeakSet<Session>();
 	/** The threads raised, by thread id: a look finds them again while other songs start. */
@@ -67,20 +67,20 @@ export class AudioThread implements vscode.Disposable {
 	private lookedOnce = false;
 	private failed = false;
 	private disposed = false;
-	private readonly looked = new vscode.EventEmitter<void>();
+	private readonly looked = new Signal<void>();
 	/** A song's threads were looked for and raised as far as they could be. */
-	readonly onLooked = this.looked.event;
+	readonly onLooked = this.looked.on;
 
 	constructor(
 		private readonly source: ThreadSource,
-		private readonly output: vscode.OutputChannel,
+		private readonly output: Log,
 		private readonly sessions: () => Iterable<Session>,
 		/** True while the songs sound in the engine page, a top-level page whose audio thread needs no help. */
 		private readonly elsewhere: () => boolean = () => false,
 	) {}
 
 	private get enabled(): boolean {
-		return !this.disposed && !this.failed && !this.elsewhere() && this.source.available && vscode.workspace.getConfiguration().get<boolean>(HIGH_PRIORITY_SETTING, true);
+		return !this.disposed && !this.failed && !this.elsewhere() && this.source.available && settings.get<boolean>(HIGH_PRIORITY_SETTING, true);
 	}
 
 	/** Something played or stopped: a song that plays and was not done yet gets a look. */
@@ -110,8 +110,8 @@ export class AudioThread implements vscode.Disposable {
 	/** What happened to the threads so far, and why nothing could happen, for the performance check. */
 	status(): ThreadStatus {
 		return {
-			setting: vscode.workspace.getConfiguration().get<boolean>(HIGH_PRIORITY_SETTING, true),
-			...(vscode.env.remoteName ? { remote: vscode.env.remoteName } : {}),
+			setting: settings.get<boolean>(HIGH_PRIORITY_SETTING, true),
+			...(desk.about.remote ? { remote: desk.about.remote } : {}),
 			elsewhere: this.elsewhere(),
 			available: this.source.available && !this.failed,
 			missing: this.failed ? 'the thread helper did not load' : this.source.missing().replace(/^engine threads: not listed, /, ''),
@@ -136,14 +136,14 @@ export class AudioThread implements vscode.Disposable {
 			const playing = new Set(threads.filter((t) => isAudioThread(t.name)).map((t) => t.pid));
 			return pageAudioThread(await host.levels(threads.filter((t) => playing.has(t.pid) && (isAudioThread(t.name) || isMainThread(t)))));
 		} catch (error) {
-			this.output.appendLine(`audio thread: the engine page's threads were not listed: ${String(error)}`);
+			this.output.line(`audio thread: the engine page's threads were not listed: ${String(error)}`);
 			return undefined;
 		}
 	}
 
 	/** The "engine threads" block of Diagnostics, or one line saying why there is none. */
 	async report(): Promise<string[]> {
-		if (vscode.env.remoteName) return [`engine threads: not listed in a remote window (${vscode.env.remoteName}): the pages run on another machine`];
+		if (desk.about.remote) return [`engine threads: not listed in a remote window (${desk.about.remote}): the pages run on another machine`];
 		const host = this.source.available ? this.load() : undefined;
 		if (!host) return [this.failed ? 'engine threads: not listed, the thread helper did not load (see the lines "audio thread:" above)' : this.source.missing()];
 		try {
@@ -180,7 +180,7 @@ export class AudioThread implements vscode.Disposable {
 			this.host = this.source.load();
 		} catch (error) {
 			this.failed = true;
-			this.output.appendLine(`audio thread: the thread helper did not load (${String(error)}); songs play without it`);
+			this.output.line(`audio thread: the thread helper did not load (${String(error)}); songs play without it`);
 		}
 		return this.host;
 	}
@@ -197,7 +197,7 @@ export class AudioThread implements vscode.Disposable {
 			for (const session of waiting) this.done.add(session);
 			this.missed = lifted < playing;
 			this.lookedOnce = true;
-			if (this.missed) this.output.appendLine(`audio thread: ${lifted} of ${playing} playing songs have a raised audio thread after ${TRIES} looks${await this.scanOf(host)}`);
+			if (this.missed) this.output.line(`audio thread: ${lifted} of ${playing} playing songs have a raised audio thread after ${TRIES} looks${await this.scanOf(host)}`);
 			this.looked.fire();
 			this.follow();
 		} else if (!this.disposed) this.schedule(RETRY_MS);
@@ -225,10 +225,10 @@ export class AudioThread implements vscode.Disposable {
 				if (ok) this.raised.set(lift.tid, { pid: lift.pid, kind: lift.kind });
 				const now = ok ? `is ${result?.after} now` : `could not be raised${result?.error ? ` (${result.error})` : ''}`;
 				const was = result?.before ? ` was ${result.before},` : '';
-				this.output.appendLine(`audio thread: the ${lift.kind} thread ${lift.tid} of process ${lift.pid}${was} ${now}`);
+				this.output.line(`audio thread: the ${lift.kind} thread ${lift.tid} of process ${lift.pid}${was} ${now}`);
 			}
 		} catch (error) {
-			this.output.appendLine(`audio thread: ${String(error)}`);
+			this.output.line(`audio thread: ${String(error)}`);
 		}
 		return audio;
 	}

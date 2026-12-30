@@ -1,8 +1,8 @@
 {
 	"name": "strdltn",
 	"displayName": "[str]dltn Live[code]",
-	"description": "Your IDE is your DAW. Strudel live coding inside VS Code: an editor for .strudel files with sound, visuals, samples and a snippet library",
-	"version": "0.8.1",
+	"description": "Your code is your DAW. Strudel live coding inside VS Code: an editor for .strudel files with sound, visuals, samples and a snippet library",
+	"version": "0.9.0",
 	"private": true,
 	"publisher": "alienmind",
 	"license": "AGPL-3.0-or-later",
@@ -146,6 +146,15 @@
 				"icon": "$(add)"
 			},
 			{
+				"command": "strdltn.saveSong",
+				"title": "strdltn: Save the song",
+				"icon": "$(save)"
+			},
+			{
+				"command": "strdltn.openDemo",
+				"title": "strdltn: Open the demo song"
+			},
+			{
 				"command": "strdltn.knobLearn",
 				"title": "strdltn: Map a MIDI knob to the slider at the cursor"
 			},
@@ -201,6 +210,14 @@
 			{
 				"command": "strdltn.stopNativeFm1",
 				"title": "strdltn: Stop native FM-1 emulator"
+			},
+			{
+				"command": "strdltn.plugins.show",
+				"title": "strdltn: Master Plugins..."
+			},
+			{
+				"command": "strdltn.plugins.add",
+				"title": "strdltn: Add a Master Plugin..."
 			},
 			{
 				"command": "strdltn.manageFirmwareRepos",
@@ -293,6 +310,16 @@
 				"icon": "$(layout-panel)"
 			},
 			{
+				"command": "strdltn.devices.parts",
+				"title": "strdltn: Choose the parts the Devices show",
+				"icon": "$(list-filter)"
+			},
+			{
+				"command": "strdltn.mixer.parts",
+				"title": "strdltn: Choose the parts the Faders show",
+				"icon": "$(list-filter)"
+			},
+			{
 				"command": "strdltn.mixer.expandAll",
 				"title": "strdltn: Expand all strips",
 				"icon": "$(expand-all)",
@@ -304,14 +331,8 @@
 				"icon": "$(collapse-all)"
 			},
 			{
-				"command": "strdltn.faders.hideCables",
-				"title": "strdltn: Hide jacks and cables in the Faders",
-				"icon": "$(eye)"
-			},
-			{
-				"command": "strdltn.faders.showCables",
-				"title": "strdltn: Show jacks and cables in the Faders",
-				"icon": "$(eye-closed)"
+				"command": "strdltn.faders.turn",
+				"title": "strdltn: Turn the Faders around, jacks and cables behind"
 			},
 			{
 				"command": "strdltn.faders.hideScopes",
@@ -366,27 +387,11 @@
 				}
 			},
 			{
-				"command": "strdltn.view.codeOn",
-				"title": "strdltn: Code (shown)",
-				"icon": {
-					"light": "media/modes/strudel-on.svg",
-					"dark": "media/modes/strudel-on.svg"
-				}
-			},
-			{
 				"command": "strdltn.view.strudel",
 				"title": "strdltn: Strudel editor",
 				"icon": {
 					"light": "media/modes/strudel-light.svg",
 					"dark": "media/modes/strudel-dark.svg"
-				}
-			},
-			{
-				"command": "strdltn.view.strudelOn",
-				"title": "strdltn: Strudel editor (shown)",
-				"icon": {
-					"light": "media/modes/strudel-on.svg",
-					"dark": "media/modes/strudel-on.svg"
 				}
 			},
 			{
@@ -398,14 +403,6 @@
 				}
 			},
 			{
-				"command": "strdltn.view.textOn",
-				"title": "strdltn: Text editor (shown)",
-				"icon": {
-					"light": "media/modes/text-on.svg",
-					"dark": "media/modes/text-on.svg"
-				}
-			},
-			{
 				"command": "strdltn.view.arrangement",
 				"title": "strdltn: Arrangement",
 				"icon": {
@@ -414,27 +411,11 @@
 				}
 			},
 			{
-				"command": "strdltn.view.arrangementOn",
-				"title": "strdltn: Arrangement (shown)",
-				"icon": {
-					"light": "media/modes/arrangement-on.svg",
-					"dark": "media/modes/arrangement-on.svg"
-				}
-			},
-			{
 				"command": "strdltn.view.session",
 				"title": "strdltn: Session",
 				"icon": {
 					"light": "media/modes/session-light.svg",
 					"dark": "media/modes/session-dark.svg"
-				}
-			},
-			{
-				"command": "strdltn.view.sessionOn",
-				"title": "strdltn: Session (shown)",
-				"icon": {
-					"light": "media/modes/session-on.svg",
-					"dark": "media/modes/session-on.svg"
 				}
 			},
 			{
@@ -476,6 +457,13 @@
 				"icon": "$(gear)"
 			}
 		],
+		"submenus": [
+			{
+				"id": "strdltn.views",
+				"label": "strdltn: Views of the song",
+				"icon": "$(layout)"
+			}
+		],
 		"menus": {
 			"editor/lineNumber/context": [
 				{
@@ -497,49 +485,24 @@
 			],
 			"editor/title": [
 				{
-					"command": "strdltn.view.arrangement",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode != arrangement",
+					"command": "strdltn.saveSong",
+					"when": "resourceScheme == untitled && (activeCustomEditorId == strdltn.editor || editorLangId == strudel)",
+					"group": "navigation@9"
+				},
+				{
+					"command": "strdltn.play",
+					"when": "editorLangId == strudel && activeCustomEditorId != strdltn.editor && !strdltn.playing",
 					"group": "navigation@10"
 				},
 				{
-					"command": "strdltn.view.arrangementOn",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode == arrangement",
+					"command": "strdltn.stop",
+					"when": "editorLangId == strudel && activeCustomEditorId != strdltn.editor && strdltn.playing",
 					"group": "navigation@10"
 				},
 				{
-					"command": "strdltn.view.session",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode != session",
+					"submenu": "strdltn.views",
+					"when": "editorLangId == strudel && activeCustomEditorId != strdltn.editor",
 					"group": "navigation@11"
-				},
-				{
-					"command": "strdltn.view.sessionOn",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode == session",
-					"group": "navigation@11"
-				},
-				{
-					"command": "strdltn.view.code",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode =~ /^(arrangement|session)$/",
-					"group": "navigation@12"
-				},
-				{
-					"command": "strdltn.view.codeOn",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode != arrangement && strdltn.viewMode != session",
-					"group": "navigation@12"
-				},
-				{
-					"command": "strdltn.view.sections",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel)",
-					"group": "navigation@13"
-				},
-				{
-					"command": "strdltn.parts.collapse",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode != arrangement && strdltn.viewMode != session",
-					"group": "navigation@14"
-				},
-				{
-					"command": "strdltn.parts.expand",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode != arrangement && strdltn.viewMode != session",
-					"group": "navigation@15"
 				},
 				{
 					"command": "strdltn.mixer.dock",
@@ -567,16 +530,6 @@
 					"group": "navigation@3"
 				},
 				{
-					"command": "strdltn.faders.hideCables",
-					"when": "activeWebviewPanelId == strdltn.mixerTab && config.strdltn.faders.cables",
-					"group": "navigation@4"
-				},
-				{
-					"command": "strdltn.faders.showCables",
-					"when": "activeWebviewPanelId == strdltn.mixerTab && !config.strdltn.faders.cables",
-					"group": "navigation@4"
-				},
-				{
 					"command": "strdltn.faders.hideScopes",
 					"when": "activeWebviewPanelId == strdltn.mixerTab && config.strdltn.faders.scopes",
 					"group": "navigation@5"
@@ -585,11 +538,6 @@
 					"command": "strdltn.faders.showScopes",
 					"when": "activeWebviewPanelId == strdltn.mixerTab && !config.strdltn.faders.scopes",
 					"group": "navigation@5"
-				},
-				{
-					"command": "strdltn.openSettings",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel)",
-					"group": "navigation@20"
 				}
 			],
 			"view/title": [
@@ -612,6 +560,16 @@
 					"command": "strdltn.mixer.float",
 					"when": "view == strdltn.mixer",
 					"group": "navigation@1"
+				},
+				{
+					"command": "strdltn.devices.parts",
+					"when": "view == strdltn.devices",
+					"group": "navigation@-1"
+				},
+				{
+					"command": "strdltn.mixer.parts",
+					"when": "view == strdltn.mixer",
+					"group": "navigation@-1"
 				},
 				{
 					"command": "strdltn.devices.still",
@@ -642,16 +600,6 @@
 					"command": "strdltn.mixer.saveColors",
 					"when": "view == strdltn.mixer",
 					"group": "navigation@3"
-				},
-				{
-					"command": "strdltn.faders.hideCables",
-					"when": "view == strdltn.mixer && config.strdltn.faders.cables",
-					"group": "navigation@4"
-				},
-				{
-					"command": "strdltn.faders.showCables",
-					"when": "view == strdltn.mixer && !config.strdltn.faders.cables",
-					"group": "navigation@4"
 				},
 				{
 					"command": "strdltn.faders.hideScopes",
@@ -731,22 +679,6 @@
 					"when": "config.strdltn.experimental.fm1Flash"
 				},
 				{
-					"command": "strdltn.view.strudelOn",
-					"when": "false"
-				},
-				{
-					"command": "strdltn.view.textOn",
-					"when": "false"
-				},
-				{
-					"command": "strdltn.view.arrangementOn",
-					"when": "false"
-				},
-				{
-					"command": "strdltn.view.sessionOn",
-					"when": "false"
-				},
-				{
 					"command": "strdltn.mixer.expandAll",
 					"when": "false"
 				},
@@ -758,6 +690,36 @@
 					"command": "strdltn.mixer.saveColors",
 					"when": "false"
 				}
+			],
+			"strdltn.views": [
+				{
+					"command": "strdltn.view.session",
+					"group": "1_views@1"
+				},
+				{
+					"command": "strdltn.view.arrangement",
+					"group": "1_views@2"
+				},
+				{
+					"command": "strdltn.view.strudel",
+					"group": "1_views@3"
+				},
+				{
+					"command": "strdltn.view.sections",
+					"group": "2_parts@1"
+				},
+				{
+					"command": "strdltn.parts.collapse",
+					"group": "2_parts@2"
+				},
+				{
+					"command": "strdltn.parts.expand",
+					"group": "2_parts@3"
+				},
+				{
+					"command": "strdltn.openSettings",
+					"group": "3_settings@1"
+				}
 			]
 		},
 		"keybindings": [
@@ -768,10 +730,16 @@
 				"when": "editorLangId == strudel && editorTextFocus"
 			},
 			{
+				"command": "strdltn.saveSong",
+				"key": "ctrl+s",
+				"mac": "cmd+s",
+				"when": "resourceScheme == untitled && (activeCustomEditorId == strdltn.editor || editorLangId == strudel)"
+			},
+			{
 				"command": "strdltn.stop",
 				"key": "ctrl+.",
 				"mac": "cmd+.",
-				"when": "activeCustomEditorId == strdltn.editor || editorLangId == strudel"
+				"when": "activeCustomEditorId == strdltn.editor || editorLangId == strudel || activeWebviewPanelId == strdltn.mixerTab || activeWebviewPanelId == strdltn.devicesTab"
 			},
 			{
 				"command": "strdltn.hotSwap",
@@ -831,16 +799,6 @@
 				"command": "strdltn.focusSearch",
 				"key": "ctrl+alt+f",
 				"mac": "cmd+alt+f"
-			},
-			{
-				"key": "tab",
-				"command": "strdltn.view.toggleArrangementSession",
-				"when": "activeCustomEditorId == strdltn.editor && strdltn.viewMode =~ /^(arrangement|session)$/"
-			},
-			{
-				"key": "shift+tab",
-				"command": "strdltn.view.toggleDetail",
-				"when": "activeCustomEditorId == strdltn.editor && strdltn.viewMode =~ /^(arrangement|session)$/"
 			},
 			{
 				"key": "ctrl+alt+a",
@@ -929,6 +887,11 @@
 						],
 						"default": "webview",
 						"description": "Experimental: where the songs make their sound. The engine page stays experimental until its scheduler keeps time on a computer with 2 slow cores; until then the songs play in their tabs with the priority helper (strdltn.engine.highPriority)."
+					},
+					"strdltn.experimental.controlSurfaces": {
+						"type": "boolean",
+						"default": false,
+						"description": "Experimental: a Novation Launchkey MK3, Ableton Push 2 or Push 3 plugged into this computer plays the Session. Its pads launch and stop the clips inside the frame drawn in the Session, and its faders or encoders move the gains of those parts. The Launchkey's knobs stay free for .knob(21) to .knob(28) in a song. A Push is used in its User mode. In VS Code it needs a local window on the desktop."
 					},
 					"strdltn.experimental.samplePrefetch": {
 						"type": "boolean",
@@ -1046,11 +1009,6 @@
 						"type": "boolean",
 						"default": false,
 						"description": "Code on stage: with strdltn.experimental.engineHost set to browser, the engine page shows a read-only copy of the active song's code over its visuals, in the editor's theme and font. It follows typing, the cursor and the selection, and its notes light up with the sound. On the stage, Ctrl and the mouse wheel or + and - size the code, and c hides or shows it. The toggle Code on stage of the strdltn Browser view sets this."
-					},
-					"strdltn.faders.cables": {
-						"type": "boolean",
-						"default": false,
-						"description": "Show the jacks on the strips of the strdltn::Faders view, and the duck cables between them, to plug and pull. Off: the faders get their room, nothing of them is drawn, and a small mark says which strip ducks or is ducked; the ducks keep working. The eye in the view's title bar sets this too. View state only, never written into the song."
 					},
 					"strdltn.faders.scopes": {
 						"type": "boolean",
@@ -1247,8 +1205,11 @@
 	},
 	"scripts": {
 		"build": "node scripts/build.mjs",
+		"build:web": "node scripts/build-web.mjs",
+		"web": "node scripts/build-web.mjs && node scripts/web/serve.mjs",
+		"test:web": "node scripts/test-web.mjs",
 		"watch": "node scripts/build.mjs --watch",
-		"typecheck": "tsc --noEmit",
+		"typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.web.json",
 		"lint": "oxlint -c .oxlintrc.json src",
 		"test:vscode": "node scripts/test-vscode.mjs",
 		"test:quick": "node scripts/test-vscode.mjs --quick",
@@ -1256,19 +1217,18 @@
 		"test:lanes": "node scripts/test-lanes.mjs",
 		"test:stress": "node scripts/test-vscode.mjs --stress",
 		"test:corpus": "node scripts/test-corpus.mjs",
+		"surface:page": "node scripts/surface/serve.mjs",
+		"surface:probe": "node scripts/surface/probe.mjs",
 		"smoke": "node scripts/build.mjs && node scripts/smoke/serve.mjs",
-		"standalone": "node standalone/app/launch.mjs",
-		"standalone:package": "node scripts/standalone-package.mjs",
 		"package": "node scripts/build.mjs --production && vsce package --no-dependencies",
 		"promote": "node scripts/promote.mjs",
 		"manual": "node scripts/manual-pdf.mjs",
-		"reference": "node scripts/build-reference.mjs",
-		"tutorial": "node scripts/build-tutorial.mjs",
 		"devices": "node scripts/devices-doc.mjs",
-		"test:unit": "node --test \"src/**/*.test.ts\""
+		"test:unit": "node --test \"src/**/*.test.ts\" \"scripts/**/*.test.mjs\""
 	},
 	"devDependencies": {
 		"@breezystack/lamejs": "1.2.7",
+		"@codemirror/autocomplete": "6.20.4",
 		"@codemirror/search": "6.7.2",
 		"@codemirror/state": "^6.7.6",
 		"@codemirror/view": "^6.43.15",

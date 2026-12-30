@@ -26,7 +26,7 @@ interface Held {
 }
 
 export class CableDrag {
-	private outJacks: Element[] = [];
+	private outJacks: HTMLElement[] = [];
 	private specs: CableSpec[] = [];
 	private held: Held | undefined;
 	private readonly onMove = (event: PointerEvent) => this.move(event);
@@ -44,7 +44,7 @@ export class CableDrag {
 	}
 
 	/** The cables of a new drawing, from the out jacks of its strips. */
-	set(outJacks: Element[], specs: CableSpec[]): void {
+	set(outJacks: HTMLElement[], specs: CableSpec[]): void {
 		this.outJacks = outJacks;
 		this.specs = specs;
 		this.draw();

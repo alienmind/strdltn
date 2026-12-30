@@ -12,6 +12,7 @@
 	overflow-y: auto;
 	border: 1px solid var(--vscode-menu-border, var(--vscode-panel-border, var(--strdltn-neutral-medium)));
 	border-radius: 5px;
+	font-family: var(--vscode-font-family, sans-serif);
 	color: var(--vscode-menu-foreground, var(--vscode-foreground));
 	background: var(--vscode-menu-background, var(--vscode-editorWidget-background, var(--strdltn-widget)));
 	box-shadow: 0 6px 20px var(--vscode-widget-shadow, var(--strdltn-shade-strong));
@@ -28,6 +29,15 @@
 	background: none;
 	cursor: pointer;
 }
+.menu-item[aria-checked]::before {
+	content: '\2713';
+	display: inline-block;
+	width: 1.4em;
+	visibility: hidden;
+}
+.menu-item[aria-checked='true']::before {
+	visibility: visible;
+}
 .menu-item:disabled {
 	opacity: 0.5;
 	cursor: default;
@@ -37,6 +47,12 @@
 	color: var(--vscode-menu-selectionForeground, inherit);
 	background: var(--vscode-menu-selectionBackground, var(--vscode-list-hoverBackground));
 	outline: none;
+}
+@media (pointer: coarse) {
+	.menu-item {
+		padding: 11px 14px;
+		font-size: 14px;
+	}
 }
 .menu-sep {
 	height: 1px;

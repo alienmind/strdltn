@@ -96,8 +96,6 @@ export type ToWelcome = {
 	dismissed: boolean;
 	logoUrl: string;
 	images: Record<string, string>;
-	hasDemo: boolean;
-	hasProfile: boolean;
 	/** The state of the Linux performance helper, on Linux only. */
 	linux?: { state: string; summary: string };
 };

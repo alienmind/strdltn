@@ -1,8 +1,10 @@
 // Builds the bundles: the extension host (Node, CommonJS), its MIDI worker thread, the webview of the editor and the stage, the Browser view, the Mixer view, the Devices view, the Arrangement view (the clip editor is a popup of the editor's webview), the firmware screen popup, and the firmware worklet (browser).
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { context } from 'esbuild';
+import { writeContent } from './content.mjs';
+import { writeFunctions } from './functions.mjs';
 import { copyNative } from './native.mjs';
 
 // A production build writes no source maps. Without this, maps from an earlier
@@ -21,11 +23,11 @@ try {
 const watch = process.argv.includes('--watch');
 const production = process.argv.includes('--production');
 
-/** In the MIDI workers, @julusian/midi loads its binary from the path the host gives (src/extension/midiLoader.ts). */
+/** In the MIDI workers, @julusian/midi loads its binary from the path the host gives (src/desktop/midiLoader.ts). */
 const midiLoader = {
 	name: 'midi-loader',
 	setup(build) {
-		build.onResolve({ filter: /load-native\.js$/ }, (args) => (/[\\/]@julusian[\\/]midi[\\/]/.test(args.importer) ? { path: resolve('src/extension/midiLoader.ts') } : undefined));
+		build.onResolve({ filter: /load-native\.js$/ }, (args) => (/[\\/]@julusian[\\/]midi[\\/]/.test(args.importer) ? { path: resolve('src/desktop/midiLoader.ts') } : undefined));
 	},
 };
 
@@ -43,7 +45,7 @@ const shared = {
 const builds = [
 	{
 		...shared,
-		entryPoints: ['src/extension/extension.ts'],
+		entryPoints: ['src/host/vscode/main.ts'],
 		outfile: 'dist/extension.cjs',
 		platform: 'node',
 		format: 'cjs',
@@ -55,7 +57,7 @@ const builds = [
 		...shared,
 		// The thread that owns the MIDI ports (src/extension/midi.ts). The JavaScript of @julusian/midi is bundled; its
 		// binary is dist/native/midi-<platform>-<arch>.node, from the fork's release (scripts/native.mjs).
-		entryPoints: ['src/extension/midi-worker.ts'],
+		entryPoints: ['src/desktop/midi-worker.ts'],
 		outfile: 'dist/midi-worker.cjs',
 		platform: 'node',
 		format: 'cjs',
@@ -65,7 +67,7 @@ const builds = [
 	{
 		...shared,
 		// Worker thread for flashing .fwsc firmware to M-VAVE FM-1 hardware over USB-MIDI SysEx.
-		entryPoints: ['src/extension/fm1-flash-worker.ts'],
+		entryPoints: ['src/desktop/fm1-flash-worker.ts'],
 		outfile: 'dist/fm1-flash-worker.cjs',
 		platform: 'node',
 		format: 'cjs',
@@ -75,7 +77,7 @@ const builds = [
 	{
 		...shared,
 		// The thread that runs a firmware for the picture of its display (src/extension/previews.ts).
-		entryPoints: ['src/extension/preview-worker.ts'],
+		entryPoints: ['src/desktop/preview-worker.ts'],
 		outfile: 'dist/preview-worker.cjs',
 		platform: 'node',
 		format: 'cjs',
@@ -92,7 +94,7 @@ const builds = [
 	},
 	{
 		...shared,
-		// The engine page, served by the extension host to VS Code's integrated browser (src/extension/engineServer.ts).
+		// The engine page, served by the extension host to VS Code's integrated browser (src/desktop/engineServer.ts).
 		// Its CSS is imported by main.ts and lands in dist/engine.css.
 		entryPoints: ['src/engine/main.ts'],
 		outfile: 'dist/engine.js',
@@ -192,6 +194,33 @@ const builds = [
 		format: 'iife',
 		target: 'es2022',
 	},
+	{
+		...shared,
+		// Runs a CLAP plugin of the master (src/webview/plugins/songPlugins.ts).
+		entryPoints: ['src/webview/plugins/worklet.ts'],
+		outfile: 'dist/clap-worklet.js',
+		platform: 'browser',
+		format: 'iife',
+		target: 'es2022',
+	},
+	{
+		...shared,
+		// The thread that reads what a plugin's file holds before it is installed (src/extension/plugins/library.ts).
+		entryPoints: ['src/desktop/inspect-worker.ts'],
+		outfile: 'dist/plugin-worker.cjs',
+		platform: 'node',
+		format: 'cjs',
+		target: 'node20',
+	},
+	{
+		...shared,
+		// The page around a master plugin's own page, in an editor tab or a browser. Its CSS lands in dist/plugin-page.css.
+		entryPoints: ['src/pluginPage/main.ts'],
+		outfile: 'dist/plugin-page.js',
+		platform: 'browser',
+		format: 'iife',
+		target: 'es2022',
+	},
 ];
 
 if (process.argv.includes('--test')) {
@@ -206,7 +235,9 @@ if (process.argv.includes('--test')) {
 	});
 }
 
-await writeFunctions();
+await writeFunctions('dist');
+writeContent('dist');
+cpSync('content/strdltn.code-profile', 'dist/strdltn.code-profile');
 await copyNative();
 // Existing screenshots packaged into dist/welcome/ for the First-Install Welcome Screen.
 mkdirSync('dist/welcome', { recursive: true });
@@ -221,43 +252,6 @@ for (const [src, dest] of [
 	['src/devices/machines/CREDITS.txt', 'dist/MACHINE-PHOTOS.txt'],
 ]) {
 	cpSync(src, dest);
-}
-
-/**
- * dist/functions.json: the functions of `@strudel/reference`, for the Functions category of
- * the Browser. Only what a row and its details pane show, with the HTML of the reference
- * turned into text. The full reference is 540 KB; this keeps the extension host light.
- */
-async function writeFunctions() {
-	const { reference } = await import('@strudel/reference');
-	const text = (html = '') =>
-		html
-			.replace(/<\/p>\s*<p>/g, '\n\n')
-			.replace(/<br\s*\/?>/g, '\n')
-			.replace(/<[^>]+>/g, '')
-			.replace(/&lt;/g, '<')
-			.replace(/&gt;/g, '>')
-			.replace(/&quot;/g, '"')
-			.replace(/&#39;/g, "'")
-			.replace(/&amp;/g, '&')
-			.trim();
-	const seen = new Set();
-	const functions = [];
-	for (const doc of reference.docs) {
-		// Inner names (`_fast`) and doubles (a function documented in two files) are left out.
-		if (!doc.name || doc.name.startsWith('_') || seen.has(doc.name) || doc.kind === 'package') continue;
-		seen.add(doc.name);
-		functions.push({
-			name: doc.name,
-			synonyms: doc.synonyms?.length ? doc.synonyms : undefined,
-			description: text(doc.description),
-			params: doc.params?.map((p) => ({ name: p.name ?? '', type: (p.type?.names ?? []).join(' | '), description: text(p.description) })),
-			example: doc.examples?.[0],
-			file: doc.meta?.filename,
-		});
-	}
-	mkdirSync('dist', { recursive: true });
-	writeFileSync('dist/functions.json', JSON.stringify(functions));
 }
 
 const contexts = await Promise.all(builds.map((options) => context(options)));

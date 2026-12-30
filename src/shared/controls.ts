@@ -6,6 +6,7 @@ import { isReference, walk } from './chainWalk.ts';
 import type { Quantize } from './quantize.ts';
 import type { SongScaleView } from './songScale.ts';
 import { selectorBounds } from './partClips.ts';
+import { listedScenes, writeScenes } from './scenes.ts';
 
 /** `renderMidi`: the whole song to a .mid file next to it. */
 export const TRANSPORT_ACTIONS = ['play', 'stop', 'record', 'render', 'renderMidi', 'undo', 'redo'] as const;
@@ -204,10 +205,26 @@ export function parseArrangement(code: string): { lengthCycles?: number; section
 		const total = best.reduce((sum, s) => sum + s.cycles, 0);
 		return { lengthCycles: validHeader ?? total, sections: best, lengthFixed: ARRANGED_LENGTH };
 	}
+	const named = validHeader ? listedScenes(code, validHeader) : undefined;
+	if (validHeader && named) return { lengthCycles: validHeader, sections: named };
 	if (validHeader) return { lengthCycles: validHeader, sections: [{ label: `${validHeader} bars`, start: 0, cycles: validHeader }] };
 	const fromSelectors = selectorSections(code);
 	if (fromSelectors.length) return { lengthCycles: songLength(fromSelectors), sections: fromSelectors };
 	return partLength ? { lengthCycles: partLength, sections: [{ label: `${partLength} bars`, start: 0, cycles: partLength }], lengthFixed: ARRANGED_LENGTH } : { sections: [] };
+}
+
+/**
+ * `after`, an edit of `before`, with the scenes `before` had: when the edit moved the bars where the selectors change,
+ * the scenes are listed in a comment, where the next edits leave them.
+ */
+export function keepScenes(before: string, after: string): string {
+	const { sections } = parseArrangement(before);
+	const found = selectorBounds(after);
+	if (!sections.length || !found) return after;
+	const same = (list: ArrangementSection[]) => list.length === sections.length && list.every((s, i) => s.label === sections[i]?.label && s.start === sections[i]?.start);
+	if (same(parseArrangement(after).sections)) return after;
+	const listed = writeScenes(after, sections, found.at);
+	return same(parseArrangement(listed).sections) ? listed : after;
 }
 
 const songLength = (sections: ArrangementSection[]) => sections.reduce((sum, s) => sum + s.cycles, 0);
@@ -216,7 +233,7 @@ const songLength = (sections: ArrangementSection[]) => sections.reduce((sum, s) 
  * The sections of the `arrange()` that is the song's form. One that the song plays itself (`$: arrange(...)`, or as its
  * last line) wins over one nested in a `const`; among equals, the one with the most sections. Left for last: an
  * `arrange()` of one part (`partLocal`). Skipped: one in a list of values (a filter sweep in a list, as `PAD_CUTOFF` in
- * sea-of-souls-club-mix.strudel: the Transport bar showed the song as three sections called 300, S2 and 2400), and an
+ * demo-sea-of-souls.strudel: the Transport bar showed the song as three sections called 300, S2 and 2400), and an
  * automation curve.
  */
 function songSectionsOf(code: string, statements: AnyNode[], numberLists: Map<string, { values: number[]; at: number }>): { sections: ArrangementSection[]; partLength?: number } {
@@ -239,7 +256,15 @@ function songSectionsOf(code: string, statements: AnyNode[], numberLists: Map<st
 		if (direct !== bestDirect ? direct : found.length > best.length) [best, bestDirect] = [found, direct];
 	};
 	for (const statement of statements) walk(statement, [], (node, parents) => look(node, parents, statement));
-	return best.length ? { sections: best } : partSections(own);
+	if (best.length) return { sections: best };
+	const found = partSections(own);
+	// Two parts with a filter that moves over the song say how long it is. Its scenes are the ones it lists.
+	return listedOf(code) ? { sections: [], partLength: songLength(found.sections) || found.partLength } : found;
+}
+
+/** The scenes a comment of the song lists, when they are as long as its selectors. */
+function listedOf(code: string, found = selectorBounds(code)): ArrangementSection[] | undefined {
+	return found && listedScenes(code, found.bounds.at(-1) ?? 0);
 }
 
 /** What a statement plays: a part's expression, or the line a song without labels ends with. */
@@ -300,11 +325,14 @@ function namesRead(statement: AnyNode): Set<string> {
 
 /**
  * A song whose parts hold several clips each (`"<A@4 B@8>".pickRestart(BASS)`, src/shared/partClips.ts) and no
- * `arrange()`: a section from each bar where a selector changes run to the next, named from a comment list as above.
+ * `arrange()`: the scenes a comment lists with their bars (scenes.ts), else a section from each bar where a selector
+ * changes run to the next, named from a comment list as above.
  */
 function selectorSections(code: string): ArrangementSection[] {
 	const found = selectorBounds(code);
 	if (!found) return [];
+	const listed = listedOf(code, found);
+	if (listed) return listed;
 	const names = sectionNames(code, found.at);
 	const useNames = names.length === found.bounds.length;
 	let start = 0;

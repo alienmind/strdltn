@@ -10,20 +10,23 @@ import type { ClipLaunch, ClipLaunchView } from './clipLaunch';
 import type { DeviceInfo, DeviceRequest } from './devices';
 import type { MidiOut, MidiPorts } from './midi';
 import type { FromWebview, ScopeFrame, ToWebview } from './protocol';
+import { type FromPlugins, readFromPlugins, readToPlugins, type ToPlugins } from './plugins.ts';
 import { isPartHit } from './rack/hits.ts';
 
 /** Down, host to page. `slider` is the live value of a slider by its id (`slider_<offset>` of the evaluated code). */
 export type ToPage =
-	| Extract<ToWebview, { type: 'seek' | 'launch' | 'launchClip' | 'limiter' | 'preview' | 'midiIn' | 'midiPong' | 'midiPorts' | 'midiMonitor' | 'device' | 'meters' | 'spectrum' }>
-	| { type: 'slider'; id: string; value: number };
+	| Extract<ToWebview, { type: 'seek' | 'launch' | 'launchClip' | 'release' | 'loop' | 'limiter' | 'preview' | 'midiIn' | 'midiPong' | 'midiPorts' | 'midiMonitor' | 'device' | 'meters' | 'spectrum' }>
+	| { type: 'slider'; id: string; value: number }
+	| ToPlugins;
 
 /**
- * Up, page to host. `frame` comes by its own binary POST (src/extension/engineServer.ts), not through `readFromPage`.
+ * Up, page to host. `frame` comes by its own binary POST (src/desktop/engineServer.ts), not through `readFromPage`.
  * `showCode` is the key on the stage that hides or shows the code (`strdltn.stage.showCode`).
  */
 export type FromPage =
 	| Extract<FromWebview, { type: 'jump' | 'clipLaunches' | 'midiOut' | 'midiPing' | 'midiListen' | 'midiPanic' | 'log' | 'devices' | 'scopes' | 'spectrum' | 'hits' | 'firmwareStore' | 'frame' }>
-	| { type: 'showCode'; on: boolean };
+	| { type: 'showCode'; on: boolean }
+	| FromPlugins;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const num = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
@@ -93,7 +96,13 @@ export function readToPage(value: unknown): ToPage | undefined {
 		case 'seek':
 			return num(value.cycle) ? { type: 'seek', cycle: value.cycle } : undefined;
 		case 'launch':
-			return Number.isInteger(value.section) ? { type: 'launch', section: value.section as number } : undefined;
+			return Number.isInteger(value.section) ? { type: 'launch', section: value.section as number, ...(value.now === true ? { now: true } : {}) } : undefined;
+		case 'release':
+			return { type: 'release' };
+		case 'loop': {
+			const { range } = value;
+			return isRecord(range) && num(range.start) && num(range.bars) && range.bars > 0 ? { type: 'loop', range: { start: range.start, bars: range.bars } } : { type: 'loop' };
+		}
 		case 'launchClip':
 			return readLaunchClip(value);
 		case 'limiter':
@@ -112,7 +121,7 @@ export function readToPage(value: unknown): ToPage | undefined {
 		case 'spectrum':
 			return value.chains === undefined || strings(value.chains) ? { type: 'spectrum', ...(value.chains ? { chains: value.chains } : {}) } : undefined;
 		default:
-			return readMidiToPage(value);
+			return readMidiToPage(value) ?? readToPlugins(value);
 	}
 }
 
@@ -152,11 +161,11 @@ function readAudioFromPage(value: Record<string, unknown>): FromPage | undefined
 		case 'showCode':
 			return typeof value.on === 'boolean' ? { type: 'showCode', on: value.on } : undefined;
 		default:
-			return undefined;
+			return readFromPlugins(value);
 	}
 }
 
-const JUMP_STATES = new Set(['queued', 'landed', 'dropped']);
+const JUMP_STATES = new Set(['queued', 'landed', 'dropped', 'released']);
 const LOG_LEVELS = new Set(['info', 'warn', 'error']);
 
 /** A message of the page for the host, checked; undefined for anything else. */
@@ -165,7 +174,7 @@ export function readFromPage(value: unknown): FromPage | undefined {
 	switch (value.type) {
 		case 'jump': {
 			const { state, section, at, to } = value;
-			return str(state) && JUMP_STATES.has(state) && num(section) && num(at) && num(to) ? { type: 'jump', state: state as 'queued' | 'landed' | 'dropped', section, at, to } : undefined;
+			return str(state) && JUMP_STATES.has(state) && num(section) && num(at) && num(to) ? { type: 'jump', state: state as 'queued' | 'landed' | 'dropped' | 'released', section, at, to } : undefined;
 		}
 		case 'clipLaunches':
 			return Array.isArray(value.launches) && value.launches.every(readView) ? { type: 'clipLaunches', launches: value.launches as ClipLaunchView[] } : undefined;
@@ -194,6 +203,8 @@ export function pageMessageFor(message: ToWebview): ToPage | undefined {
 	switch (message.type) {
 		case 'seek':
 		case 'launch':
+		case 'release':
+		case 'loop':
 		case 'limiter':
 		case 'preview':
 		case 'midiMonitor':
@@ -201,6 +212,11 @@ export function pageMessageFor(message: ToWebview): ToPage | undefined {
 		case 'meters':
 		case 'spectrum':
 			return readToPage(message);
+		case 'pluginPage':
+			return message;
+		case 'plugins':
+			// The page has the plugins' files from its own server, by the same names (src/extension/enginePage.ts).
+			return { ...message, chain: message.chain.map((load) => ({ ...load, url: `extra/${load.url.split('/').pop() ?? ''}` })) };
 		case 'launchClip':
 			return message.at === undefined ? readToPage(message) : undefined;
 		default:

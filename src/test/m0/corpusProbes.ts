@@ -7,6 +7,7 @@ import { singleEdit } from '../../shared/clipEdit';
 import { walk } from '../../shared/chains';
 import { type Ctx, sleep } from './context';
 import type { SongRecord } from './corpusVerdicts';
+import { placeOf } from '../../host/vscode/places';
 
 /** How many parts of a song get a Rack and a clip editor opened: the first ones, so a song of 30 parts stays bounded. */
 const MAX_PARTS = 3;
@@ -50,7 +51,7 @@ export async function racksOf(t: Ctx, uri: vscode.Uri, parts: number): Promise<S
 	const out: SongRecord['rack'] = [];
 	for (let part = 0; part < Math.min(parts, MAX_PARTS); part++) {
 		try {
-			await t.api.rackSelect(uri, part);
+			await t.api.rackSelect(placeOf(uri), part);
 			await t.until(() => (t.api.rack().rack?.cards.length ?? 0) > 0, 3000);
 			const cards = t.api.rack().rack?.cards ?? [];
 			out.push({ part: String(part), cards: cards.length, generic: cards.filter((c) => /^o\d/.test(c.id)).length });
@@ -66,7 +67,7 @@ export async function clipEditorsOf(t: Ctx, uri: vscode.Uri, labels: string[]): 
 	const out: SongRecord['clipEditors'] = [];
 	for (const label of [...new Set(labels)].slice(0, MAX_PARTS)) {
 		try {
-			const state = await t.api.clipOpen(uri, label);
+			const state = await t.api.clipOpen(placeOf(uri), label);
 			const tab = t.api.clips().find((c) => c.label === label);
 			out.push({ part: label, editable: state?.editable ?? tab?.model?.editable, reason: tab?.model?.reason, kind: tab?.model?.kind });
 		} catch (error) {

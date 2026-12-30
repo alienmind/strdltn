@@ -16,7 +16,7 @@
 @media (pointer: coarse) {
 	:root { --row: 38px; --row-tall: 114px; }
 	/* Two settings, not filters: a small screen has them in Settings alone. */
-	.view-toggles { display: none; }
+	body .view-toggles { display: none; }
 }
 
 * {

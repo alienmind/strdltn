@@ -19,8 +19,9 @@ function read(): unknown {
 	}
 }
 
-/** A tablet held upright has no room for the Browser beside the song: it opens from the rail. */
-const first = (): Dock => (matchMedia('(max-width: 900px) and (pointer: coarse)').matches ? hideView(hideView(LAYOUTS.Default!, 'browser'), 'files') : LAYOUTS.Default!);
+/** A tablet held upright has no room for the Browser beside the song: it opens from the rail. A phone shows one view at a time
+ * and keeps the full layout for a larger window. */
+const first = (): Dock => (matchMedia('(min-width: 761px) and (max-width: 900px) and (min-height: 481px) and (pointer: coarse)').matches ? hideView(hideView(LAYOUTS.Default!, 'browser'), 'files') : LAYOUTS.Default!);
 
 export function keptLayouts(): KeptLayouts {
 	const saved = read();

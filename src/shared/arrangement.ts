@@ -51,6 +51,8 @@ export interface ChainActivity {
 
 /** What the engine sends after it sampled the parts of an evaluation. */
 export interface ActivityReport {
+	/** The code that was sampled: the song's text can be newer (keepPreviews.ts). */
+	code?: string;
 	sections: ArrangementSection[];
 	/** The bars that were queried, ascending. */
 	sampled: number[];

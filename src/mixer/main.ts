@@ -9,6 +9,7 @@ import type { ClockSnapshot } from '../shared/controls.ts';
 import type { LfoInCode } from '../shared/lfo.ts';
 import type { BusCall } from '../shared/songParts.ts';
 import type { ToMixer } from '../shared/mixer.ts';
+import { isMemberSoloed } from '../shared/memberSolo.ts';
 import { must } from '../shared/must.ts';
 import { busButton, formatValue } from './bus.ts';
 import { CableDrag } from './cableDrag.ts';
@@ -414,8 +415,7 @@ function memberStrip(m: MixerModel, chain: MixerChain, index: number, member: St
 	for (const i of shown) faders.appendChild(fader(must(m.sliders[i], 'the slider of a fader'), index));
 	if (!shown.length) faders.appendChild(name);
 	const ms = strip.appendChild(el('div', 'ms'));
-	const siblings = (m.stacks[member.parent]?.members ?? []).filter((i) => i !== member.index).flatMap((i) => m.members[i] ?? []);
-	const soloed = !member.muted && siblings.length > 0 && siblings.every((s) => s.muted);
+	const soloed = isMemberSoloed(m, member.index);
 	const button = (text: string, on: boolean, which: 'mute' | 'solo', title: string) => {
 		const b = ms.appendChild(el('button', `head-btn ms-${which}${on ? ' on' : ''}`, text));
 		b.title = title;

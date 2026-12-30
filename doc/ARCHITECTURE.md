@@ -998,7 +998,8 @@ its indexes do not change, so the rest of the extension sees the part as before.
 M and S of a member write upstream's own way to silence one pattern of a stack, `.hush()` (`Pattern.prototype.hush`
 returns `silence` in @strudel/core 1.2.6, whose own example is `stack(s("bd").hush(), s("hh*3"))`): M puts `.hush()` at
 the end of the member or takes its own off; S hushes every other member of the same stack and unhushes this one, and on
-a member soloed that way it unhushes the others (`memberToggleEdits`, one edit list, one undo). A member is "muted" when
+a member soloed that way it unhushes the others (`memberToggleEdits`, one edit list, one undo; `isMemberSoloed` lights S in the
+Faders, the Arrangement and the Session). A member that is a `const` has its name. A member is "muted" when
 its spine has `.hush()`. M and S are disabled on a member that cannot take `.hush()`: a single-quoted string is a plain
 string in Strudel; a call, a name and a double-quoted string (mini-notation) can.
 
@@ -2759,7 +2760,7 @@ say is a line over the view; a panel beside the code on the web has a bar of its
 | Sections | `src/shared/controls.ts`, `parseArrangement` | `arrange([bars, part], ...)`, `// @length`, and, new here, `arrange(...BARS.map(...))` with `const BARS = [10, 16, ...]`. Names come from a comment that lists them by index (`0 COUNTDOWN  1 INTRO ... 8 FINAL DROP`, over one or more `//` lines; `sectionNames`), else S1, S2... Music Controls show the same names |
 | Sampling | `src/webview/main.ts`, `sampleActivity` | Queries each part's evaluated pattern, bar by bar, in the engine page |
 | Pure logic | `src/shared/arrangement.ts` | Which bars to sample, what a hap counts for, the clips, the timeline geometry, the bar a launch lands on, and the messages of the view. Tests in `src/shared/arrangement.test.ts` |
-| Host | `src/extension/arrangement.ts`, `ArrangementView` | Not a webview provider: it posts to the pages that show the Arrangement or the Session (`setPage`), and shows a mode through `ViewModes.show` (the test API's `arrangementShow`). Follows the song in front, reads its parts with `readChains`, keeps the last sampling of each song, matches lanes to parts by label (`$:` parts by order, `$#0`, `$#1`; then without mute and solo marks, `laneKey`, so a lane keeps its clips right after an M click), routes seeks, launches and M/S |
+| Host | `src/extension/arrangement.ts`, `ArrangementView` | Not a webview provider: it posts to the pages that show the Arrangement or the Session (`setPage`), and shows a mode through `ViewModes.show` (the test API's `arrangementShow`). Follows the song in front, reads its parts with `readChains`, keeps the last sampling of each song, matches lanes to parts by label (`$:` parts by order, `$#0`, `$#1`; then without mute and solo marks, `laneKey`, so a lane keeps its clips right after an M click; while the text is newer than the sampling (`ActivityReport.code`), each clip shows the picture it had where it was, `src/shared/keepPreviews.ts`), routes seeks, launches and M/S |
 | Panel | `src/arrangement/panel.ts`, `ArrangementPanel` | The toolbar, the mode and the host's messages (`handle`); the timeline is `pane.ts` (`TimelinePane`), the editing of automation points `editing.ts`, the state and the lane geometry `state.ts`. One canvas for ruler, lanes and overview, redrawn from a second canvas that holds everything but the playhead; DOM for headers and the Session grid |
 | Page | `src/webview/viewport.ts`, `Viewport` | Mounts the `ArrangementPanel` in the Strudel editor's page, forwards the host's messages to it, keeps its view state in the page's saved state |
 

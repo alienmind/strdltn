@@ -19,6 +19,7 @@ import { visualLabel } from './context.ts';
 import { readSliders } from './chainSliders.ts';
 import { findTempo, type Tempo } from './tempo.ts';
 import { type AstNode as Node, parseSong } from './ast.ts';
+import { isMemberSoloed, siblingsOf } from './memberSolo.ts';
 import { must } from './must.ts';
 import { textMemo } from './textMemo.ts';
 
@@ -495,6 +496,12 @@ function duckCables(chains: MixerChain[], stacks: StackGroup[], members: StackMe
 	return ducks;
 }
 
+/** `ring` for the member `ring` or `ring.hush()`: the name of the const it plays. */
+function constOf(argument: Node): string | undefined {
+	const root = spineRoot(argument);
+	return root?.type === 'Identifier' ? String(root.name) : undefined;
+}
+
 function isStack(node: Node): boolean {
 	return node?.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'stack';
 }
@@ -518,7 +525,7 @@ function readStacks(chainNodes: Node[], uses: { slider: number; at: number; call
 				index: at,
 				chain,
 				parent: index,
-				name: isStack(spineRoot(argument)) ? `stack ${place + 1}` : (chainInstrument(argument) ?? String(place + 1)),
+				name: isStack(spineRoot(argument)) ? `stack ${place + 1}` : (chainInstrument(argument) ?? constOf(argument) ?? String(place + 1)),
 				from: argument.start,
 				to: argument.end,
 				muted: !!spineCall(argument, ['hush']),
@@ -583,10 +590,8 @@ export function memberToggleEdits(code: string, member: number, button: 'mute' |
 		const edit = hush(target, !target.muted);
 		if (edit) edits.push(edit);
 	} else {
-		const stack = must(model.stacks[target.parent], 'the stack of a member');
-		const siblings = stack.members.filter((i) => i !== member).map((i) => must(model.members[i], 'a member of a stack'));
-		const soloed = !target.muted && siblings.length > 0 && siblings.every((m) => m.muted);
-		for (const m of siblings) {
+		const soloed = isMemberSoloed(model, member);
+		for (const m of siblingsOf(model, member)) {
 			const edit = hush(m, !soloed);
 			if (edit) edits.push(edit);
 		}

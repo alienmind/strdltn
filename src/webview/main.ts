@@ -1021,7 +1021,7 @@ async function sampleActivity(run: number): Promise<void> {
 	const chains = activities(out, failed);
 	work += performance.now() - slice;
 	if (run !== activityRun) return;
-	const report: ActivityReport = { sections, sampled, chains, ms: Math.round(work) };
+	const report: ActivityReport = { code, sections, sampled, chains, ms: Math.round(work) };
 	activityStale = false;
 	log('info', `activity: ${chains.length} parts, ${sampled.length} bars, ${report.ms} ms`);
 	post({ type: 'activity', report });

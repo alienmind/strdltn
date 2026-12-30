@@ -154,7 +154,7 @@ export function overwriteRuns(runs: readonly SelectorRun[], start: number, bars:
 	return mergeRuns(out);
 }
 
-function resized(run: SelectorRun, bars: number): SelectorRun {
+export function resized(run: SelectorRun, bars: number): SelectorRun {
 	return { ...run, bars, style: run.style === 'bare' && bars !== 1 ? '@' : run.style };
 }
 

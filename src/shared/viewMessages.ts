@@ -71,6 +71,9 @@ const ARRANGEMENT: Checks = {
 	launchClip: { chain: isIndex, section: optional(isIndex), clip: optional(isText), row: optional(isIndex) },
 	// Its bars are checked against the song's length where they are written (`gestureProblem` of clipEdit.ts).
 	clipEdit: { chain: isIndex, part: optional(isText), gesture: shape({ op: isText }), scenes: optional(isFlag) },
+	clipBlock: { gestures: listOf(shape({ chain: isIndex, part: optional(isText), gesture: shape({ op: isText }), slot: optional(isText) })), keep: optional(isFlag) },
+	sceneEdit: { op: oneOf('duplicate', 'delete', 'length'), first: isIndex, last: isIndex, bars: optional(isPositive) },
+	clipLength: { chain: isIndex, part: optional(isText), start: isIndex, bars: isPositive, max: isPositive, scenes: optional(isFlag) },
 	dropSamples: { samples: isSamples, chain: optional(isIndex), start: optional(isIndex), bars: optional(isPositive), scenes: optional(isFlag), clip: optional(isText) },
 	clipMidi: { op: oneOf('copy', 'export', 'drag', 'paste', 'import'), chain: isIndex, start: isNumber, bars: optional(isNumber) },
 	clipRename: { chain: isIndex, key: isText },

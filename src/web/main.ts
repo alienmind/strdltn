@@ -11,6 +11,7 @@ import { App } from './app/app';
 import { FilesView } from './filesView';
 import { Host } from './host';
 import { iconHtml } from './icons';
+import { undoKey } from './keys';
 import { Layout } from './layout';
 import { longPressMenus } from './longPress';
 import { PageMidi } from './midi';
@@ -215,9 +216,16 @@ class WebEditor {
 			return this.status.say('Your files are saved by themselves, in this browser.');
 		}
 		if (document.querySelector('dialog[open]')) return;
+		const undo = undoKey(event);
+		if (undo && !document.activeElement?.closest('.cm-content, input, textarea')) {
+			event.preventDefault();
+			return this.host.run(`strdltn.song.${undo}`);
+		}
 		const command = this.actions.forKey(event);
 		// Play is a click inside the page of the song, and Tab stays a way through the fields of another view.
 		const inSong = this.tabs.songRoot?.contains(document.activeElement) || document.activeElement === document.body;
+		// The keys of the code (Ctrl+D selects the next match) are the clips' own keys in the Arrangement and the Session.
+		if (command?.startsWith('strdltn.editor.') && document.activeElement?.closest('.viewport-song')) return;
 		if (command && (event.key !== 'Tab' || inSong)) {
 			event.preventDefault();
 			event.stopPropagation();

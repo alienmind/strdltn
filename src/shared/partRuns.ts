@@ -131,7 +131,7 @@ export function maskOn(runs: PartRuns, key: string | undefined): boolean {
 }
 
 /** Every selector of the song that says when parts play, for the song's length when it has no `arrange()`. */
-export function songSelectors(code: string): { selector: Selector; at: number }[] {
+export function songSelectors(code: string): { selector: Selector; at: number; /** Where its string starts, inside the quotes. */ from: number }[] {
 	let program: Node;
 	try {
 		program = parseSong(code);
@@ -139,7 +139,7 @@ export function songSelectors(code: string): { selector: Selector; at: number }[
 		return [];
 	}
 	const names = declarations(program);
-	const out: { selector: Selector; at: number }[] = [];
+	const out: ReturnType<typeof songSelectors> = [];
 	const seen = new Set<number>();
 	walk(program, [], (node: Node, parents: Node[]) => {
 		if (node.type !== 'CallExpression' || node.callee?.type !== 'MemberExpression') return;
@@ -153,7 +153,7 @@ export function songSelectors(code: string): { selector: Selector; at: number }[
 		if (name === 'mask' && !parsed.runs.every((r: SelectorRun) => r.key === undefined || ON.has(r.key) || OFF.has(r.key))) return;
 		if (PICKS.has(name) && !clipKeys(node.arguments?.[0], names)) return;
 		seen.add(found.literal.from);
-		out.push({ selector: parsed, at: node.start });
+		out.push({ selector: parsed, at: node.start, from: found.literal.from });
 	});
 	return out;
 }

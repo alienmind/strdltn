@@ -3035,6 +3035,16 @@ clip with no run (`add`). A plain part turns into clip form either way. F2 or Ct
 input box. Measured in a probe on 2026-11-30 on `strdltn-template/demo.strudel` and `strdltn-template/examples/12-video.strudel`: after a
 click on the scene OUTRO every lit cell, in the bottom-panel view (since removed) and in the song's viewport, was on the OUTRO row.
 
+**Blocks and scenes.** `GridEdits` (`src/arrangement/gridEdit.ts`) turns keys and menus into messages. Several cells
+(`src/shared/sessionBlock.ts`) are the gestures of each cell with a `slot` that says which copied clip a paste takes; the host makes
+one text of them (`blockGestures` in `src/shared/partGesture.ts`), so a block is one undo step, and a part that cannot be edited is
+left and named. `ClipWriter` (`src/extension/clipWriter.ts`) keeps the clipboard and writes everything one after the other.
+`sceneEdit` (`src/shared/sceneEdit.ts`) duplicates, deletes or resizes scenes by moving the bars after them in all that lasts as long
+as the song: selectors, masks, `arrange()` entries, automation curves, other `<...>` strings of that length, `// @length` and the list
+of scenes. A shorter pattern loops on and is left. A run over the edited bars stays one run, so its clip does not start again. The
+result is read back, and refused when its scenes are not the ones asked for (scenes made by code). A plain number equal to the old
+length (`t % 176`) cannot be followed: it is counted, and the user is told.
+
 **The keys of the Session.** `SessionGrid` keeps the selected cell (`picked`) over every redraw, and gives the focus back to its new
 button. Arrow keys move it; Ctrl+C, Ctrl+X, Ctrl+V and Delete become gestures in `src/shared/sessionEdit.ts`. A cell is one scene, so
 `clear` empties the bars of that scene only, and takes the clip out of the object when no selector plays it any more; a paste takes the

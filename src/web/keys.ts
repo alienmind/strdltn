@@ -21,6 +21,14 @@ export function matches(binding: string, event: Pressed): boolean {
 	return event.key.toLowerCase() === key || event.code === `Key${key.toUpperCase()}`;
 }
 
+/** Ctrl+Z, and Ctrl+Y or Ctrl+Shift+Z. */
+export function undoKey({ key, ctrlKey, metaKey, altKey, shiftKey }: Pressed): 'undo' | 'redo' | undefined {
+	if (altKey || !(ctrlKey || metaKey)) return undefined;
+	const letter = key.toLowerCase();
+	if (letter === 'z') return shiftKey ? 'redo' : 'undo';
+	return letter === 'y' && !shiftKey ? 'redo' : undefined;
+}
+
 /** The key as it is written in a menu. */
 export const written = (binding: string): string =>
 	binding

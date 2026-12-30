@@ -469,9 +469,19 @@ In the Session
 a part in this form has a cell per clip: click it to play that clip from the next boundary of the Quantization (the
 next bar at 1 Bar; the title of the scenes' column counts down to it), double-click an empty
 cell for a new clip, F2 to rename one. The arrow keys move the selection from cell to cell, Enter plays the selected one, and
-Ctrl+X, Ctrl+C, Ctrl+V and Delete cut, copy, paste and delete its clip; a right click offers the same. A cell is one scene: a clip
+Ctrl+X, Ctrl+C, Ctrl+V and Delete cut, copy, paste and delete its clip, and Ctrl+D puts it in the scene below; a right click (a long
+press on a phone) offers the same. Shift with an arrow key or a click selects several cells, and the keys act on all of them. A cell is one scene: a clip
 that plays in several scenes leaves only that one, and a pasted clip is as long as the scene it goes in. When an edit would
-move the scenes, they are written into the song as a comment, `// INTRO 4, VERSE 8 = 12 bars`: change the names there. Songs arranged with `part(...)` lists play as before, but their clips are not
+move the scenes, they are written into the song as a comment, `// INTRO 4, VERSE 8 = 12 bars`: change the names there. 
+
+A scene is edited on its name, at the right: Ctrl+D duplicates it, Delete takes it out, and a right click also has **Length...**. The
+bars after it move in every part, in the automation and in everything else that lasts the whole song. Code that counts the bars of
+the song as a number cannot be moved: a notice says so.
+
+**How long a clip is.** In the Arrangement drag its right edge, or right-click it and pick **Length...**. In the Session a clip is as
+long as its scene: **Length...** in its menu makes it stop earlier, and the scene's own makes the scene longer.
+
+Songs arranged with `part(...)` lists play as before, but their clips are not
 edited here: the toolbar says why.
 
 ### The piano roll and the step sequencer
@@ -758,7 +768,9 @@ s("bd*4, ~ cp ~ cp, [~ oh]*4").bank("RolandTR909")
 | Ctrl+S | Save. A song that has no file yet asks for a name |
 | Ctrl+Alt+A, Ctrl+Alt+S | Show the song as Arrangement, as Session. Tab switches between them |
 | Arrow keys, Enter | In the Session: select a cell, play it |
-| Ctrl+X, Ctrl+C, Ctrl+V, Delete | In the Arrangement and the Session: cut, copy, paste and delete the selected clip |
+| Shift + arrow keys, Shift + click, Ctrl+A | In the Session: select several cells, all of them. Escape goes back to one |
+| Ctrl+X, Ctrl+C, Ctrl+V, Delete | In the Arrangement and the Session: cut, copy, paste and delete the selected clips |
+| Ctrl+D | In the Arrangement: the clip again after itself. In the Session: the selected clips again in the scene below; on a scene, the whole scene again |
 | Alt+Left, Alt+Right | Back and forward between the views of the song |
 | Ctrl+Alt+H | Hot-swap the sound under the cursor: Up and Down try others in the playing song, Enter keeps, Escape puts it back |
 | Ctrl+Alt+V | In a tutorial stage: play it and check it |

@@ -35,6 +35,12 @@ export function scenesComment(sections: readonly ArrangementSection[]): string {
 	return `// ${sections.map((s, i) => `${name(s.label, i)} ${s.cycles}`).join(', ')} = ${sections.reduce((sum, s) => sum + s.cycles, 0)} bars`;
 }
 
+/** The list of a song of `total` bars, written for `sections`; no edit in a song without one. */
+export function sceneListEdit(code: string, total: number, sections: readonly ArrangementSection[]): { from: number; to: number; insert: string }[] {
+	const list = listOf(code, total);
+	return list ? [{ from: list.from, to: list.to, insert: scenesComment(sections) }] : [];
+}
+
 /** The song with its scenes listed in a comment above `at`, the first statement that places clips, or in the first line. */
 export function writeScenes(code: string, sections: readonly ArrangementSection[], at: number): string {
 	const line = code.lastIndexOf('\n', at - 1) + 1;

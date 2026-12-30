@@ -38,7 +38,8 @@ You can either use the specialized panels OR keep writing code OR a mix of both.
   part alone (it loops that section while the others go on), without changing the code. A part can hold
   several clips, `"<A@4 B@8>".pickRestart(BASS)` over `const BASS = { A: "...", B: "..." }`: draw, move,
   resize, copy, paste, duplicate and delete them in the Arrangement as in Live, and launch any of them from
-  its Session cell. The arrow keys select a cell there, and Ctrl+X, Ctrl+C, Ctrl+V and Delete edit its clip.
+  its Session cell. The arrow keys select cells there, with Shift several, and Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+D and
+  Delete edit their clips. A whole scene can be duplicated, taken out or made longer.
 - **Piano roll and step sequencer**: a button beside a melody or drum part (or a double click
   on its clip in the Arrangement, or Expand on its first card in the Rack) opens it in a large popup
   over the song, one part at a time, while the Devices view keeps the part's Rack. Draw, move and stretch notes and set their

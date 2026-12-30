@@ -1,8 +1,9 @@
-// The Session with the keyboard: the arrow keys choose a cell, Ctrl+X, Ctrl+C, Ctrl+V and Delete edit its clip, and the
-// scenes stay where they were.
+// The Session with the keyboard: the arrow keys choose a cell, with Shift several, Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+D and Delete edit
+// the clips, and the scenes stay where they were. On a scene the same keys duplicate it and take it out.
 import { until } from './chrome.mjs';
 
 const CTRL = 2;
+const SHIFT = 8;
 const SONG = `setcpm(120/4)
 const BASS = { Low: "c2*4", High: "c3*4" }
 const HATS = { Hats: "hh*8" }
@@ -17,6 +18,25 @@ export async function testSession({ js, click, shot, press }, { text, replaceTex
 	const go = async (...keys) => {
 		for (const key of keys) await press(key, key);
 	};
+	const selected = () => js(`[...document.querySelectorAll('.session .slot.selected')].map((cell) => cell.textContent).join()`);
+	/** Several cells, then whole scenes. */
+	async function testSelection() {
+		await replaceText(SONG);
+		await shows('three scenes', `document.querySelectorAll('.session .scene').length === 3 && document.querySelectorAll('.session .slot.filled').length === 5`);
+		await js(`document.querySelector('.session .slot').focus()`);
+		await press('ArrowRight', 'ArrowRight', SHIFT);
+		check('Shift with an arrow key selects a second cell', (await selected()) === 'Low,', await selected());
+		await press('d', 'KeyD', CTRL);
+		check('Ctrl+D puts both in the scene below, the empty one too', (await written('the bass', '"<Low@2 Low@2 High@4>"')) && (await written('the hats', '"<~@4 Hats@4>"')), await text());
+		await press('z', 'KeyZ', CTRL);
+		check('one Ctrl+Z takes the block back', await written('the song before', '"<Low@4 High@4>"'), await text());
+		await js(`document.querySelector('.session .scene').focus()`);
+		await press('d', 'KeyD', CTRL);
+		check('Ctrl+D on a scene duplicates it in every part', (await written('the bass', '"<Low@6 High@4>"')) && (await written('the hats', '"<~@4 Hats@6>"')) && (await shows('four scenes', `document.querySelectorAll('.session .scene').length === 4`)), await text());
+		await shot('web-session-scenes');
+		await go('Delete');
+		check('Delete takes the scene out', (await written('the bass', '"<Low@4 High@4>"')) && (await shows('three scenes', `document.querySelectorAll('.session .scene').length === 3`)), await text());
+	}
 	const written = (what, part) => until(what, async () => (await text()).includes(part)).then(() => true, () => false);
 
 	await replaceText(SONG);
@@ -42,5 +62,6 @@ export async function testSession({ js, click, shot, press }, { text, replaceTex
 	await go('ArrowRight', 'Delete');
 	check('Delete works on the part beside it', await written('the delete', '"<~@2 Hats@2 ~@4>"'), await text());
 	await shot('web-session-keys');
+	await testSelection();
 	await click('.tabs [data-command="strdltn.view.code"]');
 }

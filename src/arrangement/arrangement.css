@@ -183,6 +183,8 @@
 	.slot:focus-visible, .scene:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--vscode-focusBorder, var(--strdltn-blue)); }
 	/* The cell the keys act on. The sticky titles and scenes do not cover it when the arrow keys scroll to it. */
 	.slot.picked, .scene.picked { outline: 2px solid var(--vscode-focusBorder, var(--strdltn-blue)); outline-offset: -2px; }
+	/* Every cell of a selection of several. */
+	:is(.slot, .scene).selected { background-image: linear-gradient(color-mix(in srgb, var(--vscode-focusBorder, var(--strdltn-blue)) 45%, transparent) 0 0); }
 	.session:not(:focus-within) .picked { outline-style: dashed; outline-width: 1px; outline-offset: -1px; }
 	.slot { scroll-margin: 30px calc(var(--scenes) + 4px) 4px 4px; }
 	.slot.playing { filter: brightness(1.15); }

@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { parseArrangement } from './controls.ts';
+import { sceneEdit, type SceneEdit } from './sceneEdit.ts';
+
+const SONG = `// INTRO 4, DROP 8, OUTRO 4 = 16 bars
+const BASS = { Low: "c2*4", High: "c3*4" }
+const HATS = { Hats: "hh*8" }
+$bass: note("<Low@4 High@8 ~@4>".pickRestart(BASS)).gain("<.2@4 .5@12>")
+$hats: s("<Hats@16>".pickRestart(HATS)).pan("<0 1>")
+$kick: s("bd*4").mask("<0@4 1@8 0@4>")
+`;
+const run = (code: string, edit: SceneEdit) => {
+	const result = sceneEdit(code, edit);
+	assert.ok('code' in result, JSON.stringify(result));
+	return result;
+};
+const scenes = (code: string) => parseArrangement(code).sections.map(({ label, start, cycles }) => `${label} ${start} ${cycles}`).join(', ');
+
+test('a scene again right after itself, in every part', () => {
+	const { code } = run(SONG, { op: 'duplicate', first: 1, last: 1 });
+	assert.equal(scenes(code), 'INTRO 0 4, DROP 4 8, DROP 12 8, OUTRO 20 4');
+	assert.match(code, /<Low@4 High@8 High@8 ~@4>/);
+	assert.match(code, /<Hats@24>/);
+	assert.match(code, /mask\("<0@4 1@8 1@8 0@4>"\)/);
+	assert.match(code, /gain\("<\.2@4 \.5@20>"\)/);
+	assert.match(code, /pan\("<0 1>"\)/);
+});
+
+test('several scenes at once, and the last one', () => {
+	assert.equal(scenes(run(SONG, { op: 'duplicate', first: 0, last: 1 }).code), 'INTRO 0 4, DROP 4 8, INTRO 12 4, DROP 16 8, OUTRO 24 4');
+	assert.match(run(SONG, { op: 'duplicate', first: 2, last: 2 }).code, /<Low@4 High@8 ~@8>/);
+});
+
+test('a scene taken out, but never the only one', () => {
+	const { code } = run(SONG, { op: 'delete', first: 1, last: 1 });
+	assert.equal(scenes(code), 'INTRO 0 4, OUTRO 4 4');
+	assert.match(code, /<Low@4 ~@4>/);
+	assert.match(code, /<Hats@8>/);
+	assert.deepEqual(sceneEdit(SONG, { op: 'delete', first: 0, last: 2 }), { refused: 'a song keeps one scene' });
+});
+
+test('a scene made longer holds what plays at its end; shorter, its end is cut', () => {
+	assert.match(run(SONG, { op: 'length', first: 0, bars: 6 }).code, /INTRO 6, DROP 8, OUTRO 4 = 18 bars[^]*<Low@6 High@8 ~@4>[^]*<Hats@18>[^]*<0@6 1@8 0@4>/);
+	assert.match(run(SONG, { op: 'length', first: 1, bars: 2 }).code, /INTRO 4, DROP 2, OUTRO 4 = 10 bars[^]*<Low@4 High@2 ~@4>[^]*<Hats@10>/);
+	assert.ok('refused' in sceneEdit(SONG, { op: 'length', first: 0, bars: 1.5 }));
+	assert.equal(run(SONG, { op: 'length', first: 0, bars: 4 }).code, SONG);
+});
+
+test('a song arranged in one arrange() keeps the names of its sections', () => {
+	const song = '$: arrange(\n\t[4, a], // Intro\n\t[8, stack(b, c)], // Drop\n\t[4, a] // End\n)\n';
+	const { code } = run(song, { op: 'duplicate', first: 1, last: 1 });
+	assert.match(code, /\[8, stack\(b, c\)\], \/\/ Drop\n\t\[8, stack\(b, c\)\], \/\/ Drop\n\t\[4, a\]/);
+});
+
+test('an automation curve moves with the scenes', () => {
+	const song = SONG.replace('.gain("<.2@4 .5@12>")', '.gain(arrange([4, saw.range(0, 1).slow(4)], [12, "1"])/*auto VOL*/)').replace('const BASS', 'const VOL = slider(.5, 0, 1)\nconst BASS');
+	assert.match(run(song, { op: 'duplicate', first: 0, last: 0 }).code, /arrange\(\[4, saw\.range\(0, 1\)\.slow\(4\)\], \[4, saw\.range\(0, 1\)\.slow\(4\)\], \[12, "1"\]\)/);
+});
+
+test('the Session demo: every scene can be duplicated, taken out and made longer', () => {
+	const demo = readFileSync('content/demos/on-my-way-to-hell-session.strudel', 'utf8').replaceAll('\r\n', '\n');
+	const { sections } = parseArrangement(demo);
+	assert.equal(sections.length, 14);
+	for (const [first, section] of sections.entries()) {
+		const twice = run(demo, { op: 'duplicate', first, last: first });
+		assert.equal(parseArrangement(twice.code).lengthCycles, 176 + section.cycles);
+		assert.equal(run(twice.code, { op: 'delete', first: first + 1, last: first + 1 }).code.length > 0, true);
+		assert.equal(scenes(run(twice.code, { op: 'delete', first: first + 1, last: first + 1 }).code), scenes(demo));
+		run(demo, { op: 'length', first, bars: section.cycles + 4 });
+	}
+	// Its filter curve counts the 176 bars in code of its own.
+	assert.ok(run(demo, { op: 'duplicate', first: 0, last: 0 }).counted > 0);
+});

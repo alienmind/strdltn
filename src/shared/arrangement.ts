@@ -6,6 +6,7 @@ import type { ArrangementSection } from './controls.ts';
 import type { AutomationView, Point } from './automation.ts';
 import type { ClipLaunchView } from './clipLaunch';
 import type { ClipGesture } from './clipEdit.ts';
+import type { BlockGesture } from './sessionBlock.ts';
 import type { SampleFile, SamplePlace } from './sampleClip.ts';
 import type { RingView } from './controlSurface/ring.ts';
 import type { PlacedRun } from './partClips.ts';
@@ -373,6 +374,12 @@ export type FromArrangement =
 	| { type: 'launchClip'; chain: number; section?: number; clip?: string; row?: number }
 	/** A gesture on the clips of part `chain` in the Arrangement or the Session: written as one edit. `part`: the label the page shows there, refused when the code has another part there now. `scenes`: the song keeps its scenes, also when the edit moves the bars they were read from. */
 	| { type: 'clipEdit'; chain: number; part?: string; gesture: ClipGesture; scenes?: boolean }
+	/** Gestures on several cells of the Session, written as one edit. `keep`: what they copy stays for a later paste. */
+	| { type: 'clipBlock'; gestures: BlockGesture[]; keep?: boolean }
+	/** Whole scenes of the song: again, taken out, or longer and shorter; without `bars` the host asks how long. */
+	| { type: 'sceneEdit'; op: 'duplicate' | 'delete' | 'length'; first: number; last: number; bars?: number }
+	/** How long clip `key` of a part plays from bar `start`: the host asks, 1 to `max` bars. */
+	| { type: 'clipLength'; chain: number; part?: string; start: number; bars: number; max: number; scenes?: boolean }
 	/** Audio files dropped on a part (`chain`) or beside the parts. `scenes`: as of `clipEdit`. */
 	| ({ type: 'dropSamples'; samples: SampleFile[]; scenes?: boolean; /** The clip whose sound the file becomes. */ clip?: string } & SamplePlace)
 	/**

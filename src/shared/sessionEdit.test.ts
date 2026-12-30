@@ -24,7 +24,7 @@ function run(code: string, edit: CellEdit, cell: Parameters<typeof cellGestures>
 
 test('the keys of an edit', () => {
 	const press = (key: string, ctrlKey = false) => cellEditOf({ key, ctrlKey, metaKey: false, altKey: false });
-	assert.deepEqual([press('x', true), press('C', true), press('v', true), press('Delete'), press('x'), press('a', true)], ['cut', 'copy', 'paste', 'delete', undefined, undefined]);
+	assert.deepEqual([press('x', true), press('C', true), press('v', true), press('d', true), press('Delete'), press('x'), press('a', true)], ['cut', 'copy', 'paste', 'duplicate', 'delete', undefined, undefined]);
 });
 
 test('Delete takes a clip out of its scene, and out of the song with its last one', () => {

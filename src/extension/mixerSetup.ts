@@ -107,6 +107,8 @@ export function registerMixer(p: Parts): Disposable[] {
 	return [
 		// The Mixer keeps its page too, so its strips stay unfolded behind the Terminal tab.
 		p.mixerPlace.fill(),
+		// Without an entry in the palette: Ctrl+Z on the web page, where a view of the song has the keys and no editor does.
+		...(['undo', 'redo'] as const).map((action) => actions.register(`strdltn.song.${action}`, () => p.mixer.control({ type: 'transport', action }))),
 		actions.register('strdltn.automation.record', () => p.automation.setArmed(!p.automation.armed)),
 		actions.register('strdltn.automation.reenable', () => {
 			const document = p.mixer.front();

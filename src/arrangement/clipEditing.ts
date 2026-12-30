@@ -163,6 +163,7 @@ export class ClipEditor {
 			{ label: 'Paste', run: key('v'), disabled: !state.clipboard || !ours },
 			{ label: 'Duplicate', run: key('d'), disabled: !pick || !ours },
 			{ label: 'Delete', run: key('Delete'), disabled: !pick || !ours },
+			{ label: 'Length...', run: () => pick && this.host.post({ type: 'clipLength', chain: lane, part: state.lanes[lane]?.chain, start: pick.start, bars: pick.bars, max: songBars(state.sections) - pick.start }), disabled: !pick || !ours },
 			'separator',
 			{ label: 'Add a sample here...', run: () => void pickAudio().then((files) => files.length && this.addSamples({ lane, bar }, files)) },
 			{ label: 'Copy as MIDI file', run: midiOut('copy'), disabled: !pick },

@@ -1,0 +1,128 @@
+// Writes what the Arrangement and the Session do to clips and scenes into the song: each gesture, block of cells or scene
+// is one edit (one undo step), one after the other, and the song is evaluated again if it plays.
+import { type Log, notices, settings, type Song } from '#host';
+import type { FromArrangement, Lane } from '../shared/arrangement';
+import { laneKey } from '../shared/arrangement';
+import type { ArrangementStyle } from '../shared/arrangeCut';
+import { type ClipGesture, type CopiedClip, singleEdit } from '../shared/clipEdit';
+import { keepScenes, MAX_SONG_LENGTH, parseArrangement } from '../shared/controls';
+import { CLIP_KEY } from '../shared/partClips';
+import { blockGestures, partCopy, partGesture } from '../shared/partGesture';
+import { sceneEdit } from '../shared/sceneEdit';
+import type { BlockGesture } from '../shared/sessionBlock';
+import { applyEdits } from './textEdits';
+
+export interface ClipWriterActions {
+	lanes(song: Song): Lane[];
+	evaluate(song: Song): void;
+}
+
+/** The slot of a clip that was copied alone. */
+const ALONE = '';
+
+const isBars = (max: number) => (value: string) => (/^\d+$/.test(value.trim()) && Number(value) >= 1 && Number(value) <= max ? undefined : `A whole number of bars, 1 to ${max}`);
+
+export class ClipWriter {
+	/** The clips of the last Ctrl+C or Ctrl+X, and the song they came from. */
+	private board?: { uri: string; clips: Map<string, CopiedClip> };
+	private last: Promise<void> = Promise.resolve();
+
+	constructor(
+		private readonly output: Log,
+		private readonly actions: ClipWriterActions,
+	) {}
+
+	/**
+	 * A gesture on the clips of a part, after those before it: a held Ctrl+D sends the next one before the last edit is in
+	 * the text. In the same order a cut copies its clip before it deletes it. `name`: the part the page showed there.
+	 */
+	gesture(song: Song, chain: number, gesture: ClipGesture, name?: string, scenes?: boolean): Promise<void> {
+		return this.queue(`${gesture.op} on part ${chain}`, async () => {
+			const text = song.text;
+			if (!this.isStill(song, chain, name)) return;
+			if (gesture.op === 'copy') return this.copy(song, chain, gesture);
+			const result = partGesture(text, chain, gesture, this.style, this.pasted(song).get(ALONE));
+			this.output.line(`arrangement: ${gesture.op} on part ${chain}: ${'refused' in result ? result.refused : 'written'}`);
+			if ('refused' in result) return void (await applyEdits(song, result));
+			await this.write(song, scenes ? keepScenes(text, result.code) : result.code);
+		});
+	}
+
+	/** Several cells of the Session. `keep`: what they copy is there for a later paste. */
+	block(song: Song, gestures: BlockGesture[], keep = false): Promise<void> {
+		return this.queue(`${gestures.length} gestures`, async () => {
+			if (!gestures.every(({ chain, part }) => this.isStill(song, chain, part))) return;
+			const { code, board, refused } = blockGestures(song.text, gestures, this.style, this.pasted(song));
+			// The first clip is also there for a paste of one clip.
+			if (keep) this.board = { uri: song.key, clips: new Map([[ALONE, [...board.values()][0]!] as const, ...board].filter(([, clip]) => clip)) };
+			if (refused.length) void notices.hint(`strdltn: some cells were left as they are: ${refused.join('; ')}`, 6000);
+			await this.write(song, code);
+		});
+	}
+
+	/** Whole scenes: again, taken out, or as long as the user says. */
+	async scenes(song: Song, { op, first, last, bars }: Extract<FromArrangement, { type: 'sceneEdit' }>): Promise<void> {
+		const { sections } = parseArrangement(song.text);
+		const length = op === 'length' ? (bars ?? (await this.askBars(`Length of ${sections[first]?.label ?? 'the scene'} in bars`, sections[first]?.cycles ?? 1, MAX_SONG_LENGTH))) : 0;
+		if (length === undefined) return;
+		return this.queue(`${op} of scene ${first + 1}`, async () => {
+			const result = sceneEdit(song.text, op === 'length' ? { op, first, bars: length } : { op, first, last });
+			if ('refused' in result) return void notices.tell(`strdltn: ${result.refused}.`);
+			if (result.counted) void notices.tell('strdltn: the code also counts the old length of the song as a number. If something is out of step now, change it there.');
+			await this.write(song, result.code);
+		});
+	}
+
+	/** How long the clip at bar `start` plays, asked. */
+	async length(song: Song, { chain, part, start, bars, max, scenes }: Extract<FromArrangement, { type: 'clipLength' }>): Promise<void> {
+		const wanted = await this.askBars(`Length of the clip in bars, 1 to ${max}`, bars, max);
+		if (wanted !== undefined && wanted !== bars) await this.gesture(song, chain, { op: 'resize', start, bars, newStart: start, newBars: wanted }, part, scenes);
+	}
+
+	/** Ctrl+R or F2 on a clip: its new name, asked in an input box. */
+	async rename(song: Song, chain: number, key: string): Promise<void> {
+		const name = await notices.line({ title: `Rename clip ${key}`, value: key, problem: (value) => (CLIP_KEY.test(value) ? undefined : 'A letter, then letters and digits, no spaces') });
+		if (name && name !== key) await this.gesture(song, chain, { op: 'rename', key, to: name });
+	}
+
+	private async askBars(title: string, now: number, max: number): Promise<number | undefined> {
+		const answer = await notices.line({ title, value: String(now), problem: isBars(max) });
+		return answer ? Number(answer) : undefined;
+	}
+
+	private get style(): ArrangementStyle {
+		return settings.get<ArrangementStyle>('strdltn.arrangementStyle', 'arrange') === 'mask' ? 'mask' : 'arrange';
+	}
+
+	/** Whether part `chain` is still the one the page showed. */
+	private isStill(song: Song, chain: number, name: string | undefined): boolean {
+		if (name === undefined) return true;
+		const now = this.actions.lanes(song)[chain]?.chain;
+		if (laneKey(now ?? '') === laneKey(name)) return true;
+		this.output.line(`arrangement: dropped: part ${chain} is now ${now}, the page showed ${name}`);
+		return false;
+	}
+
+	private queue(what: string, run: () => Promise<void> | void): Promise<void> {
+		this.last = this.last.then(run).catch((error: Error) => this.output.line(`arrangement: ${what}: ${error.message}`));
+		return this.last;
+	}
+
+	private async write(song: Song, code: string): Promise<void> {
+		if (code !== song.text && (await applyEdits(song, { edits: [singleEdit(song.text, code)] }))) this.actions.evaluate(song);
+	}
+
+	private copy(song: Song, chain: number, gesture: Extract<ClipGesture, { op: 'copy' }>): void {
+		const clip = partCopy(song.text, chain, gesture);
+		// A copy that failed empties the clipboard: a paste then says so, rather than putting in an older clip.
+		this.board = 'refused' in clip ? undefined : { uri: song.key, clips: new Map([[ALONE, clip]]) };
+		this.output.line(`arrangement: copy on part ${chain}: ${'refused' in clip ? clip.refused : `${clip.bars} bars`}`);
+		if ('refused' in clip) void notices.hint(`strdltn: ${clip.refused}`, 5000);
+	}
+
+	/** The copied clips for a paste into `song`: from another song they are only text, their part and key mean nothing here. */
+	private pasted(song: Song): Map<string, CopiedClip> {
+		if (!this.board || this.board.uri === song.key) return this.board?.clips ?? new Map();
+		return new Map([...this.board.clips].map(([slot, { chain: _chain, key: _key, ...text }]) => [slot, text]));
+	}
+}

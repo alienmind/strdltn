@@ -1,21 +1,20 @@
 import { playingChains, type PlayingSong } from '../shared/partChoice';
-import { type Disposable, type Log, notices, type Place, project, settings, type Song, songs, tabs, texts } from '#host';
+import { type Disposable, type Log, notices, type Place, project, type Song, songs, tabs, texts } from '#host';
 import { isSong } from './workspace';
-import { type ActivityReport, type ArrangementMode, songBars, type FromArrangement, type JumpState, type Lane, laneKey, songSections, type ToArrangement } from '../shared/arrangement';
+import { type ActivityReport, type ArrangementMode, type FromArrangement, type JumpState, type Lane, songSections, type ToArrangement } from '../shared/arrangement';
 import type { AutomationView, Point } from '../shared/automation';
 import { memberToggleEdits, readChains } from '../shared/chains';
-import { type ClockSnapshot, keepScenes, parseArrangement } from '../shared/controls';
+import { type ClockSnapshot, parseArrangement } from '../shared/controls';
 import type { ClipLaunch, ClipLaunchView } from '../shared/clipLaunch';
-import { type ClipGesture, type CopiedClip, clipGesture, copyClip, singleEdit, soloClipCode } from '../shared/clipEdit';
+import { soloClipCode } from '../shared/clipEdit';
 import type { SampleFile, SamplePlace } from '../shared/sampleClip';
-import { CLIP_KEY, partForm, partForms } from '../shared/partClips';
-import { partLanes, type PartLanes, partSpan } from '../shared/partLanes';
-import type { ArrangementStyle } from '../shared/arrangeCut';
-import { partRunGesture } from '../shared/runGestures';
+import { partForm, partForms } from '../shared/partClips';
+import { partLanes, type PartLanes } from '../shared/partLanes';
 import type { RingView } from '../shared/controlSurface/ring';
 import type { SurfaceSession } from '../shared/controlSurface/sessionPads';
 import { type SongSession, surfaceSession, withTime } from '../shared/controlSurface/songSession';
 import { viewMessageProblem } from '../shared/viewMessages';
+import { ClipWriter } from './clipWriter';
 import { applyEdits } from './textEdits';
 
 export type ClipMidiMessage = Extract<FromArrangement, { type: 'clipMidi' }>;
@@ -91,10 +90,7 @@ export class ArrangementView {
 	private rings: RingView[] = [];
 	private sampled = false;
 	private playingSong?: { document: Song; version: number; report?: ActivityReport; song: PlayingSong };
-	/** The clip of the last Ctrl+C or Ctrl+X, and the song it came from. */
-	private clipboard?: { uri: string; clip: CopiedClip };
-	/** The clip gestures, one after the other. */
-	private edits: Promise<void> = Promise.resolve();
+	private readonly writer: ClipWriter;
 	pages = 0;
 
 	constructor(
@@ -102,6 +98,7 @@ export class ArrangementView {
 		private readonly output: Log,
 		private readonly actions: ArrangementActions,
 	) {
+		this.writer = new ClipWriter(output, { lanes: (song) => this.partLanes(song).lanes, evaluate: (song) => actions.evaluate(song) });
 		ends.push(
 			tabs.onChange(() => this.follow()),
 			texts.onFront(() => this.follow()),
@@ -332,7 +329,11 @@ export class ArrangementView {
 				if (message.row !== undefined) this.launchRows.set(message.chain, message.row);
 				return this.launchClip(message.chain, message.section, message.clip);
 			case 'clipEdit':
-				void this.clipEdit(message.chain, message.gesture, message.part, message.scenes);
+			case 'clipBlock':
+			case 'sceneEdit':
+			case 'clipLength':
+			case 'clipRename':
+				if (this.document) this.edit(this.document, message);
 				return;
 			case 'dropSamples': {
 				const part = message.chain === undefined ? undefined : this.partLanes().parts[message.chain];
@@ -344,8 +345,6 @@ export class ArrangementView {
 			case 'clipMidi':
 				void this.clipMidi(message);
 				return;
-			case 'clipRename':
-				return void this.renameClip(message.chain, message.key);
 			case 'toggle':
 				void this.toggle(message.chain, message.button);
 				return;
@@ -366,6 +365,15 @@ export class ArrangementView {
 				this.output.line(`arrangement: ${message.message}`);
 				return;
 		}
+	}
+
+	/** What the hand does to the clips and the scenes, written into the song. */
+	private edit(song: Song, message: Extract<FromArrangement, { type: 'clipEdit' | 'clipBlock' | 'sceneEdit' | 'clipLength' | 'clipRename' }>): void {
+		if (message.type === 'clipEdit') void this.writer.gesture(song, message.chain, message.gesture, message.part, message.scenes);
+		else if (message.type === 'clipBlock') void this.writer.block(song, message.gestures, message.keep);
+		else if (message.type === 'sceneEdit') void this.writer.scenes(song, message);
+		else if (message.type === 'clipLength') void this.writer.length(song, message);
+		else void this.writer.rename(song, message.chain, message.key);
 	}
 
 	private showDevices(part: number): void {
@@ -417,46 +425,6 @@ export class ArrangementView {
 		this.actions.reveal(document, part.from);
 	}
 
-	/**
-	 * A gesture on the clips of a part, after those before it: a held Ctrl+D sends the next one before the last edit is in
-	 * the text. In the same order a cut copies its clip before it deletes it.
-	 */
-	private clipEdit(chain: number, gesture: ClipGesture, name?: string, scenes?: boolean): Promise<void> {
-		const document = this.document;
-		if (!document) return Promise.resolve();
-		this.edits = this.edits.then(() => this.writeClipEdit(document, chain, gesture, name, scenes)).catch((error: Error) => this.output.line(`arrangement: ${gesture.op} on part ${chain}: ${error.message}`));
-		return this.edits;
-	}
-
-	/** The new song of a gesture as one edit (one undo step), then heard if it plays. `name`: the part the page showed there. */
-	private async writeClipEdit(document: Song, chain: number, gesture: ClipGesture, name?: string, scenes?: boolean): Promise<void> {
-		const text = document.text;
-		const { parts, lanes } = this.partLanes(document);
-		const part = parts[chain];
-		if (!part) return;
-		if (name !== undefined && laneKey(lanes[chain]?.chain ?? '') !== laneKey(name)) return this.output.line(`arrangement: ${gesture.op} dropped: part ${chain} is now ${lanes[chain]?.chain}, the page showed ${name}`);
-		const total = songBars(songSections(parseArrangement(text).sections));
-		const form = part.member === undefined ? partForms(text)[part.chain]?.form : undefined;
-		// A paste into a part of one plain string makes that string its first clip, and what is pasted the second.
-		const ours = form === 'clips' || (gesture.op === 'paste' && form === 'plain');
-		if (gesture.op === 'copy') return form ? this.copy(document, text, part.chain, gesture) : void notices.hint('strdltn: a member of a stack is copied in the code', 5000);
-		const span = ours ? undefined : partSpan(text, part);
-		const style = settings.get<ArrangementStyle>('strdltn.arrangementStyle', 'arrange');
-		const result = ours ? clipGesture(text, part.chain, gesture, total, this.pasted(document)) : span ? partRunGesture(text, span, gesture, total, style === 'mask' ? 'mask' : 'arrange') : { refused: 'the code does not parse right now' };
-		if (!('refused' in result) && result.code === text) return;
-		this.output.line(`arrangement: ${gesture.op} on part ${chain}: ${'refused' in result ? result.refused : 'written'}`);
-		const edits = 'refused' in result ? result : { edits: [singleEdit(text, scenes ? keepScenes(text, result.code) : result.code)] };
-		if (await applyEdits(document, edits)) this.actions.evaluate(document);
-	}
-
-	private copy(document: Song, text: string, chain: number, gesture: Extract<ClipGesture, { op: 'copy' }>): void {
-		const clip = copyClip(text, chain, gesture.start, gesture.bars, gesture.key);
-		// A copy that failed empties the clipboard: a paste then says so, rather than putting in an older clip.
-		this.clipboard = 'refused' in clip ? undefined : { uri: document.key, clip };
-		this.output.line(`arrangement: copy on part ${chain}: ${'refused' in clip ? clip.refused : `${clip.bars} bars`}`);
-		if ('refused' in clip) void notices.hint(`strdltn: ${clip.refused}`, 5000);
-	}
-
 	private async clipMidi(message: ClipMidiMessage): Promise<void> {
 		if (!this.document) return;
 		const { parts, lanes } = this.partLanes();
@@ -464,20 +432,6 @@ export class ArrangementView {
 		const label = lanes[message.chain]?.chain;
 		const file = await this.actions.clipMidi(this.document, part && part.member === undefined && label ? { label, chain: part.chain } : undefined, message);
 		if (file) this.post(file);
-	}
-
-	/** The clipboard for a paste into `document`: from another song it is only text, its part and key mean nothing here. */
-	private pasted(document: Song): CopiedClip | undefined {
-		const board = this.clipboard;
-		if (!board || board.uri === document.key) return board?.clip;
-		const { chain: _chain, key: _key, ...text } = board.clip;
-		return text;
-	}
-
-	/** Ctrl+R or F2 on a clip: its new name, asked in an input box. */
-	private async renameClip(chain: number, key: string): Promise<void> {
-		const name = await notices.line({ title: `Rename clip ${key}`, value: key, problem: (value) => (CLIP_KEY.test(value) ? undefined : 'A letter, then letters and digits, no spaces') });
-		if (name && name !== key) await this.clipEdit(chain, { op: 'rename', key, to: name });
 	}
 
 	/** M or S of a lane: the label of its part, or `.hush()` on a member of a stack, as the Faders view writes it. */

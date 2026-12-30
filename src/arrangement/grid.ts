@@ -3,8 +3,8 @@
 // the others go on), as in Live's Session view. A part in clip form (src/shared/partClips.ts) shows in each scene the
 // clip it plays there, and its clips that no scene plays in rows below the scenes (src/shared/sessionGrid.ts): a click
 // launches that clip, a double click on an empty cell adds one in that scene, F2 or Ctrl+R renames one, and a right click
-// (a long press of a finger) lists these. The arrow keys go from cell to cell, and Ctrl+C, Ctrl+X, Ctrl+V and Delete act on
-// the selected one (src/shared/sessionEdit.ts). A tap on a part's title shows its devices. A part made by
+// (a long press of a finger) lists these. The arrow keys go from cell to cell, and with Shift (or a click with Shift) they select
+// several; Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D and Delete act on the selection, and on whole scenes from their buttons (gridEdit.ts). A tap on a part's title shows its devices. A part made by
 // code has a read-only cell where it plays, whose double click goes to its code. The grid is DOM: few cells, each takes
 // focus and a tooltip.
 import { type ArrangementTrack, type FromArrangement, type Lane, sectionAt, songPosition, textOn } from '../shared/arrangement.ts';
@@ -13,13 +13,14 @@ import type { RingView } from '../shared/controlSurface/ring.ts';
 import type { ArrangementSection } from '../shared/controls.ts';
 import { countdownLabel } from '../shared/quantize.ts';
 import { clipProgress, type ColumnState, columnState, runProgress } from '../shared/sessionColumn.ts';
-import { type CellEdit, cellEditOf, cellGestures } from '../shared/sessionEdit.ts';
+import { blockOf, type CellBlock, type CellPlace, inBlock } from '../shared/sessionBlock.ts';
 import { columnCells, isFilled, pressCell, type SessionCell, type SessionRow, sessionRows } from '../shared/sessionGrid.ts';
 import type { SamplePlace } from '../shared/sampleClip.ts';
 import { pickAudio, readSamples, takeAudioDrops } from '../ui/audioFiles.ts';
 import { el } from '../ui/dom.ts';
-import { type MenuEntry, showMenu } from '../ui/menu.ts';
+import { showMenu } from '../ui/menu.ts';
 import { isTouch } from '../ui/touch.ts';
+import { type EditedGrid, GridEdits } from './gridEdit.ts';
 import { RingFrames } from './rings.ts';
 
 export interface GridSong {
@@ -39,15 +40,15 @@ export interface GridTime {
 	lands?: number | undefined;
 }
 
-export class SessionGrid {
+export class SessionGrid implements EditedGrid {
 	readonly root = el('div', 'session');
 	private readonly grid = this.root.appendChild(el('div', 'grid'));
-	private song: GridSong = { tracks: [], sections: [], lanes: [] };
+	song: GridSong = { tracks: [], sections: [], lanes: [] };
 	private launches = new Map<number, ClipLaunchView>();
 	/** The row clicked for each column's launch: a clip that shows in several scenes lights there. */
 	private launchRows = new Map<number, number>();
 	private readonly rings = new RingFrames();
-	private rows: SessionRow[] = [];
+	rows: SessionRow[] = [];
 	/** The cells by column, then row. */
 	private cells: SessionCell[][] = [];
 	private sceneButtons: HTMLButtonElement[] = [];
@@ -55,21 +56,37 @@ export class SessionGrid {
 	private waitCount: HTMLElement | undefined;
 	private slotCells: HTMLButtonElement[][] = [];
 	/** The cell the keys act on; the column after the last part is that of the scenes. */
-	private picked = { row: 0, column: 0 };
+	private picked: CellPlace = { row: 0, column: 0 };
+	/** Where the selection started: it holds every cell between this one and `picked`. */
+	private anchor: CellPlace = this.picked;
+	private readonly edits: GridEdits;
 
 	constructor(
 		private readonly post: (message: FromArrangement) => void,
 		/** Shows why a gesture was not done, in the toolbar. */
 		private readonly say: (text: string) => void,
 	) {
+		this.edits = new GridEdits(this, post, say);
 		this.root.tabIndex = -1;
 		this.root.addEventListener('keydown', (event) => this.key(event));
 		this.root.addEventListener('focusin', (event) => this.pick(event.target));
+		// A press with Shift, or the right button on several selected cells, would move the focus and lose the selection.
+		this.root.addEventListener('mousedown', (event) => {
+			const place = this.cellOf(event.target);
+			if (place && (event.shiftKey || (event.button === 2 && this.selectsMany() && inBlock(this.block(), place)))) event.preventDefault();
+		});
+		// In the capture phase: a click with Shift selects and launches nothing.
+		this.root.addEventListener('click', (event) => {
+			const place = event.shiftKey ? this.cellOf(event.target) : undefined;
+			if (!place) return;
+			event.stopPropagation();
+			this.select(this.anchor, place);
+		}, true);
 		takeAudioDrops(
 			this.root,
 			(event) => this.cellOf(event.target),
 			(cell) => this.markDrop(cell),
-			(cell, files) => this.addSamples(cell, files),
+			(cell, files) => this.dropSamples(cell, files),
 		);
 	}
 
@@ -94,8 +111,30 @@ export class SessionGrid {
 
 	/** The cell that took the focus, by a key or a click, is the selected one. */
 	private pick(target: EventTarget | null): void {
-		this.picked = this.cellOf(target) ?? this.picked;
+		const place = this.cellOf(target);
+		if (place && (place.row !== this.picked.row || place.column !== this.picked.column)) this.picked = this.anchor = place;
 		this.markPicked();
+	}
+
+	/** The cells between `from` and `to` are selected; the keys stay with `to`. */
+	select(from: CellPlace, to: CellPlace): void {
+		this.anchor = from;
+		this.picked = to;
+		this.markPicked();
+		this.focus();
+	}
+
+	block(): CellBlock {
+		return blockOf(this.anchor, this.picked, this.song.tracks.length);
+	}
+
+	private selectsMany(): boolean {
+		const { top, bottom, left, right } = this.block();
+		return top !== bottom || left !== right;
+	}
+
+	cellAt({ row, column }: CellPlace): SessionCell | undefined {
+		return this.cells[column]?.[row];
 	}
 
 	/** Where audio files over the grid would land. */
@@ -104,8 +143,13 @@ export class SessionGrid {
 		if (cell) this.button(cell)?.classList.add('drop');
 	}
 
+	/** Audio files the user picks, for the cell: a phone has no drag from outside. */
+	addSamples(place: CellPlace): void {
+		void pickAudio().then((files) => files.length && this.dropSamples(place, files));
+	}
+
 	/** Audio files as a clip of the cell's part in its scene. On a scene, or beside the cells: as parts of their own. */
-	private addSamples(cell: { row: number; column: number } | undefined, files: File[]): void {
+	private dropSamples(cell: { row: number; column: number } | undefined, files: File[]): void {
 		if (!files.length) return this.say('Only audio files can be dropped here');
 		const index = cell && this.rows[cell.row]?.section;
 		const section = index === undefined ? undefined : this.song.sections[index];
@@ -117,6 +161,10 @@ export class SessionGrid {
 	private markPicked(): void {
 		this.grid.querySelector('.picked')?.classList.remove('picked');
 		this.button(this.picked)?.classList.add('picked');
+		const block = this.selectsMany() ? this.block() : undefined;
+		this.rows.forEach((_, row) => {
+			for (let column = 0; column <= this.song.tracks.length; column++) this.button({ row, column })?.classList.toggle('selected', !!block && inBlock(block, { row, column }));
+		});
 	}
 
 	/** Builds the grid for a song, then shows `time` on it. */
@@ -149,7 +197,8 @@ export class SessionGrid {
 		this.grid.appendChild(el('div', 'status sticky-right'));
 		this.rings.draw(this.grid, tracks.length, this.rows.length);
 		this.tick(time);
-		this.picked = { row: Math.min(this.picked.row, Math.max(0, this.rows.length - 1)), column: Math.min(this.picked.column, tracks.length) };
+		const within = ({ row, column }: CellPlace) => ({ row: Math.min(row, Math.max(0, this.rows.length - 1)), column: Math.min(column, tracks.length) });
+		[this.picked, this.anchor] = [within(this.picked), within(this.anchor)];
 		if (focused) this.focus();
 		else this.markPicked();
 	}
@@ -183,13 +232,18 @@ export class SessionGrid {
 			slot.focus();
 			this.launchCell(row, column, cell);
 		});
-		slot.addEventListener('dblclick', () => (cell.kind === 'code' ? this.post({ type: 'openClip', chain: column, bar: 0, generated: true }) : this.addClip(row, column, cell)));
+		slot.addEventListener('dblclick', () => (cell.kind === 'code' ? this.post({ type: 'openClip', chain: column, bar: 0, generated: true }) : this.addClip({ row, column })));
 		slot.addEventListener('contextmenu', (event) => {
 			event.preventDefault();
-			slot.focus();
-			showMenu(event.clientX, event.clientY, this.cellMenu(row, column, cell));
+			this.menuOn({ row, column });
+			showMenu(event.clientX, event.clientY, this.edits.cellMenu({ row, column }));
 		});
 		return slot;
+	}
+
+	/** A menu acts on the selection when it opens on it, else on its own cell. */
+	private menuOn(place: CellPlace): void {
+		if (!this.selectsMany() || !inBlock(this.block(), place)) this.select(place, place);
 	}
 
 	/** A scene's launch button; a row of clips that no scene plays has a disabled one named by the clip. */
@@ -208,8 +262,13 @@ export class SessionGrid {
 		scene.appendChild(el('span', 'num', String(row + 1)));
 		scene.appendChild(el('span', 'label', section.label));
 		scene.appendChild(el('span', 'count'));
-		scene.title = `Launch ${section.label} (${section.cycles} bars from bar ${section.start + 1}) on the next boundary of the Quantization`;
+		scene.title = `Launch ${section.label} (${section.cycles} bars from bar ${section.start + 1}) on the next boundary of the Quantization. Ctrl+D duplicates the scene, a right click has more`;
 		scene.addEventListener('click', () => this.post({ type: 'launch', section: row }));
+		scene.addEventListener('contextmenu', (event) => {
+			event.preventDefault();
+			this.menuOn({ row, column: this.song.tracks.length });
+			showMenu(event.clientX, event.clientY, this.edits.sceneMenu(row));
+		});
 		return scene;
 	}
 
@@ -244,8 +303,8 @@ export class SessionGrid {
 	 * A double click on an empty cell: a new empty clip in the part, which takes the part into clip form. In a scene's row
 	 * the part plays it in that scene (`draw` over the section, one edit), so it lands in that row.
 	 */
-	private addClip(row: number, column: number, cell: SessionCell): void {
-		if (isFilled(cell)) return;
+	addClip({ row, column }: CellPlace): void {
+		if (isFilled(this.cells[column]?.[row])) return;
 		const lane = this.song.lanes[column];
 		if (!lane?.form) return this.say(`${this.song.tracks[column]?.name ?? 'This part'}: ${lane?.reason ?? 'its clips cannot be edited'}`);
 		const index = this.rows[row]?.section;
@@ -254,72 +313,24 @@ export class SessionGrid {
 		this.post({ type: 'clipEdit', chain: column, part: lane.chain, gesture, scenes: true });
 	}
 
-	private edit(edit: CellEdit, row: number, column: number): void {
-		const lane = this.song.lanes[column];
-		const cell = this.cells[column]?.[row];
-		if (!lane || !cell) return;
-		const index = this.rows[row]?.section;
-		const gestures = cellGestures(edit, cell, lane, index === undefined ? undefined : this.song.sections[index]);
-		if ('refused' in gestures) return this.say(`${this.song.tracks[column]?.name ?? 'This part'}: ${gestures.refused}`);
-		for (const gesture of gestures) this.post({ type: 'clipEdit', chain: column, part: lane.chain, gesture, scenes: true });
-	}
-
-	/** An entry of the menu that does what a key does. The keys stay with the cell. */
-	private editEntry(label: string, edit: CellEdit, row: number, column: number, disabled = false): MenuEntry {
-		return {
-			label,
-			disabled,
-			run: () => {
-				this.focus();
-				this.edit(edit, row, column);
-			},
-		};
-	}
-
-	private cellMenu(row: number, column: number, cell: SessionCell): MenuEntry[] {
-		const index = this.rows[row]?.section;
-		const bar = index === undefined ? 0 : (this.song.sections[index]?.start ?? 0);
-		const entries: MenuEntry[] = [
-			{ label: 'Add a sample...', run: () => void pickAudio().then((files) => files.length && this.addSamples({ row, column }, files)) },
-			{ label: 'Devices', run: () => this.post({ type: 'devices', chain: column }) },
-		];
-		if (cell.kind === 'code') return [{ label: 'Show the code', run: () => this.post({ type: 'openClip', chain: column, bar, generated: true }) }, ...entries];
-		const edits = () => [this.editEntry('Cut', 'cut', row, column), this.editEntry('Copy', 'copy', row, column), this.editEntry('Paste', 'paste', row, column), this.editEntry('Delete', 'delete', row, column)];
-		if (cell.kind === 'clip') {
-			const { key } = cell;
-			return [
-				{ label: 'Edit the clip', run: () => this.post({ type: 'openClip', chain: column, bar, clip: key }) },
-				{ label: 'Rename...', run: () => this.post({ type: 'clipRename', chain: column, key }) },
-				'separator',
-				...edits(),
-				'separator',
-				...entries,
-			];
-		}
-		return isFilled(cell) ? [...edits(), 'separator', ...entries] : [{ label: 'New empty clip', run: () => this.addClip(row, column, cell) }, this.editEntry('Paste', 'paste', row, column), 'separator', ...entries];
-	}
-
 	private key(event: KeyboardEvent): void {
-		const { row, column } = this.picked;
-		const cell = this.cells[column]?.[row];
-		const rename = event.key === 'F2' || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'r');
-		const edit = cellEditOf(event);
-		if (rename && cell?.kind === 'clip') this.post({ type: 'clipRename', chain: column, key: cell.key });
-		else if (edit && cell) this.edit(edit, row, column);
-		else return this.moveFocus(event, row, column);
+		if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') this.select({ row: 0, column: 0 }, { row: this.rows.length - 1, column: this.song.tracks.length - 1 });
+		else if (event.key === 'Escape' && this.selectsMany()) this.select(this.picked, this.picked);
+		else if (!this.edits.key(event)) return this.moveFocus(event);
 		event.preventDefault();
 	}
 
-	/** Arrows move between slots and scene buttons, Enter launches (a button does that by itself). */
-	private moveFocus(event: KeyboardEvent, row: number, column: number): void {
+	/** Arrows move between slots and scene buttons, with Shift the selection grows; Enter launches (a button does that by itself). */
+	private moveFocus(event: KeyboardEvent): void {
 		const moves: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 		const move = moves[event.key];
 		if (!move) return;
 		event.preventDefault();
-		const r = Math.min(this.slotCells.length - 1, Math.max(0, row + move[0]));
-		const c = Math.min(this.song.tracks.length, Math.max(0, column + move[1]));
-		this.picked = { row: r, column: c };
-		this.focus();
+		const to = {
+			row: Math.min(this.slotCells.length - 1, Math.max(0, this.picked.row + move[0])),
+			column: Math.min(this.song.tracks.length, Math.max(0, this.picked.column + move[1])),
+		};
+		this.select(event.shiftKey ? this.anchor : to, to);
 	}
 
 	/** The playing scene and cells, what waits with its countdown, and the progress of what plays. Each frame while playing. */

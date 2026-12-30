@@ -2455,10 +2455,11 @@ the file (`RackView.sample`).
 
 **Drum machines.** The Drum Rack shows the machine its bank comes from, with maker and model in text and no logo
 (`components/machineBox.ts`; `machineOf` in `src/shared/rack/machines.ts` knows the 71 banks of tidal-drum-machines and
-their short names). 35 have a small photo from Wikimedia Commons, with a license that allows it (public domain, CC BY, CC BY-SA); the
+their short names). 33 have a small photo from Wikimedia Commons, with a license that allows it (public domain, CC BY, CC BY-SA); the
 others have a drawing of their front from a list of parts (`src/ui/machineFront.ts`). `scripts/machine-photos.py` crops and
-shrinks the photos into `src/devices/machines/` and writes `photos.ts` and `CREDITS.txt`, which the build copies to
-`dist/MACHINE-PHOTOS.txt`. The photos are data addresses in `devices.js`, about 470 KB of it.
+shrinks the photos into `src/ui/machines/` and writes `photos.css`, `photos.ts` (who took them) and `CREDITS.txt`, which the build copies to
+`dist/MACHINE-PHOTOS.txt`. The photos are files beside the CSS (370 KB), one set for the Rack and the Browser, and a view loads the ones it shows.
+`machinePicture` (`src/ui/machinePicture.ts`) gives the Browser the same picture: on the row of a kit under Drums (`PlaceRow.bank`) and in the details of its sounds.
 
 **Pictures.** A card's picture is drawn with the shared drawings of `src/ui/`: `plotBox` (`plot.ts`: a canvas in a recessed well that draws again when its box changes size, colors from CSS: `color` is the track color, `--plot-grid`, `--plot-mark`, `--plot-text`; and the strokes every picture uses: `glowLine`, `ghostLine`, `area`, `gridAt`, `noteBlock`, `node`, `label`), `drawTransfer` (input across, output up; Distort, Shape, Compressor), `drawEnvelope`, `drawWave` (crush), `drawBeatStrip` (Duck, chance, every) and `drawKeyboards` (Chord, Scale; white keys at least 15 px wide, one keyboard under the other before they go side by side). `pictureCard` (`components/picture.ts`) puts the picture left of the card's knobs and draws it again from a knob in the hand. Measured with a muted probe on 2026-12-01: every picture card drawn, a drag up on the middle corner of the Amp Envelope wrote `.sustain(0.802)`.
 

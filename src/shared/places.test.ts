@@ -18,6 +18,7 @@ test('the first screen is Favorites, the categories with something in them, and 
 
 test('a long category shows its machines, a short one its items', () => {
 	assert.deepEqual(labels({ category: 'drums' }), ['All of Drums 60', 'Roland TR-808 30', 'Roland TR-909 30']);
+	assert.deepEqual(placesIn(items, user, at({ category: 'drums' }))?.map(({ bank }) => bank), [undefined, 'RolandTR808', 'RolandTR909']);
 	assert.equal(labels({ category: 'songs' }), undefined);
 	assert.deepEqual(labels({ category: 'plugins' }), ['All of Plugins 0', 'FM-1 Synths 0', 'WebCLAP 0']);
 });

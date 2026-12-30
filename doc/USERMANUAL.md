@@ -293,7 +293,7 @@ top it has the search, a line that says where you are, the list, and the sound y
 ![The Browser: the search, the place with its count, the list and the picked sound with Play, the star and Add](manual/browser.png)
 
 **Look around.** The first screen has the places: Favorites, Sounds, Drums, Samples, Plugins, Render (the audio of your songs), MIDI
-(your devices), Songs, Snippets, Functions, Tutorial, and the searches you saved. A click walks into one: Drums, then Roland TR-909.
+(your devices), Songs, Snippets, Functions, Tutorial, and the searches you saved. A click walks into one: Drums, then Roland TR-909. A kit has the picture of its machine, larger in the details of its sounds.
 The line under the search says where you are (All > Drums > Roland TR-909); a click on a step goes back there. **Alt+Left** and
 **Alt+Right**, or the side buttons of the mouse, go back and forward. In a side bar wider than 440 px the places stand in a
 tree beside the list, with a line between them you can drag.

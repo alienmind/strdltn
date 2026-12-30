@@ -1,6 +1,6 @@
 // The drum machines and synths whose sounds Strudel's `bank` names (the 71 banks of tidal-drum-machines): who made each,
 // its name, and what its front looks like, for the picture on the Drum Rack card. The fronts are our own simple
-// drawings of a layout, not to scale, for a machine with no photo in src/devices/machines/. Their colors are facts about the machines, so they are here with them and not
+// drawings of a layout, not to scale, for a machine with no photo in src/ui/machines/. Their colors are facts about the machines, so they are here with them and not
 // in the theme's tokens.
 
 /** The front's box: every part is in these units. */

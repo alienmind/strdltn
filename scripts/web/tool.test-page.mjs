@@ -60,6 +60,11 @@ export async function testTool(tab, base, check) {
 	check('there is no frame in the page', (await js(`document.querySelectorAll('iframe,frame,webview').length`)) === 0);
 	check('the Browser lists sounds, songs and snippets', await shows('the library', `/Sounds\\s*\\d+/.test(document.querySelector('.view-browser').innerText) && /Snippets\\s*\\d+/.test(document.querySelector('.view-browser').innerText)`, 30_000));
 	await shot('web-tool-first');
+	await js(`[...document.querySelectorAll('.view-browser :is(.row-place .label, .nav-row .name)')].find((one) => one.textContent === 'Drums').click()`);
+	const kit = `[...document.querySelectorAll('.view-browser :is(.row, .nav-row) .machine-photo')].map((photo) => /url\\("([^"]+)"/.exec(getComputedStyle(photo).backgroundImage)?.[1])[0]`;
+	check('a kit under Drums has the picture of its machine', (await shows('a picture', `!!(${kit})`, 20_000)) && (await js(`fetch(${kit}).then((answer) => answer.ok)`)), await js(kit));
+	await shot('web-tool-drums');
+	await click('.view-browser .path .step');
 
 	// ---- files
 	await click('.rail-button[title="Files"]');

@@ -1,7 +1,9 @@
 // All about the picked row, over the lower half of the list: what it does and its code first, then the waveform with
 // its trim, the picture, the tags and the colors.
 import { type CatalogItem, COLOR_COUNT, colorsOf, soundCode, tagsOf } from '../shared/catalog.ts';
+import { machineOf } from '../shared/rack/machines.ts';
 import { el } from '../ui/dom.ts';
+import { machinePicture, machineTitle } from '../ui/machinePicture.ts';
 import { type App, type ItemRow, rowKey, variationOf } from './app.ts';
 import { categoryLabel } from './filterPop.ts';
 import { deviceEntries } from './itemMenu.ts';
@@ -39,6 +41,8 @@ export class Details {
 		const url = sampleOf(row, variationOf(row));
 		if (url) this.stopWave = this.waveform(row, url);
 		if (item.image) this.root.append(picture(item));
+		const machine = machineOf(item.bank);
+		if (machine) this.root.append(machineOfSound(machine));
 		const fields = (item.fields ?? []).filter((field) => !TOLD.includes(field.name));
 		if (fields.length) this.root.append(tableOf(fields));
 		this.root.append(el('div', 'sub', [categoryLabel(item.category), item.groupLabel ?? item.group, item.count ? `${item.count} variations` : '', item.path ?? ''].filter(Boolean).join(' - ')));
@@ -112,6 +116,13 @@ export function colorDots({ model, list, post }: App, done?: () => void): HTMLEl
 function codeOf(code: string): HTMLElement {
 	const lines = code.split('\n');
 	return el('pre', '', lines.length > LINES ? `${lines.slice(0, LINES).join('\n')}\n// ... ${lines.length - LINES} more lines` : code);
+}
+
+/** The machine a drum sound comes from, with its name. */
+function machineOfSound(machine: NonNullable<ReturnType<typeof machineOf>>): HTMLElement {
+	const box = el('figure', 'machine');
+	box.append(machinePicture(machine), el('figcaption', '', machineTitle(machine)));
+	return box;
 }
 
 function picture(item: CatalogItem): HTMLElement {

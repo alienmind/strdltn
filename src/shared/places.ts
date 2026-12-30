@@ -2,6 +2,7 @@
 // the path back, the kinds a search found, and what an empty list says. Pure: the page (src/browser/) draws it.
 import type { BrowserFilterState } from './browser.ts';
 import { CATEGORIES, type CatalogItem, type CategoryId, colorsOf, inCategory, parentOf, type UserIndex } from './catalog.ts';
+import { machineOf } from './rack/machines.ts';
 import { describeSearch } from './rowText.ts';
 import { type Found, groupItems, searchItems } from './search.ts';
 
@@ -17,6 +18,8 @@ export interface PlaceRow {
 	to: PlaceFilter;
 	/** What the row's button types: `.bank("...")` of a drum machine. */
 	insert?: string;
+	/** The drum machine whose sounds these are, by its bank: the row shows its picture. */
+	bank?: string;
 	/** The name of a saved search, which a menu can delete. */
 	saved?: string;
 }
@@ -58,7 +61,10 @@ function categoriesUnder(items: CatalogItem[], parent: CategoryId | undefined): 
 
 function groupsUnder(items: CatalogItem[], category: CategoryId): PlaceRow[] {
 	const groups = groupItems(items.filter((item) => inCategory(item.category, category)), false);
-	return groups.map(({ key, label, insert, items: own }) => ({ key: `g:${category}|${key}`, icon: 'folder', label: groupLabel(label), count: own.length, to: { category, group: key }, ...(insert ? { insert } : {}) }));
+	return groups.map(({ key, label, insert, items: own }) => {
+		const bank = category === 'drums' ? machineOf(key)?.bank : undefined;
+		return { key: `g:${category}|${key}`, icon: 'folder', label: groupLabel(label), count: own.length, to: { category, group: key }, ...(insert ? { insert } : {}), ...(bank ? { bank } : {}) };
+	});
 }
 
 /** The rows of the first screen: Favorites, the categories, the saved searches. */

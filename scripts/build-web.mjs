@@ -21,7 +21,7 @@ const shared = {
 	// ESM, as in the extension: Hydra comes from a CDN with import().
 	format: 'esm',
 	target: 'es2022',
-	loader: { '.ttf': 'file', '.webp': 'dataurl' },
+	loader: { '.ttf': 'file', '.webp': 'file' },
 	assetNames: '[name]',
 	logLevel: 'warning',
 	// It names the web's side of the model for `#host`.
@@ -78,7 +78,7 @@ for (const [from, to] of [
 	['doc/screenshot-stage.png', 'render.png'],
 ])
 	cpSync(from, `${TOOL}/welcome/${to}`);
-cpSync('src/devices/machines/CREDITS.txt', `${TOOL}/MACHINE-PHOTOS.txt`);
+cpSync('src/ui/machines/CREDITS.txt', `${TOOL}/MACHINE-PHOTOS.txt`);
 cpSync('src/web/index.html', `${TOOL}/index.html`);
 await writeApp(TOOL, shared);
 cpSync('src/web/play/index.html', `${PLAY}/index.html`);

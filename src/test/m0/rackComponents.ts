@@ -81,7 +81,7 @@ async function oscillator(t: Ctx, file: vscode.Uri, out: Results): Promise<void>
 /** RACKC8: the Drum Rack shows the machine of its bank: a photo where there is one, else its drawn front. */
 async function machines(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 	const { rackShow, shot, expectTrue } = t;
-	for (const [part, selector] of [['$kit', '[data-machine="RolandTR909"] img.machine-photo'], ['$box', '[data-machine="RolandTR626"] .machine-front canvas']] as const) {
+	for (const [part, selector] of [['$kit', '[data-machine="RolandTR909"] div.machine-photo'], ['$box', '[data-machine="RolandTR626"] .machine-front canvas']] as const) {
 		await rackShow(file, part);
 		const found = await lookUntil(t, selector, (g) => (g.read?.elements[0]?.rect.w ?? 0) > 100, 3000);
 		out[part] = found.read?.elements[0]?.rect ?? found.error;

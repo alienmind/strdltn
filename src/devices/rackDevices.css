@@ -76,7 +76,7 @@
 .drum-body .pads { flex: none; width: 214px; }
 /* The machine the sounds come from: its photo or its drawn front, and its name on a plate under it. */
 .machine-box { width: 190px; flex: none; margin: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--strdltn-line); border-radius: 6px; background: var(--strdltn-well); }
-.machine-photo { flex: 1; min-height: 0; margin: 6px 6px 3px; width: calc(100% - 12px); object-fit: contain; filter: drop-shadow(0 3px 4px var(--strdltn-drop)); }
+.machine-photo { flex: 1; min-height: 0; margin: 6px 6px 3px; width: calc(100% - 12px); background: center / contain no-repeat; filter: drop-shadow(0 3px 4px var(--strdltn-drop)); }
 .machine-box > .machine-front { flex: 1; min-height: 0; }
 .machine-front .plot { border: 0; background: none; }
 .machine-name { flex: none; display: flex; align-items: baseline; justify-content: center; gap: 5px; padding: 0 6px 5px; font-size: 11.5px; color: var(--strdltn-text); white-space: nowrap; }

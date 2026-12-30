@@ -12,6 +12,7 @@
 	overflow-y: auto;
 	border: 1px solid var(--vscode-menu-border, var(--vscode-panel-border, var(--strdltn-neutral-medium)));
 	border-radius: 5px;
+	font-family: var(--vscode-font-family, sans-serif);
 	color: var(--vscode-menu-foreground, var(--vscode-foreground));
 	background: var(--vscode-menu-background, var(--vscode-editorWidget-background, var(--strdltn-widget)));
 	box-shadow: 0 6px 20px var(--vscode-widget-shadow, var(--strdltn-shade-strong));

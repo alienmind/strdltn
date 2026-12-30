@@ -141,7 +141,7 @@
 /* Not in the code yet: there to be turned, in grey. */
 .rack-knob.missing .knob-arc { stroke: var(--strdltn-faint); filter: none; }
 .rack-knob.missing .knob-needle { stroke: var(--strdltn-faint); }
-.rack-knob.missing .pvalue { color: var(--strdltn-faint); background: none; }
+.rack-knob.missing .pvalue { color: var(--strdltn-dim); background: none; }
 .rack-knob.missing:hover .knob-needle, .rack-knob.missing:hover .pvalue { color: var(--strdltn-text); stroke: var(--strdltn-text); }
 .rack-knob.modulated .pvalue { font-family: var(--vscode-editor-font-family, monospace); font-weight: 400; color: var(--device-mark, var(--strdltn-mark)); }
 .rack-knob.modulated .knob-dial { cursor: default; }
@@ -156,7 +156,7 @@
 .rack .choice .pg-pill { padding: 4px 16px 4px 8px; color: var(--strdltn-text); border-color: var(--strdltn-line-strong); background: linear-gradient(45deg, transparent 50%, var(--strdltn-dim) 50%) right 8px center / 4px 4px no-repeat, linear-gradient(135deg, var(--strdltn-dim) 50%, transparent 50%) right 4px center / 4px 4px no-repeat, var(--strdltn-well); }
 
 /* A card folded to a slice: its name upright, as a folded device of Live. The arrow stands at the head's right end. */
-.card-fold { flex: none; order: 9; width: 12px; padding: 0; font-size: 12px; color: var(--strdltn-faint); margin-left: auto; }
+.card-fold { flex: none; order: 9; width: 12px; padding: 0; font-size: 12px; color: var(--strdltn-dim); margin-left: auto; }
 .card-fold::before { content: '\25C2'; }
 .card-fold:hover { color: var(--strdltn-text); }
 .rack-card.collapsed { width: 26px !important; min-width: 0; padding: 0 2px 6px; }

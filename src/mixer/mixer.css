@@ -319,7 +319,7 @@ output.value:hover, .add-gain:hover { border-color: var(--strdltn-dim); }
 .probe-meter-six { color: var(--strdltn-meter-six); }
 .probe-meter-hold { color: var(--strdltn-meter-hold); }
 .probe-scope-on { color: var(--strdltn-play); }
-.probe-scope-off { color: var(--strdltn-faint); }
+.probe-scope-off { color: var(--strdltn-dim); }
 .fader.metered .meter-well input {
 	position: absolute;
 	left: 0;
@@ -456,6 +456,11 @@ output.value:hover, .add-gain:hover { border-color: var(--strdltn-dim); }
 /* L and A beside M and S (src/mixer/stripButtons.ts): four buttons share the strip's width. */
 .ms { gap: 3px; }
 .ms .head-btn { flex: 1; max-width: 22px; }
+/* A finger: M and S over L and A, so a mute never arms a recording. */
+@media (pointer: coarse) {
+	.ms { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+	.ms .head-btn { width: auto; max-width: none; height: 36px; font-size: 13px; }
+}
 /* MIDI map mode: a fader mapped to a knob shows its CC as a badge. */
 .strips.midi-map .fader .knob .cc { padding: 0 3px; border-radius: 3px; color: var(--strdltn-on-accent); background: var(--strdltn-midi); }
 .strips.midi-map .fader .knob .cc::before { content: 'CC '; }

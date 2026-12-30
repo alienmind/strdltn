@@ -12,6 +12,12 @@
 	--c6: var(--vscode-charts-purple, var(--strdltn-purple));
 	--c7: var(--vscode-descriptionForeground, var(--strdltn-grey));
 }
+/* A row under a finger. */
+@media (pointer: coarse) {
+	:root { --row: 38px; --row-tall: 114px; }
+	/* Two settings, not filters: a small screen has them in Settings alone. */
+	.view-toggles { display: none; }
+}
 
 * {
 	box-sizing: border-box;

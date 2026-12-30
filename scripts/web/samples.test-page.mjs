@@ -63,7 +63,7 @@ export async function testSamples({ js, click, shot, press }, { text, replaceTex
 	await shows('the code of the clip', `!!document.querySelector('.clip-window[data-look="code"] .clip-window-code .cm-line')`);
 	await drop(`document.querySelector('.clip-window-box')`, 'Bell.wav', 1);
 	check('a file on an open clip is its sound from then on', await written('the sound', 'One: "bell"'), await text());
-	check('the clip shows its new sample', await js(`document.querySelector('.clip-window').dataset.look !== undefined && [...document.querySelectorAll('.clip-window-views button')].map((button) => button.textContent).join()`).then((names) => names.includes('Sample')));
+	await shows('the clip shows its new sample', `[...document.querySelectorAll('.clip-window-views button')].some((button) => button.textContent === 'Sample')`);
 	await click('.clip-window-close');
 
 	await view('arrangement');

@@ -22,7 +22,7 @@ export async function testPhone(tab, base, check) {
 		await touch('touchEnd');
 	};
 	/** The parts in sight, and how much of the page's width each has. */
-	const parts = () => js(`Object.fromEntries([...document.querySelectorAll('.pane')].flatMap((pane) => { const { width, height } = pane.getBoundingClientRect(); const { view } = pane.dataset; const name = view === 'song' ? 'songs' : view === 'browser' || view === 'files' ? 'side' : 'panel'; return width * height ? [[name, Math.round(100 * width / innerWidth)]] : []; }))`);
+	const parts = () => js(`Object.fromEntries([...document.querySelectorAll('.dock > .pane')].flatMap((pane) => { const { width, height } = pane.getBoundingClientRect(); const { view } = pane.dataset; const name = view === 'song' ? 'songs' : view === 'browser' || view === 'files' ? 'side' : 'panel'; return width * height ? [[name, Math.round(100 * width / innerWidth)]] : []; }))`);
 	const only = async (name) => {
 		const now = await parts();
 		return Object.keys(now).join() === name && now[name] === 100;
@@ -109,7 +109,7 @@ export async function testPhone(tab, base, check) {
 	await shot('web-phone-browser');
 	await row('.phone-more', 'All files');
 	// The Browser fills the same place, so the wait is for the head of the files.
-	check('the files fill the page', await until('the files', async () => (await js(`document.querySelector('.panel-head [title="New file"]').offsetWidth > 0`)) && (await only('side'))).then(() => true, () => false), await parts());
+	check('the files fill the page', await until('the files', async () => (await js(`document.querySelector('.panel-head [title="New file"]')?.offsetWidth > 0`)) && (await only('side'))).then(() => true, () => false), await parts());
 	await click('.panel-head [title="New file"]');
 	await until('the question', () => js(`!!document.querySelector('dialog .field')`));
 	await js(`document.querySelector('dialog .field').select()`);

@@ -1,7 +1,7 @@
 // What the Browser, the Mixer and the gutter write into a song: an insert at the cursor, a drop at a place, a mute or a
 // solo, and the cursor put at an offset. Each goes into the Strudel editor's page when the song has one in front, else
 // into VS Code's text editor of it.
-import { actions, type Disposable, notices } from '#host';
+import { actions, type Disposable, notices, placeOf } from '#host';
 import * as vscode from 'vscode';
 import type { CatalogItem } from '../shared/catalog';
 import { labelEdit } from '../shared/chains';
@@ -200,7 +200,7 @@ export class SongEdits {
 	 * else in the native editor, opened where the song already shows.
 	 */
 	async revealOffset(document: vscode.TextDocument, offset: number): Promise<void> {
-		const strudel = this.p.sessions.find(document.uri, 'editor');
+		const strudel = this.p.sessions.find(placeOf(document.uri), 'editor');
 		if (strudel) {
 			strudel.panel.reveal(undefined, false);
 			return strudel.select(offset);

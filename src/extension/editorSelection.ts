@@ -1,6 +1,6 @@
 // The cursors and selections of the native editor on a `.strudel` file, as ranges of offsets in its `\n` text, once
 // they rest for a moment. The Rack and the Faders follow them; the Strudel editor's come from its page as `caret`.
-import { disposable, type Disposable } from '#host';
+import { type Disposable, disposable } from '#host';
 import * as vscode from 'vscode';
 import { lf } from '../shared/sync';
 

@@ -1,8 +1,7 @@
 // The sound list between starts. The list lives in an engine, which exists only while a .strudel file is open, so
 // the last list is kept in a file and shown at the next start. The workspace keeps the whole list; a second copy
 // without the sounds of one workspace (its own samples, the packs of its songs) is for a workspace with no list yet.
-import type { Log } from '#host';
-import * as vscode from 'vscode';
+import { disk, home, type Log, type Place } from '#host';
 import type { SoundInfo } from '../shared/protocol';
 
 export class SoundMemory {
@@ -11,14 +10,13 @@ export class SoundMemory {
 	private timer: ReturnType<typeof setTimeout> | undefined;
 
 	constructor(
-		private readonly context: vscode.ExtensionContext,
 		private readonly output: Log,
 	) {}
 
 	private files() {
 		return {
-			workspace: this.context.storageUri && vscode.Uri.joinPath(this.context.storageUri, 'sounds.json'),
-			global: vscode.Uri.joinPath(this.context.globalStorageUri, 'sounds.json'),
+			workspace: home.keptHere && home.keptHere.at('sounds.json'),
+			global: home.kept.at('sounds.json'),
 		};
 	}
 
@@ -26,10 +24,10 @@ export class SoundMemory {
 	rememberSoon(list: SoundInfo[]): void {
 		clearTimeout(this.timer);
 		this.timer = setTimeout(() => {
-			const write = async (file: vscode.Uri | undefined, kept: SoundInfo[]) => {
+			const write = async (file: Place | undefined, kept: SoundInfo[]) => {
 				if (!file) return;
-				await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(file, '..'));
-				await vscode.workspace.fs.writeFile(file, new TextEncoder().encode(JSON.stringify(kept)));
+				await disk.makeFolder(file.folder);
+				await disk.write(file, JSON.stringify(kept));
 			};
 			const files = this.files();
 			const shared = list.filter((sound) => sound.tag !== 'local' && !/^(github:|https:)/.test(sound.tag ?? ''));
@@ -44,7 +42,7 @@ export class SoundMemory {
 		for (const file of [files.workspace, files.global]) {
 			if (!file) continue;
 			try {
-				const list: unknown = JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(file)));
+				const list: unknown = JSON.parse(await disk.text(file));
 				if (Array.isArray(list)) return list as SoundInfo[];
 			} catch {
 				// Never written, or not readable. Try the next one.

@@ -6,6 +6,7 @@ import * as vscode from 'vscode';
 import type { EngineState } from '../../shared/engineControl';
 import type { ToWebview } from '../../shared/protocol';
 import type { Ctx } from './context';
+import { placeOf } from '../../host/vscode/places';
 
 /** The song the moves are tried on: a slider in the code, for its id, and two sections to launch. */
 export const MOVES_SONG = ['$k: s("bd*4").gain(slider(0.8, 0, 1))', '$h: s("hh*8")', '$: arrange([2, s("rim")], [2, s("cp")])', ''].join('\n');
@@ -30,7 +31,7 @@ export async function runPageMoves(t: Ctx, song: vscode.Uri, results: Record<str
 	send({ type: 'launchClip', chain: 'k', span: { start: 0, length: 1 } });
 	results.clipLanded = await until(async () => typeof (await moves()).launchClip === 'object' && typeof ((await moves()).launchClip as { result?: unknown }).result === 'number', 5000);
 	results.clipReported = await seen('clipLaunches');
-	await api.editorMessage(song, { type: 'sliderLive', from: 0, value: 0.3, id: SLIDER_ID });
+	await api.editorMessage(placeOf(song), { type: 'sliderLive', from: 0, value: 0.3, id: SLIDER_ID });
 	results.sliderMoved = await until(async () => ((await moves()).slider as { result?: unknown } | undefined)?.result === true, 5000);
 	send({ type: 'limiter', on: true });
 	results.limiterReached = await seen('limiter');

@@ -1,6 +1,6 @@
 // The firmware parts made and wired: the hub (FirmwareMarket), fm1-live (NativeFm1Host), the FM-1 flasher, the Synths
 // Gallery tab and the screen popup, and their commands.
-import { actions, type Disposable, notices, settings } from '#host';
+import { actions, type Disposable, home, notices, settings } from '#host';
 import { Fm1Flasher } from './fm1Flasher';
 import { SynthsGallery } from './gallery';
 import { FirmwareMarket } from './market';
@@ -16,8 +16,8 @@ export function setupFirmware(p: Parts): Disposable[] {
 	p.market = new FirmwareMarket(context, firmwareLibrary, browser, output);
 	// The plugins' pictures are kept with the firmwares'.
 	p.pluginMarket = new PluginMarket({ context, output, browser, library: p.pluginLibrary, previews: p.market.previews });
-	p.nativeFm1 = new NativeFm1Host(context, firmwareLibrary, p.market, output);
-	p.fm1Flasher = new Fm1Flasher(context.asAbsolutePath('dist'), firmwareLibrary, p.market, p.midi, output);
+	p.nativeFm1 = new NativeFm1Host(firmwareLibrary, p.market, output);
+	p.fm1Flasher = new Fm1Flasher(home.tool.at('dist').disk, firmwareLibrary, p.market, p.midi, output);
 	let nativeRunningIds: string[] = [];
 	p.gallery = new SynthsGallery(context, output, {
 		itemsFor: (webview) => browser.itemsFor(webview),

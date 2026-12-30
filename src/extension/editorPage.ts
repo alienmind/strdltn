@@ -1,5 +1,6 @@
 // The page of the Strudel editor and the stage: its HTML and its Content Security Policy. The styles of the parts the
 // page draws itself (the dock of the stage, the audio unlock overlay, the error toast) are src/webview/page.css.
+import { type Place, uriOf } from '#host';
 import * as vscode from 'vscode';
 
 /** The elements the page script fills: the editor, the stage's dock, the error toast and the audio unlock overlay. */
@@ -20,10 +21,10 @@ const PAGE_BODY = `<div id="editor"></div>
 </div>
 `;
 
-export function editorPageHtml(webview: vscode.Webview, extensionUri: vscode.Uri): string {
-	const script = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'dist', 'webview.js'));
+export function editorPageHtml(webview: vscode.Webview, extensionUri: Place): string {
+	const script = webview.asWebviewUri(uriOf(extensionUri.at('dist', 'webview.js')));
 	// The page's own styles (page.css) and the pieces it imports: part folds, the viewport's Arrangement and Session, the clip popup.
-	const styles = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'dist', 'webview.css'));
+	const styles = webview.asWebviewUri(uriOf(extensionUri.at('dist', 'webview.css')));
 	// What each relaxed rule is for: 'unsafe-eval', Strudel evaluates the user's code; data: in script-src,
 	// superdough loads its AudioWorklets from data: URLs.
 	// - https://unpkg.com: upstream initHydra() imports hydra-synth from there at run time.

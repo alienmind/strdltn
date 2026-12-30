@@ -1,4 +1,4 @@
-import { actions, desk, disposable, type Disposable, type Log, notices } from '#host';
+import { actions, desk, type Disposable, disposable, home, type Log, notices, project, uriOf } from '#host';
 import * as vscode from 'vscode';
 import { readChains } from '../shared/chains';
 import type { DeviceInfo, FromDevices, ToDevices, ViewDevice } from '../shared/devices';
@@ -7,7 +7,7 @@ import { lf, lineColumn } from '../shared/sync';
 import { deviceChain, vpSliderEdits } from '../shared/vp';
 import type { RackHost } from './rack';
 import type { Session } from './session';
-import { Place, setPage, type Surface } from './surface';
+import { Mount, setPage, type Surface } from './surface';
 
 /** A page of the Devices bundle: the view in the bottom panel, or a tab with one device taken out (`only`). */
 interface Page {
@@ -48,7 +48,7 @@ export class DevicesView implements Surface {
 	 * Where the view's page is shown: docked in the bottom panel, or floating in an editor tab the user can drag into
 	 * any split. The page is not kept while hidden, as docked: a hidden page draws nothing.
 	 */
-	readonly place = new Place(this, { viewId: 'strdltn.devices', tabType: 'strdltn.devicesTab', title: 'strdltn::Devices', contextKey: 'strdltn.devicesFloating', retain: false, column: vscode.ViewColumn.Beside });
+	readonly place = new Mount(this, { viewId: 'strdltn.devices', tabType: 'strdltn.devicesTab', title: 'strdltn::Devices', contextKey: 'strdltn.devicesFloating', retain: false, column: vscode.ViewColumn.Beside });
 
 	setRack(rack: RackHost): void {
 		this.rack = rack;
@@ -86,7 +86,7 @@ export class DevicesView implements Surface {
 		return this.place.visible;
 	}
 
-	/** Gives the view a page, docked or floating (see `Place`). The page asks for everything again on `ready`. */
+	/** Gives the view a page, docked or floating (see `Mount`). The page asks for everything again on `ready`. */
 	attach(webview: vscode.Webview): Disposable {
 		const page = this.open(webview);
 		return disposable(() => this.close(page));
@@ -168,7 +168,7 @@ export class DevicesView implements Surface {
 		const page: Page = { webview, only, panel };
 		this.pages.add(page);
 		// The Sampler card fetches its part's sample file to draw it, as the Library does: the project's files, packs from the network.
-		setPage(this.context, webview, 'devices', { roots: (vscode.workspace.workspaceFolders ?? []).map((folder) => folder.uri), csp: [`connect-src ${webview.cspSource} https: data: blob:`] });
+		setPage(this.context, webview, 'devices', { roots: project.folders.map((folder) => folder.place), csp: [`connect-src ${webview.cspSource} https: data: blob:`] });
 		page.listener = webview.onDidReceiveMessage((message: FromDevices) => this.handle(page, message));
 		return page;
 	}
@@ -196,7 +196,7 @@ export class DevicesView implements Surface {
 		const panel = vscode.window.createWebviewPanel('strdltn.deviceTab', `${device?.id.toUpperCase() ?? key} @${device?.orbit ?? ''}`, vscode.ViewColumn.Beside, {
 			enableScripts: true,
 		});
-		panel.iconPath = vscode.Uri.joinPath(this.context.extensionUri, 'media', 'strdltn.svg');
+		panel.iconPath = uriOf(home.tool.at('media', 'strdltn.svg'));
 		const page = this.open(panel.webview, id, panel);
 		panel.onDidDispose(() => this.close(page));
 		this.sendPages();

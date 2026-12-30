@@ -1,6 +1,6 @@
 // The master plugins made and wired, and their commands: add one from a file, from the workspace's plugins/ folder or from
 // an address; put it on the song and open its window; take it off.
-import { actions, type Choice, desk, type Disposable, notices } from '#host';
+import { actions, type Choice, desk, disk, type Disposable, notices, project } from '#host';
 import * as vscode from 'vscode';
 import { readChain } from '../../shared/masterChain';
 import { accessOf, type InstalledPlugin } from '../../shared/plugins';
@@ -15,7 +15,7 @@ type Entry = Choice & { run?: () => Promise<unknown> };
 const heading = (label: string): Entry => ({ label, heading: true });
 
 export function setupPlugins(p: Parts): Disposable[] {
-	const library = new PluginLibrary(p.context, p.output);
+	const library = new PluginLibrary(p.output);
 	const windows = new PluginWindows(p.context, library, p.output);
 	p.plugins = new MasterPlugins({ sessions: p.sessions, library, windows, output: p.output });
 	const commands = new PluginCommands(p, library);
@@ -58,12 +58,12 @@ export class PluginCommands {
 
 	/** Installs a plugin and offers it to the song in front. */
 	async add(): Promise<void> {
-		const found = await vscode.workspace.findFiles('**/plugins/*.wasm', '**/node_modules/**', 50);
+		const found = await project.find('**/plugins/*.wasm', { without: '**/node_modules/**', most: 50 });
 		await pick('Add a master plugin', [
 			{ label: '$(folder-opened) From a file...', detail: 'A .wasm file on this computer', run: () => this.addFromDialog() },
 			{ label: '$(globe) From an address...', detail: 'https://..., or http://127.0.0.1 for a plugin served on this computer', run: () => this.addFromAddress() },
 			...(found.length ? [heading('In this workspace')] : []),
-			...found.map((file): Entry => ({ label: vscode.workspace.asRelativePath(file), run: () => this.install(() => this.library.addFile(file)) })),
+			...found.map((file): Entry => ({ label: project.label(file), run: () => this.install(() => this.library.addFile(file)) })),
 		]);
 	}
 
@@ -73,7 +73,7 @@ export class PluginCommands {
 	}
 
 	private async addFromDialog(): Promise<void> {
-		const [file] = (await vscode.window.showOpenDialog({ title: 'Add a WebCLAP plugin', openLabel: 'Add', filters: { 'WebCLAP plugin': ['wasm'] } })) ?? [];
+		const [file] = await disk.ask({ title: 'Add a WebCLAP plugin', button: 'Add', endings: { 'WebCLAP plugin': ['wasm'] } });
 		if (file) await this.install(() => this.library.addFile(file));
 	}
 

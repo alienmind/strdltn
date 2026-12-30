@@ -1,4 +1,4 @@
-import { type Disposable, type Log, Signal } from '#host';
+import { type Disposable, type Log, type Place, placeOf, project, Signal } from '#host';
 import * as vscode from 'vscode';
 import { type AutoLane, autoWriteEdits, readAutoLanes, reduceForCode } from '../shared/autoCode';
 import { replacedSliders } from '../shared/marks';
@@ -85,7 +85,7 @@ export class Automation implements Disposable {
 	private readonly songs = new Map<string, Song>();
 	private readonly reads = new Map<string, Read>();
 	private timer?: ReturnType<typeof setInterval>;
-	private readonly changed = new Signal<vscode.Uri | undefined>();
+	private readonly changed = new Signal<Place | undefined>();
 	/** A lane, the arming, or a take changed: Music Controls and the Arrangement view draw again. */
 	readonly onDidChange = this.changed.on;
 	private writing: Promise<unknown> = Promise.resolve();
@@ -128,7 +128,7 @@ export class Automation implements Disposable {
 		const drawn = JSON.stringify(this.lanesOf(this.read(document)));
 		if (this.announced.get(uri) === drawn) return;
 		this.announced.set(uri, drawn);
-		this.changed.fire(document.uri);
+		this.changed.fire(placeOf(document.uri));
 	}
 
 	dispose(): void {
@@ -173,7 +173,7 @@ export class Automation implements Disposable {
 			const read = this.read(document);
 			const ok = await applyEdits(document, read.text, make(read));
 			if (ok) this.actions.evaluate(document);
-			this.changed.fire(document.uri);
+			this.changed.fire(placeOf(document.uri));
 			return ok;
 		});
 		this.writing = next.catch((error: unknown) => this.output.line(`automation: write failed: ${(error as Error).message}`));
@@ -210,7 +210,7 @@ export class Automation implements Disposable {
 			if (song.take) void this.finishTake(document, song);
 		} else if (this.armed) this.startTake(song);
 		this.schedule();
-		this.changed.fire(document.uri);
+		this.changed.fire(placeOf(document.uri));
 	}
 
 	/**
@@ -306,7 +306,7 @@ export class Automation implements Disposable {
 		});
 		if (written.length) {
 			this.takes++;
-			this.output.line(`automation: ${vscode.workspace.asRelativePath(document.uri)}: recorded ${written.join(', ')}`);
+			this.output.line(`automation: ${project.label(placeOf(document.uri))}: recorded ${written.join(', ')}`);
 		}
 	}
 

@@ -1,4 +1,4 @@
-import { type Log, notices, settings } from '#host';
+import { type Log, notices, type Place, placeOf, project, settings } from '#host';
 import * as vscode from 'vscode';
 import { type ActivityReport, type ArrangementMode, songBars, type FromArrangement, type JumpState, type Lane, laneKey, songSections, type ToArrangement } from '../shared/arrangement';
 import type { AutomationView, Point } from '../shared/automation';
@@ -191,7 +191,7 @@ export class ArrangementView {
 	/** An engine sampled its song after an evaluation. */
 	setActivity(document: vscode.TextDocument, report: ActivityReport): void {
 		this.reports.set(document.uri.toString(), report);
-		this.output.line(`arrangement: ${vscode.workspace.asRelativePath(document.uri)}: ${report.chains.length} parts, ${report.sampled.length} bars sampled in ${report.ms} ms`);
+		this.output.line(`arrangement: ${project.label(placeOf(document.uri))}: ${report.chains.length} parts, ${report.sampled.length} bars sampled in ${report.ms} ms`);
 		this.send(document);
 	}
 
@@ -227,8 +227,8 @@ export class ArrangementView {
 	}
 
 	/** The automation of a song changed: the view draws its lanes again. */
-	automationChanged(uri: vscode.Uri | undefined): void {
-		if (!this.visible || !this.document || (uri && uri.toString() !== this.document.uri.toString())) return;
+	automationChanged(uri: Place | undefined): void {
+		if (!this.visible || !this.document || (uri && uri.key !== this.document.uri.toString())) return;
 		this.post({ type: 'automation', automation: this.actions.automation(this.document) });
 	}
 
@@ -238,7 +238,7 @@ export class ArrangementView {
 		const lanes = this.lanes();
 		const automation = this.document ? this.actions.automation(this.document) : undefined;
 		return {
-			song: this.document && vscode.workspace.asRelativePath(this.document.uri),
+			song: this.document && project.label(placeOf(this.document.uri)),
 			launches: [...this.launches],
 			sections: this.sections().map((s) => `${s.label}@${s.start}+${s.cycles}`),
 			tracks: this.partLanes().tracks.map((t) => t.label),

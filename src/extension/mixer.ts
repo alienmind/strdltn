@@ -1,4 +1,4 @@
-import { disposable, type Disposable, type Log } from '#host';
+import { type Disposable, disposable, type Log, placeOf, project } from '#host';
 import * as vscode from 'vscode';
 import { type Edits, gainEdit, labelEdit, memberToggleEdits, type MixerChain, type MixerModel, readChains, scopeEdit } from '../shared/chains';
 import { controlEdits, isSongControl, type SongControl, songControlsView } from '../shared/controlEdits';
@@ -141,7 +141,7 @@ export class MixerView implements Surface {
 		this.follow();
 	}
 
-	/** Gives the Mixer a page, docked or floating (see `Place`). It sends the model at once and again on `ready`. */
+	/** Gives the Mixer a page, docked or floating (see `Mount`). It sends the model at once and again on `ready`. */
 	attach(webview: vscode.Webview): Disposable {
 		this.webview = webview;
 		setPage(this.context, webview, 'mixer');
@@ -153,7 +153,7 @@ export class MixerView implements Surface {
 	}
 
 	current(): { song?: string; model?: MixerModel; error?: string; state?: Extract<FromMixer, { type: 'state' }>; pages: number; scopeFrames: number; lastScopes: number; meterPeaks: Record<string, [number | null, number | null]>; lastChains: string[]; sight: number[] } {
-		return { song: this.document && vscode.workspace.asRelativePath(this.document.uri), model: this.model, error: this.error, state: this.lastState, pages: this.pages, scopeFrames: this.scopes.frames, lastScopes: this.scopes.lastScopes, meterPeaks: { ...this.scopes.meterPeaks }, lastChains: [...this.scopes.lastChains], sight: this.inSight() };
+		return { song: this.document && project.label(placeOf(this.document.uri)), model: this.model, error: this.error, state: this.lastState, pages: this.pages, scopeFrames: this.scopes.frames, lastScopes: this.scopes.lastScopes, meterPeaks: { ...this.scopes.meterPeaks }, lastChains: [...this.scopes.lastChains], sight: this.inSight() };
 	}
 
 	/** What Music Controls were sent last. For the integration test. */

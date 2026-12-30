@@ -1,6 +1,6 @@
 // The engines of the open songs, one per Strudel editor tab or stage, and the questions every part asks about them:
 // which one is in front, which one plays, which one has a song.
-import { actions } from '#host';
+import { actions, type Place, placeOf } from '#host';
 import * as vscode from 'vscode';
 import { type EngineSeat, rivalsOf, stagesWithoutTab, stopTargets } from '../shared/oneEngine';
 import { evalTiming } from '../shared/quantize';
@@ -20,8 +20,8 @@ export class SongSessions {
 		for (const session of this.all) session.wantActivity(on);
 	}
 
-	find(uri: vscode.Uri, mode: Session['mode']): Session | undefined {
-		return [...this.all].find((s) => s.mode === mode && s.document.uri.toString() === uri.toString());
+	find(uri: Place, mode: Session['mode']): Session | undefined {
+		return [...this.all].find((s) => s.mode === mode && s.document.uri.toString() === uri.key);
 	}
 
 	/** The Strudel editor tab that is active. */
@@ -40,7 +40,7 @@ export class SongSessions {
 	 */
 	front(): Session | undefined {
 		const native = vscode.window.activeTextEditor;
-		return [...this.all].find((s) => s.panel.active) ?? (isStrudel(native) ? this.find(native.document.uri, 'stage') : undefined);
+		return [...this.all].find((s) => s.panel.active) ?? (isStrudel(native) ? this.find(placeOf(native.document.uri), 'stage') : undefined);
 	}
 
 	/** The Strudel editor in front, not a stage. */

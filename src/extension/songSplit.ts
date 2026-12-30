@@ -1,7 +1,7 @@
 // A song whose instruments are all inside one `arrange(...)` shows as one track. When such a song comes to the front or
 // is pasted in, the user is asked whether to split it into a track per instrument (src/shared/reorganize.ts). Nothing is
 // written without a yes, nor when the engine finds that the new code plays one note more, less or different.
-import { actions, type Disposable, type Log, notices, stores } from '#host';
+import { actions, type Disposable, type Log, notices, placeOf, project, stores } from '#host';
 import * as vscode from 'vscode';
 import { Answers } from '../shared/answers';
 import { singleEdit } from '../shared/clipEdit';
@@ -95,7 +95,7 @@ export class SongSplit {
 		if (compared.different) return this.refuse(`${compared.different} of its notes would change`);
 		if (lf(document.getText()) !== text) return this.refuse('the song was edited in the meantime: try again');
 		if (!(await applyEdits(document, text, { edits: [singleEdit(text, plan.code)] }))) return this.refuse('VS Code did not take the edit');
-		this.output.line(`split song: ${vscode.workspace.asRelativePath(document.uri)}: ${plan.tracks.length} tracks (${plan.tracks.join(', ')}), ${compared.notes} notes compared over ${plan.bars} bars, none different`);
+		this.output.line(`split song: ${project.label(placeOf(document.uri))}: ${plan.tracks.length} tracks (${plan.tracks.join(', ')}), ${compared.notes} notes compared over ${plan.bars} bars, none different`);
 		void notices.tell(`strdltn: split into ${plan.tracks.length} tracks. All ${compared.notes} notes are the same. Undo takes it back.`);
 		return { tracks: plan.tracks, notes: compared.notes };
 	}

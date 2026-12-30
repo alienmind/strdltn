@@ -1,6 +1,6 @@
 // The WebCLAP plugins in the Library: the installed ones, and the ones a user can install, from the list that comes with
 // strdltn and from our catalog, read once a day.
-import type { Disposable, Log } from '#host';
+import { disk, type Disposable, type Log, type Place } from '#host';
 import * as vscode from 'vscode';
 import { type CatalogPlugin, mergePlugins, PLUGIN_CATALOG, PLUGINS, readPluginCatalog } from '../../shared/pluginCatalog';
 import type { BrowserView } from '../browser';
@@ -13,14 +13,14 @@ const FETCH_MS = 15_000;
 
 export class PluginMarket implements Disposable {
 	private catalog: CatalogPlugin[] = [...PLUGINS];
-	private readonly file: vscode.Uri;
+	private readonly file: Place;
 	private readonly subscription: Disposable;
 	private wanted = false;
 
 	constructor(
 		private readonly parts: { context: vscode.ExtensionContext; output: Log; library: PluginLibrary; browser: BrowserView; previews: FirmwarePreviews },
 	) {
-		this.file = vscode.Uri.joinPath(pluginsFolder(parts.context), 'catalog.json');
+		this.file = pluginsFolder().at('catalog.json');
 		this.subscription = parts.library.onDidChange(() => this.push());
 		this.push();
 	}
@@ -66,14 +66,14 @@ export class PluginMarket implements Disposable {
 			this.parts.output.line(`plugins: the catalog was not read (${(error as Error).message}), the known list is shown`);
 		}
 		// A failure is kept for a day too: a start without the catalog's server does not ask at each start.
-		await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(this.file, '..'));
-		await vscode.workspace.fs.writeFile(this.file, new TextEncoder().encode(JSON.stringify({ readAt: Date.now(), json })));
+		await disk.makeFolder(this.file.folder);
+		await disk.write(this.file, JSON.stringify({ readAt: Date.now(), json }));
 		return json;
 	}
 
 	private async kept(): Promise<{ readAt: number; json?: unknown } | undefined> {
 		try {
-			const kept: unknown = JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(this.file)));
+			const kept: unknown = JSON.parse(await disk.text(this.file));
 			return typeof (kept as { readAt?: unknown } | null)?.readAt === 'number' ? (kept as { readAt: number; json?: unknown }) : undefined;
 		} catch {
 			// Not read yet, or a broken copy: both are read again.

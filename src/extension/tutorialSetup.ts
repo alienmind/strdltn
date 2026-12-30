@@ -12,7 +12,7 @@ import type { BrowserView } from './browser';
 import type { DevicesView } from './devices';
 import type { RackHost } from './rack';
 import type { Session } from './session';
-import type { Place } from './surface';
+import type { Mount } from './surface';
 import type { FadersSight } from './fadersSight';
 import { GuidedTour } from './tour';
 import { tourPages } from './tourPages';
@@ -29,7 +29,7 @@ export interface TutorialDeps {
 	browser: BrowserView;
 	rack: RackHost;
 	devices: DevicesView;
-	mixerPlace: Place;
+	mixerPlace: Mount;
 	fadersSight: FadersSight;
 }
 
@@ -56,7 +56,7 @@ export function setupTutorials(d: TutorialDeps): Tutorials {
 			for (const session of d.sessions) if (session.document === document && session.mode === 'editor') session.tutorialHud(hud);
 		},
 		itemsChanged: rows,
-		hasPage: (uri) => [...d.sessions].some((s) => s.mode === 'editor' && s.document.uri.toString() === uri.toString()),
+		hasPage: (uri) => [...d.sessions].some((s) => s.mode === 'editor' && s.document.uri.toString() === uri.key),
 		lockOf: (chapter) => (tour.unlocked(chapter) ? undefined : tour.sectionFor(chapter)),
 	});
 	const tour: GuidedTour = new GuidedTour(d.output, tourPages, {

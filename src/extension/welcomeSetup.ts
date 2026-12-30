@@ -1,5 +1,5 @@
 // The Welcome tab and what its buttons do: play the demo song, start the tutorial or the tour, show a view.
-import { actions, desk, type Disposable, notices } from '#host';
+import { actions, desk, type Disposable, notices, type Place, project } from '#host';
 import * as vscode from 'vscode';
 import { BROWSER_VIEW } from '../shared/browser';
 import { DEMO_FILES, findDemo, type WelcomeAction } from '../shared/welcome';
@@ -31,7 +31,7 @@ function openSettings(): Thenable<unknown> {
 export function setupWelcome(p: Parts): Disposable[] {
 	p.welcome = new WelcomeScreen(p.context, {
 		hasDemo: () => findDemo(p.songs.all()) !== undefined,
-		hasProfile: () => Boolean(vscode.workspace.workspaceFolders?.length),
+		hasProfile: () => Boolean(project.folders.length),
 		linux: () => linuxRow(p),
 		runAction: (action) => runAction(p, action),
 	});
@@ -44,17 +44,17 @@ function linuxRow(p: Parts): { state: string; summary: string } | undefined {
 	return p.linux.welcome() ?? { state: 'checking', summary: 'strdltn is looking at what this computer allows for a playing song.' };
 }
 
-async function findDemoUri(p: Parts): Promise<vscode.Uri | undefined> {
+async function findDemoUri(p: Parts): Promise<Place | undefined> {
 	const listed = p.songs.all();
 	const exact = findDemo(listed);
 	if (exact) return p.songs.uri(exact);
 	const first = listed[0];
 	if (first) return p.songs.uri(first);
 	for (const file of DEMO_FILES) {
-		const [found] = await vscode.workspace.findFiles(`**/${file}`, '**/.strdltn/**', 1);
+		const [found] = await project.find(`**/${file}`, { without: '**/.strdltn/**', most: 1 });
 		if (found) return found;
 	}
-	const anySong = await vscode.workspace.findFiles('**/*.strudel', '**/.strdltn/**', 1);
+	const anySong = await project.find('**/*.strudel', { without: '**/.strdltn/**', most: 1 });
 	return anySong[0];
 }
 
@@ -120,8 +120,8 @@ async function tryRender(p: Parts): Promise<void> {
 
 /** VS Code has no command that imports a profile file; the Profiles editor's Import Profile... takes an address. */
 async function importProfile(): Promise<void> {
-	const [file] = await vscode.workspace.findFiles('strdltn.code-profile', undefined, 1);
-	if (file) await desk.copy(file.toString());
+	const [file] = await project.find('strdltn.code-profile', { most: 1 });
+	if (file) await desk.copy(file.key);
 	await actions.run('workbench.profiles.actions.manageProfiles');
 	void notices.tell(`strdltn: click the arrow next to New Profile, Import Profile..., then ${file ? 'Ctrl+V (the address of strdltn.code-profile is in the clipboard) and Enter' : 'Select File... and pick strdltn.code-profile in your music folder'}; then Create at the bottom of the editor.`);
 }

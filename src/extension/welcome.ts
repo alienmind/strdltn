@@ -1,4 +1,4 @@
-import { type Disposable, stores } from '#host';
+import { type Disposable, home, stores, uriOf } from '#host';
 import * as vscode from 'vscode';
 import { type FromWelcome, shouldAutoShowWelcome, type ToWelcome, type WelcomeAction, WELCOME_CARDS } from '../shared/welcome';
 import { setPage } from './surface';
@@ -66,9 +66,9 @@ export class WelcomeScreen implements Disposable {
 		const panel = vscode.window.createWebviewPanel('strdltn.welcome', 'strdltn: Welcome', vscode.ViewColumn.Active, {
 			retainContextWhenHidden: false,
 		});
-		panel.iconPath = vscode.Uri.joinPath(this.context.extensionUri, 'media', 'strdltn.svg');
+		panel.iconPath = uriOf(home.tool.at('media', 'strdltn.svg'));
 		setPage(this.context, panel.webview, 'welcome', {
-			roots: [vscode.Uri.joinPath(this.context.extensionUri, 'media')],
+			roots: [home.tool.at('media')],
 		});
 		panel.webview.onDidReceiveMessage((message: FromWelcome) => void this.handle(message));
 		panel.onDidDispose(() => {
@@ -90,12 +90,12 @@ export class WelcomeScreen implements Disposable {
 	private sendInit(): void {
 		if (!this.panel) return;
 		const webview = this.panel.webview;
-		const distWelcome = vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'welcome');
+		const distWelcome = home.tool.at('dist', 'welcome');
 		const images: Record<string, string> = {};
 		for (const card of WELCOME_CARDS) {
-			images[card.id] = webview.asWebviewUri(vscode.Uri.joinPath(distWelcome, card.imageFile)).toString();
+			images[card.id] = webview.asWebviewUri(uriOf(distWelcome.at(card.imageFile))).toString();
 		}
-		const logoUrl = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'media', 'strdltn.svg')).toString();
+		const logoUrl = webview.asWebviewUri(uriOf(home.tool.at('media', 'strdltn.svg'))).toString();
 		const linux = this.host.linux();
 		const message: ToWelcome = {
 			type: 'init',

@@ -2,12 +2,11 @@
 // Lets SHRUB (.fwsc) and any other real FM-1 firmware run smoothly in real time without WebAssembly dropouts.
 // The binary is not shipped: the user downloads it on request (ensureBinary).
 // @credits Joakim Eriksson
-import { desk, type Disposable, type Log, notices, settings, Signal, stores } from '#host';
+import { desk, disk, type Disposable, home, type Log, notices, project, settings, Signal, stores } from '#host';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync, unzipSync } from 'fflate';
-import * as vscode from 'vscode';
 import { SHRUB_FWSC_URL } from '../shared/firmware';
 import { findZipBinaryEntry, FM1_NATIVE_VERSION, isShrubFileName, nativeFm1Args, type NativeFm1Target, nativeTargetFor } from '../shared/nativeFm1';
 import { readTar } from '../shared/tar';
@@ -23,7 +22,6 @@ export class NativeFm1Host implements Disposable {
 	readonly onDidChange = this.changed.on;
 
 	constructor(
-		private readonly context: vscode.ExtensionContext,
 		private readonly library: FirmwareLibrary,
 		private readonly market: FirmwareMarket,
 		private readonly output: Log,
@@ -57,7 +55,7 @@ export class NativeFm1Host implements Disposable {
 		const binary = await this.ensureBinary();
 		if (!binary) return 'cancelled';
 
-		const flashDir = join(this.context.globalStorageUri.fsPath, 'firmware', 'flash');
+		const flashDir = join(home.kept.disk, 'firmware', 'flash');
 		mkdirSync(flashDir, { recursive: true });
 		const safeId = id.replace(/[^a-z0-9._-]/gi, '_');
 		const flashPath = join(flashDir, `${safeId}.bin`);
@@ -123,7 +121,7 @@ export class NativeFm1Host implements Disposable {
 			const installed = this.library.all().find((fw) => fw.runtime === 'fwsc' && (fw.id.includes('shrub') || isShrubFileName(fw.path)));
 			if (installed) {
 				const uri = this.library.file(installed.id);
-				if (uri && existsSync(uri.fsPath)) return uri.fsPath;
+				if (uri && existsSync(uri.disk)) return uri.disk;
 			}
 			const configured = settings.get<string>('strdltn.shrub.fwscPath', '').trim();
 			if (configured && existsSync(configured)) return configured;
@@ -131,29 +129,24 @@ export class NativeFm1Host implements Disposable {
 			if (remembered && existsSync(remembered)) return remembered;
 			// Download SHRUB.fwsc directly from shrub.audio (into firmware/ if a workspace is open, else global cache).
 			try {
-				if (vscode.workspace.workspaceFolders?.length) {
+				if (project.folders.length) {
 					await this.market.install('shrub');
 					const after = this.library.file('shrub');
-					if (after && existsSync(after.fsPath)) return after.fsPath;
+					if (after && existsSync(after.disk)) return after.disk;
 				}
 				const cached = await notices.during({ title: 'Downloading SHRUB.fwsc from shrub.audio...' }, () => this.market.previews.hubFile(SHRUB_FWSC_URL));
-				if (existsSync(cached.fsPath)) return cached.fsPath;
+				if (existsSync(cached.disk)) return cached.disk;
 			} catch (error) {
 				this.output.line(`[fm1-native] direct SHRUB.fwsc download failed (${(error as Error).message}); falling back to file picker`);
 			}
-			const picked = await vscode.window.showOpenDialog({
-				canSelectMany: false,
-				openLabel: 'Run SHRUB .fwsc natively',
-				title: 'Select your SHRUB .fwsc firmware file (e.g. SHRUB.fwsc)',
-				filters: { 'FM-1 Firmware (.fwsc)': ['fwsc'] },
-			});
-			const chosen = picked?.[0]?.fsPath;
+			const [picked] = await disk.ask({ title: 'Select your SHRUB .fwsc firmware file (e.g. SHRUB.fwsc)', button: 'Run SHRUB .fwsc natively', endings: { 'FM-1 Firmware (.fwsc)': ['fwsc'] } });
+			const chosen = picked?.disk;
 			if (!chosen) return undefined;
 			await stores.user.set(SHRUB_PATH_KEY, chosen);
 			return chosen;
 		}
 		const source = await this.market.screenSource(id);
-		if (source?.file && source.file.fsPath.toLowerCase().endsWith('.fwsc')) return source.file.fsPath;
+		if (source?.file && source.file.disk.toLowerCase().endsWith('.fwsc')) return source.file.disk;
 		void notices.warn(`strdltn: ${id} does not have a .fwsc firmware package for native fm1-live.`);
 		return undefined;
 	}
@@ -176,7 +169,7 @@ export class NativeFm1Host implements Disposable {
 			return undefined;
 		}
 
-		const cacheDir = join(this.context.globalStorageUri.fsPath, 'firmware', 'native', `v${FM1_NATIVE_VERSION}`, target.key);
+		const cacheDir = join(home.kept.disk, 'firmware', 'native', `v${FM1_NATIVE_VERSION}`, target.key);
 		const cached = join(cacheDir, target.binary);
 		if (existsSync(cached)) return cached;
 

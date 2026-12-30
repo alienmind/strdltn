@@ -4,6 +4,7 @@ import * as vscode from 'vscode';
 import type { Ctx } from './context';
 import { gesture, look, lookUntil, maximizePanel, settled, type Gestured } from './gesture';
 import { must } from '../../shared/must';
+import { placeOf } from '../../host/vscode/places';
 
 type Results = Record<string, unknown>;
 const classes = (g: Gestured | undefined, i = 0) => must(g, 'a panel state').read?.elements[i]?.classes ?? [];
@@ -71,7 +72,7 @@ async function cards(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 	expect('P21', 'Escape closes the clip editor popup', api.clips().some((c) => c.visible), false);
 	// The popup is over the song tab, which the maximized panel covers: the panel goes while Close is clicked.
 	await vscode.commands.executeCommand('workbench.action.closePanel');
-	await api.clipOpen(file, '$kick');
+	await api.clipOpen(placeOf(file), '$kick');
 	await lookUntil(t, '.clip-editor-close', (g) => (g.read?.count ?? 0) > 0, 3000);
 	await gesture(t, '.clip-editor-close', [{ click: true }]);
 	await until(() => !api.clips().some((c) => c.visible), 3000);

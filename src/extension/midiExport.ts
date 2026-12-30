@@ -1,7 +1,7 @@
 // Render to .mid (strdltn.renderMidi): asks the song's engine for the haps of its parts over [0, cycles), turns them
 // into a format 1 Standard MIDI File (src/shared/midiRender.ts, src/shared/smf.ts) and writes it next to the song as
 // `<song>.mid`, or `<song>.<part>.mid` for one part. See "MIDI files" in doc/ARCHITECTURE.md.
-import { actions, type Log, notices } from '#host';
+import { actions, disk, type Log, notices, placeOf, project } from '#host';
 import * as vscode from 'vscode';
 import { Answers } from '../shared/answers';
 import { songBars, songSections } from '../shared/arrangement';
@@ -86,13 +86,13 @@ export class MidiExport {
 		const songName = document.uri.path.split('/').pop() ?? 'song.strudel';
 		const file = renderMidiFile(songName.replace(/\.strudel$/i, ''), answer.cps, cycles, parts.map((p) => ({ label: p.chain, haps: p.haps })));
 		const target = document.uri.with({ path: midiFileName(document.uri.path, options.part ? partName(options.part) : undefined) });
-		if (!options.overwrite && (await exists(target))) {
+		if (!options.overwrite && (await disk.facts(placeOf(target)))) {
 			const choice = await notices.confirm({ text: `${target.path.split('/').pop()} is there already. Replace it?`, warning: true }, 'Replace');
 			if (choice !== 'Replace') return { cancelled: true };
 		}
-		await vscode.workspace.fs.writeFile(target, file.bytes);
+		await disk.write(placeOf(target), file.bytes);
 		const bpm = Math.round(answer.cps * 240 * 100) / 100;
-		const name = vscode.workspace.asRelativePath(target);
+		const name = project.label(placeOf(target));
 		const notes = file.tracks.reduce((n, t) => n + t.notes, 0);
 		this.output.line(`midi file: ${name}: ${cycles} bars at ${bpm} BPM, ${file.tracks.map((t) => `${t.name} ${t.notes}`).join(', ')}${file.skipped ? `; ${file.skipped} haps without a pitch or a drum sound left out` : ''}`);
 		if (!options.quiet) {
@@ -118,14 +118,5 @@ export class MidiExport {
 			return session.ready;
 		}, ANSWER_TIME);
 		return answer ?? { error: 'the engine did not answer' };
-	}
-}
-
-async function exists(uri: vscode.Uri): Promise<boolean> {
-	try {
-		await vscode.workspace.fs.stat(uri);
-		return true;
-	} catch {
-		return false;
 	}
 }

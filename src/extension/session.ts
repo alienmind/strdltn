@@ -1,4 +1,4 @@
-import { type Disposable, notices, settings } from '#host';
+import { type Disposable, home, notices, placeOf, project, settings, uriOf } from '#host';
 import * as vscode from 'vscode';
 import { DocumentWrites, lf, SyncHost, type SyncUpdate } from '../shared/sync';
 import { songErrorDiagnostic } from './songError';
@@ -76,9 +76,9 @@ export class Session {
 		this.writes = new DocumentWrites(this.sync.text);
 		panel.webview.options = {
 			enableScripts: true,
-			localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, 'dist'), vscode.Uri.joinPath(context.globalStorageUri, 'firmware'), pluginsFolder(context), ...songRoots(document.uri)],
+			localResourceRoots: [uriOf(home.tool.at('dist')), uriOf(home.kept.at('firmware')), uriOf(pluginsFolder()), ...songRoots(placeOf(document.uri)).map(uriOf)],
 		};
-		panel.webview.html = editorPageHtml(panel.webview, context.extensionUri);
+		panel.webview.html = editorPageHtml(panel.webview, home.tool);
 		this.resources = new PageResources({ document, addresses: panel.webview, packs: host.packs, firmwareCache: host.firmwareCache, post: (message) => this.post(message), ready: () => this.ready });
 
 		this.disposables.push(
@@ -362,14 +362,14 @@ export class Session {
 				break;
 			case 'wantEmuWasm':
 				void this.host.onWantEmuWasm?.().then(
-					(uri) => this.post({ type: 'emuWasm', url: uri ? this.panel.webview.asWebviewUri(uri).toString() : undefined }),
+					(uri) => this.post({ type: 'emuWasm', url: uri ? this.panel.webview.asWebviewUri(uriOf(uri)).toString() : undefined }),
 					() => this.post({ type: 'emuWasm', url: undefined }),
 				);
 				break;
 			case 'cacheFiles': {
-				const folder = vscode.workspace.getWorkspaceFolder(this.document.uri)?.uri;
+				const folder = project.folderOf(placeOf(this.document.uri));
 				const cached = folder && (await this.host.packs.files(message.base, message.files, folder));
-				this.post({ type: 'cachedFiles', id: message.id, base: cached && `${this.panel.webview.asWebviewUri(cached).toString()}/` });
+				this.post({ type: 'cachedFiles', id: message.id, base: cached && `${this.panel.webview.asWebviewUri(uriOf(cached)).toString()}/` });
 				break;
 			}
 			case 'cursor':

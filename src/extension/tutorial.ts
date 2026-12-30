@@ -2,7 +2,7 @@
 // of those files, Verify against what the engine evaluates, and the progress in globalState. The checks and the
 // scoring are pure (src/shared/tutorial.ts); this file keeps the attempts, the Hardcore timers and the files. See
 // "Tutorial game" in doc/ARCHITECTURE.md.
-import { actions, type Disposable, type Log, notices, stores } from '#host';
+import { actions, disk, type Disposable, type Log, notices, type Place, placeOf, project, stores, uriOf } from '#host';
 import * as vscode from 'vscode';
 import type { CatalogItem } from '../shared/catalog';
 import { CHAPTERS, chapterOf, nextStage, STAGES, stageById } from '../shared/levels';
@@ -40,7 +40,7 @@ export interface TutorialHost {
 	/** The rows of Reference > Tutorial changed (stars). */
 	itemsChanged(): void;
 	/** Whether a Strudel editor shows the file now. */
-	hasPage(uri: vscode.Uri): boolean;
+	hasPage(uri: Place): boolean;
 	/** The section of the guided tour that opens `chapter` while it is still locked; undefined once it is open. */
 	lockOf(chapter: number): string | undefined;
 }
@@ -84,21 +84,21 @@ export class TutorialGame implements Disposable {
 	}
 
 	/** The folder the stage files go into: `tutorial/` of the first workspace folder. */
-	private folder(): vscode.Uri | undefined {
-		const root = vscode.workspace.workspaceFolders?.[0]?.uri;
-		return root && vscode.Uri.joinPath(root, TUTORIAL_FOLDER);
+	private folder(): Place | undefined {
+		const root = project.folders[0]?.place;
+		return root && root.at(TUTORIAL_FOLDER);
 	}
 
-	uriOf(stage: TutorialStage): vscode.Uri | undefined {
+	uriOf(stage: TutorialStage): Place | undefined {
 		const folder = this.folder();
-		return folder && vscode.Uri.joinPath(folder, `${stage.id}.strudel`);
+		return folder && folder.at(`${stage.id}.strudel`);
 	}
 
 	/** The stage of a document, when it is a stage file: `tutorial/1-2.strudel` of a workspace folder. */
-	stageOf(document: vscode.TextDocument | vscode.Uri): TutorialStage | undefined {
-		const uri = 'uri' in document ? document.uri : document;
+	stageOf(document: vscode.TextDocument | Place): TutorialStage | undefined {
+		const uri = 'uri' in document ? placeOf(document.uri) : document;
 		const id = stageIdOfPath(uri.path);
-		if (!id || !vscode.workspace.getWorkspaceFolder(uri)) return undefined;
+		if (!id || !project.folderOf(uri)) return undefined;
 		return stageById(id);
 	}
 
@@ -113,7 +113,7 @@ export class TutorialGame implements Disposable {
 	 * is kept, so the work shows next time. Starts an attempt (and the Hardcore clock when it is on). A chapter the
 	 * guided tour has not opened yet says which section opens it; `anyLock` opens it anyway, for the API.
 	 */
-	async open(id: string, options: { reset?: boolean; anyLock?: boolean } = {}): Promise<vscode.Uri | undefined> {
+	async open(id: string, options: { reset?: boolean; anyLock?: boolean } = {}): Promise<Place | undefined> {
 		const stage = stageById(id);
 		const uri = stage && this.uriOf(stage);
 		if (!stage || !uri) {
@@ -128,13 +128,10 @@ export class TutorialGame implements Disposable {
 			});
 			return undefined;
 		}
-		const exists = await vscode.workspace.fs.stat(uri).then(
-			() => true,
-			() => false,
-		);
+		const exists = !!(await disk.facts(uri));
 		if (!exists) {
-			await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(uri, '..'));
-			await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(stage.starterCode));
+			await disk.makeFolder(uri.folder);
+			await disk.write(uri, stage.starterCode);
 		} else if (options.reset) await this.writeStarter(stage, uri);
 		if (options.reset || !this.attempts.get(stage.id) || this.attempts.get(stage.id)!.passed) this.startAttempt(stage);
 		await actions.run('vscode.openWith', uri, 'strdltn.editor');
@@ -143,11 +140,11 @@ export class TutorialGame implements Disposable {
 	}
 
 	/** The starter code back into the file, through the open document when there is one, so the editors follow. */
-	private async writeStarter(stage: TutorialStage, uri: vscode.Uri): Promise<void> {
-		const document = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString());
-		if (!document) return void (await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(stage.starterCode)));
+	private async writeStarter(stage: TutorialStage, uri: Place): Promise<void> {
+		const document = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.key);
+		if (!document) return void (await disk.write(uri, stage.starterCode));
 		const edit = new vscode.WorkspaceEdit();
-		edit.replace(uri, new vscode.Range(0, 0, document.lineCount, 0), stage.starterCode);
+		edit.replace(uriOf(uri), new vscode.Range(0, 0, document.lineCount, 0), stage.starterCode);
 		await vscode.workspace.applyEdit(edit);
 		await document.save();
 	}
@@ -328,7 +325,7 @@ export class TutorialGame implements Disposable {
 	private send(stage: TutorialStage, event?: NonNullable<TutorialHud['event']>): void {
 		if (event) this.lastEvent.set(stage.id, { seq: ++this.seq, event });
 		const uri = this.uriOf(stage);
-		const document = uri && vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString());
+		const document = uri && vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.key);
 		if (document) this.host.sendHud(document, this.hud(stage));
 	}
 
@@ -415,7 +412,7 @@ export class TutorialGame implements Disposable {
 			files: [...this.attempts.keys()].flatMap((id) => {
 				const s = stageById(id);
 				const uri = s && this.uriOf(s);
-				return uri ? [vscode.workspace.asRelativePath(uri)] : [];
+				return uri ? [project.label(uri)] : [];
 			}),
 		};
 	}

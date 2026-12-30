@@ -1,4 +1,4 @@
-import { type Log, notices } from '#host';
+import { type Log, notices, placeOf, project } from '#host';
 import * as vscode from 'vscode';
 import { laneKey } from '../shared/arrangement';
 import { type MixerChain, readChains } from '../shared/chains';
@@ -326,7 +326,7 @@ export class ClipEditors {
 			const text = lf(tab.document.getText());
 			const found = this.find(tab, text);
 			const model = found ? this.model(tab, text, found) : undefined;
-			return { label: tab.label, song: vscode.workspace.asRelativePath(tab.document.uri), line: model?.line, model, state: tab.state, refused: tab.refused, writes: tab.writes, visible: tab.surface.visible, record: this.recorder.recordView(tab) };
+			return { label: tab.label, song: project.label(placeOf(tab.document.uri)), line: model?.line, model, state: tab.state, refused: tab.refused, writes: tab.writes, visible: tab.surface.visible, record: this.recorder.recordView(tab) };
 		});
 	}
 

@@ -1,16 +1,16 @@
 // The commands of the code editors: MIDI learn of a knob, mute and solo of a part from a line, and VS Code's editing
 // keys in the Strudel editor.
-import { actions, type Disposable } from '#host';
+import { actions, type Disposable, Place, uriOf } from '#host';
 import * as vscode from 'vscode';
 import type { Parts } from './parts';
 import { isStrudel } from './songSessions';
 
-type LineArg = { lineNumber: number; uri: vscode.Uri };
+type LineArg = { lineNumber: number; uri: Place };
 
 /** Mute or solo of the part at a line, from the line number menu of the native editor. */
 async function toggleAtLine(p: Parts, arg: LineArg | undefined, button: 'mute' | 'solo'): Promise<void> {
 	if (!arg) return;
-	const document = await vscode.workspace.openTextDocument(arg.uri);
+	const document = await vscode.workspace.openTextDocument(uriOf(arg.uri));
 	return p.knobs.toggleChainAtLine(document, arg.lineNumber - 1, button);
 }
 
@@ -31,17 +31,17 @@ export function registerKnobCommands(p: Parts): Disposable[] {
 		// The line number menu and M / S / C hover links of the native editor.
 		actions.register('strdltn.knobLearnLine', async (arg?: LineArg) => {
 			if (!arg) return;
-			const document = await vscode.workspace.openTextDocument(arg.uri);
+			const document = await vscode.workspace.openTextDocument(uriOf(arg.uri));
 			return knobs.learnLine(document, arg.lineNumber - 1, true);
 		}),
 		actions.register('strdltn.knobLearnAtLine', async (arg?: { uri: string; from: number; toggle?: boolean }) => {
 			if (!arg) return;
-			const document = await vscode.workspace.openTextDocument(vscode.Uri.parse(arg.uri));
+			const document = await vscode.workspace.openTextDocument(uriOf(Place.read(arg.uri)));
 			return knobs.learn(document, arg.from, arg.toggle ?? true);
 		}),
 		actions.register('strdltn.toggleChainLine', async (arg?: { uri: string; chain: number; button: 'mute' | 'solo' }) => {
 			if (!arg) return;
-			const document = await vscode.workspace.openTextDocument(vscode.Uri.parse(arg.uri));
+			const document = await vscode.workspace.openTextDocument(uriOf(Place.read(arg.uri)));
 			return p.edits.toggleChain(document, arg.chain, arg.button);
 		}),
 		actions.register('strdltn.muteChainLine', (arg?: LineArg) => toggleAtLine(p, arg, 'mute')),

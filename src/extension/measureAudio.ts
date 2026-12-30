@@ -2,7 +2,7 @@
 // dropped notes, audio thread underruns, main thread stalls), and writes the report to the output channel, the
 // clipboard and a JSON file. `strdltn: Copy the audio probe for the browser` gives the same probe for upstream's page,
 // so the two compare. The measuring is in the page: src/webview/audioProbe.ts.
-import { actions, desk, type Disposable, notices, settings } from '#host';
+import { actions, desk, disk, type Disposable, home, notices, type Place, placeOf, project, settings } from '#host';
 import * as os from 'node:os';
 import * as vscode from 'vscode';
 import { Answers } from '../shared/answers';
@@ -116,20 +116,20 @@ export class MeasureAudio {
 		for (const line of audioReportLines(report)) this.p.output.line(line);
 		this.p.output.show();
 		await desk.copy(json);
-		const file = await reportFile(session.document.uri, report.host?.at ?? new Date().toISOString());
+		const file = await reportFile(placeOf(session.document.uri), report.host?.at ?? new Date().toISOString());
 		try {
-			await vscode.workspace.fs.writeFile(file, new TextEncoder().encode(json));
-			this.p.output.line(`audio measurement saved to ${vscode.workspace.asRelativePath(file)}`);
+			await disk.write(file, json);
+			this.p.output.line(`audio measurement saved to ${project.label(file)}`);
 		} catch (error) {
-			this.p.output.line(`audio measurement not saved to ${file.fsPath}: ${(error as Error).message}`);
+			this.p.output.line(`audio measurement not saved to ${file.disk}: ${(error as Error).message}`);
 		}
 		const { glitchBars, bars } = report.measurement.summary;
 		void notices.tell(`strdltn: ${glitchBars} of ${bars} bars glitched. The report is in Output > strdltn and on the clipboard.`);
 	}
 
 	private async copyProbe(): Promise<void> {
-		const file = vscode.Uri.joinPath(this.p.context.extensionUri, 'dist', 'strdltn-audio-probe.js');
-		const code = new TextDecoder().decode(await vscode.workspace.fs.readFile(file));
+		const file = home.tool.at('dist', 'strdltn-audio-probe.js');
+		const code = await disk.text(file);
 		await desk.copy(code);
 		void notices.tell('strdltn: the audio probe is on the clipboard. In upstream Strudel open DevTools (F12) > Console, paste it, play the song, then type strdltnAudio.start(32).');
 	}
@@ -153,12 +153,12 @@ async function askBars(): Promise<number | undefined> {
 }
 
 /** `strdltn-audio-<time>.json` in the workspace's .strdltn/ folder when it has one, else next to the song. */
-async function reportFile(song: vscode.Uri, at: string): Promise<vscode.Uri> {
+async function reportFile(song: Place, at: string): Promise<Place> {
 	const name = `strdltn-audio-${at.replace(/[:.]/g, '-')}.json`;
-	const folder = vscode.workspace.getWorkspaceFolder(song)?.uri;
-	const hidden = folder && vscode.Uri.joinPath(folder, '.strdltn');
-	const hasHidden = hidden && (await vscode.workspace.fs.stat(hidden).then((stat) => (stat.type & vscode.FileType.Directory) !== 0, () => false));
-	return hidden && hasHidden ? vscode.Uri.joinPath(hidden, name) : vscode.Uri.joinPath(song, '..', name);
+	const folder = project.folderOf(song);
+	const hidden = folder && folder.at('.strdltn');
+	const hasHidden = hidden && (await disk.facts(hidden))?.folder;
+	return hidden && hasHidden ? hidden.at(name) : song.at('..', name);
 }
 
 /** The value of `find` once it has one, or undefined after `ms`. */

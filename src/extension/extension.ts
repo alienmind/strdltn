@@ -1,4 +1,4 @@
-import { actions, openLog, type Disposable, notices, stores } from '#host';
+import { actions, type Disposable, home, notices, openLog, stores } from '#host';
 import * as vscode from 'vscode';
 import { createApi, type ApiDeps, type StrdltnApi } from './api';
 import { setupArrangement } from './arrangementSetup';
@@ -99,7 +99,7 @@ function createCore(context: vscode.ExtensionContext): Parts {
 		songs: new SongList(),
 		firmwareStore: new FirmwareStore(output),
 		machine: new MachineControls(stores.user, () => midi.cancelCapture()),
-		sounds: new SoundMemory(context, output),
+		sounds: new SoundMemory(output),
 		diagnostics: vscode.languages.createDiagnosticCollection('strdltn'),
 		status: new SongStatus(sessions),
 		// In the engine page the audio thread is real-time already: the helper has nothing to do there.
@@ -137,7 +137,7 @@ function start(p: Parts): void {
 	void Promise.all([p.snippets.refresh(), p.songs.refresh()]).then(() => p.browser.start()).then(() => p.rack.refresh());
 	void p.sounds.recall(() => p.browser.allSounds().length > 0, (list) => p.browser.setSounds(list));
 	p.welcome.maybeShowOnStartup();
-	void removeOldDownloads(p.context.globalStorageUri.fsPath, p.output);
+	void removeOldDownloads(home.kept.disk, p.output);
 }
 
 function apiDeps(p: Parts): ApiDeps {

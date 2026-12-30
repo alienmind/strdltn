@@ -1,6 +1,5 @@
-import { notices, settings } from '#host';
+import { disk, notices, type Place, settings } from '#host';
 import { Mp3Encoder } from '@breezystack/lamejs';
-import * as vscode from 'vscode';
 import { audioStem, MP3_BITRATES } from '../shared/render';
 
 /**
@@ -8,14 +7,14 @@ import { audioStem, MP3_BITRATES } from '../shared/render';
  * bitrate of `strdltn.render.mp3Bitrate`. The MP3 is the last step, so the WAV is on disk even when encoding fails.
  * Returns the two files.
  */
-export async function saveAudio(song: vscode.Uri, kind: 'record' | 'render', wav: Uint8Array): Promise<vscode.Uri[]> {
-	const folder = vscode.Uri.joinPath(song, '..');
+export async function saveAudio(song: Place, kind: 'record' | 'render', wav: Uint8Array): Promise<Place[]> {
+	const folder = song.folder;
 	const stem = audioStem(song.path.split('/').pop() ?? 'song', kind);
-	const wavFile = vscode.Uri.joinPath(folder, `${stem}.wav`);
-	await vscode.workspace.fs.writeFile(wavFile, wav);
+	const wavFile = folder.at(`${stem}.wav`);
+	await disk.write(wavFile, wav);
 	const bitrate = mp3Bitrate();
-	const mp3File = vscode.Uri.joinPath(folder, `${stem}.mp3`);
-	await notices.during({ title: `strdltn: encoding ${stem}.mp3 at ${bitrate} kbit/s` }, async () => vscode.workspace.fs.writeFile(mp3File, await encodeMp3(wav, bitrate)));
+	const mp3File = folder.at(`${stem}.mp3`);
+	await notices.during({ title: `strdltn: encoding ${stem}.mp3 at ${bitrate} kbit/s` }, async () => disk.write(mp3File, await encodeMp3(wav, bitrate)));
 	return [wavFile, mp3File];
 }
 

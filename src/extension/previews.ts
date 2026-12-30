@@ -1,9 +1,9 @@
-import { type Disposable, type Log, Signal } from '#host';
+import { disk, type Disposable, home, type Log, type Place, Signal } from '#host';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
-import * as vscode from 'vscode';
 import { FM1_EMU_WASM_URL } from '../shared/firmware';
+import { listed } from './workspace';
 
 /**
  * A picture to make for a Library firmware row.
@@ -39,8 +39,8 @@ export const previewKey = (text: string): string => createHash('sha256').update(
 const PUBLISH_EVERY_MS = 2000;
 
 export class FirmwarePreviews implements Disposable {
-	readonly root: vscode.Uri;
-	private readonly images = new Map<string, vscode.Uri>();
+	readonly root: Place;
+	private readonly images = new Map<string, Place>();
 	private readonly imageQueue: PreviewJob[] = [];
 	private readonly workerQueue: PreviewJob[] = [];
 	private readonly queued = new Set<string>();
@@ -48,7 +48,7 @@ export class FirmwarePreviews implements Disposable {
 	private readonly keyItems = new Map<string, Set<string>>();
 	private imageRunning = 0;
 	private workerRunning = 0;
-	private readonly downloads = new Map<string, Promise<vscode.Uri>>();
+	private readonly downloads = new Map<string, Promise<Place>>();
 	private readonly changed = new Signal<void>();
 	readonly onDidChange = this.changed.on;
 	private timer?: ReturnType<typeof setTimeout>;
@@ -57,15 +57,14 @@ export class FirmwarePreviews implements Disposable {
 	readonly failed: string[] = [];
 
 	constructor(
-		private readonly context: vscode.ExtensionContext,
 		private readonly output: Log,
 		private readonly userAgent: string,
 	) {
-		this.root = vscode.Uri.joinPath(context.globalStorageUri, 'firmware');
+		this.root = home.kept.at('firmware');
 	}
 
 	/** The picture of each item that has one, by item id. */
-	all(): Record<string, vscode.Uri> {
+	all(): Record<string, Place> {
 		return Object.fromEntries(this.images);
 	}
 
@@ -88,7 +87,7 @@ export class FirmwarePreviews implements Disposable {
 				}
 				continue;
 			}
-			if (this.queued.has(job.key) || (await exists(this.picture(job.key, '.none')))) continue;
+			if (this.queued.has(job.key) || (await disk.facts(this.picture(job.key, '.none')))) continue;
 			if (!job.imageUrl && !job.bytes) continue;
 			this.queued.add(job.key);
 			if (job.imageUrl) this.imageQueue.push(job);
@@ -103,7 +102,7 @@ export class FirmwarePreviews implements Disposable {
 	 * A firmware of the hub, as a local file: downloaded once into global storage. The hub sends no CORS header, so the
 	 * host downloads, never a webview. The `?v=` stamp of the address is part of the name, so a new version is a new file.
 	 */
-	hubFile(url: string): Promise<vscode.Uri> {
+	hubFile(url: string): Promise<Place> {
 		let run = this.downloads.get(url);
 		if (!run) {
 			run = this.download(url).finally(() => this.downloads.delete(url));
@@ -116,36 +115,36 @@ export class FirmwarePreviews implements Disposable {
 	 * Downloads and caches MIT `fm1-emu`'s `fm1_web.wasm` on demand into global storage so `.fwsc` firmwares can be
 	 * previewed and played inside VS Code without bundling a 3.4 MB binary in the `.vsix`.
 	 */
-	emuWasmFile(): Promise<vscode.Uri> {
+	emuWasmFile(): Promise<Place> {
 		return this.hubFile(FM1_EMU_WASM_URL);
 	}
 
-	private async download(url: string): Promise<vscode.Uri> {
+	private async download(url: string): Promise<Place> {
 		const ext = /\.fwsc(\?|$)/i.test(url) ? 'fwsc' : 'wasm';
-		const file = vscode.Uri.joinPath(this.root, 'files', `${previewKey(url)}.${ext}`);
-		if (await exists(file)) return file;
+		const file = this.root.at('files', `${previewKey(url)}.${ext}`);
+		if (await disk.facts(file)) return file;
 		const response = await fetch(url, { headers: { 'User-Agent': this.userAgent } });
 		if (!response.ok) throw new Error(`${response.status} for ${url}`);
 		const bytes = new Uint8Array(await response.arrayBuffer());
-		await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(this.root, 'files'));
-		await vscode.workspace.fs.writeFile(file, bytes);
+		await disk.makeFolder(this.root.at('files'));
+		await disk.write(file, bytes);
 		this.output.line(`[firmware] ${url}: downloaded, ${Math.round(bytes.length / 1024)} KB`);
 		return file;
 	}
 
-	private picture(key: string, ending = '.png'): vscode.Uri {
-		return vscode.Uri.joinPath(this.root, 'pictures', `${key}${ending}`);
+	private picture(key: string, ending = '.png'): Place {
+		return this.root.at('pictures', `${key}${ending}`);
 	}
 
-	private async existingPicture(key: string): Promise<vscode.Uri | undefined> {
+	private async existingPicture(key: string): Promise<Place | undefined> {
 		for (const ext of IMAGE_EXTS) {
 			const uri = this.picture(key, ext);
-			if (await exists(uri)) return uri;
+			if (await disk.facts(uri)) return uri;
 		}
 		return undefined;
 	}
 
-	private publish(key: string, file: vscode.Uri): void {
+	private publish(key: string, file: Place): void {
 		const ids = this.keyItems.get(key);
 		if (ids) {
 			for (const id of ids) {
@@ -198,8 +197,8 @@ export class FirmwarePreviews implements Disposable {
 				if (bytes.length > 0) {
 					const ext = ctype.includes('webp') ? '.webp' : ctype.includes('jpeg') || ctype.includes('jpg') ? '.jpg' : '.png';
 					const dest = this.picture(job.key, ext);
-					await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(this.root, 'pictures'));
-					await vscode.workspace.fs.writeFile(dest, bytes);
+					await disk.makeFolder(this.root.at('pictures'));
+					await disk.write(dest, bytes);
 					this.publish(job.key, dest);
 					this.queued.delete(job.key);
 					return;
@@ -212,8 +211,8 @@ export class FirmwarePreviews implements Disposable {
 				return;
 			}
 			if (response.status === 404) {
-				await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(this.root, 'pictures'));
-				await vscode.workspace.fs.writeFile(this.picture(job.key, '.none'), new TextEncoder().encode(`404 ${job.imageUrl}\n`));
+				await disk.makeFolder(this.root.at('pictures'));
+				await disk.write(this.picture(job.key, '.none'), `404 ${job.imageUrl}\n`);
 			}
 			this.queued.delete(job.key);
 		} catch {
@@ -229,24 +228,24 @@ export class FirmwarePreviews implements Disposable {
 
 	private async makeFromWasm(job: PreviewJob): Promise<void> {
 		if (!job.bytes) return;
-		await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(this.root, 'pictures'));
+		await disk.makeFolder(this.root.at('pictures'));
 		try {
 			const png = await this.run(await job.bytes());
 			const dest = this.picture(job.key, '.png');
-			await vscode.workspace.fs.writeFile(dest, png);
+			await disk.write(dest, png);
 			this.publish(job.key, dest);
 		} catch (error) {
 			const reason = (error as Error).message;
 			this.failed.push(`${job.itemId}: ${reason}`);
 			this.output.line(`[firmware] no picture of ${job.itemId.slice('firmware:'.length)}: ${reason}`);
 			// A download that failed is tried again next time; a firmware that cannot draw is not.
-			if (!/^\d{3} for |fetch failed/.test(reason)) await vscode.workspace.fs.writeFile(this.picture(job.key, '.none'), new TextEncoder().encode(`${reason}\n`));
+			if (!/^\d{3} for |fetch failed/.test(reason)) await disk.write(this.picture(job.key, '.none'), `${reason}\n`);
 		}
 	}
 
 	private run(bytes: Uint8Array): Promise<Uint8Array> {
 		return new Promise((resolve, reject) => {
-			const worker = new Worker(join(this.context.extensionPath, 'dist', 'preview-worker.cjs'), { workerData: bytes });
+			const worker = new Worker(join(home.tool.disk, 'dist', 'preview-worker.cjs'), { workerData: bytes });
 			const timer = setTimeout(() => {
 				void worker.terminate();
 				reject(new Error(`no picture after ${TIMEOUT_MS / 1000} s`));
@@ -270,23 +269,19 @@ export class FirmwarePreviews implements Disposable {
 	/** How much the global firmware cache holds: files and bytes, over CACHE_PARTS. */
 	async usage(): Promise<{ files: number; bytes: number }> {
 		const total = { files: 0, bytes: 0 };
-		const walk = async (folder: vscode.Uri): Promise<void> => {
-			let entries: [string, vscode.FileType][] = [];
-			try {
-				entries = await vscode.workspace.fs.readDirectory(folder);
-			} catch {
-				return;
-			}
-			for (const [name, type] of entries) {
-				const uri = vscode.Uri.joinPath(folder, name);
-				if (type & vscode.FileType.Directory) await walk(uri);
+		const walk = async (folder: Place): Promise<void> => {
+			for (const { name, folder: isFolder } of await listed(folder)) {
+				const uri = folder.at(name);
+				if (isFolder) await walk(uri);
 				else {
+					// Not in the sum: that would read it before the wait.
+					const size = (await disk.facts(uri).catch(() => undefined))?.size ?? 0;
 					total.files++;
-					total.bytes += (await vscode.workspace.fs.stat(uri).then((s) => s.size, () => 0)) ?? 0;
+					total.bytes += size;
 				}
 			}
 		};
-		for (const part of FirmwarePreviews.CACHE_PARTS) await walk(vscode.Uri.joinPath(this.root, part));
+		for (const part of FirmwarePreviews.CACHE_PARTS) await walk(this.root.at(part));
 		return total;
 	}
 
@@ -298,10 +293,10 @@ export class FirmwarePreviews implements Disposable {
 	async clear(): Promise<{ kept: string[] }> {
 		const kept: string[] = [];
 		for (const part of FirmwarePreviews.CACHE_PARTS) {
-			const uri = vscode.Uri.joinPath(this.root, part);
-			if (!(await exists(uri))) continue;
+			const uri = this.root.at(part);
+			if (!(await disk.facts(uri))) continue;
 			try {
-				await vscode.workspace.fs.delete(uri, { recursive: true, useTrash: false });
+				await disk.remove(uri);
 			} catch (error) {
 				kept.push(`${part} (${(error as Error).message})`);
 			}
@@ -317,14 +312,5 @@ export class FirmwarePreviews implements Disposable {
 	dispose(): void {
 		clearTimeout(this.timer);
 		this.changed.dispose();
-	}
-}
-
-async function exists(uri: vscode.Uri): Promise<boolean> {
-	try {
-		await vscode.workspace.fs.stat(uri);
-		return true;
-	} catch {
-		return false;
 	}
 }

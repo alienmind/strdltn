@@ -1,4 +1,4 @@
-import { notices } from '#host';
+import { notices, placeOf, project } from '#host';
 import * as vscode from 'vscode';
 import { type Edits, labelEdit, type MixerModel, readChains } from '../shared/chains';
 import type { FromDevices, RackPageState, RackView, ToDevices } from '../shared/devices';
@@ -586,7 +586,7 @@ export class RackHost {
 	} {
 		this.fresh();
 		return {
-			song: this.document && vscode.workspace.asRelativePath(this.document.uri),
+			song: this.document && project.label(placeOf(this.document.uri)),
 			part: this.rack?.name,
 			rack: this.view(),
 			page: this.page,

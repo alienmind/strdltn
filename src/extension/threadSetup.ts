@@ -1,6 +1,6 @@
 // The raised threads of a playing song, the performance check and, on Linux, its helper: what activate() sets up for
 // them, and the blocks they add to `strdltn: Diagnostics`.
-import { desk, type Disposable, type Log } from '#host';
+import { desk, type Disposable, home, type Log } from '#host';
 import { existsSync } from 'node:fs';
 import * as vscode from 'vscode';
 import { sandboxOf } from '../shared/linuxFacts';
@@ -19,7 +19,7 @@ function linuxSandboxed(): boolean {
 }
 
 export function createAudioThread(context: vscode.ExtensionContext, output: Log, sessions: () => Iterable<Session>, elsewhere: () => boolean): AudioThread {
-	const helper = process.platform === 'win32' ? bundledBinary(context.asAbsolutePath('dist'), PRIORITY_HELPER, output) : undefined;
+	const helper = process.platform === 'win32' ? bundledBinary(home.tool.at('dist').disk, PRIORITY_HELPER, output) : undefined;
 	return new AudioThread(threadSource(helper, linuxSandboxed()), output, sessions, elsewhere);
 }
 

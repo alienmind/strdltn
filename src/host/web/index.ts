@@ -1,13 +1,19 @@
 // The model on the web page: what `#host` is in the web build. It runs in the worker; the page (src/web/) draws and asks.
+import { eachArg } from '../model/args';
 import type { Actions, Choice, Desk, Log, Notices, PickOptions, Settings, Store, Stores } from '../model/model';
+import { Place } from '../model/place';
 import { disposable, Signal } from '../model/signal';
 import { executeCommand, commandNames, registerCommand } from './commands';
+import { placeOf, uriOf } from './project';
 import { running, startTask } from './prompts';
 import { settings as kept, stateOf } from './settings';
 import { ask, post } from './shell';
+import { Uri } from './uri';
 
 export * from '../model/model';
+export * from '../model/place';
 export * from '../model/signal';
+export { disk, home, placeOf, project, uriOf } from './project';
 
 export const settings: Settings = {
 	get: <T>(key: string, fallback?: T) => (kept.value(key) ?? fallback) as T,
@@ -15,9 +21,12 @@ export const settings: Settings = {
 	onChange: (listener) => kept.onDidChange((event) => listener((touches) => event.affectsConfiguration(touches))),
 };
 
+const outward = (value: unknown) => (Place.is(value) ? uriOf(value) : value);
+const inward = (value: unknown) => (value instanceof Uri ? placeOf(value) : value);
+
 export const actions: Actions = {
-	register: (name, run) => registerCommand(name, run as (...args: unknown[]) => unknown),
-	run: async <T>(name: string, ...args: unknown[]) => (await executeCommand(name, ...args)) as T,
+	register: (name, run) => registerCommand(name, (...args: unknown[]) => (run as (...args: unknown[]) => unknown)(...eachArg(args, inward))),
+	run: async <T>(name: string, ...args: unknown[]) => (await executeCommand(name, ...eachArg(args, outward))) as T,
 	names: async () => commandNames(),
 };
 

@@ -1,7 +1,7 @@
 // The MIDI menu of a clip in the Arrangement: the clip as a .mid file on the system clipboard, in a file or in a drag
 // out of the page, and a .mid file from the clipboard or a dialog put into the song. The notes come from the engine, so
 // a clip made by code gives what it plays. See "MIDI clips" in doc/ARCHITECTURE.md.
-import { type Log, notices } from '#host';
+import { disk, type Log, notices, Place, placeOf } from '#host';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -83,9 +83,9 @@ export class ClipMidi {
 
 	private async export(document: vscode.TextDocument, part: Part, message: OutMessage): Promise<void> {
 		const { name, bytes, notes } = await this.file(document, part, message);
-		const target = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.joinPath(document.uri, '..', name), filters: FILTERS });
+		const target = await disk.askWhere(placeOf(document.uri).at('..', name), FILTERS);
 		if (!target) return;
-		await vscode.workspace.fs.writeFile(target, bytes);
+		await disk.write(target, bytes);
 		this.say(`wrote ${basename(target.path)} (${plural(notes, 'note')})`);
 	}
 
@@ -94,17 +94,17 @@ export class ClipMidi {
 		if (none) throw new Error(`a file cannot be pasted: ${none}. Use Import .mid`);
 		const path = (await copiedFiles()).find((file) => /\.midi?$/i.test(file));
 		if (!path) throw new Error('there is no .mid file on the clipboard: copy one in a file browser first');
-		await this.put(document, chain, start, vscode.Uri.file(path));
+		await this.put(document, chain, start, Place.onDisk(path));
 	}
 
 	private async import(document: vscode.TextDocument, chain: number | undefined, start: number): Promise<void> {
-		const picked = await vscode.window.showOpenDialog({ canSelectMany: false, filters: FILTERS, openLabel: 'Import', defaultUri: vscode.Uri.joinPath(document.uri, '..') });
-		if (picked?.[0]) await this.put(document, chain, start, picked[0]);
+		const [picked] = await disk.ask({ endings: FILTERS, button: 'Import', from: placeOf(document.uri).folder });
+		if (picked) await this.put(document, chain, start, picked);
 	}
 
 	/** The instruments of a file into the song as one edit: one goes into the part clicked, several get a part each. */
-	private async put(document: vscode.TextDocument, chain: number | undefined, start: number, uri: vscode.Uri): Promise<void> {
-		const instruments = await pickInstruments(basename(uri.path), readInstruments(basename(uri.path), await vscode.workspace.fs.readFile(uri)));
+	private async put(document: vscode.TextDocument, chain: number | undefined, start: number, uri: Place): Promise<void> {
+		const instruments = await pickInstruments(basename(uri.path), readInstruments(basename(uri.path), await disk.read(uri)));
 		if (!instruments?.length) return;
 		const text = lf(document.getText());
 		const total = songBars(songSections(parseArrangement(text).sections));

@@ -1,6 +1,6 @@
 // The windows of the master plugins: an editor tab, or a tab of the user's browser for a plugin that uses the camera or
 // the screen, which VS Code gives to no webview. One window per plugin; it belongs to the song it was opened from.
-import { desk, type Disposable, type Log, notices } from '#host';
+import { desk, disk, type Disposable, home, type Log, notices, type Place, uriOf } from '#host';
 import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
 import { accessOf, type InstalledPlugin } from '../../shared/plugins';
@@ -45,9 +45,9 @@ export class PluginWindows implements Disposable {
 	}
 
 	private async inTab(plugin: InstalledPlugin, events: PluginWindowEvents): Promise<PluginWindow> {
-		const html = new TextDecoder().decode(await vscode.workspace.fs.readFile(this.library.page(plugin)));
-		const dist = vscode.Uri.joinPath(this.context.extensionUri, 'dist');
-		const panel = vscode.window.createWebviewPanel('strdltn.plugin', plugin.name, vscode.ViewColumn.Beside, { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [dist] });
+		const html = await disk.text(this.library.page(plugin));
+		const dist = home.tool.at('dist');
+		const panel = vscode.window.createWebviewPanel('strdltn.plugin', plugin.name, vscode.ViewColumn.Beside, { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [uriOf(dist)] });
 		const post = (message: ToPluginPanel) => void panel.webview.postMessage(message);
 		panel.webview.onDidReceiveMessage((message: FromPluginPanel) => {
 			if (message.type === 'ready') post({ type: 'open', html });
@@ -71,7 +71,7 @@ export class PluginWindows implements Disposable {
 		const server = await this.server;
 		const address = server.serve(plugin.id, {
 			title: `${plugin.name} - strdltn`,
-			file: this.library.page(plugin).fsPath,
+			file: this.library.page(plugin).disk,
 			access: accessOf(plugin.features),
 			message: events.message,
 			connection: (connected) => {
@@ -102,7 +102,7 @@ export class PluginWindows implements Disposable {
 		const server = new PluginPageServer({
 			ports: [kept?.port, own].filter((port) => port !== undefined),
 			token,
-			dist: vscode.Uri.joinPath(this.context.extensionUri, 'dist').fsPath,
+			dist: home.tool.at('dist').disk,
 			log: (line) => this.output.line(line),
 		});
 		const port = await server.listen();
@@ -117,8 +117,8 @@ export class PluginWindows implements Disposable {
  * The plugin's page is one file with its script and style inside, and a frame made from text follows the policy of the page
  * around it: so inline scripts are allowed here, and no address of any kind.
  */
-function tabHtml(webview: vscode.Webview, dist: vscode.Uri): string {
-	const file = (name: string) => webview.asWebviewUri(vscode.Uri.joinPath(dist, name));
+function tabHtml(webview: vscode.Webview, dist: Place): string {
+	const file = (name: string) => webview.asWebviewUri(uriOf(dist.at(name)));
 	const csp = [`default-src 'none'`, `script-src ${webview.cspSource} 'unsafe-inline' blob:`, `worker-src blob:`, `style-src ${webview.cspSource} 'unsafe-inline'`, `img-src data: blob:`, `media-src data: blob:`, `font-src data:`].join('; ');
 	return `<!doctype html>
 <html lang="en">

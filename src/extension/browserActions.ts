@@ -1,5 +1,5 @@
 // What the Browser asks of the rest of the extension. Made in browserSetup.ts.
-import type * as vscode from 'vscode';
+import type { Place } from '#host';
 import type { FromBrowser } from '../shared/browser';
 import type { InsertArgument } from '../shared/context';
 import type { FromControls } from '../shared/controls';
@@ -33,9 +33,9 @@ export interface BrowserActions {
 	/** Batch-installs multiple Available firmwares into the project. */
 	installAll(ids: string[]): Promise<void>;
 	/** Local file of a firmware (installed or cached from the hub) for standalone Browser preview. */
-	firmwareFile(id: string): Promise<vscode.Uri | undefined>;
+	firmwareFile(id: string): Promise<Place | undefined>;
 	/** Cached `fm1_web.wasm` for standalone `.fwsc` Browser preview. */
-	emuWasmFile(): Promise<vscode.Uri | undefined>;
+	emuWasmFile(): Promise<Place | undefined>;
 	/** Sends a 1-loop preview note to a real FM-1 hardware MIDI device, returning the matched port name if connected. */
 	previewMidi(portHint: string, durationMs: number): Promise<string | undefined>;
 	/** Installs a plugin of the catalog on this computer. */
@@ -51,7 +51,7 @@ export interface BrowserActions {
 	/** The hot-swap: lock at the cursor of the song in front, step, pick, end (src/extension/hotSwap.ts). */
 	hotSwap?(message: Extract<FromBrowser, { type: 'hotSwap' | 'hotSwapStep' | 'hotSwapPick' | 'hotSwapEnd' }>): Promise<void>;
 	/** Stops a song that plays, before its file is deleted. */
-	stopSong?(uri: vscode.Uri): void;
+	stopSong?(uri: Place): void;
 	/** Plays a stage of the tutorial game: its file in the Strudel editor, with the HUD (src/extension/tutorial.ts). */
 	openTutorial?(id: string): Promise<void>;
 }

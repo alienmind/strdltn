@@ -1,6 +1,7 @@
 // Checks of render to .mid and of recording into a clip, and Stop during a recording (R10).
 import type * as vscode from 'vscode';
 import { type Ctx, sleep } from './context';
+import { placeOf } from '../../host/vscode/places';
 
 type Results = Record<string, unknown>;
 type Clip = ReturnType<Ctx['api']['clips']>[number];
@@ -29,7 +30,7 @@ export async function stopDuringRecord(t: Ctx, file: vscode.Uri, clip: (label: s
 	const out: Results = {};
 	await api.browserMessage({ type: 'overdub', on: false });
 	// The editor of $lead may have been closed by an earlier step: a take needs its editor open.
-	await api.clipOpen(file, '$lead');
+	await api.clipOpen(placeOf(file), '$lead');
 	await until(() => clip('$lead')?.visible === true, 5000);
 	const before = await lineOf(file, '$lead');
 	await api.clipMessage('$lead', { type: 'record', on: true, snap: 4 });

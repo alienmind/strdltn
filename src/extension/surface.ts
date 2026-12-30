@@ -1,4 +1,4 @@
-import { actions, type Disposable, Signal } from '#host';
+import { actions, type Disposable, home, type Place, Signal, uriOf } from '#host';
 import * as vscode from 'vscode';
 import { tourPages } from './tourPages';
 
@@ -7,12 +7,12 @@ import { tourPages } from './tourPages';
  * strict CSP. The same for a view in a side bar or the bottom panel and for an editor tab,
  * since both hand over a `vscode.Webview`.
  */
-export function setPage(context: vscode.ExtensionContext, webview: vscode.Webview, name: string, more: { roots?: vscode.Uri[]; csp?: string[]; script?: string[] } = {}): void {
-	const dist = vscode.Uri.joinPath(context.extensionUri, 'dist');
-	webview.options = { enableScripts: true, localResourceRoots: [dist, ...(more.roots ?? [])] };
+export function setPage(context: vscode.ExtensionContext, webview: vscode.Webview, name: string, more: { roots?: Place[]; csp?: string[]; script?: string[] } = {}): void {
+	const dist = home.tool.at('dist');
+	webview.options = { enableScripts: true, localResourceRoots: [uriOf(dist), ...(more.roots ?? []).map(uriOf)] };
 	const nonce = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
-	const script = webview.asWebviewUri(vscode.Uri.joinPath(dist, `${name}.js`));
-	const style = webview.asWebviewUri(vscode.Uri.joinPath(dist, `${name}.css`));
+	const script = webview.asWebviewUri(uriOf(dist.at(`${name}.js`)));
+	const style = webview.asWebviewUri(uriOf(dist.at(`${name}.css`)));
 	const csp = [`default-src 'none'`, `script-src 'nonce-${nonce}'${(more.script ?? []).map((source) => ` ${source}`).join('')}`, `style-src ${webview.cspSource} 'unsafe-inline'`, `img-src ${webview.cspSource} data:`, `font-src ${webview.cspSource}`, ...(more.csp ?? [])].join('; ');
 	webview.html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${csp}">
@@ -47,7 +47,7 @@ export interface PlaceOptions {
  * new page, so a surface keeps its state on the host side and sends it again on `ready`.
  * See "Dock and float" in doc/ARCHITECTURE.md.
  */
-export class Place implements vscode.WebviewViewProvider {
+export class Mount implements vscode.WebviewViewProvider {
 	private panel?: vscode.WebviewPanel;
 	private view?: vscode.WebviewView;
 	private attached?: Disposable;

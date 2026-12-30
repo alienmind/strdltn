@@ -4,6 +4,7 @@ import { must } from '../../shared/must';
 import { readSmf } from '../../shared/smf';
 import { midiClipChecks, stopDuringRecord } from './recordStop';
 import { type Ctx, EDITOR, sleep } from './context';
+import { placeOf } from '../../host/vscode/places';
 
 /** Render of the song and of a part, read back, then a recording into each clip. */
 export async function runMidiClips(t: Ctx): Promise<void> {
@@ -83,14 +84,14 @@ export async function runMidiClips(t: Ctx): Promise<void> {
 			await until(() => has('editor', file, 'local samples'), 30000);
 
 			// The whole song, 4 bars: 16 lead notes, 24 drum hits. Then the lead alone, 2 bars: 8 notes.
-			results.song = await api.midiRender(file, undefined, 4);
+			results.song = await api.midiRender(placeOf(file), undefined, 4);
 			results.songFile = await inspect(must(mids[0], 'the song .mid'));
-			results.part = await api.midiRender(file, '$lead', 2);
+			results.part = await api.midiRender(placeOf(file), '$lead', 2);
 			results.partFile = await inspect(must(mids[1], 'the part .mid'));
 
 			await vscode.commands.executeCommand('strdltn.play');
 			await until(() => !!session('editor', file)?.started, 20000);
-			results.leadOpened = await api.clipOpen(file, '$lead');
+			results.leadOpened = await api.clipOpen(placeOf(file), '$lead');
 			// d4 f4 a4 c5, one on each beat of the recorded bar: replaces "c3 e3 g3 b3".
 			results.lead = await recordInto('$lead', false, 4, [
 				[0.02, 62],
@@ -98,7 +99,7 @@ export async function runMidiClips(t: Ctx): Promise<void> {
 				[0.52, 69],
 				[0.77, 72],
 			]);
-			results.drumsOpened = await api.clipOpen(file, '$drums');
+			results.drumsOpened = await api.clipOpen(placeOf(file), '$drums');
 			// Overdub: a kick on the second sixteenth and a snare on the last one, added to "bd*4, ~ sd ~ sd".
 			results.drums = await recordInto('$drums', true, 16, [
 				[0.0625, 36],

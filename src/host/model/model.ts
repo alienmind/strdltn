@@ -1,6 +1,7 @@
 // What the host classes may ask of the place they run in, in the words of a song tool. src/host/vscode/ and src/host/web/
 // each export one object per interface under the same name; `#host` is the one the build picked. A member comes in when a
 // second caller needs it, not because VS Code has it.
+import type { Place } from './place';
 import type { Disposable, On } from './signal';
 
 /** The settings of package.json, by their full name (`strdltn.midi.debug`). */
@@ -100,4 +101,83 @@ export interface Store {
 export interface Stores {
 	readonly user: Store;
 	readonly project: Store;
+}
+
+export interface Entry {
+	name: string;
+	folder: boolean;
+}
+
+export interface FileFacts {
+	folder: boolean;
+	size: number;
+	/** When it was written last, in ms. */
+	written: number;
+}
+
+/** The files, wherever a place is. What is not there makes `read`, `move` and `remove` fail; `list` and `facts` say it. */
+export interface Disk {
+	read(file: Place): Promise<Uint8Array>;
+	text(file: Place): Promise<string>;
+	/** Makes the folders above it too. */
+	write(file: Place, content: Uint8Array | string): Promise<void>;
+	/** Undefined when there is no such folder. */
+	list(folder: Place): Promise<Entry[] | undefined>;
+	/** Undefined when nothing is there. */
+	facts(place: Place): Promise<FileFacts | undefined>;
+	makeFolder(folder: Place): Promise<void>;
+	move(from: Place, to: Place, options?: { replace?: boolean }): Promise<void>;
+	/** A folder goes with all that is in it. */
+	remove(place: Place, options?: { trash?: boolean }): Promise<void>;
+	/** The files the user picks, or none. */
+	ask(options: AskFiles): Promise<Place[]>;
+	/** Where the user wants a new file. */
+	askWhere(suggested: Place, endings: FileEndings): Promise<Place | undefined>;
+}
+
+/** The kinds of files of a dialog, by the name the user reads: `{ 'MIDI files': ['mid'] }`. */
+export type FileEndings = Record<string, string[]>;
+
+export interface AskFiles {
+	title?: string;
+	/** What the button says. */
+	button?: string;
+	endings: FileEndings;
+	from?: Place;
+	several?: boolean;
+}
+
+export interface Folder {
+	name: string;
+	place: Place;
+}
+
+export interface Watcher extends Disposable {
+	onCreate: On<Place>;
+	onChange: On<Place>;
+	onRemove: On<Place>;
+}
+
+/** The folders the user has open. */
+export interface Project {
+	readonly folders: readonly Folder[];
+	onFolders: On<void>;
+	/** The one a file is in. */
+	folderOf(place: Place): Place | undefined;
+	/** How the user reads the path of a file: from its folder, or whole outside of them. */
+	label(place: Place, withFolder?: boolean): string;
+	/** Files by a glob, from the start of each folder. */
+	find(glob: string, options?: { without?: string; most?: number }): Promise<Place[]>;
+	/** In every folder, or below `folder`, which may be outside of them. */
+	watch(glob: string, folder?: Place): Watcher;
+}
+
+/** The places of the tool itself. */
+export interface Home {
+	/** What the build made, as it was installed. */
+	readonly tool: Place;
+	/** Its own files between visits, for every project. */
+	readonly kept: Place;
+	/** The same for the project that is open. */
+	readonly keptHere: Place | undefined;
 }

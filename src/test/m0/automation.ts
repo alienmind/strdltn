@@ -2,6 +2,7 @@
 import * as vscode from 'vscode';
 import { automationChecks, handEdit } from './automationChecks';
 import { type Ctx, EDITOR, sleep } from './context';
+import { placeOf } from '../../host/vscode/places';
 
 /** A take written as an arrange() curve, played, overridden by hand and re-enabled. */
 export async function runAutomation(t: Ctx): Promise<void> {
@@ -23,7 +24,7 @@ export async function runAutomation(t: Ctx): Promise<void> {
 			const s = session('editor', file);
 			return { started: s?.started, error: s?.error, problems: problems('editor', file).slice(-5) };
 		};
-		const lane = async () => (await api.automation(file)).view.lanes.find((l) => l.key === 'VOL');
+		const lane = async () => (await api.automation(placeOf(file))).view.lanes.find((l) => l.key === 'VOL');
 		try {
 			await vscode.commands.executeCommand('strdltn.stop');
 			await vscode.workspace.fs.writeFile(file, new TextEncoder().encode(song));
@@ -53,7 +54,7 @@ export async function runAutomation(t: Ctx): Promise<void> {
 			await sleep(1000);
 			api.automationRecord(false);
 			await until(() => api.controls()?.automation?.armed === false, 3000);
-			const recorded = await api.automation(file);
+			const recorded = await api.automation(placeOf(file));
 			const vol = recorded.view.lanes.find((l) => l.key === 'VOL');
 			results.recorded = {
 				// False when the take kept nothing: no lane VOL with points, or no curve in the code.
@@ -78,7 +79,7 @@ export async function runAutomation(t: Ctx): Promise<void> {
 			// A move by hand while the curve plays turns it off; Re-enable turns it on again.
 			api.mixerSlider(0, '0.33');
 			await until(async () => (await lane())?.on === false, 4000);
-			const after = await api.automation(file);
+			const after = await api.automation(placeOf(file));
 			results.override = {
 				laneOn: after.view.lanes.find((l) => l.key === 'VOL')?.on,
 				overridden: after.view.overridden,
@@ -91,7 +92,7 @@ export async function runAutomation(t: Ctx): Promise<void> {
 			// The circular arrow beside the circle in Music Controls.
 			await api.browserMessage({ type: 'automation', action: 'reenable' });
 			await until(async () => (await lane())?.on === true, 3000);
-			results.reenabled = { laneOn: (await lane())?.on, controls: api.controls()?.automation, code: (await api.automation(file)).code };
+			results.reenabled = { laneOn: (await lane())?.on, controls: api.controls()?.automation, code: (await api.automation(placeOf(file))).code };
 			results.healthy = healthy();
 			automationChecks(t, results);
 			results.handEdit = await handEdit(t, file);

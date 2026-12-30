@@ -1,6 +1,6 @@
 // The clip editors (piano roll and step sequencer) made and wired, with Render to .mid, which asks the same engines
 // what a part plays, and the clip popup over a song's viewport.
-import type { Disposable } from '#host';
+import { type Disposable, placeOf } from '#host';
 import { Answers } from '../shared/answers';
 import type { ClipHap } from '../shared/protocol';
 import { ClipOpener } from './clipOpener';
@@ -30,14 +30,14 @@ export function setupClips(p: Parts): Disposable[] {
 		},
 		renderMidi: (document, label) => void p.midiExport.render(document, { part: label }),
 		surface: (document, title) => {
-			const page = sessions.find(document.uri, 'editor');
+			const page = sessions.find(placeOf(document.uri), 'editor');
 			return page && p.clipSlot.open(page, title);
 		},
 		selected: (document, chain) => p.rack.select(document, chain),
 	});
 	p.midiExport = new MidiExport(p.output, (document) => p.transport.engineFor(document));
 	p.clipOpener = new ClipOpener(p.clips, {
-		pageOf: (document) => sessions.find(document.uri, 'editor'),
+		pageOf: (document) => sessions.find(placeOf(document.uri), 'editor'),
 		frontPage: () => sessions.activeEditor(),
 		showStrudel: (document) => p.transport.showStrudel(document),
 		selectRack: (document, chain) => p.rack.select(document, chain),

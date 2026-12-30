@@ -52,7 +52,7 @@ import type { SongSessions } from './songSessions';
 import type { SoundMemory } from './soundMemory';
 import type { SongSplit } from './songSplit';
 import type { SongStatus } from './statusBar';
-import type { Place } from './surface';
+import type { Mount } from './surface';
 import type { GuidedTour } from './tour';
 import type { Transport } from './transport';
 import type { TutorialGame } from './tutorial';
@@ -109,7 +109,7 @@ export interface Parts {
 	fadersExtras: FadersExtras;
 	automation: Automation;
 	mixer: MixerView;
-	mixerPlace: Place;
+	mixerPlace: Mount;
 	/** Which strips the Faders show: the parts the editor's cursor or selection touches. */
 	fadersSight: FadersSight;
 	devices: DevicesView;

@@ -4,7 +4,7 @@
 // Each window has its own server, port and token, so two windows never drive one page. The port and the token are kept
 // in the workspace's state: after a window reload VS Code restores the browser tab at its old address, and the page
 // finds the new server there and goes on (its event stream retries every second).
-import { actions, desk, disposable, type Disposable, type Log, notices, settings, Signal, stores } from '#host';
+import { actions, desk, type Disposable, disposable, home, type Log, notices, Place, placeOf, project, settings, Signal, stores, uriOf } from '#host';
 import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
 import { type EngineCommandBody, type EngineSounds, type PageQuestion, type PageReport, type PlayResult, readPlayResult } from '../shared/engineControl';
@@ -34,7 +34,7 @@ export interface EnginePageDeps {
 	firmwareCache: FirmwareCache;
 	firmwareStore: FirmwareStore;
 	/** fm1-emu's `fm1_web.wasm` for the `fm1` instrument, downloaded on demand into global storage. */
-	emuWasm(): Promise<vscode.Uri | undefined>;
+	emuWasm(): Promise<Place | undefined>;
 }
 
 /** The name the page loads fm1-emu's wasm by, as `extra/<name>`. */
@@ -208,17 +208,17 @@ export class EnginePage implements Disposable {
 	}
 
 	private async startServer(): Promise<EngineServer> {
-		const { context, output } = this.deps;
+		const { output } = this.deps;
 		const kept = stores.project.get<{ port?: unknown; token?: unknown }>(STATE_KEY);
 		const keptPort = typeof kept?.port === 'number' ? kept.port : 0;
 		const token = this.external?.token ?? (typeof kept?.token === 'string' && kept.token.length >= 32 ? kept.token : randomBytes(24).toString('base64url'));
 		const server = new EngineServer({
 			port: this.external?.port ?? keptPort,
 			token,
-			pageDir: vscode.Uri.joinPath(context.extensionUri, 'dist').fsPath,
+			pageDir: home.tool.at('dist').disk,
 			roots: () => this.roots(),
 			ask: (question) => this.answer(question),
-			extra: (name) => (name === EMU_WASM ? this.emuWasmPath : PLUGIN_FILE.test(name) ? vscode.Uri.joinPath(pluginsFolder(context), name).fsPath : undefined),
+			extra: (name) => (name === EMU_WASM ? this.emuWasmPath : PLUGIN_FILE.test(name) ? pluginsFolder().at(name).disk : undefined),
 			log: (line) => output.line(`engine server: ${line}`),
 		});
 		await server.listen();
@@ -286,12 +286,12 @@ export class EnginePage implements Disposable {
 				return { base: await this.cachedFolder(question.base, question.files) };
 			case 'emuWasm': {
 				const file = await this.deps.emuWasm();
-				this.emuWasmPath = file?.fsPath;
+				this.emuWasmPath = file?.disk;
 				return { url: file ? `extra/${EMU_WASM}` : undefined };
 			}
 			case 'firmwareStore': {
 				const document = this.document;
-				return { files: document ? await this.deps.firmwareStore.read(document.uri, question.firmware) : {} };
+				return { files: document ? await this.deps.firmwareStore.read(placeOf(document.uri), question.firmware) : {} };
 			}
 		}
 	}
@@ -310,30 +310,31 @@ export class EnginePage implements Disposable {
 	/** Workspace files as the page loads them: `files/<folder index>/<path>` of the server. */
 	private addresses(server: EngineServer): PageAddresses {
 		return {
-			asWebviewUri: (uri: vscode.Uri) => {
+			asWebviewUri: (from: vscode.Uri) => {
+				const uri = placeOf(from);
 				const roots = this.roots();
 				for (const [index, root] of roots.entries()) {
-					const segments = uri.scheme === 'file' ? relativeBelow(vscode.Uri.file(root).path, uri.path) : undefined;
+					const segments = uri.onThisDisk ? relativeBelow(Place.onDisk(root).path, uri.path) : undefined;
 					if (segments) return vscode.Uri.parse(fileAddress(server.url, index, segments));
 				}
 				// Outside the workspace folders: the page cannot load it. Kept for the test and a bug report.
-				if (this.unmapped.length < 5) this.unmapped.push(`${uri.toString()} (roots: ${roots.join(', ')})`);
-				return uri;
+				if (this.unmapped.length < 5) this.unmapped.push(`${uri.key} (roots: ${roots.join(', ')})`);
+				return from;
 			},
 		};
 	}
 
 	private roots(): string[] {
-		return (vscode.workspace.workspaceFolders ?? []).filter((folder) => folder.uri.scheme === 'file').map((folder) => folder.uri.fsPath);
+		return project.folders.filter((folder) => folder.place.onThisDisk).map((folder) => folder.place.disk);
 	}
 
 	/** The page's `samples(map, 'https://...')`: the cached folder's address when the host has every file. */
 	private async cachedFolder(base: string, files: string[]): Promise<string | undefined> {
-		const folder = this.document && vscode.workspace.getWorkspaceFolder(this.document.uri)?.uri;
+		const folder = this.document && project.folderOf(placeOf(this.document.uri));
 		const server = this.server;
 		if (!folder || !server) return undefined;
 		const cached = await this.deps.packs.files(base, files, folder);
-		return cached && `${this.addresses(server).asWebviewUri(cached).toString()}/`;
+		return cached && `${this.addresses(server).asWebviewUri(uriOf(cached)).toString()}/`;
 	}
 }
 

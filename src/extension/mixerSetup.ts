@@ -1,5 +1,5 @@
 // The Faders (MixerView) made and wired, with what it needs first: MIDI learn of knobs, the master limiter and
-// automation. Its view docks in the panel or floats in a tab (Place), and its commands.
+// automation. Its view docks in the panel or floats in a tab (Mount), and its commands.
 import { actions, type Disposable, stores } from '#host';
 import * as vscode from 'vscode';
 import { Switch } from '../shared/switch';
@@ -12,7 +12,7 @@ import { registerMixerTitle } from './mixerTitle';
 import type { Parts } from './parts';
 import { followMeters } from './meterFollow';
 import { FadersSight } from './fadersSight';
-import { Place } from './surface';
+import { Mount } from './surface';
 import { transportOn } from './transport';
 
 const LIMITER_KEY = 'strdltn.masterLimiter';
@@ -31,7 +31,7 @@ export function setupMixer(p: Parts): Disposable[] {
 	p.fadersSight.onChange((document) => {
 		if (document === p.mixer.front()) p.mixer.sendSight();
 	});
-	p.mixerPlace = new Place(p.mixer, { viewId: 'strdltn.mixer', tabType: 'strdltn.mixerTab', title: 'strdltn::Faders', contextKey: 'strdltn.mixerFloating' });
+	p.mixerPlace = new Mount(p.mixer, { viewId: 'strdltn.mixer', tabType: 'strdltn.mixerTab', title: 'strdltn::Faders', contextKey: 'strdltn.mixerFloating' });
 	p.mixerPlace.onDidChangeVisible((visible) => {
 		followMeters(p);
 		if (visible) p.mixer.shown();
@@ -65,12 +65,12 @@ function mixerSongs(p: Parts): Pick<MixerActions, 'reveal' | 'moveSlider' | 'eva
 		pointerEntered: (document) => p.browser.pointerEntered(() => void p.edits.dropOntoDocument(document, lf(document.getText()).length, {})),
 		armPart: (document, chain) => p.clips.armPart(document, chain),
 		visible: () => p.mixerPlace?.visible ?? false,
-		// Before the Place exists, the first song is read with no engine to tell.
+		// Before the Mount exists, the first song is read with no engine to tell.
 		frontChanged: () => {
 			p.stageCode.follow();
 			if (p.mixerPlace) followMeters(p);
 		},
-		// The strips shown follow the editor's cursor; until the Place exists no engine is told what to meter.
+		// The strips shown follow the editor's cursor; until the Mount exists no engine is told what to meter.
 		sight: (document, chains) => p.fadersSight.of(document, chains),
 		sightChanged: () => {
 			if (p.mixerPlace) followMeters(p);

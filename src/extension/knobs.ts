@@ -1,7 +1,7 @@
 // Line actions (M = Mute, S = Solo, C = MIDI Capture) for the native VS Code text editor,
 // plus host-side MIDI learn shared across both editors, the Mixer, and Ctrl+Alt+K.
 // Uses the same `lineActionMap` and badge visuals as the Strudel editor so both views stay 1:1.
-import { type Disposable, type Log, notices, Signal } from '#host';
+import { type Disposable, type Log, notices, type Place, placeOf, Signal } from '#host';
 import * as vscode from 'vscode';
 import { knobEdits, removeKnobEdits, sliderAt, unmapKnobEdits } from '../shared/knob';
 import { type LineAction, lineActionMap, lineActionStateKey, lineActionSvg } from '../shared/lineActions';
@@ -14,9 +14,9 @@ function commandUri(command: string, arg: unknown): string {
 	return `command:${command}?${encodeURIComponent(JSON.stringify([arg]))}`;
 }
 
-function actionHover(uri: vscode.Uri, action: LineAction, learning: boolean): vscode.MarkdownString {
+function actionHover(uri: Place, action: LineAction, learning: boolean): vscode.MarkdownString {
 	const items: string[] = [];
-	const uriStr = uri.toString();
+	const uriStr = uri.key;
 	if (action.chain !== undefined) {
 		const mLabel = action.muted ? '**M** Unmute' : '**M** Mute';
 		const sLabel = action.solo ? '**S** Unsolo' : '**S** Solo';
@@ -113,7 +113,7 @@ export class KnobLearn implements Disposable {
 			}
 			const range = new vscode.Range(line, 0, line, 0);
 			const hasInteractive = action && (action.chain !== undefined || action.sliderFrom !== undefined);
-			bucket.items.push(hasInteractive ? { range, hoverMessage: actionHover(editor.document.uri, action, learning) } : { range });
+			bucket.items.push(hasInteractive ? { range, hoverMessage: actionHover(placeOf(editor.document.uri), action, learning) } : { range });
 		}
 		// Ensure every active state key has a decoration type, and clear any unused cached types.
 		for (const [key, bucket] of buckets) this.badgeType(key, bucket.action, bucket.learning);

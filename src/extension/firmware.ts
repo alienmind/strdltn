@@ -1,11 +1,10 @@
-import { type Disposable, type Log, settings, Signal } from '#host';
+import { disk, type Disposable, type Log, type Place, placeOf, project, settings, Signal, uriOf } from '#host';
 import { createHash } from 'node:crypto';
 import { unzipSync } from 'fflate';
-import * as vscode from 'vscode';
 import { firmwareFileName, firmwareIdFromUrl, type FirmwareRuntime, type HubFirmware, type InstalledFirmware } from '../shared/firmware';
 import type { FirmwareInfo } from '../shared/protocol';
 import { STRDLTN_EXCLUDE_GLOB } from '../shared/workspace';
-import { ensureStrdltnDir, strdltnCacheDir } from './workspace';
+import { ensureStrdltnDir, listed, strdltnCacheDir } from './workspace';
 import type { PageAddresses } from './pageResources';
 
 /** A firmware id as the SDK allows it: letters, digits, `-`, `_`, `.`. Mini-notation keeps all of them in `vibefm1:<id>`. */
@@ -19,52 +18,47 @@ const ID = /^[A-Za-z0-9._-]+$/;
  *
  * Like the samples, files are served with `asWebviewUri`, so this works in Codespaces too.
  */
-export async function scanFirmware(folder: vscode.Uri, webview: PageAddresses): Promise<FirmwareInfo[]> {
-	return (await listFolder(folder)).map(({ id, meta, file, runtime }) => info(id, meta, webview.asWebviewUri(file), runtime));
+export async function scanFirmware(folder: Place, webview: PageAddresses): Promise<FirmwareInfo[]> {
+	return (await listFolder(folder)).map(({ id, meta, file, runtime }) => info(id, meta, placeOf(webview.asWebviewUri(uriOf(file))), runtime));
 }
 
-type Found = { id: string; meta: Record<string, unknown>; file: vscode.Uri; runtime: FirmwareRuntime };
+type Found = { id: string; meta: Record<string, unknown>; file: Place; runtime: FirmwareRuntime };
 
 /** The firmwares of one folder, `.wasm` (VIBE FM) and `.fwsc` (real FM-1 hardware packages), in both layouts. */
-async function listFolder(folder: vscode.Uri): Promise<Found[]> {
+async function listFolder(folder: Place): Promise<Found[]> {
 	const list: Found[] = [];
-	let entries: [string, vscode.FileType][];
-	try {
-		entries = await vscode.workspace.fs.readDirectory(folder);
-	} catch {
-		return list;
-	}
-	const names = new Set(entries.map(([name]) => name));
-	for (const [name, type] of entries.sort(([a], [b]) => a.localeCompare(b))) {
-		const uri = vscode.Uri.joinPath(folder, name);
-		if (type & vscode.FileType.File && (name.endsWith('.wasm') || /\.fwsc$/i.test(name))) {
+	const entries = await listed(folder);
+	const names = new Set(entries.map((entry) => entry.name));
+	for (const { name, folder: isFolder } of entries) {
+		const uri = folder.at(name);
+		if (!isFolder && (name.endsWith('.wasm') || /\.fwsc$/i.test(name))) {
 			const isFwsc = /\.fwsc$/i.test(name);
 			const id = name.slice(0, -5);
 			if (!ID.test(id)) continue;
-			const meta = names.has(`${id}.json`) ? await readJson(vscode.Uri.joinPath(folder, `${id}.json`)) : {};
+			const meta = names.has(`${id}.json`) ? await readJson(folder.at(`${id}.json`)) : {};
 			list.push({ id, meta, file: uri, runtime: isFwsc ? 'fwsc' : 'vibe' });
-		} else if (type & vscode.FileType.Directory && ID.test(name)) {
-			const files = await vscode.workspace.fs.readDirectory(uri);
-			const wasm = files.map(([file]) => file).find((file) => file.endsWith('.wasm') && !file.endsWith('.aot.wasm'));
-			const fwsc = !wasm ? files.map(([file]) => file).find((file) => /\.fwsc$/i.test(file)) : undefined;
+		} else if (isFolder && ID.test(name)) {
+			const files = (await listed(uri)).map((entry) => entry.name);
+			const wasm = files.find((file) => file.endsWith('.wasm') && !file.endsWith('.aot.wasm'));
+			const fwsc = !wasm ? files.find((file) => /\.fwsc$/i.test(file)) : undefined;
 			const picked = wasm ?? fwsc;
 			if (!picked) continue;
-			const meta = files.some(([file]) => file === 'firmware.json') ? await readJson(vscode.Uri.joinPath(uri, 'firmware.json')) : {};
-			list.push({ id: name, meta, file: vscode.Uri.joinPath(uri, picked), runtime: fwsc ? 'fwsc' : 'vibe' });
+			const meta = files.includes('firmware.json') ? await readJson(uri.at('firmware.json')) : {};
+			list.push({ id: name, meta, file: uri.at(picked), runtime: fwsc ? 'fwsc' : 'vibe' });
 		}
 	}
 	return list;
 }
 
-async function readJson(uri: vscode.Uri): Promise<Record<string, unknown>> {
+async function readJson(uri: Place): Promise<Record<string, unknown>> {
 	try {
-		return JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(uri)));
+		return JSON.parse(await disk.text(uri));
 	} catch {
 		return {};
 	}
 }
 
-function info(id: string, meta: Record<string, unknown>, url: vscode.Uri, runtime: FirmwareRuntime): FirmwareInfo {
+function info(id: string, meta: Record<string, unknown>, url: Place, runtime: FirmwareRuntime): FirmwareInfo {
 	const text = (key: string) => (typeof meta[key] === 'string' ? (meta[key] as string) : undefined);
 	return {
 		id: id.toLowerCase(),
@@ -96,21 +90,21 @@ export class FirmwareLibrary implements Disposable {
 	private readonly disposables: Disposable[] = [];
 	private timer?: ReturnType<typeof setTimeout>;
 	/** Where each id's file is, for the screen preview. A folder firmware first, as in the engine. */
-	private files = new Map<string, vscode.Uri>();
+	private files = new Map<string, Place>();
 
 	constructor(cache: FirmwareCache) {
 		const watch = (glob: string) => {
-			const watcher = vscode.workspace.createFileSystemWatcher(glob);
-			watcher.onDidCreate(() => this.soon());
-			watcher.onDidDelete(() => this.soon());
-			watcher.onDidChange(() => this.soon());
+			const watcher = project.watch(glob);
+			watcher.onCreate(() => this.soon());
+			watcher.onRemove(() => this.soon());
+			watcher.onChange(() => this.soon());
 			this.disposables.push(watcher);
 		};
 		watch(`**/${folderSetting()}/**`);
 		watch('**/.strdltn/cache/firmware/**');
 		this.disposables.push(
 			cache.onDidChange(() => this.soon()),
-			vscode.workspace.onDidChangeWorkspaceFolders(() => this.soon()),
+			project.onFolders(() => this.soon()),
 			settings.onChange((touches) => {
 				if (touches('strdltn.firmwareFolder')) this.soon();
 			}),
@@ -122,7 +116,7 @@ export class FirmwareLibrary implements Disposable {
 	}
 
 	/** The file of an installed firmware: its `.wasm`, or the package `.zip` it came in. */
-	file(id: string): vscode.Uri | undefined {
+	file(id: string): Place | undefined {
 		return this.files.get(id);
 	}
 
@@ -131,8 +125,8 @@ export class FirmwareLibrary implements Disposable {
 	 * hub's fields, the layout of an unzipped package, at the root of the first workspace folder. From there every song
 	 * of the project finds it (`Session.firmwareFolder` looks in the parent folders), with no `firmware()` line.
 	 */
-	async install(fw: HubFirmware, bytes: Uint8Array, refresh = true): Promise<vscode.Uri> {
-		const workspace = vscode.workspace.workspaceFolders?.[0];
+	async install(fw: HubFirmware, bytes: Uint8Array, refresh = true): Promise<Place> {
+		const workspace = project.folders[0];
 		if (!workspace) throw new Error('open a folder first: a firmware is installed into the project');
 		if (fw.sha256) {
 			const actual = createHash('sha256').update(bytes).digest('hex');
@@ -140,10 +134,10 @@ export class FirmwareLibrary implements Disposable {
 				throw new Error(`SHA-256 mismatch for ${fw.name}`);
 			}
 		}
-		const folder = vscode.Uri.joinPath(workspace.uri, folderSetting(), fw.id);
-		await vscode.workspace.fs.createDirectory(folder);
+		const folder = workspace.place.at(folderSetting(), fw.id);
+		await disk.makeFolder(folder);
 		const ext = fw.runtime === 'fwsc' ? 'fwsc' : 'wasm';
-		await vscode.workspace.fs.writeFile(vscode.Uri.joinPath(folder, `${fw.id}.${ext}`), bytes);
+		await disk.write(folder.at(`${fw.id}.${ext}`), bytes);
 		const meta = {
 			name: fw.name,
 			version: fw.version,
@@ -155,7 +149,7 @@ export class FirmwareLibrary implements Disposable {
 			source: fw.url,
 			cheat: fw.cheat,
 		};
-		await vscode.workspace.fs.writeFile(vscode.Uri.joinPath(folder, 'firmware.json'), new TextEncoder().encode(`${JSON.stringify(meta, null, '\t')}\n`));
+		await disk.write(folder.at('firmware.json'), `${JSON.stringify(meta, null, '\t')}\n`);
 		if (refresh) await this.refresh();
 		return folder;
 	}
@@ -164,12 +158,8 @@ export class FirmwareLibrary implements Disposable {
 	async stamp(id: string): Promise<string | undefined> {
 		const file = this.files.get(id);
 		if (!file) return undefined;
-		try {
-			const stat = await vscode.workspace.fs.stat(file);
-			return `${file.toString()}|${stat.mtime}|${stat.size}`;
-		} catch {
-			return undefined;
-		}
+		const facts = await disk.facts(file);
+		return facts && `${file.key}|${facts.written}|${facts.size}`;
 	}
 
 	/** A change comes as a burst of file events: one scan after the last. */
@@ -180,47 +170,41 @@ export class FirmwareLibrary implements Disposable {
 
 	async refresh(): Promise<void> {
 		const name = folderSetting();
-		const several = (vscode.workspace.workspaceFolders?.length ?? 0) > 1;
-		const relative = (uri: vscode.Uri) => vscode.workspace.asRelativePath(uri, several);
+		const several = project.folders.length > 1;
+		const relative = (uri: Place) => project.label(uri, several);
 		const list: InstalledFirmware[] = [];
-		const files = new Map<string, vscode.Uri>();
-		const keep = (fw: InstalledFirmware, file: vscode.Uri) => {
+		const files = new Map<string, Place>();
+		const keep = (fw: InstalledFirmware, file: Place) => {
 			list.push(fw);
 			if (!files.has(fw.id)) files.set(fw.id, file);
 		};
 		// Every folder of that name with a .wasm or .fwsc in it or one level down: the two layouts of listFolder.
-		const folders = new Map<string, vscode.Uri>();
-		for (const uri of await vscode.workspace.findFiles(`**/${name}/**/*.{wasm,fwsc}`, EXCLUDE)) {
+		const folders = new Map<string, Place>();
+		for (const uri of await project.find(`**/${name}/**/*.{wasm,fwsc}`, { without: EXCLUDE })) {
 			const parts = uri.path.split('/');
 			const at = parts.lastIndexOf(name);
 			if (at < 0 || parts.length - at > 3) continue;
-			const folder = uri.with({ path: parts.slice(0, at + 1).join('/') });
-			folders.set(folder.toString(), folder);
+			const folder = uri.at(...parts.slice(at + 1).map(() => '..'));
+			folders.set(folder.key, folder);
 		}
 		for (const folder of [...folders.values()].sort((a, b) => a.path.localeCompare(b.path))) {
 			for (const { id, meta, file, runtime } of await listFolder(folder)) {
 				keep({ ...describe(id.toLowerCase(), meta), runtime, from: 'folder', path: relative(file) }, file);
 			}
 		}
-		for (const workspace of vscode.workspace.workspaceFolders ?? []) {
-			const root = strdltnCacheDir(workspace.uri, 'firmware');
-			let entries: [string, vscode.FileType][] = [];
-			try {
-				entries = await vscode.workspace.fs.readDirectory(root);
-			} catch {
-				continue;
-			}
-			for (const [hash, type] of entries) {
-				if (!(type & vscode.FileType.Directory)) continue;
-				const folder = vscode.Uri.joinPath(root, hash);
+		for (const workspace of project.folders) {
+			const root = strdltnCacheDir(workspace.place, 'firmware');
+			for (const { name: hash, folder: isFolder } of await listed(root)) {
+				if (!isFolder) continue;
+				const folder = root.at(hash);
 				// `.complete` is written last and names the address: a folder without it is a download that broke off.
-				const url = await readText(vscode.Uri.joinPath(folder, '.complete')).then(
+				const url = await readText(folder.at('.complete')).then(
 					(text) => (text.split('\n')[0] ?? '').trim(),
 					() => '',
 				);
 				const id = firmwareIdFromUrl(url);
 				if (!/^https?:\/\//.test(url) || !ID.test(id)) continue;
-				const file = vscode.Uri.joinPath(folder, firmwareFileName(url));
+				const file = folder.at(firmwareFileName(url));
 				keep({ ...describe(id, await packageMeta(file)), from: 'cache', path: relative(file), url }, file);
 			}
 		}
@@ -236,15 +220,15 @@ export class FirmwareLibrary implements Disposable {
 	}
 }
 
-async function readText(uri: vscode.Uri): Promise<string> {
-	return new TextDecoder().decode(await vscode.workspace.fs.readFile(uri));
+async function readText(uri: Place): Promise<string> {
+	return await disk.text(uri);
 }
 
 /** The `firmware.json` inside a package `.zip` from the hub. A bare `.wasm` has none. */
-async function packageMeta(file: vscode.Uri): Promise<Record<string, unknown>> {
+async function packageMeta(file: Place): Promise<Record<string, unknown>> {
 	if (!file.path.endsWith('.zip')) return {};
 	try {
-		const files = unzipSync(await vscode.workspace.fs.readFile(file), { filter: (f) => f.name.split('/').pop() === 'firmware.json' });
+		const files = unzipSync(await disk.read(file), { filter: (f) => f.name.split('/').pop() === 'firmware.json' });
 		const json = Object.values(files)[0];
 		return json ? JSON.parse(new TextDecoder().decode(json)) : {};
 	} catch {
@@ -285,26 +269,21 @@ export class FirmwareCache {
 	constructor(private readonly output: Log) {}
 
 	/** `<workspace>/.strdltn/cache/firmware/<16 hex digits of the address' SHA-256>/`. */
-	private static folderOf(url: string, workspaceFolder: vscode.Uri): vscode.Uri {
+	private static folderOf(url: string, workspaceFolder: Place): Place {
 		const hash = createHash('sha256').update(url).digest('hex').slice(0, 16);
 		return strdltnCacheDir(workspaceFolder, 'firmware', hash);
 	}
 
 	/** The webview URL of the cached copy, or undefined while there is none. */
-	async cached(url: string, workspaceFolder: vscode.Uri, webview: PageAddresses): Promise<string | undefined> {
-		const file = vscode.Uri.joinPath(FirmwareCache.folderOf(url, workspaceFolder), firmwareFileName(url));
-		try {
-			await vscode.workspace.fs.stat(vscode.Uri.joinPath(file, '..', '.complete'));
-			return webview.asWebviewUri(file).toString();
-		} catch {
-			return undefined;
-		}
+	async cached(url: string, workspaceFolder: Place, webview: PageAddresses): Promise<string | undefined> {
+		const file = FirmwareCache.folderOf(url, workspaceFolder).at(firmwareFileName(url));
+		return (await disk.facts(file.at('..', '.complete'))) && webview.asWebviewUri(uriOf(file)).toString();
 	}
 
 	/** Downloads a firmware unless it is cached or on its way. Never throws: the webview still fetches it itself. */
-	ensure(url: string, workspaceFolder: vscode.Uri): Promise<void> {
+	ensure(url: string, workspaceFolder: Place): Promise<void> {
 		const folder = FirmwareCache.folderOf(url, workspaceFolder);
-		const key = folder.toString();
+		const key = folder.key;
 		let run = this.running.get(key);
 		if (!run) {
 			run = this.download(url, workspaceFolder, folder)
@@ -315,23 +294,16 @@ export class FirmwareCache {
 		return run;
 	}
 
-	private async download(url: string, workspaceFolder: vscode.Uri, folder: vscode.Uri): Promise<void> {
-		const fs = vscode.workspace.fs;
-		const done = vscode.Uri.joinPath(folder, '.complete');
-		try {
-			await fs.stat(done);
-			return;
-		} catch {
-			// Not cached yet.
-		}
+	private async download(url: string, workspaceFolder: Place, folder: Place): Promise<void> {
+		const done = folder.at('.complete');
+		if (await disk.facts(done)) return;
 		const response = await fetch(url);
 		if (!response.ok) throw new Error(`${response.status} for ${url}`);
 		const bytes = new Uint8Array(await response.arrayBuffer());
 		await ensureStrdltnDir(workspaceFolder, 'cache');
-		await fs.createDirectory(folder);
-		await fs.writeFile(vscode.Uri.joinPath(folder, firmwareFileName(url)), bytes);
+		await disk.write(folder.at(firmwareFileName(url)), bytes);
 		// Written last: cached() only trusts a folder that has it. It also says where the file came from.
-		await fs.writeFile(done, new TextEncoder().encode(`${url}\n`));
+		await disk.write(done, `${url}\n`);
 		this.output.line(`[firmware] ${url}: cached, ${Math.round(bytes.length / 1024)} KB`);
 		this.changed.fire();
 	}

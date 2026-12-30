@@ -1,7 +1,7 @@
 // Where the songs sound (`strdltn.experimental.engineHost`): the engine page and what follows a change of it. A change stops every
 // song, because a song's webview keeps its scheduler on another clock when it is silent (src/webview/main.ts, getTime),
 // and tells every webview whether it is silent now.
-import { type Disposable, settings } from '#host';
+import { type Disposable, type Place, settings } from '#host';
 import * as vscode from 'vscode';
 import { editorSettings } from './editorSettings';
 import { ENGINE_HOST_SETTING, EnginePage } from './enginePage';
@@ -12,7 +12,7 @@ import { SHOW_CODE_SETTING } from '../shared/stageCode';
 import { StageCodeHost } from './stageCode';
 
 /** fm1-emu's wasm, or undefined with the reason in the output: an `fm1` part is then silent. */
-function emuWasm(p: Parts): Promise<vscode.Uri | undefined> {
+function emuWasm(p: Parts): Promise<Place | undefined> {
 	return p.market.emuWasmFile().catch((error: unknown) => {
 		p.output.line(`engine page: fm1-emu not available: ${(error as Error)?.message ?? String(error)}`);
 		return undefined;

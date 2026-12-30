@@ -1,13 +1,12 @@
 // The commands that show and empty the caches: the sample packs of the workspace (.strdltn/cache) and the global
 // firmware cache.
-import { actions, type Disposable, notices } from '#host';
-import * as vscode from 'vscode';
+import { actions, type Disposable, notices, type Place, project } from '#host';
 import { formatBytes, type CacheUsage } from './packs';
 import type { Parts } from './parts';
 
 type Usage = { files: number; bytes: number };
 
-export const workspaceUris = (): vscode.Uri[] => (vscode.workspace.workspaceFolders ?? []).map((folder) => folder.uri);
+export const workspaceUris = (): Place[] => project.folders.map((folder) => folder.place);
 
 const describe = (usage: CacheUsage) => `${formatBytes(usage.bytes)} in ${usage.files} files${usage.packs.length ? ` (${usage.packs.join(', ')})` : ''}`;
 

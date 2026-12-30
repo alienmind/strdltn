@@ -1,6 +1,6 @@
 // Where a song plays and the commands that drive it: the Strudel editor (a custom editor), the stage of VS Code's text
 // editor (in strdltn::Visuals), and Play, Stop, Record, Render and Render to .mid for the song in front.
-import { actions, type Disposable, notices, settings } from '#host';
+import { actions, type Disposable, notices, Place, placeOf, project, settings, uriOf } from '#host';
 import * as vscode from 'vscode';
 import { DEFAULT_RENDER_CYCLES, renderCycles } from '../shared/render';
 import type { Parts } from './parts';
@@ -64,8 +64,8 @@ export class Transport {
 	}
 
 	/** The song a Render to .mid is for: the one named, else the song in front, else the song the user was in last. */
-	private async songForMidi(uri?: vscode.Uri | string): Promise<vscode.TextDocument | undefined> {
-		if (uri) return vscode.workspace.openTextDocument(typeof uri === 'string' ? vscode.Uri.parse(uri) : uri);
+	private async songForMidi(uri?: Place | string): Promise<vscode.TextDocument | undefined> {
+		if (uri) return vscode.workspace.openTextDocument(uriOf(typeof uri === 'string' ? Place.read(uri) : uri));
 		const native = vscode.window.activeTextEditor;
 		return this.p.sessions.front()?.document ?? (native?.document.languageId === 'strudel' ? native.document : undefined) ?? this.p.sessions.last()?.document;
 	}
@@ -73,7 +73,7 @@ export class Transport {
 	async stageForActiveTextEditor(): Promise<Session | undefined> {
 		const editor = vscode.window.activeTextEditor;
 		if (!editor || editor.document.languageId !== 'strudel') return undefined;
-		const existing = this.p.sessions.find(editor.document.uri, 'stage');
+		const existing = this.p.sessions.find(placeOf(editor.document.uri), 'stage');
 		if (existing) return existing;
 		return (this.openingStage ??= this.openStage(editor).finally(() => (this.openingStage = undefined)));
 	}
@@ -101,15 +101,15 @@ export class Transport {
 	async toggleMode(): Promise<void> {
 		const strudel = this.p.sessions.activeEditor();
 		const native = vscode.window.activeTextEditor;
-		let uri: vscode.Uri;
+		let uri: Place;
 		let target: string;
 		let column: vscode.ViewColumn | undefined;
 		if (strudel) {
-			uri = strudel.document.uri;
+			uri = placeOf(strudel.document.uri);
 			target = 'default';
 			column = strudel.panel.viewColumn;
 		} else if (native?.document.languageId === 'strudel') {
-			uri = native.document.uri;
+			uri = placeOf(native.document.uri);
 			target = EDITOR_VIEW_TYPE;
 			column = native.viewColumn;
 		} else {
@@ -123,8 +123,8 @@ export class Transport {
 				const input = tab.input;
 				const stale =
 					target === 'default'
-						? input instanceof vscode.TabInputCustom && input.viewType === EDITOR_VIEW_TYPE && input.uri.toString() === uri.toString()
-						: input instanceof vscode.TabInputText && input.uri.toString() === uri.toString();
+						? input instanceof vscode.TabInputCustom && input.viewType === EDITOR_VIEW_TYPE && input.uri.toString() === uri.key
+						: input instanceof vscode.TabInputText && input.uri.toString() === uri.key;
 				if (stale) await vscode.window.tabGroups.close(tab, true);
 			}
 		}
@@ -135,8 +135,8 @@ export class Transport {
 	 * twice. The stage ends and its page is emptied, so a song that played there stops; the new tab plays on Ctrl+Enter.
 	 */
 	private openEditor(document: vscode.TextDocument, panel: vscode.WebviewPanel): void {
-		const stage = this.p.sessions.find(document.uri, 'stage');
-		if (stage?.started) this.p.output.line(`[engines] ${vscode.workspace.asRelativePath(document.uri)}: opened in the Strudel editor, the stage stops`);
+		const stage = this.p.sessions.find(placeOf(document.uri), 'stage');
+		if (stage?.started) this.p.output.line(`[engines] ${project.label(placeOf(document.uri))}: opened in the Strudel editor, the stage stops`);
 		stage?.panel.dispose();
 		this.p.sessions.all.add(new Session(this.p.context, document, panel, 'editor', this.p.host));
 		this.p.status.update();
@@ -147,7 +147,7 @@ export class Transport {
 		clearTimeout(this.tabsTimer);
 		this.tabsTimer = setTimeout(() => {
 			for (const stage of this.p.sessions.stagesWithoutTab()) {
-				this.p.output.line(`[engines] ${vscode.workspace.asRelativePath(stage.document.uri)}: its last tab closed, the stage stops`);
+				this.p.output.line(`[engines] ${project.label(placeOf(stage.document.uri))}: its last tab closed, the stage stops`);
 				stage.panel.dispose();
 			}
 		}, TABS_SETTLE_MS);
@@ -178,7 +178,7 @@ export class Transport {
 				if (session) transportOn(session, 'render');
 			}),
 			// The Command Palette, the Faders view's title and the song tab's title in Arrangement or Session: the whole song in front.
-			actions.register('strdltn.renderMidi', async (arg?: { uri?: vscode.Uri | string; part?: string; cycles?: number }) => {
+			actions.register('strdltn.renderMidi', async (arg?: { uri?: Place | string; part?: string; cycles?: number }) => {
 				const document = await this.songForMidi(arg?.uri);
 				if (!document) return void notices.tell('strdltn: open a .strudel song to render it to .mid.');
 				return this.p.midiExport.render(document, { part: arg?.part, cycles: arg?.cycles });

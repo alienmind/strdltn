@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 import { RELAY_MS } from '../../shared/dropRelay';
 import { dropChecks, firmwareDrop } from './dropChecks';
 import { type Ctx, EDITOR, sleep } from './context';
+import { placeOf } from '../../host/vscode/places';
 
 /** How long a drop that should not happen is given to show up: the host makes a drop in a few ms. */
 const NO_DROP_MS = 500;
@@ -30,7 +31,7 @@ export async function runDropRelay(t: Ctx): Promise<void> {
 				const at = (await textLf(uri)).length;
 				await api.browserMessage({ type: 'dragItem', id, trim });
 				await end();
-				const enter = () => api.editorMessage(uri, { type: 'pointerEnter', offset: at });
+				const enter = () => api.editorMessage(placeOf(uri), { type: 'pointerEnter', offset: at });
 				return { before, enter };
 			};
 			// Let go outside the Browser, then the pointer comes into the editor: one new line.

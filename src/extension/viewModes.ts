@@ -1,9 +1,9 @@
-import { actions as commands, type Disposable, notices } from '#host';
+import { actions as commands, type Disposable, notices, Place, placeOf, uriOf } from '#host';
 import * as vscode from 'vscode';
 import type { ToArrangement } from '../shared/arrangement';
 import { parseArrangement } from '../shared/controls';
 import { lf, lineColumn } from '../shared/sync';
-import { emptyHistory, type History, otherSongView, type PageMode, type Place, step, type ViewMode, visit } from '../shared/viewHistory';
+import { emptyHistory, type History, otherSongView, type PageMode, type Place as Visited, step, type ViewMode, visit } from '../shared/viewHistory';
 
 /** What the modes need of the Strudel editor's session of a song. */
 export interface ModePage {
@@ -18,7 +18,7 @@ export interface ViewModeActions {
 	/** The Strudel editor's session in front, if the front tab is one. */
 	frontPage(): ModePage | undefined;
 	/** The session of a song's Strudel editor, once it is open. */
-	pageOf(uri: vscode.Uri): ModePage | undefined;
+	pageOf(uri: Place): ModePage | undefined;
 	/** Reopens the front song's tab in the other editor (`strdltn.toggleMode`). */
 	toggleEditor(): Promise<void>;
 	/** The Devices panel between the Rack and the clip editor of the part at the cursor. */
@@ -71,11 +71,11 @@ export class ViewModes implements Disposable {
 		return vscode.window.activeTextEditor?.document.languageId === 'strudel' ? 'text' : undefined;
 	}
 
-	private songUri(): vscode.Uri | undefined {
+	private songUri(): Place | undefined {
 		const page = this.actions.frontPage();
-		if (page) return page.document.uri;
+		if (page) return placeOf(page.document.uri);
 		const editor = vscode.window.activeTextEditor;
-		return editor?.document.languageId === 'strudel' ? editor.document.uri : undefined;
+		return editor?.document.languageId === 'strudel' ? placeOf(editor.document.uri) : undefined;
 	}
 
 	/** The front tab changed, or its mode: the lit button follows, and the place goes into the history. */
@@ -83,7 +83,7 @@ export class ViewModes implements Disposable {
 		const mode = this.mode();
 		void commands.run('setContext', 'strdltn.viewMode', mode ?? '');
 		const uri = this.songUri();
-		if (mode && uri && !this.walking) this.history = visit(this.history, { uri: uri.toString(), mode, ...this.line(mode) });
+		if (mode && uri && !this.walking) this.history = visit(this.history, { uri: uri.key, mode, ...this.line(mode) });
 	}
 
 	private line(mode: ViewMode): { line?: number } {
@@ -119,7 +119,7 @@ export class ViewModes implements Disposable {
 		const picked = await notices.pick(items, { hint: 'Show a section in the Arrangement' });
 		if (!picked) return;
 		await this.show('arrangement');
-		this.actions.pageOf(document.uri)?.arrangement({ type: 'showBar', bar: picked.bar });
+		this.actions.pageOf(placeOf(document.uri))?.arrangement({ type: 'showBar', bar: picked.bar });
 	}
 
 	/**
@@ -128,7 +128,7 @@ export class ViewModes implements Disposable {
 	 */
 	async jump(document: vscode.TextDocument, offset: number): Promise<void> {
 		if (this.mode() !== 'strudel') await this.show('strudel');
-		this.actions.pageOf(document.uri)?.select(offset);
+		this.actions.pageOf(placeOf(document.uri))?.select(offset);
 		this.jumped(document, offset);
 	}
 
@@ -152,15 +152,15 @@ export class ViewModes implements Disposable {
 		}
 	}
 
-	private async go(place: Place): Promise<void> {
-		const uri = vscode.Uri.parse(place.uri);
+	private async go(place: Visited): Promise<void> {
+		const uri = Place.read(place.uri);
 		if (this.songUri()?.toString() !== place.uri) {
 			const open = this.actions.pageOf(uri) ? 'strdltn.editor' : 'default';
 			await commands.run('vscode.openWith', uri, open);
 		}
 		await this.show(place.mode);
 		if (place.line === undefined) return;
-		const document = await vscode.workspace.openTextDocument(uri);
+		const document = await vscode.workspace.openTextDocument(uriOf(uri));
 		const lines = lf(document.getText()).split('\n');
 		const offset = lines.slice(0, place.line).join('\n').length + (place.line > 0 ? 1 : 0);
 		const editor = vscode.window.activeTextEditor;

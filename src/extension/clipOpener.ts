@@ -2,7 +2,7 @@
 // Session, the clip button of the Strudel editor's gutter, `strdltn.clip.open` and `strdltn.clip.openLine`. Each one
 // shows the song in its Strudel editor first (the popup lives in that page), selects the part's Rack in the Devices
 // view, and opens the clip that the cursor of either editor points at. See "Clip editors" in doc/ARCHITECTURE.md.
-import { actions, type Disposable, notices } from '#host';
+import { actions, type Disposable, notices, type Place, uriOf } from '#host';
 import * as vscode from 'vscode';
 import { lf } from '../shared/sync';
 import type { ClipEditors } from './clips';
@@ -64,9 +64,9 @@ export class ClipOpener {
 	}
 
 	/** `strdltn.clip.openLine`: "Open Clip Editor of this part" in the line-number menu of VS Code's text editor. */
-	async atLine(arg?: { lineNumber: number; uri: vscode.Uri }): Promise<void> {
+	async atLine(arg?: { lineNumber: number; uri: Place }): Promise<void> {
 		if (!arg?.uri) return this.atCursor();
-		const document = await vscode.workspace.openTextDocument(arg.uri);
+		const document = await vscode.workspace.openTextDocument(uriOf(arg.uri));
 		const line = document.lineAt(arg.lineNumber - 1);
 		const offset = lf(document.getText(new vscode.Range(new vscode.Position(0, 0), new vscode.Position(line.lineNumber, line.firstNonWhitespaceCharacterIndex)))).length;
 		const chain = this.clips.chainAt(document, offset);
@@ -77,7 +77,7 @@ export class ClipOpener {
 	commands(): Disposable[] {
 		return [
 			actions.register('strdltn.clip.open', () => this.atCursor()),
-			actions.register('strdltn.clip.openLine', (arg?: { lineNumber: number; uri: vscode.Uri }) => this.atLine(arg)),
+			actions.register('strdltn.clip.openLine', (arg?: { lineNumber: number; uri: Place }) => this.atLine(arg)),
 		];
 	}
 

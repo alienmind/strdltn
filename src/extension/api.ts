@@ -1,6 +1,6 @@
 // The test API of the extension: what `activate()` returns, for the integration test (src/test/m0.ts) and the probes.
 // It reads the parts of the extension and drives them as a hand would. Nothing in the extension calls it.
-import { actions, stores } from '#host';
+import { actions, disk, Place, stores, uriOf } from '#host';
 import * as vscode from 'vscode';
 import { BROWSER_VIEW, type BrowserFilterState, type FromBrowser } from '../shared/browser';
 import { CATEGORIES } from '../shared/catalog';
@@ -35,7 +35,7 @@ import type { MidiPorts } from '../shared/midi';
 import type { MixerView } from './mixer';
 import type { FadersSight } from './fadersSight';
 import type { RackHost, RackWrite } from './rack';
-import type { Place } from './surface';
+import type { Mount } from './surface';
 import { lf } from '../shared/sync';
 import type { PackCache, CacheUsage } from './packs';
 import type { Session } from './session';
@@ -85,7 +85,7 @@ export interface StrdltnApi extends TutorialApi, EngineApi, SurfaceApi, PluginAp
 	/** Opens or closes the Browser's Filter popup, and returns what the page reports. */
 	browserFilterPopup(open: boolean): Promise<unknown>;
 	/** Hands a message to the Strudel editor's host as if its page had sent it (a pointer coming in, for the drop relay). */
-	editorMessage(uri: vscode.Uri, message: FromWebview): Promise<boolean>;
+	editorMessage(uri: Place, message: FromWebview): Promise<boolean>;
 	/** Hands a message to the Mixer's host as if its page had sent it. */
 	mixerMessage(message: FromMixer): void;
 	/** What Music Controls were sent last: tempo, clock, sections, MIDI map mode. */
@@ -128,11 +128,11 @@ export interface StrdltnApi extends TutorialApi, EngineApi, SurfaceApi, PluginAp
 	/** Hands a message to the Arrangement's host as if its page had sent it: a scene launch, a seek. */
 	arrangementMessage(message: FromArrangement): void;
 	/** `strdltn.splitSong` on a song: its tracks and the notes compared, or why it was not split. */
-	splitSong(uri: vscode.Uri): Promise<SplitResult>;
+	splitSong(uri: Place): Promise<SplitResult>;
 	/** A clip as a .mid file, as a drag out of the Arrangement gives it. */
-	clipFile(uri: vscode.Uri, part: { label: string; chain: number }, start: number, bars: number): Promise<{ name: string; data: string } | undefined>;
+	clipFile(uri: Place, part: { label: string; chain: number }, start: number, bars: number): Promise<{ name: string; data: string } | undefined>;
 	/** Opens the clip editor of part `label` of a song, as its gutter button does, and returns what its page reports. */
-	clipOpen(uri: vscode.Uri, label: string, from?: number): Promise<Extract<FromClip, { type: 'state' }> | undefined>;
+	clipOpen(uri: Place, label: string, from?: number): Promise<Extract<FromClip, { type: 'state' }> | undefined>;
 	/** Brings the clip tab of `label` to the front and returns what its page reports. */
 	clipShow(label: string): Promise<Extract<FromClip, { type: 'state' }> | undefined>;
 	/** What the open clip tabs show: the model, the line of the part, the writes and the last refusal. */
@@ -144,7 +144,7 @@ export interface StrdltnApi extends TutorialApi, EngineApi, SurfaceApi, PluginAp
 	 * Render to .mid without asking: the whole song (`part` undefined) or one part by its engine label (`$lead`, `$#0`),
 	 * `cycles` from the start, replacing a file that is there. Returns where it wrote and what the tracks hold.
 	 */
-	midiRender(uri: vscode.Uri, part: string | undefined, cycles: number): Promise<MidiRenderResult>;
+	midiRender(uri: Place, part: string | undefined, cycles: number): Promise<MidiRenderResult>;
 	/** MIDI bytes as if input `port` had sent them (`[0x90, 60, 100]`), as a real input, so a clip recording hears them. No hardware needed. */
 	midiInject(port: string, bytes: number[]): void;
 	/** Record Automation on or off (toggles without `on`), as its button in Music Controls. */
@@ -154,7 +154,7 @@ export interface StrdltnApi extends TutorialApi, EngineApi, SurfaceApi, PluginAp
 	 * Arrangement view gets them, and the echoes of playback (the value the engine took, the cycle it was meant for, the
 	 * value of the lane there, and how far ahead of the engine's clock it arrived).
 	 */
-	automation(uri: vscode.Uri): Promise<ReturnType<Automation['current']>>;
+	automation(uri: Place): Promise<ReturnType<Automation['current']>>;
 	/** Unfolds the named strips of the Mixer, folds the others, and returns what it reports. */
 	mixerShow(unfold: string[]): ReturnType<MixerView['show']>;
 	/**
@@ -208,7 +208,7 @@ export interface StrdltnApi extends TutorialApi, EngineApi, SurfaceApi, PluginAp
 	 * `label`, `word`, `bank`, `original` ({word, bank}), `candidates` (count), `index`, `current` (item id), `line`
 	 * (the text of the token's line now), `steps`, `undoDepth` (Undo steps of Music Controls for the song).
 	 */
-	hotSwap(uri?: vscode.Uri, offset?: number): Promise<ReturnType<HotSwap['state']>>;
+	hotSwap(uri?: Place, offset?: number): Promise<ReturnType<HotSwap['state']>>;
 	/** Up (-1) or Down (+1), as the keys in the Browser; waits for the edit. */
 	hotSwapStep(delta: number): Promise<ReturnType<HotSwap['state']>>;
 	/** Enter (`keep` true) or Escape. */
@@ -245,10 +245,10 @@ export interface StrdltnApi extends TutorialApi, EngineApi, SurfaceApi, PluginAp
 	 * `lastWrite` (`action`, `line` = the part's text after it, or `refused`).
 	 */
 	rack(): ReturnType<RackHost['current']>;
-	/** Makes part `part` (index, name or label) of song `song` (a uri string or a vscode.Uri) the Rack's part. */
-	rackSelect(song: string | vscode.Uri, part: number | string): Promise<ReturnType<RackHost['current']>>;
+	/** Makes part `part` (index, name or label) of song `song` (a uri string or a Place) the Rack's part. */
+	rackSelect(song: string | Place, part: number | string): Promise<ReturnType<RackHost['current']>>;
 	/** As a selection from offset `from` to `to` (LF text) in an editor of the song: a Rack for each part it touches. */
-	rackSelectRange(song: string | vscode.Uri, from: number, to: number): Promise<ReturnType<RackHost['current']>>;
+	rackSelectRange(song: string | Place, from: number, to: number): Promise<ReturnType<RackHost['current']>>;
 	/** A knob of card `card` (`lowpass`, `p0`) turned to `value`: `move` moves a slider live, `end` (the default) writes. */
 	rackKnob(card: string, param: string, value: number, phase?: 'move' | 'end'): Promise<RackWrite | undefined>;
 	/** Several knobs in one gesture, as the filter curve's node writes cutoff and Q. */
@@ -305,7 +305,7 @@ export interface ApiDeps extends TutorialApiDeps {
 	midi: MidiBridge;
 	midiExport: MidiExport;
 	mixer: MixerView;
-	mixerPlace: Place;
+	mixerPlace: Mount;
 	fadersSight: FadersSight;
 	packs: PackCache;
 	rack: RackHost;
@@ -325,7 +325,7 @@ export interface ApiDeps extends TutorialApiDeps {
 	hotSwapAtCursor: () => Promise<boolean>;
 	readSounds: () => Promise<SoundInfo[]>;
 	revealOffset: (document: vscode.TextDocument, offset: number) => Promise<void>;
-	workspaceUris: () => vscode.Uri[];
+	workspaceUris: () => Place[];
 	/** Read when called: it changes after activation. */
 	panelsShown(): boolean;
 	/** Read when called: it changes after activation. */
@@ -335,9 +335,9 @@ export interface ApiDeps extends TutorialApiDeps {
 }
 
 /** A song by uri string (file:///..., vscode-remote://...), plain path or Uri, open or opened now. */
-async function songDocument(song: string | vscode.Uri): Promise<vscode.TextDocument> {
-	const uri = typeof song === 'string' ? (/^[a-z][\w+.-]+:/i.test(song) && !/^[a-z]:[\\/]/i.test(song) ? vscode.Uri.parse(song) : vscode.Uri.file(song)) : song;
-	return vscode.workspace.textDocuments.find((doc) => doc.uri.toString() === uri.toString()) ?? (await vscode.workspace.openTextDocument(uri));
+async function songDocument(song: string | Place): Promise<vscode.TextDocument> {
+	const uri = typeof song === 'string' ? (/^[a-z][\w+.-]+:/i.test(song) && !/^[a-z]:[\\/]/i.test(song) ? Place.read(song) : Place.onDisk(song)) : song;
+	return vscode.workspace.textDocuments.find((doc) => doc.uri.toString() === uri.key) ?? (await vscode.workspace.openTextDocument(uriOf(uri)));
 }
 
 export function createApi(d: ApiDeps): StrdltnApi {
@@ -378,7 +378,7 @@ function sessionApi(d: ApiDeps): Pick<StrdltnApi, 'sessions' | 'audioThreads' | 
 	snippetDetails: () =>
 		d.snippets.all().map((s) => ({ name: s.name, folder: s.folder, title: s.title, category: s.category, fields: s.fields.length, codeStartsWith: s.code.slice(0, 40) })),
 	editorMessage: async (uri, message) => {
-		const session = [...d.sessions].find((s) => s.mode === 'editor' && s.document.uri.toString() === uri.toString());
+		const session = [...d.sessions].find((s) => s.mode === 'editor' && s.document.uri.toString() === uri.key);
 		if (!session) return false;
 		await session.receive(message);
 		return true;
@@ -403,7 +403,7 @@ function sessionApi(d: ApiDeps): Pick<StrdltnApi, 'sessions' | 'audioThreads' | 
 function midiApi(d: ApiDeps): Pick<StrdltnApi, 'midi' | 'midiRender' | 'midiInject' | 'midiSend'> {
 	return {
 	midi: async () => ({ ports: await d.midi.listPorts(), stats: await d.midi.stats() }),
-	midiRender: async (uri, part, cycles) => d.midiExport.render(await vscode.workspace.openTextDocument(uri), { part, cycles, overwrite: true, quiet: true }),
+	midiRender: async (uri, part, cycles) => d.midiExport.render(await vscode.workspace.openTextDocument(uriOf(uri)), { part, cycles, overwrite: true, quiet: true }),
 	midiInject: (port, bytes) => d.midi.inject(port, bytes),
 	midiSend: (port, bytes) => d.midi.sendNow(port, bytes),
 	};
@@ -437,7 +437,7 @@ function browserApi(d: ApiDeps): Pick<StrdltnApi, 'browserCounts' | 'browserFind
 	},
 	browserPreviews: () => [...d.browser.previews],
 	hotSwap: async (uri, offset) => {
-		if (uri && offset !== undefined) await d.hotSwap.start(await vscode.workspace.openTextDocument(uri), offset);
+		if (uri && offset !== undefined) await d.hotSwap.start(await vscode.workspace.openTextDocument(uriOf(uri)), offset);
 		else await d.hotSwapAtCursor();
 		return d.hotSwap.state();
 	},
@@ -453,14 +453,14 @@ function browserApi(d: ApiDeps): Pick<StrdltnApi, 'browserCounts' | 'browserFind
 	newTrack: async (group) => {
 		const made = await d.browser.newTrack(group, false);
 		if (!made) return undefined;
-		return { uri: made.uri.toString(), path: made.path, id: made.id, text: new TextDecoder().decode(await vscode.workspace.fs.readFile(made.uri)) };
+		return { uri: made.uri.key, path: made.path, id: made.id, text: await disk.text(made.uri) };
 	},
 	songRename: async (id, name) => {
 		const result = await d.browser.renameFile(id, name);
-		return 'error' in result ? result : { uri: result.uri.toString(), path: result.path };
+		return 'error' in result ? result : { uri: result.uri.key, path: result.path };
 	},
 	songDelete: (id) => d.browser.deleteFile(id, false),
-	songPlaces: () => d.songs.places().map((place) => ({ label: place.label, uri: place.uri.toString(), setting: place.setting })),
+	songPlaces: () => d.songs.places().map((place) => ({ label: place.label, uri: place.uri.key, setting: place.setting })),
 	};
 }
 
@@ -517,11 +517,11 @@ function arrangementApi(d: ApiDeps): Pick<StrdltnApi, 'arrangement' | 'arrangeme
 	arrangement: () => d.arrangement.current(),
 	arrangementShow: (mode) => d.arrangement.show(mode),
 	arrangementMessage: (message) => d.arrangement.receive(message),
-	splitSong: async (uri) => d.songSplit.split(await vscode.workspace.openTextDocument(uri)),
-	clipFile: async (uri, part, start, bars) => d.clipMidi.handle(await vscode.workspace.openTextDocument(uri), part, { type: 'clipMidi', op: 'drag', chain: part.chain, start, bars }),
+	splitSong: async (uri) => d.songSplit.split(await vscode.workspace.openTextDocument(uriOf(uri))),
+	clipFile: async (uri, part, start, bars) => d.clipMidi.handle(await vscode.workspace.openTextDocument(uriOf(uri)), part, { type: 'clipMidi', op: 'drag', chain: part.chain, start, bars }),
 	automationRecord: (on) => d.automation.setArmed(on ?? !d.automation.armed),
 	automation: async (uri) => {
-		const document = await vscode.workspace.openTextDocument(uri);
+		const document = await vscode.workspace.openTextDocument(uriOf(uri));
 		await d.automation.settled();
 		return d.automation.current(document);
 	},
@@ -531,7 +531,7 @@ function arrangementApi(d: ApiDeps): Pick<StrdltnApi, 'arrangement' | 'arrangeme
 function clipApi(d: ApiDeps): Pick<StrdltnApi, 'clipOpen' | 'clipShow' | 'clips' | 'clipMessage' | 'clipCloseAll'> {
 	return {
 	clipOpen: async (uri, label, from) => {
-		const document = await vscode.workspace.openTextDocument(uri);
+		const document = await vscode.workspace.openTextDocument(uriOf(uri));
 		const model = readChains(lf(document.getText()));
 		if ('error' in model) return undefined;
 		const chain = model.chains.findIndex((c) => c.label === label);

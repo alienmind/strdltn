@@ -4,6 +4,7 @@ import { STAGES } from '../../shared/levels';
 import { must } from '../../shared/must';
 import { retryAndSfx, tutorialChecks } from './tutorialChecks';
 import type { Ctx } from './context';
+import { placeOf } from '../../host/vscode/places';
 
 /** Stage 1.1 failed and passed, 1.2 with a hint and a Hardcore time-out. */
 export async function runTutorial(t: Ctx): Promise<void> {
@@ -35,10 +36,10 @@ export async function runTutorial(t: Ctx): Promise<void> {
 			if (!one || !uri1) throw new Error('stage 1-1 did not open');
 			opened.push(uri1);
 			results.opened = { path: vscode.workspace.asRelativePath(uri1), starterText: one.text === lf(first.starterCode), editor: !!session('editor', uri1) };
-			results.hudDrawn = await until(() => !!api.tutorialState(uri1).view, 15000);
-			const starter = await api.tutorialVerify(uri1);
-			await until(() => api.tutorialState(uri1).view?.wash === 'fail', 5000);
-			const failed = api.tutorialState(uri1);
+			results.hudDrawn = await until(() => !!api.tutorialState(placeOf(uri1)).view, 15000);
+			const starter = await api.tutorialVerify(placeOf(uri1));
+			await until(() => api.tutorialState(placeOf(uri1)).view?.wash === 'fail', 5000);
+			const failed = api.tutorialState(placeOf(uri1));
 			results.starter = {
 				passed: starter?.passed,
 				message: starter?.result.failed?.message,
@@ -52,9 +53,9 @@ export async function runTutorial(t: Ctx): Promise<void> {
 			await shot('tutorial-fail');
 			const scoreBefore = failed.progress.score;
 			await restore(uri1, solved(first));
-			const pass = await api.tutorialVerify(uri1);
-			await until(() => api.tutorialState(uri1).view?.wash !== 'fail', 5000);
-			const passed = api.tutorialState(uri1);
+			const pass = await api.tutorialVerify(placeOf(uri1));
+			await until(() => api.tutorialState(placeOf(uri1)).view?.wash !== 'fail', 5000);
+			const passed = api.tutorialState(placeOf(uri1));
 			results.solution = {
 				passed: pass?.passed,
 				failed: pass?.result.failed?.message,
@@ -70,23 +71,23 @@ export async function runTutorial(t: Ctx): Promise<void> {
 			await shot('tutorial-pass');
 
 			// Next, then a hint.
-			await api.tutorialAction(uri1, 'next');
+			await api.tutorialAction(placeOf(uri1), 'next');
 			const uri2 = vscode.Uri.joinPath(tutorialDir, `${second.id}.strudel`);
 			opened.push(uri2);
 			results.nextOpened = await until(() => has('editor', uri2, 'local samples'), 30000);
-			await until(() => !!api.tutorialState(uri2).view, 10000);
-			const hinted = await api.tutorialAction(uri2, 'hint');
+			await until(() => !!api.tutorialState(placeOf(uri2)).view, 10000);
+			const hinted = await api.tutorialAction(placeOf(uri2), 'hint');
 			results.hint = { hints: hinted.attempt?.hints, shown: hinted.hud?.hints, left: hinted.hud?.hintsLeft };
 
 			// Hardcore with a par of 1 s: it runs out.
-			const streakBefore = api.tutorialState(uri2).progress.streak;
-			api.tutorialHardcore(true, 1, uri2);
+			const streakBefore = api.tutorialState(placeOf(uri2)).progress.streak;
+			api.tutorialHardcore(true, 1, placeOf(uri2));
 			// Past the par of 1 s: timed out, and the page has drawn the red and its message.
 			await until(() => {
-				const now = api.tutorialState(uri2);
+				const now = api.tutorialState(placeOf(uri2));
 				return now.attempt?.timedOut === true && now.view?.wash === 'fail' && /Time is up/i.test(now.view?.message ?? '');
 			}, 6000);
-			const late = api.tutorialState(uri2);
+			const late = api.tutorialState(placeOf(uri2));
 			results.hardcore = {
 				streakBefore,
 				streakAfter: late.progress.streak,
@@ -100,8 +101,8 @@ export async function runTutorial(t: Ctx): Promise<void> {
 
 			// The solution after the time ran out: a pass without the Hardcore mark, with the hint's penalty.
 			await restore(uri2, solved(second));
-			const after = await api.tutorialVerify(uri2);
-			const end = api.tutorialState(uri2);
+			const after = await api.tutorialVerify(placeOf(uri2));
+			const end = api.tutorialState(placeOf(uri2));
 			results.latePass = { passed: after?.passed, points: after?.points, stage: end.progress.stages[second.id], score: end.progress.score, streak: end.progress.streak };
 			results.browserRows = api.browserFind({ category: 'tutorial' }).length;
 			tutorialChecks(t, results);

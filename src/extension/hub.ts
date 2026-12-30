@@ -1,4 +1,4 @@
-import { type Disposable, type Log, settings, Signal } from '#host';
+import { disk, type Disposable, home, type Log, type Place, settings, Signal } from '#host';
 import { createHash } from 'node:crypto';
 import * as vscode from 'vscode';
 import {
@@ -22,7 +22,7 @@ export class HubCatalog implements Disposable {
 	private list: HubFirmware[] = [];
 	private readonly changed = new Signal<HubFirmware[]>();
 	readonly onDidChange = this.changed.on;
-	private readonly repoDir: vscode.Uri;
+	private readonly repoDir: Place;
 	private readonly configSub: Disposable;
 	private loading?: Promise<void>;
 	readAt?: number;
@@ -33,7 +33,7 @@ export class HubCatalog implements Disposable {
 		private readonly output: Log,
 		private readonly userAgent: string,
 	) {
-		this.repoDir = vscode.Uri.joinPath(context.globalStorageUri, 'firmware', 'repos');
+		this.repoDir = home.kept.at('firmware', 'repos');
 		this.configSub = settings.onChange((touches) => {
 			if (touches('strdltn.firmware.repositories')) void this.reload();
 		});
@@ -82,9 +82,9 @@ export class HubCatalog implements Disposable {
 		this.changed.fire(merged);
 	}
 
-	private cacheFileFor(url: string): vscode.Uri {
+	private cacheFileFor(url: string): Place {
 		const key = createHash('sha256').update(url).digest('hex').slice(0, 16);
-		return vscode.Uri.joinPath(this.repoDir, `${key}.json`);
+		return this.repoDir.at(`${key}.json`);
 	}
 
 	private async readRepo(repo: FirmwareRepo, force: boolean): Promise<{ list: HubFirmware[]; readAt?: number; error?: string }> {
@@ -96,7 +96,7 @@ export class HubCatalog implements Disposable {
 		let kept: { readAt: number; json: unknown } | undefined;
 		if (!force) {
 			try {
-				kept = JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(file)));
+				kept = JSON.parse(await disk.text(file));
 			} catch {
 				// Never read yet.
 			}
@@ -109,8 +109,8 @@ export class HubCatalog implements Disposable {
 			if (!response.ok) throw new Error(`${response.status}`);
 			const json = await response.json();
 			const readAt = Date.now();
-			await vscode.workspace.fs.createDirectory(this.repoDir);
-			await vscode.workspace.fs.writeFile(file, new TextEncoder().encode(JSON.stringify({ readAt, json })));
+			await disk.makeFolder(this.repoDir);
+			await disk.write(file, JSON.stringify({ readAt, json }));
 			const list = parseRepoPayload(repo, json);
 			this.output.line(`[firmware] repo "${repo.name}" (${repo.url}) lists ${list.length} firmwares`);
 			return { list, readAt };

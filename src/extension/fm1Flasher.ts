@@ -1,12 +1,11 @@
 // Extension-host coordinator for flashing real .fwsc firmwares directly onto an M-VAVE FM-1 over USB-MIDI SysEx.
 // Suspends Strudel's MidiBridge during flashing so exclusive WinMM ports are free, probes the hardware first,
 // requires explicit modal user confirmation, streams progress, and resumes MidiBridge when finished.
-import { desk, type Log, notices, settings, stores } from '#host';
+import { desk, disk, type Log, notices, Place, settings, stores } from '#host';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import * as path from 'node:path';
 import { Worker } from 'node:worker_threads';
-import * as vscode from 'vscode';
 import { isShrubFileName } from '../shared/nativeFm1';
 import { type Fm1Identity, sameHardwareModel, unwrapFwsc } from '../shared/fm1Flash';
 import type { FirmwareLibrary } from './firmware';
@@ -127,15 +126,15 @@ export class Fm1Flasher {
 			const installed = this.library.all().find((fw) => fw.runtime === 'fwsc' && (fw.id.includes('shrub') || isShrubFileName(fw.path)));
 			if (installed) {
 				const uri = this.library.file(installed.id);
-				if (uri && existsSync(uri.fsPath)) return { name: installed.name, bytes: new Uint8Array(await vscode.workspace.fs.readFile(uri)) };
+				if (uri && existsSync(uri.disk)) return { name: installed.name, bytes: new Uint8Array(await disk.read(uri)) };
 			}
 			const configured = settings.get<string>('strdltn.shrub.fwscPath', '').trim();
 			if (configured && existsSync(configured)) {
-				return { name: path.basename(configured), bytes: new Uint8Array(await vscode.workspace.fs.readFile(vscode.Uri.file(configured))) };
+				return { name: path.basename(configured), bytes: new Uint8Array(await disk.read(Place.onDisk(configured))) };
 			}
 			const remembered = stores.user.get<string>(SHRUB_PATH_KEY);
 			if (remembered && existsSync(remembered)) {
-				return { name: path.basename(remembered), bytes: new Uint8Array(await vscode.workspace.fs.readFile(vscode.Uri.file(remembered))) };
+				return { name: path.basename(remembered), bytes: new Uint8Array(await disk.read(Place.onDisk(remembered))) };
 			}
 			const picked = await this.pickLocalFwsc('Select your SHRUB .fwsc file to flash (get it from shrub.audio)');
 			if (picked?.fsPath) await stores.user.set(SHRUB_PATH_KEY, picked.fsPath);
@@ -145,8 +144,8 @@ export class Fm1Flasher {
 		// Installed local .fwsc
 		const own = this.library.all().find((f) => f.id === id);
 		const ownFile = this.library.file(id);
-		if (own && ownFile && ownFile.fsPath.toLowerCase().endsWith('.fwsc')) {
-			return { name: own.name, bytes: new Uint8Array(await vscode.workspace.fs.readFile(ownFile)) };
+		if (own && ownFile && ownFile.disk.toLowerCase().endsWith('.fwsc')) {
+			return { name: own.name, bytes: new Uint8Array(await disk.read(ownFile)) };
 		}
 
 		// Available Hub .fwsc (downloads & verifies SHA-256 if provided)
@@ -165,7 +164,7 @@ export class Fm1Flasher {
 				void notices.warn(`strdltn: ${avail.name} is a VIBE FM (.wasm) build. Only real FM-1 (.fwsc) packages can be flashed to hardware.`);
 				return undefined;
 			}
-			const bytes = await notices.during({ title: `Downloading ${avail.name} (.fwsc)...` }, async () => new Uint8Array(await vscode.workspace.fs.readFile(await this.market.previews.hubFile(avail.url))));
+			const bytes = await notices.during({ title: `Downloading ${avail.name} (.fwsc)...` }, async () => new Uint8Array(await disk.read(await this.market.previews.hubFile(avail.url))));
 			if (avail.sha256) {
 				const got = createHash('sha256').update(bytes).digest('hex');
 				if (got.toLowerCase() !== avail.sha256.toLowerCase()) {
@@ -179,15 +178,9 @@ export class Fm1Flasher {
 	}
 
 	private async pickLocalFwsc(title: string): Promise<{ name: string; bytes: Uint8Array; fsPath: string } | undefined> {
-		const picked = await vscode.window.showOpenDialog({
-			canSelectMany: false,
-			openLabel: 'Flash to FM-1',
-			title,
-			filters: { 'FM-1 Firmware (.fwsc)': ['fwsc'] },
-		});
-		const uri = picked?.[0];
+		const [uri] = await disk.ask({ title, button: 'Flash to FM-1', endings: { 'FM-1 Firmware (.fwsc)': ['fwsc'] } });
 		if (!uri) return undefined;
-		return { name: path.basename(uri.fsPath), bytes: new Uint8Array(await vscode.workspace.fs.readFile(uri)), fsPath: uri.fsPath };
+		return { name: path.basename(uri.disk), bytes: new Uint8Array(await disk.read(uri)), fsPath: uri.disk };
 	}
 
 	private runWorker(

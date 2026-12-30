@@ -1,4 +1,4 @@
-import type { Disposable, Log } from '#host';
+import { type Disposable, home, type Log, type Place, project, uriOf } from '#host';
 import * as vscode from 'vscode';
 import type { CatalogItem, UserIndex } from '../shared/catalog';
 import type { FromGallery, GalleryTab, ToGallery } from '../shared/gallery';
@@ -41,8 +41,8 @@ export class SynthsGallery implements Disposable {
 		private readonly host: GalleryHost,
 	) {}
 
-	private get imageRoot(): vscode.Uri {
-		return vscode.Uri.joinPath(this.context.globalStorageUri, 'firmware');
+	private get imageRoot(): Place {
+		return home.kept.at('firmware');
 	}
 
 	/** Opens or reveals the Synths Gallery editor tab, optionally focusing a tab slice. */
@@ -57,9 +57,9 @@ export class SynthsGallery implements Disposable {
 		const panel = vscode.window.createWebviewPanel('strdltn.synthsGallery', 'strdltn::Synths Gallery', vscode.ViewColumn.Active, {
 			retainContextWhenHidden: true,
 		});
-		panel.iconPath = vscode.Uri.joinPath(this.context.extensionUri, 'media', 'strdltn.svg');
+		panel.iconPath = uriOf(home.tool.at('media', 'strdltn.svg'));
 		setPage(this.context, panel.webview, 'gallery', {
-			roots: [...(vscode.workspace.workspaceFolders ?? []).map((folder) => folder.uri), this.imageRoot],
+			roots: [...project.folders.map((folder) => folder.place), this.imageRoot],
 			script: [panel.webview.cspSource, 'data:', 'blob:', "'unsafe-eval'"],
 			csp: [
 				`worker-src ${panel.webview.cspSource} data: blob:`,

@@ -7,7 +7,8 @@ interface Parts {
 	fragment: string;
 }
 
-const encodePath = (path: string) => path.split('/').map((part) => encodeURIComponent(part).replace(/%3A/g, ':')).join('/');
+/** As VS Code writes it, and as the `key` of a Place is written. */
+const encodePath = (path: string) => path.split('/').map((part) => encodeURIComponent(part).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)).join('/');
 
 function normal(path: string): string {
 	const out: string[] = [];

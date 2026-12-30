@@ -1,6 +1,6 @@
 // The Browser made and wired: what its rows do (insert, preview, play, the firmware buttons), its view in the side bar,
 // the MIDI ports it lists, and its commands.
-import { actions, desk, type Disposable } from '#host';
+import { actions, desk, type Disposable, project } from '#host';
 import * as vscode from 'vscode';
 import { isMachineControl } from '../shared/controls';
 import { BrowserView } from './browser';
@@ -29,7 +29,7 @@ function songActions(p: Parts): Omit<BrowserActions, keyof ReturnType<typeof fir
 			return p.hotSwap.end(message.keep);
 		},
 		stopSong: (uri) => {
-			for (const session of p.sessions.all) if (session.document.uri.toString() === uri.toString() && session.started) session.stop();
+			for (const session of p.sessions.all) if (session.document.uri.toString() === uri.key && session.started) session.stop();
 		},
 		openTutorial: async (id) => void (await (id === 'tour' ? p.tour.start() : p.tutorial.open(id))),
 	};
@@ -86,7 +86,7 @@ export function registerBrowser(p: Parts): Disposable[] {
 		actions.register('strdltn.refreshBrowser', () =>
 			Promise.all([browser.refresh(), ...[...p.sessions.all].flatMap((s) => [s.refreshSamples(), s.refreshFirmware()])]),
 		),
-		vscode.workspace.onDidChangeWorkspaceFolders(() => browser.refresh()),
+		project.onFolders(() => browser.refresh()),
 		actions.register('strdltn.newTrack', (arg?: { group?: string }) => browser.newTrack(typeof arg?.group === 'string' ? arg.group : undefined)),
 	];
 }

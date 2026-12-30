@@ -14,6 +14,7 @@ import type { EngineState } from '../../shared/engineControl';
 import { must } from '../../shared/must';
 import { readWav } from '../../extension/render';
 import { type Ctx, sleep } from './context';
+import { placeOf } from '../../host/vscode/places';
 
 /** One steady tone, so a hole in the sound shows. */
 const TONE = 'setcps(1)\n$tone: note("c3").s("sawtooth").gain(0.5)\n';
@@ -83,7 +84,7 @@ async function runGain(t: Ctx, song: vscode.Uri, r: Record<string, unknown>): Pr
 	await t.openSong(song, TONE, true);
 	const plain = await take(t, song);
 	const inserted = await take(t, song, async () => {
-		await api.pluginInsert(song, GAIN);
+		await api.pluginInsert(placeOf(song), GAIN);
 		r.ready = await until(() => api.pluginStatus(GAIN)?.ready === true, 10000);
 	});
 	r.insertHoleMs = [plain.hole, inserted.hole];
@@ -95,7 +96,7 @@ async function runGain(t: Ctx, song: vscode.Uri, r: Record<string, unknown>): Pr
 	await sleep(500);
 	r.stateLevel = db((await take(t, song)).level, plain.level);
 	const tabs = () => vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => tab.label === 'Template');
-	await api.pluginOpen(song, GAIN);
+	await api.pluginOpen(placeOf(song), GAIN);
 	r.tab = await until(() => tabs().length === 1, 5000);
 	await sleep(1500);
 	await t.shot('plugin-gain');
@@ -168,7 +169,7 @@ async function runBrowser(t: Ctx, song: vscode.Uri, plugin: string, r: Record<st
 	await t.restore(song, CLICKS);
 	await vscode.commands.executeCommand('strdltn.stop');
 	const { id } = await t.api.pluginAdd(plugin);
-	const address = await t.api.pluginOpen(song, id);
+	const address = await t.api.pluginOpen(placeOf(song), id);
 	r.browserReady = await t.until(() => t.api.pluginStatus(id)?.ready === true, 10000);
 	writeFileSync(join(shots, 'plugin-address.json'), JSON.stringify({ address }));
 	// The script says when to play and stop with files of its own names, and ends the wait with the last one.

@@ -1,6 +1,6 @@
 // What a session (src/extension/session.ts) needs from the extension, and what it tells it: the one SessionHost of the
 // extension is made in src/extension/sessionHost.ts.
-import type { Log } from '#host';
+import type { Log, Place } from '#host';
 import type * as vscode from 'vscode';
 import type { ActivityReport, FromArrangement } from '../shared/arrangement';
 import type { FunctionDoc } from '../shared/catalog';
@@ -84,7 +84,7 @@ export interface SessionHost {
 	/** The pointer came into the editor at `offset`: the drop relay of the Browser decides whether it was a drop. */
 	onPointerEnter?(document: vscode.TextDocument, offset: number): void;
 	/** Engine asks for the cached `fm1_web.wasm` file so it can emulate `.fwsc` firmwares. */
-	onWantEmuWasm?(): Promise<vscode.Uri | undefined>;
+	onWantEmuWasm?(): Promise<Place | undefined>;
 	/** Live scheduler clock snapshot while playing, for the Browser Transport HUD. */
 	onClock?(document: vscode.TextDocument, clock: { cycle: number; cps: number; at: number }): void;
 	/** Every message the host sends a song's webview: the engine page takes those that change the playing song. */

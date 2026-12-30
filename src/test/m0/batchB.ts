@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 import { batchBChecks, snippetRename } from './batchBChecks';
 import { type Ctx, EDITOR, sleep } from './context';
 import { gesture } from './gesture';
+import { placeOf } from '../../host/vscode/places';
 
 /** Hot-swap, songs as files, Places and the firmware runtime through the API, as the Browser and the Devices view send it. */
 export async function runBatchB(t: Ctx): Promise<void> {
@@ -40,7 +41,7 @@ export async function runBatchB(t: Ctx): Promise<void> {
 			await vscode.commands.executeCommand('strdltn.play');
 			await until(() => !!session('editor', swapFile)?.started, 20000);
 			const kick = song.indexOf('bd*4') + 1;
-			results.lock = await api.hotSwap(swapFile, kick);
+			results.lock = await api.hotSwap(placeOf(swapFile), kick);
 			// For the picture only: the Browser draws the candidates on its next frames.
 			await sleep(300);
 			await shot('browser-hotswap');
@@ -49,7 +50,7 @@ export async function runBatchB(t: Ctx): Promise<void> {
 			results.down2 = await api.hotSwapStep(1);
 			results.escape = await api.hotSwapEnd(false);
 			results.lineAfterEscape = (await textLf(swapFile)).split('\n')[1];
-			results.again = await api.hotSwap(swapFile, kick);
+			results.again = await api.hotSwap(placeOf(swapFile), kick);
 			results.againDown = await api.hotSwapStep(1);
 			results.enter = await api.hotSwapEnd(true);
 			results.lineAfterEnter = (await textLf(swapFile)).split('\n')[1];
@@ -132,9 +133,9 @@ export async function runBatchB(t: Ctx): Promise<void> {
 			// What OBERVAVE read at its start, and a write through the engine's own message (OBERVAVE writes only on
 			// its SAVE flow, which no API reaches): the file lands in the store folder, and a delete takes it away.
 			const storeFile = vscode.Uri.joinPath(folder, '.strdltn', 'firmware-store', 'obervave', 'zz-test');
-			await api.editorMessage(vpFile, { type: 'firmwareStore', firmware: 'obervave', name: 'zz-test', data: new Uint8Array([1, 2, 3]) });
+			await api.editorMessage(placeOf(vpFile), { type: 'firmwareStore', firmware: 'obervave', name: 'zz-test', data: new Uint8Array([1, 2, 3]) });
 			const written = await until(() => exists(storeFile), 3000);
-			await api.editorMessage(vpFile, { type: 'firmwareStore', firmware: 'obervave', name: 'zz-test', data: null });
+			await api.editorMessage(placeOf(vpFile), { type: 'firmwareStore', firmware: 'obervave', name: 'zz-test', data: null });
 			await until(async () => !(await exists(storeFile)), 3000);
 			results.store = { ...api.firmwareStore(), written, deleted: !(await exists(storeFile)) };
 			results.vpHealthy = { started: session('editor', vpFile)?.started, error: session('editor', vpFile)?.error, problems: problems('editor', vpFile).slice(-8) };

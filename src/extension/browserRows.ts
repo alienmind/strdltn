@@ -1,6 +1,6 @@
 // What a row of the Browser does when it is played, inserted, copied or asked for a firmware action. The Browser's host
 // (BrowserView, browser.ts) owns the items and the views; these read them through a RowHost.
-import { desk, type Log, notices } from '#host';
+import { desk, disk, type Log, notices, type Place, uriOf } from '#host';
 import * as vscode from 'vscode';
 import type { BrowserPage, FromBrowser, ToBrowser } from '../shared/browser';
 import { type CatalogItem, soundCode } from '../shared/catalog';
@@ -16,7 +16,7 @@ export interface RowHost {
 	actions: BrowserActions;
 	output: Log;
 	songs: SongList;
-	extensionUri: vscode.Uri;
+	extensionUri: Place;
 	item(id: string): CatalogItem | undefined;
 	webview(page: BrowserPage): vscode.Webview | undefined;
 	sounds(): SoundInfo[];
@@ -59,12 +59,12 @@ async function previewFirmware(host: RowHost, item: CatalogItem, page: BrowserPa
 	const webview = host.webview(page);
 	const file = webview ? await host.actions.firmwareFile(id) : undefined;
 	if (!file || !webview) return;
-	const worklet = (name: string) => webview.asWebviewUri(vscode.Uri.joinPath(host.extensionUri, 'dist', name)).toString();
-	const url = webview.asWebviewUri(file).toString();
+	const worklet = (name: string) => webview.asWebviewUri(uriOf(host.extensionUri.at('dist', name))).toString();
+	const url = webview.asWebviewUri(uriOf(file)).toString();
 	if (item.runtime === 'fwsc') {
 		const emu = await host.actions.emuWasmFile();
 		if (!emu) return;
-		const emuUrl = webview.asWebviewUri(emu).toString();
+		const emuUrl = webview.asWebviewUri(uriOf(emu)).toString();
 		return host.post({ type: 'playPreview', plan: { kind: 'fm1', id, url, emuUrl, workletUrl: worklet('fm1-worklet.js'), bpm, duration } }, page);
 	}
 	return host.post({ type: 'playPreview', plan: { kind: 'firmware', id, url, workletUrl: worklet('vibe-worklet.js'), bpm, duration } }, page);
@@ -98,7 +98,7 @@ export async function insertSong(host: RowHost, id: string): Promise<void> {
 	const item = host.item(id);
 	const uri = item?.kind === 'song' && item.path ? host.songs.uri(item.path) : undefined;
 	if (!item || !uri) return;
-	const text = new TextDecoder().decode(await vscode.workspace.fs.readFile(uri));
+	const text = await disk.text(uri);
 	const code = parseSnippet(item.label, text).code;
 	if (code.trim()) return host.actions.insert(code);
 }

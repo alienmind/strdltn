@@ -1,4 +1,4 @@
-import { type Choice, desk, type Disposable, type Log, notices, settings } from '#host';
+import { type Choice, desk, disk, type Disposable, type Log, notices, type Place, project, settings } from '#host';
 import * as vscode from 'vscode';
 import { availableFirmware, firmwareThumbnailUrl, HARDWARE_FM1_PROFILES, type HubFirmware } from '../shared/firmware';
 import type { ScreenFirmware } from '../shared/screen';
@@ -29,7 +29,7 @@ export class FirmwareMarket implements Disposable {
 		// Says who reads, as the hub asks of apps. No user data in it.
 		const agent = `strdltn/${context.extension.packageJSON.version} (VS Code extension; +https://github.com/alienmind/strdltn)`;
 		this.hub = new HubCatalog(context, output, agent);
-		this.previews = new FirmwarePreviews(context, output, agent);
+		this.previews = new FirmwarePreviews(output, agent);
 		this.disposables.push(
 			this.hub,
 			this.previews,
@@ -87,7 +87,7 @@ export class FirmwareMarket implements Disposable {
 				itemId: `firmware:${fw.id}`,
 				key: imageUrl ? previewKey(`thumb:${imageUrl}`) : previewKey(stamp),
 				imageUrl,
-				bytes: () => Promise.resolve(vscode.workspace.fs.readFile(file)),
+				bytes: () => Promise.resolve(disk.read(file)),
 			});
 		}
 		for (const profile of HARDWARE_FM1_PROFILES) {
@@ -104,7 +104,7 @@ export class FirmwareMarket implements Disposable {
 				itemId: `firmware:${fw.id}`,
 				key: imageUrl ? previewKey(`thumb:${imageUrl}`) : previewKey(fw.url),
 				imageUrl,
-				bytes: async () => vscode.workspace.fs.readFile(await this.previews.hubFile(fw.url)),
+				bytes: async () => disk.read(await this.previews.hubFile(fw.url)),
 			});
 		}
 		await this.previews.want(jobs);
@@ -131,10 +131,10 @@ export class FirmwareMarket implements Disposable {
 			return;
 		}
 		try {
-			const bytes = await notices.during({ title: `Installing ${fw.name}...` }, async () => vscode.workspace.fs.readFile(await this.previews.hubFile(fw.url)));
+			const bytes = await notices.during({ title: `Installing ${fw.name}...` }, async () => disk.read(await this.previews.hubFile(fw.url)));
 			const folder = await this.library.install(fw, bytes);
 			this.installed.push(fw.id);
-			const where = vscode.workspace.asRelativePath(folder);
+			const where = project.label(folder);
 			const playAs = fw.runtime === 'fwsc' ? `fm1:${fw.id}` : `vibefm1:${fw.id}`;
 			this.output.line(`[firmware] ${fw.name} installed into ${where}`);
 			void notices.tell(`${fw.name} is installed in ${where}. Songs play it as ${playAs}.`);
@@ -145,7 +145,7 @@ export class FirmwareMarket implements Disposable {
 
 	/** Batch-downloads and installs multiple Available firmwares (or all Available when `ids` is omitted). */
 	async installAll(ids?: string[]): Promise<void> {
-		if (!vscode.workspace.workspaceFolders?.length) {
+		if (!project.folders.length) {
 			void notices.warn('strdltn: open a workspace folder first to install firmwares into firmware/.');
 			return;
 		}
@@ -174,7 +174,7 @@ export class FirmwareMarket implements Disposable {
 					if (!fw) return;
 					task.report(`(${done + 1}/${list.length}) ${fw.name}`);
 					try {
-						const bytes = await vscode.workspace.fs.readFile(await this.previews.hubFile(fw.url));
+						const bytes = await disk.read(await this.previews.hubFile(fw.url));
 						await this.library.install(fw, bytes, false);
 						this.installed.push(fw.id);
 						ok++;
@@ -197,7 +197,7 @@ export class FirmwareMarket implements Disposable {
 	}
 
 	/** What the screen popup runs: an installed firmware from the project, an Available one from its downloaded copy. */
-	async screenSource(id: string): Promise<{ firmware: Omit<ScreenFirmware, 'url'>; file: vscode.Uri } | undefined> {
+	async screenSource(id: string): Promise<{ firmware: Omit<ScreenFirmware, 'url'>; file: Place } | undefined> {
 		const own = this.library.all().find((f) => f.id === id);
 		const file = this.library.file(id);
 		if (own && file) return { firmware: own, file };
@@ -207,7 +207,7 @@ export class FirmwareMarket implements Disposable {
 	}
 
 	/** Cached `fm1_web.wasm` for emulating `.fwsc` firmwares inside VS Code. */
-	emuWasmFile(): Promise<vscode.Uri> {
+	emuWasmFile(): Promise<Place> {
 		return this.previews.emuWasmFile();
 	}
 

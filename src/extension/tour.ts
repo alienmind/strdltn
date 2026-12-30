@@ -2,7 +2,7 @@
 // page that holds the target, and the progress in globalState. A code step is met when the song is evaluated (Play on
 // the bubble, Ctrl+Enter) and the engine's probe passes; a view step by a message a page sends anyway (tourPages.ts
 // hears every page). See "Guided tour" in doc/ARCHITECTURE.md.
-import { actions, type Disposable, type Log, notices, stores } from '#host';
+import { actions, disk, type Disposable, type Log, notices, type Place, placeOf, project, stores } from '#host';
 import * as vscode from 'vscode';
 import type { CatalogItem } from '../shared/catalog';
 import type { SongProbe } from '../shared/tutorial';
@@ -85,13 +85,13 @@ export class GuidedTour implements Disposable {
 	}
 
 	/** The song of the tour: `tutorial/tour.strudel` of the first workspace folder. */
-	uri(): vscode.Uri | undefined {
-		const root = vscode.workspace.workspaceFolders?.[0]?.uri;
-		return root && vscode.Uri.joinPath(root, TUTORIAL_FOLDER, TOUR_FILE);
+	uri(): Place | undefined {
+		const root = project.folders[0]?.place;
+		return root && root.at(TUTORIAL_FOLDER, TOUR_FILE);
 	}
 
-	private isSong(uri: vscode.Uri | string | undefined): boolean {
-		return !!uri && uri.toString() === this.uri()?.toString();
+	private isSong(uri: Place | string | undefined): boolean {
+		return !!uri && String(uri) === this.uri()?.key;
 	}
 
 	/** Chapters of the game the finished sections opened. */
@@ -105,19 +105,16 @@ export class GuidedTour implements Disposable {
 	}
 
 	/** Opens the song (written from the start when it is missing) and shows the step where the tour was left. */
-	async start(options: { restart?: boolean } = {}): Promise<vscode.Uri | undefined> {
+	async start(options: { restart?: boolean } = {}): Promise<Place | undefined> {
 		const uri = this.uri();
 		if (!uri) {
 			void notices.tell('strdltn: open a folder first. The tour writes its song into a tutorial/ folder there.');
 			return undefined;
 		}
-		const exists = await vscode.workspace.fs.stat(uri).then(
-			() => true,
-			() => false,
-		);
+		const exists = !!(await disk.facts(uri));
 		if (!exists) {
-			await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(uri, '..'));
-			await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(TOUR_SONG));
+			await disk.makeFolder(uri.folder);
+			await disk.write(uri, TOUR_SONG);
 		}
 		if (options.restart || this.progress.finished) this.save({ ...this.progress, step: 0, finished: false });
 		this.active = true;
@@ -264,7 +261,7 @@ export class GuidedTour implements Disposable {
 	}
 
 	private songDocument(): vscode.TextDocument | undefined {
-		return vscode.workspace.textDocuments.find((d) => this.isSong(d.uri));
+		return vscode.workspace.textDocuments.find((d) => this.isSong(placeOf(d.uri)));
 	}
 
 	private callout(step: TourStep, more: Partial<TourCallout> = {}): TourCallout {

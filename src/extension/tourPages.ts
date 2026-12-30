@@ -1,7 +1,7 @@
 // Every page the guided tour can draw in, and every message those pages send. The views' own hosts keep their own
 // listeners; this one only listens and posts the tour's message, so a view needs one line to take part: `setPage`
 // (surface.ts) for the views, and the Strudel editor's page when it is ready (extension.ts).
-import { disposable, type Disposable } from '#host';
+import { type Disposable, disposable, type Place } from '#host';
 import * as vscode from 'vscode';
 import type { ToTourPage, TourView } from '../shared/tour';
 
@@ -22,11 +22,11 @@ export class TourPages {
 	private readonly listeners = new Set<Listener>();
 
 	/** A page of `view`. Again for the same webview it only says ready: an editor's page is ready after every reload. */
-	attach(view: string, webview: vscode.Webview, uri?: vscode.Uri): void {
+	attach(view: string, webview: vscode.Webview, uri?: Place): void {
 		if (!isView(view)) return;
 		const known = this.pages.get(webview);
 		if (known) return void this.emit(known, { type: 'ready' });
-		const page: TourPage = { view, webview, ...(uri ? { uri: uri.toString() } : {}) };
+		const page: TourPage = { view, webview, ...(uri ? { uri: uri.key } : {}) };
 		this.pages.set(webview, page);
 		webview.onDidReceiveMessage((message: unknown) => this.emit(page, message));
 		this.emit(page, { type: 'ready' });
@@ -39,7 +39,7 @@ export class TourPages {
 	}
 
 	/** A message as a page of `view` (of the song `uri`, for the editor) sends it: for the API. False when no such page is open. */
-	heard(view: TourView, message: unknown, uri?: vscode.Uri): boolean {
+	heard(view: TourView, message: unknown, uri?: Place): boolean {
 		const page = this.all().find((p) => p.view === view && (view !== 'editor' || p.uri === uri?.toString()));
 		if (page) this.emit(page, message);
 		return !!page;

@@ -1,4 +1,4 @@
-import { actions, desk, type Disposable, type Log, notices, settings, stores } from '#host';
+import { actions, desk, disk, type Disposable, home, type Log, notices, type Place, project, settings, stores, uriOf } from '#host';
 import * as vscode from 'vscode';
 import type { MidiPorts } from '../shared/midi';
 import type { BrowserFilterState, BrowserPage, FromBrowser, HotSwapState, ToBrowser } from '../shared/browser';
@@ -69,7 +69,7 @@ export class BrowserView {
 	private firmware: InstalledFirmware[] = [];
 	private hub: HubFirmware[] = [];
 	private plugins: { installed: readonly InstalledPlugin[]; catalog: readonly CatalogPlugin[] } = { installed: [], catalog: [] };
-	private images: Record<string, vscode.Uri> = {};
+	private images: Record<string, Place> = {};
 	private functions: FunctionDoc[] = [];
 	private items: CatalogItem[] = [];
 	private user: UserIndex = readUserIndex(undefined);
@@ -89,7 +89,7 @@ export class BrowserView {
 			actions: this.actions,
 			output: this.output,
 			songs: this.songs,
-			extensionUri: this.context.extensionUri,
+			extensionUri: home.tool,
 			item: (id) => this.item(id),
 			webview: (page) => this.views.get(page)?.webview,
 			sounds: () => this.sounds,
@@ -120,8 +120,8 @@ export class BrowserView {
 
 	async start(): Promise<void> {
 		try {
-			const file = vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'functions.json');
-			this.functions = JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(file)));
+			const file = home.tool.at('dist', 'functions.json');
+			this.functions = JSON.parse(await disk.text(file));
 		} catch (error) {
 			this.output.line(`browser: the function list is missing (${(error as Error).message})`);
 		}
@@ -142,7 +142,7 @@ export class BrowserView {
 	}
 
 	/** The firmwares on disk, from FirmwareLibrary. */
-	setFirmware(installed: InstalledFirmware[], hub: HubFirmware[], images: Record<string, vscode.Uri>): void {
+	setFirmware(installed: InstalledFirmware[], hub: HubFirmware[], images: Record<string, Place>): void {
 		this.firmware = installed;
 		this.hub = hub;
 		this.images = images;
@@ -156,8 +156,8 @@ export class BrowserView {
 	}
 
 	/** The pictures live in the extension's global storage: the pages may load from there. */
-	private get imageRoot(): vscode.Uri {
-		return vscode.Uri.joinPath(this.context.globalStorageUri, 'firmware');
+	private get imageRoot(): Place {
+		return home.kept.at('firmware');
 	}
 
 	allSounds(): SoundInfo[] {
@@ -171,7 +171,7 @@ export class BrowserView {
 				this.views.set(page, view);
 				// The page plays previews itself: sample files, superdough synths/soundfonts and VIBE FM-1 worklets.
 				setPage(this.context, view.webview, 'browser', {
-					roots: [...(vscode.workspace.workspaceFolders ?? []).map((folder) => folder.uri), this.imageRoot],
+					roots: [...project.folders.map((folder) => folder.place), this.imageRoot],
 					script: [view.webview.cspSource, 'data:', 'blob:', "'unsafe-eval'"],
 					csp: [
 						`worker-src ${view.webview.cspSource} data: blob:`,
@@ -235,7 +235,7 @@ export class BrowserView {
 
 	/** Returns all catalog items with firmware preview image URIs resolved for an arbitrary webview (e.g. Synths Gallery). */
 	itemsFor(webview: vscode.Webview): CatalogItem[] {
-		const mapped = Object.fromEntries(Object.entries(this.images).map(([id, uri]) => [id, webview.asWebviewUri(uri).toString()]));
+		const mapped = Object.fromEntries(Object.entries(this.images).map(([id, uri]) => [id, webview.asWebviewUri(uriOf(uri)).toString()]));
 		return this.items.map((item) => {
 			if (item.kind !== 'firmware') return item;
 			const id = item.id.slice('firmware:'.length);
@@ -271,11 +271,11 @@ export class BrowserView {
 			if (item.runtime === 'fwsc') {
 				const emu = await this.actions.emuWasmFile();
 				if (!emu) return undefined;
-				const workletUrl = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'fm1-worklet.js')).toString();
-				return { kind: 'fm1', id: fwId, url: webview.asWebviewUri(file).toString(), emuUrl: webview.asWebviewUri(emu).toString(), workletUrl, bpm, duration };
+				const workletUrl = webview.asWebviewUri(uriOf(home.tool.at('dist', 'fm1-worklet.js'))).toString();
+				return { kind: 'fm1', id: fwId, url: webview.asWebviewUri(uriOf(file)).toString(), emuUrl: webview.asWebviewUri(uriOf(emu)).toString(), workletUrl, bpm, duration };
 			}
-			const workletUrl = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'vibe-worklet.js')).toString();
-			return { kind: 'firmware', id: fwId, url: webview.asWebviewUri(file).toString(), workletUrl, bpm, duration };
+			const workletUrl = webview.asWebviewUri(uriOf(home.tool.at('dist', 'vibe-worklet.js'))).toString();
+			return { kind: 'firmware', id: fwId, url: webview.asWebviewUri(uriOf(file)).toString(), workletUrl, bpm, duration };
 		}
 		const plan = previewPlan(this.sounds.find((sound) => sound.name === item.sound), variation);
 		if (plan) return { ...plan, duration };
@@ -320,7 +320,7 @@ export class BrowserView {
 	}
 
 	private rebuild(): void {
-		const snippetItems = this.snippets.all().map((snippet) => snippetItem(snippet, vscode.workspace.asRelativePath(snippet.uri)));
+		const snippetItems = this.snippets.all().map((snippet) => snippetItem(snippet, project.label(snippet.uri)));
 		const renders = this.songs.renders().map((audio) => renderItem(audio.path, audio.song));
 		const midi = [...this.midiPorts.outputs.map((name) => midiItem(name, 'out')), ...this.midiPorts.inputs.map((name) => midiItem(name, 'in'))];
 		// The engine's order of its firmwares: a row plays by its position, as `vibefm1:3` or `fm1:0` does.
@@ -328,7 +328,7 @@ export class BrowserView {
 		const fm1Engine = this.sounds.find((sound) => sound.name === 'fm1')?.variations ?? [];
 		// A webview URL is the same for every view of the Browser; without a view yet there are no pictures to show.
 		const webview = [...this.views.values()][0]?.webview;
-		const images = webview ? Object.fromEntries(Object.entries(this.images).map(([id, uri]) => [id, webview.asWebviewUri(uri).toString()])) : {};
+		const images = webview ? Object.fromEntries(Object.entries(this.images).map(([id, uri]) => [id, webview.asWebviewUri(uriOf(uri)).toString()])) : {};
 		this.items = [...soundItems(this.sounds), ...firmwareItems(this.firmware, availableFirmware(this.hub, this.firmware), engine, images, fm1Engine), ...pluginItems(this.plugins.installed, this.plugins.catalog, images), ...snippetItems, ...this.songs.all().map(songItem), ...renders, ...midi, ...this.functions.map(functionItem), ...this.tutorial];
 		// A pack loads hundreds of sounds one by one, and each change would send 2000 items.
 		clearTimeout(this.pushTimer);
@@ -520,7 +520,7 @@ export class BrowserView {
 			}
 			case 'copyPath': {
 				const uri = this.fileOf(message.id);
-				if (uri) await desk.copy(uri.scheme === 'file' ? uri.fsPath : uri.toString());
+				if (uri) await desk.copy(uri.onThisDisk ? uri.disk : uri.key);
 				return;
 			}
 			case 'log':
@@ -540,7 +540,7 @@ export class BrowserView {
 	private hotSwapShown = false;
 
 	/** The file of a song or snippet row. */
-	fileOf(id: string): vscode.Uri | undefined {
+	fileOf(id: string): Place | undefined {
 		const item = this.item(id);
 		if (item?.kind === 'song' && item.path) return this.songs.uri(item.path);
 		if (id.startsWith('snippet:')) return this.snippets.find(id.slice('snippet:'.length))?.uri;
@@ -552,22 +552,16 @@ export class BrowserView {
 	 * folder of `group` (the one picked in the Songs tree), else the workspace root. It opens in the Strudel editor, and
 	 * the Browser shows it in Songs with its name ready to be typed over. Undefined without a folder to write in.
 	 */
-	async newTrack(group?: string, rename = true): Promise<{ uri: vscode.Uri; path?: string; id?: string } | undefined> {
+	async newTrack(group?: string, rename = true): Promise<{ uri: Place; path?: string; id?: string } | undefined> {
 		const picked = group ?? (this.filter.category === 'songs' ? this.filter.group : undefined);
 		const folder = this.songs.folderOf(picked);
 		if (!folder) {
 			void notices.tell('strdltn: open a folder first: a new track is a file in it.');
 			return undefined;
 		}
-		let taken: string[] = [];
-		try {
-			taken = (await vscode.workspace.fs.readDirectory(folder)).map(([name]) => name);
-		} catch {
-			await vscode.workspace.fs.createDirectory(folder);
-		}
-		const name = uniqueTrackName(taken);
-		const uri = vscode.Uri.joinPath(folder, name);
-		await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(starterTrack(name.slice(0, -'.strudel'.length) || NEW_TRACK)));
+		const name = uniqueTrackName(((await disk.list(folder)) ?? []).map((entry) => entry.name));
+		const uri = folder.at(name);
+		await disk.write(uri, starterTrack(name.slice(0, -'.strudel'.length) || NEW_TRACK));
 		await this.songs.refresh();
 		this.rebuild();
 		const path = this.songs.pathOf(uri);
@@ -582,7 +576,7 @@ export class BrowserView {
 				setTimeout(() => this.post({ type: 'rename', id }, 'library'), 400);
 			}
 		}
-		this.output.line(`browser: new track ${vscode.workspace.asRelativePath(uri)}`);
+		this.output.line(`browser: new track ${project.label(uri)}`);
 		return { uri, path, id };
 	}
 
@@ -590,26 +584,23 @@ export class BrowserView {
 	 * Renames a song or snippet file (F2 in the Browser): `typed` with `.strudel` kept, in the same folder. A
 	 * WorkspaceEdit.renameFile, so VS Code moves open editors with it.
 	 */
-	async renameFile(id: string, typed: string): Promise<{ uri: vscode.Uri; path?: string } | { error: string }> {
+	async renameFile(id: string, typed: string): Promise<{ uri: Place; path?: string } | { error: string }> {
 		const uri = this.fileOf(id);
 		if (!uri) return { error: 'that row is not a song or a snippet file.' };
 		const result = renamedFile(typed);
 		if ('error' in result) return result;
-		const target = vscode.Uri.joinPath(uri, '..', result.name);
-		if (target.toString() === uri.toString()) return { uri, path: this.songs.pathOf(uri) };
+		const target = uri.at('..', result.name);
+		if (target.key === uri.key) return { uri, path: this.songs.pathOf(uri) };
 		// Windows does not tell names apart by case: renaming "a" to "A" is a rename, not a clash.
 		const caseOnly = target.path.toLowerCase() === uri.path.toLowerCase();
-		const exists = await vscode.workspace.fs.stat(target).then(
-			() => true,
-			() => false,
-		);
+		const exists = !!(await disk.facts(target));
 		if (!caseOnly && exists) return { error: `${result.name} is there already.` };
 		const edit = new vscode.WorkspaceEdit();
-		edit.renameFile(uri, target, { overwrite: false });
+		edit.renameFile(uriOf(uri), uriOf(target), { overwrite: false });
 		if (!(await vscode.workspace.applyEdit(edit))) return { error: `VS Code did not rename ${uri.path.split('/').pop()}.` };
 		await Promise.all([this.songs.refresh(), this.snippets.refresh()]);
 		this.rebuild();
-		this.output.line(`browser: renamed ${vscode.workspace.asRelativePath(uri)} to ${result.name}`);
+		this.output.line(`browser: renamed ${project.label(uri)} to ${result.name}`);
 		return { uri: target, path: this.songs.pathOf(target) };
 	}
 
@@ -629,20 +620,20 @@ export class BrowserView {
 		this.actions.stopSong?.(uri);
 		const tabs = vscode.window.tabGroups.all
 			.flatMap((group) => group.tabs)
-			.filter((tab) => (tab.input as { uri?: vscode.Uri } | undefined)?.uri?.toString() === uri.toString() && !tab.isDirty);
+			.filter((tab) => (tab.input as { uri?: vscode.Uri } | undefined)?.uri?.toString() === uri.key && !tab.isDirty);
 		if (tabs.length) await vscode.window.tabGroups.close(tabs, true);
 		try {
-			await vscode.workspace.fs.delete(uri, { useTrash: true });
+			await disk.remove(uri, { trash: true });
 		} catch (error) {
 			if (ask) {
 				const answer = await notices.confirm({ text: `${name} could not go to the trash (${(error as Error).message}). Delete it for good?`, warning: true }, 'Delete');
 				if (answer !== 'Delete') return false;
 			}
-			await vscode.workspace.fs.delete(uri, { useTrash: false });
+			await disk.remove(uri);
 		}
 		await Promise.all([this.songs.refresh(), this.snippets.refresh()]);
 		this.rebuild();
-		this.output.line(`browser: deleted ${vscode.workspace.asRelativePath(uri)}`);
+		this.output.line(`browser: deleted ${project.label(uri)}`);
 		return true;
 	}
 
@@ -673,11 +664,11 @@ export class BrowserView {
 			const item = this.item(id);
 			const snippet = item?.kind === 'snippet' ? this.snippets.find(id.slice('snippet:'.length)) : undefined;
 			if (snippet && item) {
-				const document = await vscode.workspace.openTextDocument(snippet.uri);
+				const document = await vscode.workspace.openTextDocument(uriOf(snippet.uri));
 				const before = document.getText();
 				const after = setSnippetTags(before, snippetWords(item.tags, add, remove));
 				if (after !== before) {
-					edit.replace(snippet.uri, new vscode.Range(document.positionAt(0), document.positionAt(before.length)), after);
+					edit.replace(uriOf(snippet.uri), new vscode.Range(document.positionAt(0), document.positionAt(before.length)), after);
 					editsFiles = true;
 				}
 			}
@@ -693,19 +684,20 @@ export class BrowserView {
 	}
 
 	/** The project file sits in the first workspace folder. Without a folder, VS Code keeps it for the window. */
-	private indexUri(): vscode.Uri | undefined {
-		const folder = vscode.workspace.workspaceFolders?.[0];
-		return folder && vscode.Uri.joinPath(folder.uri, INDEX_FILE);
+	private indexUri(): Place | undefined {
+		const folder = project.folders[0];
+		return folder && folder.place.at(INDEX_FILE);
 	}
 
 	private async loadUser(): Promise<void> {
 		const uri = this.indexUri();
 		try {
-			const json = uri ? JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(uri))) : stores.project.get(INDEX_FILE);
+			// No file yet is normal.
+			const json = !uri ? stores.project.get(INDEX_FILE) : (await disk.facts(uri)) ? JSON.parse(await disk.text(uri)) : undefined;
 			this.user = readUserIndex(json);
 		} catch (error) {
-			// No file yet is normal. A broken file is said once, and left as it is until the next save.
-			if (!(error instanceof vscode.FileSystemError)) this.output.line(`browser: ${INDEX_FILE} could not be read: ${(error as Error).message}`);
+			// A broken file is said once, and left as it is until the next save.
+			this.output.line(`browser: ${INDEX_FILE} could not be read: ${(error as Error).message}`);
 			this.user = readUserIndex(undefined);
 		}
 		this.post({ type: 'user', user: this.user });
@@ -717,6 +709,6 @@ export class BrowserView {
 		for (const listener of this.userListeners) listener(this.user);
 		const uri = this.indexUri();
 		if (!uri) return void (await stores.project.set(INDEX_FILE, JSON.parse(writeUserIndex(this.user))));
-		await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(writeUserIndex(this.user)));
+		await disk.write(uri, writeUserIndex(this.user));
 	}
 }

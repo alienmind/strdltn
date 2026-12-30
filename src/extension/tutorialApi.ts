@@ -1,4 +1,5 @@
 // The part of the API (api.ts) for the tutorial game and the guided tour. Only the integration test uses it.
+import { type Place, uriOf } from '#host';
 import * as vscode from 'vscode';
 import { lf } from '../shared/sync';
 import type { TourButton, TourView } from '../shared/tour';
@@ -19,11 +20,11 @@ export interface TutorialApi {
 	 * Verify of the stage file `uri` without playing it: `stage`, `passed`, `result` (`passed`, `results` of `label`,
 	 * `ok`, `message`, `line`, and `failed`), `points` (on the first pass), `score`, `streak`, `error` (the engine's).
 	 */
-	tutorialVerify(uri: vscode.Uri): Promise<VerifyOutcome | undefined>;
+	tutorialVerify(uri: Place): Promise<VerifyOutcome | undefined>;
 	/** A HUD button (`hint`, `next`, `retry`, `hardcore`, `sfx`; `verify` as above) on the stage file `uri`; returns `tutorialState(uri)`. */
-	tutorialAction(uri: vscode.Uri, action: TutorialAction): Promise<ReturnType<TutorialGame['state']>>;
+	tutorialAction(uri: Place, action: TutorialAction): Promise<ReturnType<TutorialGame['state']>>;
 	/** Hardcore on or off for every stage; `parSeconds` replaces every stage's par time (0 gives them back). Starts the clock of the open stage `uri`. */
-	tutorialHardcore(on: boolean, parSeconds?: number, uri?: vscode.Uri): ReturnType<TutorialGame['state']>;
+	tutorialHardcore(on: boolean, parSeconds?: number, uri?: Place): ReturnType<TutorialGame['state']>;
 	/**
 	 * `progress` (what globalState keeps: `score`, `streak`, `bestStreak`, `hardcoreStreak`, `hardcore`, `sfx`, `stages`
 	 * by id with `stars`, `best`, `bestSeconds`, `hardcore`, `passes`), and for a stage file `uri`: `stage`, `attempt`
@@ -31,7 +32,7 @@ export interface TutorialApi {
 	 * (what the page drew: `wash` 'fail' | 'pass' | 'none', `message`, `line`, `collapsed`, `secondsLeft`, `sfx`).
 	 * `files`: the stage files of this session.
 	 */
-	tutorialState(uri?: vscode.Uri): ReturnType<TutorialGame['state']>;
+	tutorialState(uri?: Place): ReturnType<TutorialGame['state']>;
 	/** Forgets the progress in globalState and every attempt. The files stay. */
 	tutorialReset(): Promise<void>;
 	/** `strdltn.tour.start`, and waits until the song's page is ready: the song's `uri` and `text`. `restart` starts at step 1. */
@@ -57,12 +58,12 @@ export interface TutorialApiDeps {
 }
 
 /** Until the Strudel editor of `uri` is ready, at most 30 s; then its text. */
-async function readyText(d: TutorialApiDeps, uri: vscode.Uri): Promise<{ uri: string; text: string }> {
-	for (let i = 0; i < 300 && ![...d.sessions].some((s) => s.document.uri.toString() === uri.toString() && s.ready); i++) await new Promise((resolve) => setTimeout(resolve, 100));
-	return { uri: uri.toString(), text: lf((await vscode.workspace.openTextDocument(uri)).getText()) };
+async function readyText(d: TutorialApiDeps, uri: Place): Promise<{ uri: string; text: string }> {
+	for (let i = 0; i < 300 && ![...d.sessions].some((s) => s.document.uri.toString() === uri.key && s.ready); i++) await new Promise((resolve) => setTimeout(resolve, 100));
+	return { uri: uri.key, text: lf((await vscode.workspace.openTextDocument(uriOf(uri))).getText()) };
 }
 
-const openDocument = (uri: vscode.Uri | undefined) => uri && vscode.workspace.textDocuments.find((doc) => doc.uri.toString() === uri.toString());
+const openDocument = (uri: Place | undefined) => uri && vscode.workspace.textDocuments.find((doc) => doc.uri.toString() === uri.key);
 
 export function tutorialApi(d: TutorialApiDeps): TutorialApi {
 	return {
@@ -70,9 +71,9 @@ export function tutorialApi(d: TutorialApiDeps): TutorialApi {
 			const uri = await d.tutorial.open(id, { reset, anyLock: true });
 			return uri && readyText(d, uri);
 		},
-		tutorialVerify: async (uri) => d.tutorial.verify(await vscode.workspace.openTextDocument(uri)),
+		tutorialVerify: async (uri) => d.tutorial.verify(await vscode.workspace.openTextDocument(uriOf(uri))),
 		tutorialAction: async (uri, action) => {
-			const document = await vscode.workspace.openTextDocument(uri);
+			const document = await vscode.workspace.openTextDocument(uriOf(uri));
 			await d.tutorial.action(document, action);
 			return d.tutorial.state(document);
 		},

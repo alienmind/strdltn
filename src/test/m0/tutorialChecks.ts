@@ -1,6 +1,7 @@
 // Checks of the tutorial game, and its Retry, Sound effects and the demo without a HUD (T7, T8, T11).
 import type * as vscode from 'vscode';
 import { type Ctx, sleep } from './context';
+import { placeOf } from '../../host/vscode/places';
 
 type Results = Record<string, unknown>;
 const at = (value: unknown, key: string): unknown => (value && typeof value === 'object' ? (value as Results)[key] : undefined);
@@ -29,28 +30,28 @@ export async function retryAndSfx(t: Ctx, uri: vscode.Uri, starter: string): Pro
 	const { api, demo, textLf, restore, until, steady, expect } = t;
 	const out: Results = {};
 	await restore(uri, `${starter}\n// a change\n`);
-	const retried = await api.tutorialAction(uri, 'retry');
+	const retried = await api.tutorialAction(placeOf(uri), 'retry');
 	await until(async () => (await textLf(uri)) === t.lf(starter), 3000);
 	out.retry = { text: (await textLf(uri)) === t.lf(starter), wash: retried.view?.wash, timedOut: retried.attempt?.timedOut };
 	expect('T7', 'Retry puts the starter back', (await textLf(uri)) === t.lf(starter), true);
 	// The action's answer is the page as it was before Retry; the page reports the cleared wash a moment later.
-	await until(() => api.tutorialState(uri).view?.wash !== 'fail', 3000);
-	expect('T7', 'the red goes', api.tutorialState(uri).view?.wash === 'fail', false);
-	const sfxBefore = api.tutorialState(uri).progress.sfx;
-	const off = await api.tutorialAction(uri, 'sfx');
+	await until(() => api.tutorialState(placeOf(uri)).view?.wash !== 'fail', 3000);
+	expect('T7', 'the red goes', api.tutorialState(placeOf(uri)).view?.wash === 'fail', false);
+	const sfxBefore = api.tutorialState(placeOf(uri)).progress.sfx;
+	const off = await api.tutorialAction(placeOf(uri), 'sfx');
 	// The page's report of the sounds it played, once it has taken the setting.
-	const played = (await steady(() => api.tutorialState(uri).view?.sfx.length, 2000, 300)) ?? 0;
+	const played = (await steady(() => api.tutorialState(placeOf(uri)).view?.sfx.length, 2000, 300)) ?? 0;
 	expect('T8', 'Sound effects off is kept', off.progress.sfx, !sfxBefore);
-	await api.tutorialVerify(uri);
-	await until(() => api.tutorialState(uri).view?.wash === 'fail', 5000);
+	await api.tutorialVerify(placeOf(uri));
+	await until(() => api.tutorialState(placeOf(uri)).view?.wash === 'fail', 5000);
 	// Nothing to wait for: the check is that no buzz comes with the red.
 	await sleep(500);
-	out.sfx = { before: sfxBefore, progress: off.progress.sfx, played: api.tutorialState(uri).view?.sfx.slice(played) };
-	expect('T8', 'a wrong Verify with sounds off plays no buzz', api.tutorialState(uri).view?.sfx.length, played);
-	expect('T8', 'a wrong Verify still shows the red wash', api.tutorialState(uri).view?.wash, 'fail');
-	await api.tutorialAction(uri, 'sfx');
-	expect('T8', 'a second click turns the sounds back on', api.tutorialState(uri).progress.sfx, sfxBefore);
-	expect('T11', 'demo.strudel has no HUD', api.tutorialState(demo).view, undefined);
-	expect('T11', 'demo.strudel is not a stage', api.tutorialState(demo).stage, undefined);
+	out.sfx = { before: sfxBefore, progress: off.progress.sfx, played: api.tutorialState(placeOf(uri)).view?.sfx.slice(played) };
+	expect('T8', 'a wrong Verify with sounds off plays no buzz', api.tutorialState(placeOf(uri)).view?.sfx.length, played);
+	expect('T8', 'a wrong Verify still shows the red wash', api.tutorialState(placeOf(uri)).view?.wash, 'fail');
+	await api.tutorialAction(placeOf(uri), 'sfx');
+	expect('T8', 'a second click turns the sounds back on', api.tutorialState(placeOf(uri)).progress.sfx, sfxBefore);
+	expect('T11', 'demo.strudel has no HUD', api.tutorialState(placeOf(demo)).view, undefined);
+	expect('T11', 'demo.strudel is not a stage', api.tutorialState(placeOf(demo)).stage, undefined);
 	return out;
 }

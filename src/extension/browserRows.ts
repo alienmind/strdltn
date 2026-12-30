@@ -5,6 +5,7 @@ import type { FromBrowser, ToBrowser } from '../shared/browser';
 import { type CatalogItem, soundCode } from '../shared/catalog';
 import type { ControlsState } from '../shared/controls';
 import { firmwareCode, HARDWARE_FM1_PROFILES } from '../shared/firmware';
+import { songSoundUrls, soundFiles } from '../shared/offlineSounds';
 import { DEFAULT_PREVIEW_BPM, firstVariation, previewCycleSeconds, previewPlan } from '../shared/preview';
 import type { SoundInfo } from '../shared/protocol';
 import { parseSnippet } from '../shared/snippet';
@@ -22,6 +23,14 @@ export interface RowHost {
 	post(message: ToBrowser): void;
 	/** Opens a song, a render or a tutorial stage. */
 	open(item: CatalogItem): Promise<void>;
+}
+
+/** The sounds of the rows, or those the song in front names, kept on the device. */
+export async function keepSounds(host: RowHost, { ids, label }: Extract<FromBrowser, { type: 'keepOffline' }>): Promise<void> {
+	if (ids) return desk.keepOffline?.(soundFiles(ids.flatMap((id) => host.item(id) ?? [])), label);
+	const song = host.actions.song();
+	if (!song) return void notices.hint('Open a song first: its sounds are the ones that are kept.', 6000);
+	return desk.keepOffline?.(songSoundUrls(song.text, host.sounds()), song.name);
 }
 
 const firmwareId = (item: CatalogItem) => item.id.slice('firmware:'.length);

@@ -204,6 +204,7 @@ export class BrowserPage implements App {
 				return model.start(message);
 			case 'items':
 				model.items = message.items;
+				model.keeps = !!message.keeps;
 				return this.draw();
 			case 'user':
 				model.user = message.user;

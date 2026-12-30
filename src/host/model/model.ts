@@ -104,6 +104,8 @@ export interface Desk {
 	showFile(file: Place, options?: { outside?: boolean }): Promise<void>;
 	/** Opens the place where a set of settings and views is imported. */
 	profiles(): Promise<void>;
+	/** Fetches sounds from the network for a time without one. Only where the tool keeps them itself. */
+	keepOffline?(urls: readonly string[], label: string): Promise<void>;
 	/** For a report of a problem, and for what only works near the user's devices. */
 	readonly about: { app: string; host: string; version: string; ui: 'Desktop' | 'Web'; remote?: string };
 }

@@ -52,6 +52,8 @@ export interface BrowserActions {
 	openGallery?(tab?: GalleryTab): void;
 	/** The hot-swap: lock at the cursor of the song in front, step, pick, end (src/extension/hotSwap.ts). */
 	hotSwap?(message: Extract<FromBrowser, { type: 'hotSwap' | 'hotSwapStep' | 'hotSwapPick' | 'hotSwapEnd' }>): Promise<void>;
+	/** The song in front, or the one last there. */
+	song(): { name: string; text: string } | undefined;
 	/** Stops a song that plays, before its file is deleted. */
 	stopSong?(uri: Place): void;
 	/** Plays a stage of the tutorial game: its file in the Strudel editor, with the HUD (src/extension/tutorial.ts). */

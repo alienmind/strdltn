@@ -1,5 +1,7 @@
 // The service worker of the web editor: it keeps all files of one version, so the installed app starts without a network.
-// A new version is fetched beside the old one and waits until the user takes it (app.ts).
+// A new version is fetched beside the old one and waits until the user takes it (app.ts). The sounds that were heard are
+// kept too, apart from the versions: a song plays without a network the sounds it played with one.
+import { keptAs, SOUND_CACHE } from '../../shared/offlineSounds';
 
 interface Lasting extends Event {
 	waitUntil(work: Promise<unknown>): void;
@@ -13,6 +15,7 @@ interface AppScope {
 	addEventListener(type: 'fetch', listener: (event: Asked) => void): void;
 	addEventListener(type: 'message', listener: (event: MessageEvent) => void): void;
 	skipWaiting(): Promise<void>;
+	readonly location: Location;
 }
 
 /** Written by scripts/web/app.mjs: the version, and every file of it relative to the page. */
@@ -60,6 +63,20 @@ async function page(request: Request): Promise<Response> {
 	return signIn ? answer : own;
 }
 
+/** The kept copy when it is as good as a new one or there is no network, else a new one, which is kept. */
+async function sound(request: Request, address: string, kind: 'sound' | 'list'): Promise<Response> {
+	const cache = await caches.open(SOUND_CACHE);
+	const own = await cache.match(address, { ignoreVary: true });
+	if (own && kind === 'sound') return own;
+	const answer = await fetch(request).catch((error: unknown) => {
+		if (own) return own;
+		throw error;
+	});
+	// A full disk keeps nothing more: the sound plays all the same.
+	if (answer !== own && answer.ok && answer.type !== 'opaque') await cache.put(address, answer.clone()).catch(() => undefined);
+	return answer.ok || !own ? answer : own;
+}
+
 scope.addEventListener('install', (event) => event.waitUntil(install()));
 scope.addEventListener('activate', (event) => event.waitUntil(removeOld()));
 scope.addEventListener('message', ({ data }) => data === 'take' && void scope.skipWaiting());
@@ -68,6 +85,8 @@ scope.addEventListener('fetch', (event) => {
 	if (request.method !== 'GET') return;
 	const { origin, pathname } = new URL(request.url);
 	const address = origin + pathname;
+	const kind = origin === scope.location.origin || request.headers.has('range') ? undefined : keptAs(request.url);
 	if (request.mode === 'navigate' && (address === PAGE || address === `${PAGE}index.html`)) event.respondWith(page(request));
 	else if (files.has(address)) event.respondWith(file(request, address));
+	else if (kind) event.respondWith(sound(request, address, kind));
 });

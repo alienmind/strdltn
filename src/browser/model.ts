@@ -33,6 +33,8 @@ export class Model {
 	preview = true;
 	flashEnabled = false;
 	nativeRunning = new Set<string>();
+	/** Sounds can be kept for a time without a network. */
+	keeps = false;
 	filter: BrowserFilterState = placeFilter({});
 	/** A sound hot-swap is locked: the list is its sounds, and the keys step through it. Set by the host. */
 	swap: HotSwapState | undefined;

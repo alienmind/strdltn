@@ -32,7 +32,7 @@ import type { InstalledPlugin } from '../shared/plugins';
 import type { BrowserActions } from './browserActions';
 import { DEFAULT_PREVIEW_BPM, firstVariation, previewCycleSeconds, type PreviewPlan, previewPlan } from '../shared/preview';
 import { PREVIEWS, setPage } from './surface';
-import { copyRow, firmwareRow, insertRow, insertSong, openRow, playRow, type RowHost, uninstallRow } from './browserRows';
+import { copyRow, firmwareRow, insertRow, insertSong, keepSounds, openRow, playRow, type RowHost, uninstallRow } from './browserRows';
 import { builtInItems, builtInText, isBuiltIn } from '../shared/builtIn';
 import { DropRelay } from '../shared/dropRelay';
 
@@ -322,7 +322,7 @@ export class BrowserView {
 		// A pack loads hundreds of sounds one by one, and each change would send 2000 items.
 		clearTimeout(this.pushTimer);
 		this.pushTimer = setTimeout(() => {
-			this.post({ type: 'items', items: this.items });
+			this.post({ type: 'items', items: this.items, keeps: !!desk.keepOffline });
 			for (const listener of this.itemsListeners) listener();
 		}, 150);
 	}
@@ -384,6 +384,8 @@ export class BrowserView {
 			case 'installAll':
 				if (message.ids.length) await this.actions.installAll(message.ids);
 				return;
+			case 'keepOffline':
+				return keepSounds(rows, message);
 			case 'manageRepos':
 				return this.actions.manageRepos();
 			case 'insertSong':

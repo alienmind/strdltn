@@ -27,7 +27,8 @@ export const BROWSER_VIEW = 'strdltn.browser';
 
 export type ToBrowser =
 	| { type: 'init'; items: CatalogItem[]; user: UserIndex; preview: boolean; filter: BrowserFilterState; flashEnabled?: boolean }
-	| { type: 'items'; items: CatalogItem[] }
+	/** `keeps`: sounds can be kept for a time without a network. */
+	| { type: 'items'; items: CatalogItem[]; keeps?: boolean }
 	| { type: 'user'; user: UserIndex }
 	| { type: 'preview'; on: boolean }
 	| { type: 'focusSearch' }
@@ -92,6 +93,8 @@ export type FromBrowser =
 	| { type: 'addPlugin' }
 	/** Batch-installs all currently shown Available firmwares into the project. */
 	| { type: 'installAll'; ids: string[] }
+	/** Fetches the sounds `ids` for a time without a network, or without ids those of the song in front. */
+	| { type: 'keepOffline'; ids?: string[]; label: string }
 	/** Turns one color on or off for the items. `color` 0 clears every color. */
 	| { type: 'color'; ids: string[]; color: number; on: boolean }
 	| { type: 'tags'; ids: string[]; add: string[]; remove: string[] }

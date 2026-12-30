@@ -13,6 +13,17 @@ const KEY = 'strdltn.folders';
 const parentOf = (path: string) => path.split('/').slice(0, -1).join('/');
 const nameOf = (path: string) => path.split('/').pop() ?? path;
 
+const megabytes = (bytes = 0) => `${Math.round(bytes / 1e6)} MB`;
+
+/** What the browser promised about the page's storage, for the user to read. */
+async function storageLine(): Promise<string> {
+	const { storage } = navigator;
+	if (!storage?.persisted) return '';
+	const [kept, { usage }] = await Promise.all([storage.persisted(), storage.estimate()]);
+	const used = `${megabytes(usage)} used, with the sounds kept for a time without a network.`;
+	return kept ? `The browser will not clear them by itself. ${used}` : `The browser may clear them when the disk is full: install strdltn as an app, and download a copy now and then. ${used}`;
+}
+
 let asked = false;
 /** Asks the browser not to clear the page's storage when the disk is full. Once there is something to lose, as some browsers ask the user. */
 function keepStorage(): void {
@@ -26,6 +37,7 @@ export class FilesView {
 	readonly buttons = el('div', 'actions');
 	private readonly rows = el('div', 'file-rows');
 	private readonly note = el('p', 'files-note');
+	private readonly storage = el('p', 'files-note');
 	private files: FileInfo[] = [];
 	private readonly open = new Set<string>(JSON.parse(localStorage.getItem(KEY) ?? '[]') as string[]);
 	private active: string | undefined;
@@ -35,13 +47,15 @@ export class FilesView {
 		private readonly host: Host,
 		private readonly opened: () => void,
 	) {
-		this.root.append(this.rows, this.note);
+		this.root.append(this.rows, this.note, this.storage);
 		host.on('files', ({ files }) => {
 			this.files = files;
 			this.draw();
 		});
 		host.on('tabs', ({ tabs, active }) => {
 			this.active = tabs.find((tab) => tab.id === active)?.path;
+			// An example that was changed is in no file yet, and would be lost as well.
+			if (tabs.some(({ unsaved }) => unsaved)) keepStorage();
 			this.draw();
 		});
 		this.button('new-file', 'New file', () => this.act({ action: 'newFile', folder: '' }));
@@ -128,6 +142,7 @@ export class FilesView {
 		const own = this.files.filter((file) => !file.folder && !file.path.startsWith('.strdltn/')).length;
 		if (own) keepStorage();
 		this.note.textContent = `Your files stay in this browser, on this device. ${own ? 'Download all makes a copy of them.' : 'There are none yet: open a song in the Browser and save it with Ctrl+S.'}`;
+		void storageLine().then((line) => this.storage.replaceChildren(line));
 	}
 
 	private row(file: FileInfo, depth: number): HTMLElement {

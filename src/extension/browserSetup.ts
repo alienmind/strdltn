@@ -31,6 +31,10 @@ function songActions(p: Parts): Omit<BrowserActions, keyof ReturnType<typeof fir
 			if (message.type === 'hotSwapPick') return p.hotSwap.pick(message.id);
 			return p.hotSwap.end(message.keep);
 		},
+		song: () => {
+			const at = p.edits.insertTarget();
+			return at && { name: at.name.replace(/\.strudel$/, ''), text: at.text };
+		},
 		stopSong: (uri) => {
 			for (const session of p.sessions.all) if (session.document.key === uri.key && session.started) session.stop();
 		},

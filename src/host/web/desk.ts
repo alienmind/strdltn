@@ -1,6 +1,7 @@
 import type { Desk } from '../model/model';
 import { downloadPlace } from './fileActions';
 import { notices } from './notices';
+import { keepOffline } from './offline';
 import { here } from './project';
 import { post } from './shell';
 import { window } from './window';
@@ -20,5 +21,6 @@ export const desk: Desk = {
 		else post({ type: 'reveal', view: 'files', focus: true });
 	},
 	profiles: async () => void notices.tell('The strdltn profile is for VS Code on your computer. Here everything is set up already.'),
+	keepOffline,
 	about: { app: 'strdltn web', host: 'web', version: '-', ui: 'Web' },
 };

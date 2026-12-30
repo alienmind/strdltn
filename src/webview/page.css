@@ -175,6 +175,15 @@ body.stage #dock {
 	opacity: 0.72;
 }
 
+/* These buttons are too small for a finger, and on a phone their column takes a fifth of the width: only the color of the
+   part stays. The clips and the strips have the same buttons, larger. */
+@media (pointer: coarse) {
+	.strdltn-actions .cm-gutterElement { padding: 0 2px; }
+	.strdltn-act-row { grid-template-columns: 3px; }
+	.strdltn-act-row > .strdltn-act-color { margin-right: 0; }
+	.strdltn-act-row > :is(.strdltn-act, .strdltn-act-gap) { display: none; }
+}
+
 .strdltn-act:hover {
 	opacity: 1;
 	border-color: var(--strdltn-glass-line-hover);

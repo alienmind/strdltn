@@ -74,6 +74,7 @@ export async function testPhone(tab, base, check) {
 	await shot('web-phone-arrangement');
 	await go('code');
 	check('so is the code', (await shows('the code', `document.querySelector('.view-webview .cm-content').offsetWidth > 100`)) && (await shows('its button', `document.querySelector('.phone-view.active')?.dataset.view === 'code'`)));
+	check('it starts near the left edge', (await js(`document.querySelector('.view-webview .cm-content').getBoundingClientRect().left`)) < 60);
 	check('the line numbers go with the code', await js(`getComputedStyle(document.querySelector('.view-webview .cm-gutters')).position !== 'sticky'`));
 	await click('.phone-play');
 	check('Play stops the song', await shows('stopped', `document.querySelector('.phone-play').title === 'Play'`));

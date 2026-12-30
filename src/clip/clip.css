@@ -143,9 +143,12 @@
 	.pill.on { background: var(--track-color); color: var(--strdltn-on-accent); border-color: transparent; }
 
 	@container (max-width: 520px) {
-		.seq { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; gap: 8px; padding: 6px; }
+		.seq { grid-template-columns: max-content; grid-auto-rows: auto; }
+	}
+	/* A phone: the part's name over its rows, and eight steps a line, as wide as the window gives. A mouse scrolls the line. */
+	@media (pointer: coarse) { @container (max-width: 520px) {
+		.seq { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 6px; }
 		.grid { padding: 4px; }
-		/* The part's name over its rows, and eight steps a line, as wide as the window gives. */
 		.part { flex-direction: column; gap: 4px; }
 		.part.lanes { display: none; }
 		.part-head { width: auto; flex-direction: row; align-items: center; gap: 8px; }
@@ -155,7 +158,7 @@
 		.cells { flex: 1; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
 		.cell { width: auto; height: 34px; }
 		.cell.group { margin-left: 0; }
-	}
+	} }
 
 	/* Colors the canvas reads (a computed color is a plain rgb()). */
 	.probe-bg { color: var(--strdltn-surface-recessed); }

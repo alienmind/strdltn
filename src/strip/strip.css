@@ -73,7 +73,7 @@ body.with-strip > :is(.viewport-song, .clip-window) { top: 37px; }
 
 /* - and + around a number are for a finger; a mouse drags the number. */
 .nudged { display: contents; }
-.nudge { display: none; }
+.controls button.nudge { display: none; }
 
 /* ---- a finger: what is pressed is 40 px, however small it looks */
 @media (pointer: coarse) {

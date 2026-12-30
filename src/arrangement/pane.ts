@@ -10,6 +10,7 @@ import { ClipEditor } from './clipEditing.ts';
 import { midiChip } from './midiDrag.ts';
 import { AutomationEditor } from './editing.ts';
 import { autoAt, autoBoxes, autoHeight, contentHeight, editable, type PaneHost, pointsOf, songNow, valueY } from './state.ts';
+import { TouchPan } from './touchPan.ts';
 import { drawLayer, drawPlayhead, LANE, NUMBERS, OVERVIEW, RULER, type TimelineView } from './timeline.ts';
 import type { AutoShow } from '../shared/arrangementSaved.ts';
 
@@ -42,6 +43,15 @@ export class TimelinePane {
 	private readonly clips: ClipEditor;
 	private readonly resize: ResizeObserver;
 	private overviewDrag = false;
+	private readonly touch = new TouchPan({
+		holds: (event) => this.holdsPicked(event),
+		scroll: (dx, dy) => this.scrollBy(dx, dy),
+		zoom: (factor, x) => this.zoomBy(factor, x - this.timeline.getBoundingClientRect().left),
+		tap: (event) => {
+			this.onPointerDown(event);
+			this.release(event);
+		},
+	});
 	private layerDirty = true;
 	/** A bar to scroll to at the next draw, when the timeline has its width. */
 	private wantedBar?: number;
@@ -220,8 +230,9 @@ export class TimelinePane {
 	private listen(): void {
 		const timeline = this.timeline;
 		timeline.addEventListener('wheel', (event) => this.onWheel(event), { passive: false });
-		timeline.addEventListener('pointerdown', (event) => this.onPointerDown(event));
+		timeline.addEventListener('pointerdown', (event) => this.touch.down(event) || this.onPointerDown(event));
 		timeline.addEventListener('pointermove', (event) => {
+			if (this.touch.move(event)) return;
 			if (this.overviewDrag) this.overviewTo(event.clientX - timeline.getBoundingClientRect().left);
 			else if (this.editor.dragging) this.editor.move(event);
 			else if (this.clips.dragging) this.clips.move(event);
@@ -230,15 +241,29 @@ export class TimelinePane {
 				this.clips.hover(event);
 			}
 		});
-		timeline.addEventListener('pointerup', (event) => {
-			this.overviewDrag = false;
-			this.editor.end();
-			this.clips.end(event);
-		});
-		timeline.addEventListener('pointercancel', () => this.editor.end());
+		timeline.addEventListener('pointerup', (event) => this.touch.up(event) || this.release(event));
+		timeline.addEventListener('pointercancel', (event) => this.touch.up(event, true) || this.editor.end());
 		timeline.addEventListener('contextmenu', (event) => this.onContextMenu(event));
 		timeline.addEventListener('dblclick', (event) => this.onDoubleClick(event));
 		this.root.addEventListener('keydown', (event) => this.onKey(event));
+	}
+
+	private release(event: PointerEvent): void {
+		this.overviewDrag = false;
+		this.editor.end();
+		this.clips.end(event);
+	}
+
+	/** Whether a finger is on the overview, the clip that is picked or the lane of the point that is picked. */
+	private holdsPicked(event: PointerEvent): boolean {
+		const { state } = this.host;
+		const rect = this.timeline.getBoundingClientRect();
+		const [x, y] = [event.clientX - rect.left, event.clientY - rect.top];
+		if (y < RULER) return false;
+		if (y >= this.height - OVERVIEW) return true;
+		const hit = autoAt(state, y, this.height, x);
+		if (hit) return state.selected?.key === hit.lane.key;
+		return this.clips.isPicked(this.clips.laneAt(y), x);
 	}
 
 	private onWheel(event: WheelEvent): void {

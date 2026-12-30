@@ -4,10 +4,12 @@
 //
 // A hand turns it by a vertical drag (Shift for fine), the wheel, or the arrow keys, Home and End; a double click puts
 // the default back. `onInput` hears every step, `onChange` the end of a gesture: the release of a drag, a pause in the
-// wheel, a key, the double click. A knob on a live value listens to `onInput`; a knob that writes the code listens to
+// wheel, a key, the double click. A finger takes it anywhere on its cell, up or down (sideways scrolls the view), sees
+// the value above it, and turns finely when it moves far to the side. A knob on a live value listens to `onInput`; a knob that writes the code listens to
 // `onChange`, so one gesture is one edit.
-import { dragPixels, fineFactor, fromNorm, type KnobRange, nudge, originNorm, snap, toNorm } from '../shared/knobMath.ts';
+import { dragPixels, fineFactor, fingerTurn, fromNorm, type KnobRange, nudge, originNorm, snap, toNorm } from '../shared/knobMath.ts';
 import { el, svgEl } from './dom.ts';
+import { hideBubble, showBubble } from './knobBubble.ts';
 import './knob.css';
 
 export interface KnobOptions extends KnobRange {
@@ -77,10 +79,8 @@ function defaultFormat(value: number): string {
 
 export function createKnob(options: KnobOptions): Knob {
 	const range: KnobRange = options;
-	const format = options.format ?? defaultFormat;
-	const enabled = options.enabled ?? true;
+	const { format = defaultFormat, enabled = true } = options;
 	const { root, dial, arc, needle, out } = knobFrame(options, enabled);
-
 	let value = options.value;
 	let held = false;
 	const show = (next: number) => {
@@ -106,9 +106,7 @@ export function createKnob(options: KnobOptions): Knob {
 		get held() {
 			return held;
 		},
-		set: (next) => {
-			if (!held) show(next);
-		},
+		set: (next) => void (held || show(next)),
 	};
 	if (!enabled) return knob;
 
@@ -119,11 +117,23 @@ export function createKnob(options: KnobOptions): Knob {
 		options.onInput?.(next);
 		return true;
 	};
-	attachDrag(dial, range, () => value, input, (on, changed) => {
+	const hold = (on: boolean, changed: boolean) => {
 		held = on;
 		root.classList.toggle('dragging', on);
 		options.onHold?.(on);
 		if (!on && changed) options.onChange?.(value);
+	};
+	attachDrag(dial, range, () => value, input, hold);
+	attachFinger(root, range, {
+		current: () => value,
+		input,
+		hold,
+		show: () => showBubble(root, options.label, format(value)),
+		reset: () => {
+			if (options.def === undefined) return;
+			input(options.def);
+			options.onChange?.(options.def);
+		},
 	});
 	attachWheelAndKeys(root, range, () => value, input, () => options.onChange?.(value), options.wheelPause ?? 150);
 	attachDefaultAndMenu(root, dial, options, input);
@@ -155,6 +165,8 @@ function attachDefaultAndMenu(root: HTMLElement, dial: HTMLElement, options: Kno
 		const def = options.def;
 		dial.addEventListener('dblclick', (event) => {
 			event.preventDefault();
+			// Two taps of a finger are counted in `attachFinger`: not every browser makes them a double click.
+			if (root.classList.contains('touched')) return;
 			input(def);
 			options.onChange?.(def);
 		});
@@ -171,7 +183,7 @@ function attachDefaultAndMenu(root: HTMLElement, dial: HTMLElement, options: Kno
 /** Vertical drag on the dial: up turns right. `hold(false, changed)` at the release. */
 function attachDrag(dial: HTMLElement, range: KnobRange, current: () => number, input: (value: number) => boolean, hold: (on: boolean, changed: boolean) => void): void {
 	dial.addEventListener('pointerdown', (event) => {
-		if (event.button !== 0) return;
+		if (event.button !== 0 || event.pointerType === 'touch') return;
 		event.preventDefault();
 		dial.setPointerCapture(event.pointerId);
 		let lastY = event.clientY;
@@ -192,6 +204,60 @@ function attachDrag(dial: HTMLElement, range: KnobRange, current: () => number, 
 		dial.addEventListener('pointermove', move);
 		dial.addEventListener('pointerup', end);
 		dial.addEventListener('pointercancel', end);
+	});
+}
+
+interface FingerActions {
+	current(): number;
+	input(value: number): boolean;
+	hold(on: boolean, changed: boolean): void;
+	/** Shows the value where the finger does not cover it. */
+	show(): void;
+	/** Two taps: the default again. */
+	reset(): void;
+}
+
+/** A finger holds the knob after this many pixels up or down: less is a tap, or the start of a scroll sideways. */
+const FINGER_START = 5;
+const TWO_TAPS_MS = 350;
+
+function attachFinger(root: HTMLElement, range: KnobRange, act: FingerActions): void {
+	let lastTap = 0;
+	root.addEventListener('pointerdown', (event) => {
+		root.classList.toggle('touched', event.pointerType === 'touch');
+		if (event.pointerType !== 'touch' || !event.isPrimary) return;
+		const from = { x: event.clientX, y: event.clientY };
+		let lastY = from.y;
+		let norm = toNorm(range, act.current());
+		let held = false;
+		let changed = false;
+		const move = (ev: PointerEvent) => {
+			if (!held) {
+				if (Math.abs(ev.clientY - from.y) < FINGER_START) return;
+				held = true;
+				lastY = ev.clientY;
+				root.setPointerCapture(ev.pointerId);
+				act.hold(true, false);
+			}
+			norm = Math.max(0, Math.min(1, norm + fingerTurn(range, lastY - ev.clientY, ev.clientX - from.x)));
+			lastY = ev.clientY;
+			if (act.input(fromNorm(range, norm))) changed = true;
+			act.show();
+		};
+		const end = (ev: PointerEvent) => {
+			root.removeEventListener('pointermove', move);
+			root.removeEventListener('pointerup', end);
+			root.removeEventListener('pointercancel', end);
+			hideBubble();
+			if (held) return act.hold(false, changed);
+			if (ev.type === 'pointercancel') return;
+			const second = ev.timeStamp - lastTap < TWO_TAPS_MS;
+			lastTap = second ? 0 : ev.timeStamp;
+			if (second) act.reset();
+		};
+		root.addEventListener('pointermove', move);
+		root.addEventListener('pointerup', end);
+		root.addEventListener('pointercancel', end);
 	});
 }
 

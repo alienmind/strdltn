@@ -52,6 +52,8 @@ export interface RackActions {
 	machine: MachineControls;
 	/** The next CC (a knob) or note on (a pad) of MIDI input, for map mode: undefined after the wait, 'noMidi' where MIDI does not load, 'cancelled' when map mode ended or another learn started. */
 	midi: Pick<MidiBridge, 'captureCC' | 'captureNote'>;
+	/** The parts to show when they are not chosen one by one: every part, or those that play. */
+	shown(document: Song, count: number): number[] | undefined;
 	/** A of a part: arms its recording with no editor open, or ends the take. */
 	armPart(document: Song, chain: number): void;
 	/**
@@ -218,6 +220,12 @@ export class RackHost {
 		if (!same) this.refresh();
 	}
 
+	/** The parts whose Racks are shown. */
+	shownChains(): number[] {
+		this.fresh();
+		return this.racks.map((rack) => rack.chain);
+	}
+
 	/** The first Rack: the one the API, the test and a click on the name read. */
 	private get rack(): Rack | undefined {
 		return this.racks[0];
@@ -246,8 +254,9 @@ export class RackHost {
 		}
 		this.stale = false;
 		this.model = model;
-		const chains = chosenChains(this.selections.filter((s) => s.uri === document.key), model.chains);
-		this.selections = chains.map((chain) => ({ uri: document.key, name: model.chains[chain]?.name ?? '', chain }));
+		const chosen = chosenChains(this.selections.filter((s) => s.uri === document.key), model.chains);
+		this.selections = chosen.map((chain) => ({ uri: document.key, name: model.chains[chain]?.name ?? '', chain }));
+		const chains = this.actions.shown(document, model.chains.length) ?? chosen;
 		// Each card with its help from the reference, for the hover over its title.
 		this.racks = chains.flatMap((chain) => {
 			const rack = readRack(text, chain, this.actions.signatures());

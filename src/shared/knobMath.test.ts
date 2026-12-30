@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dragPixels, fromNorm, nudge, originNorm, snap, toNorm } from './knobMath.ts';
+import { dragPixels, fingerTurn, fromNorm, nudge, originNorm, snap, toNorm } from './knobMath.ts';
 
 const near = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} is not ${expected}`);
 
@@ -52,4 +52,13 @@ test('a notch moves to the next value of a list or a coarse step, a share of the
 	assert.equal(nudge({ min: 0, max: 7, step: 1 }, 3, -1, 0.025), 2);
 	near(nudge({ min: 0, max: 1 }, 0.5, 1, 0.025), 0.525);
 	near(nudge({ min: 0, max: 1 }, 0, -1, 0.025), 0);
+});
+
+test('a finger turns slower than a mouse, and finely when it is far beside the knob', () => {
+	const range = { min: 0, max: 1 };
+	near(fingerTurn(range, dragPixels(range), 0), 1 / 1.6);
+	near(fingerTurn(range, 50, 100), fingerTurn(range, 50, 0) / 5);
+	assert.ok(fingerTurn(range, -50, 0) < 0);
+	const list = { min: 0, max: 0, values: [1, 2, 3] };
+	near(fingerTurn(list, 24, 0), 0.5);
 });

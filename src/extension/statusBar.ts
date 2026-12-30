@@ -9,6 +9,8 @@ export class SongStatus {
 	/** What it says, or undefined while it is hidden. */
 	shown: { text: string; tooltip: string } | undefined;
 	panelsShown = true;
+	/** The context key `strdltn.playing` as last set: a song's state comes far more often than it changes. */
+	private flagged = false;
 	/** The sessions that played at the last state report, to see a song start. */
 	private readonly playing = new Set<Session>();
 
@@ -55,11 +57,12 @@ export class SongStatus {
 			...(needsClick ? ['A browser starts no sound without a click inside the page.'] : []),
 			`Click to ${started ? 'stop' : 'play'}.`,
 		].join('\n');
-		this.show({ text: line, tooltip }, !!session.error);
+		this.show({ text: line, tooltip }, !!session.error, started);
 	}
 
-	private show(what: SongStatus['shown'], bad = false): void {
+	private show(what: SongStatus['shown'], bad = false, playing = false): void {
 		this.shown = what;
+		if (playing !== this.flagged) views.flag('strdltn.playing', (this.flagged = playing));
 		if (what) this.line.show({ text: what.text, hint: what.tooltip, bad });
 		else this.line.hide();
 	}

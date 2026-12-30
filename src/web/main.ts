@@ -4,6 +4,7 @@ import '../shared/tokens.css';
 import '../ui/fonts/inter.css';
 import './theme.css';
 import './page.css';
+import './phone.css';
 import { el } from '../ui/dom';
 import { Actions } from './actions';
 import { App } from './app/app';
@@ -11,8 +12,10 @@ import { FilesView } from './filesView';
 import { Host } from './host';
 import { iconHtml } from './icons';
 import { Layout } from './layout';
+import { longPressMenus } from './longPress';
 import { PageMidi } from './midi';
 import { Panel } from './panel';
+import { Phone, type PhonePart } from './phone';
 import { Prompts } from './prompts';
 import { openSettings } from './settingsDialog';
 import { openShare } from './shareDialog';
@@ -44,6 +47,7 @@ class WebEditor {
 	/** The tab in front. */
 	private front: number | undefined;
 	private readonly panel = new Panel(this.host, this.views, this.actions, part('panel'), this.visuals.root, (front, shown) => this.visuals.setShown(shown && front === 'strdltn.visuals'));
+	private phone: Phone | undefined;
 	private readonly layout: Layout = new Layout(part('shell'), part('side-line'), part('panel-line'), () => this.arranged());
 
 	start(): void {
@@ -54,9 +58,11 @@ class WebEditor {
 		this.actions.watch(() => this.actions.fill(this.sideActions, BROWSER));
 		this.listen();
 		this.midi();
+		this.phone = this.drawPhone();
+		longPressMenus(part('shell'));
 		const { song, problem } = fromAddress();
 		const light = fromLightEditor();
-		this.host.post({ type: 'start', base: new URL('.', document.baseURI).href, songs: [light, song].filter((one) => one !== undefined) });
+		this.host.post({ type: 'start', base: new URL('.', document.baseURI).href, songs: [light, song].filter((one) => one !== undefined), ...(this.layout.small ? { opensIn: 'session' as const } : {}) });
 		if (problem) void this.prompts.notice(problem, 'error');
 		this.onlyOnce();
 	}
@@ -103,26 +109,59 @@ class WebEditor {
 
 	private drawRail(): void {
 		const rail = part('rail');
-		const add = (name: string, icon: string, title: string, run: () => void, label = title) => {
+		const add = (name: string, icon: string, title: string, run: () => void) => {
 			const button = rail.appendChild(el('button', 'rail-button'));
 			button.innerHTML = iconHtml(icon);
 			button.title = title;
-			button.dataset.label = label;
 			button.setAttribute('aria-label', title);
 			button.addEventListener('click', run);
 			this.rail.set(name, button);
 		};
-		add('song', 'song', 'Song', () => this.layout.showSong());
 		add('browser', 'media/strdltn.svg', 'Browser', () => this.showSide('browser'));
 		add('files', 'files', 'Files', () => this.showSide('files'));
-		add('panel', 'layout-panel', 'Devices, Faders and Visuals', () => this.layout.showPanel(!this.layout.panelShown), 'Mix');
+		add('panel', 'layout-panel', 'Devices, Faders and Visuals', () => this.layout.showPanel(!this.layout.panelShown));
 		rail.append(el('div', 'rail-space'));
-		add('share', 'share', 'Share the song as a link', () => void this.share(), 'Share');
-		add('help', 'text', 'Manual', () => this.host.post({ type: 'file', request: { action: 'open', path: 'help/USERMANUAL.md' } }));
-		add('settings', 'gear', 'Settings', () => this.settings());
+		for (const { icon, label, run } of this.services()) add(label, icon, label, run);
+	}
+
+	/** What the page does beside its views: at the foot of the rail, and in a phone's list. */
+	private services(): { icon: string; label: string; run: () => void }[] {
 		// A server that asks for a sign-in says where the way out is.
 		const out = document.querySelector<HTMLMetaElement>('meta[name=sign-out]')?.content;
-		if (out) add('out', 'sign-out', 'Sign out', () => location.assign(out));
+		return [
+			{ icon: 'share', label: 'Share the song as a link', run: () => void this.share() },
+			{ icon: 'text', label: 'Manual', run: () => this.host.post({ type: 'file', request: { action: 'open', path: 'help/USERMANUAL.md' } }) },
+			{ icon: 'gear', label: 'Settings', run: () => this.settings() },
+			...(out ? [{ icon: 'sign-out', label: 'Sign out', run: () => location.assign(out) }] : []),
+		];
+	}
+
+	private drawPhone(): Phone {
+		const { host, actions, tabs, status, prompts } = this;
+		return new Phone(
+			{
+				host,
+				actions,
+				tabs,
+				status,
+				prompts,
+				show: (which) => this.fill(which),
+				entries: this.services().map(({ icon, label, run }) => ({ label: `$(${icon}) ${label}`, run })),
+				palette: () => void this.palette(),
+			},
+			part('shell'),
+		);
+	}
+
+	/** On a phone one part fills the page. */
+	private fill(which: PhonePart): void {
+		if (which === 'song') return this.layout.showSong();
+		if (which === 'browser' || which === 'files') {
+			this.side = which;
+			return this.layout.showSide(true);
+		}
+		this.panel.open(which === 'output' ? which : `strdltn.${which}`);
+		this.layout.showPanel(true);
 	}
 
 	private showSide(side: 'browser' | 'files'): void {
@@ -135,7 +174,7 @@ class WebEditor {
 	private arranged(): void {
 		// The layout calls this while it is made, before the parts it needs are.
 		if (!this.running) return;
-		const { sideShown, panelShown, small } = this.layout;
+		const { sideShown, panelShown, part: filled } = this.layout;
 		const browser = sideShown && this.side === 'browser';
 		this.sideTitle.textContent = this.side === 'browser' ? 'strdltn: Browser' : 'Files';
 		this.sideActions.hidden = this.browser.hidden = !browser;
@@ -143,9 +182,9 @@ class WebEditor {
 		this.views.setShown(this.browser.querySelector<HTMLElement>('.view') ?? undefined, browser);
 		this.host.post({ type: 'sight', view: BROWSER, visible: browser });
 		for (const name of ['browser', 'files']) this.rail.get(name)?.classList.toggle('active', sideShown && this.side === name);
-		this.rail.get('song')?.classList.toggle('active', small && !sideShown && !panelShown);
 		this.rail.get('panel')?.classList.toggle('active', panelShown);
 		this.panel.setShown(panelShown);
+		this.phone?.shown(filled === 'side' ? this.side : filled === 'panel' ? (this.panel.inFront.replace('strdltn.', '') as PhonePart) : 'song');
 	}
 
 	private reveal(view: string, focus: boolean): void {
@@ -156,8 +195,8 @@ class WebEditor {
 			this.layout.showSide(true);
 			if (focus) this.views.focus(this.views.named(BROWSER));
 		} else if (this.panel.has(view)) {
-			this.layout.showPanel(true);
 			this.panel.open(view);
+			this.layout.showPanel(true);
 			if (focus) this.panel.focus();
 		}
 	}

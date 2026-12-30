@@ -3,6 +3,7 @@
 import type { ToShell } from '../host/web/protocol';
 import { el } from '../ui/dom';
 import type { Host } from './host';
+import { isTouch } from '../ui/touch';
 import { Scope } from './scope';
 
 type Mount = Extract<ToShell, { type: 'mount' }>;
@@ -115,6 +116,8 @@ export class Views {
 	focus(root: HTMLElement | undefined): void {
 		if (!root) return;
 		this.front(root);
-		if (!root.contains(document.activeElement)) (root.querySelector<HTMLElement>('.cm-content') ?? root).focus({ preventScroll: true });
+		// On a touch screen the focus of the code opens the keyboard: there the first tap in it does.
+		const code = isTouch() ? undefined : root.querySelector<HTMLElement>('.cm-content');
+		if (!root.contains(document.activeElement)) (code ?? root).focus({ preventScroll: true });
 	}
 }

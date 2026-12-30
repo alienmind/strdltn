@@ -30,7 +30,7 @@ function registerCommands(): void {
 	});
 }
 
-async function start({ base, songs }: Extract<FromShell, { type: 'start' }>): Promise<void> {
+async function start({ base, songs, opensIn }: Extract<FromShell, { type: 'start' }>): Promise<void> {
 	opened.store = await Store.open();
 	const [own, values] = await Promise.all([opened.store.all<OwnEntry>('files'), opened.store.all<unknown>('values')]);
 	files.open(new Map(Object.entries(pageFiles).map(([path, file]) => [`/${path}`, file])), own, base);
@@ -43,7 +43,8 @@ async function start({ base, songs }: Extract<FromShell, { type: 'start' }>): Pr
 	post({ type: 'ready' });
 	// Nothing ends the tool here but the end of the page.
 	api = activate([]);
-	if (firstVisit) await actions.run('strdltn.openDemo');
+	if (opensIn) await actions.run('strdltn.view.opensIn', opensIn);
+	if (firstVisit) await actions.run('strdltn.openDemo', opensIn === 'session');
 	else await window.restore(values.get(OPEN_TABS));
 	for (const { text, folder } of songs) await openSong(text, folder);
 	window.send();

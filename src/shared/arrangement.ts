@@ -387,6 +387,8 @@ export type FromArrangement =
 	 * generated part's clip (`generated`) has no editor: it goes to the part's code.
 	 */
 	| { type: 'openClip'; chain: number; bar: number; clip?: string; generated?: boolean }
+	/** The title of a part in the Session: the Devices view shows that part. */
+	| { type: 'devices'; chain: number }
 	/** A lane after an edit of its breakpoints (sent on mouse-up). No points: the lane is taken out. */
 	| { type: 'automationPoints'; key: string; points: Point[] }
 	/** The LED of a lane. */

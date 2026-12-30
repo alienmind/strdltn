@@ -65,6 +65,20 @@ export function dragPixels(range: KnobRange): number {
 	return range.values ? Math.max(8, 8 * (range.values.length - 1)) : 140;
 }
 
+/** A finger is coarser than a mouse, so the whole arc takes this much more of its way. */
+const FINGER_WAY = 1.6;
+/** Past this many pixels beside the knob a finger turns it finely. */
+const FINE_ASIDE = 70;
+
+/**
+ * How far a finger turns the knob, as a share of the arc, when it goes `up` pixels while it is `aside` pixels to the left
+ * or right of where it began.
+ */
+export function fingerTurn(range: KnobRange, up: number, aside: number): number {
+	const way = range.values ? Math.max(dragPixels(range), 24 * (range.values.length - 1)) : dragPixels(range) * FINGER_WAY;
+	return (up / way) * (Math.abs(aside) > FINE_ASIDE ? fineFactor(range) * 2 : 1);
+}
+
 /** How much Shift slows a drag. A list still has to reach its next value, so it slows less. */
 export function fineFactor(range: KnobRange): number {
 	return range.values ? 1 / 3 : 0.1;

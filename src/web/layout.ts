@@ -61,6 +61,11 @@ export class Layout {
 		else this.set({ panelShown: shown });
 	}
 
+	/** What fills a small page. */
+	get part(): 'song' | 'side' | 'panel' {
+		return this.filled;
+	}
+
 	/** The song is in sight: on a small page it takes the place of what is over it. */
 	showSong(): void {
 		if (this.small) this.fill('song');

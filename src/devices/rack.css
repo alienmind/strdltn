@@ -47,6 +47,28 @@
 .rack-label { display: flex; align-items: center; gap: 8px; height: 13px; white-space: nowrap; }
 .rack-label::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--strdltn-line-strong), transparent); }
 .rack-row { display: flex; align-items: stretch; gap: 0; }
+/* The page on a phone has the song's name over the view already. */
+@media (pointer: coarse) {
+	.panel.rack > header .where { display: none; }
+}
+/* A phone held upright: the cards of the one Rack shown go on in the next line, so nothing scrolls sideways. */
+@media (pointer: coarse) {
+	@container racks (max-width: 520px) and (min-height: 400px) {
+		.panel.rack:only-child { min-width: 0; }
+		.panel.rack:only-child :is(.rack-body, .rack-row) { flex-wrap: wrap; row-gap: 8px; }
+		.panel.rack:only-child .rack-body { overflow: hidden; }
+		.panel.rack:only-child .rack-section { flex: 1 1 100%; min-width: 0; }
+		.panel.rack:only-child .rack-card { flex: 1 1 auto; max-width: 100%; overflow-x: auto; }
+		.panel.rack:only-child .rack-card > .card-head { position: sticky; left: 0; }
+		.panel.rack:only-child .plot-row > .plot-box { flex: 1 1 0; width: 0; min-width: 100px; }
+		.panel.rack:only-child .machine-box { flex: 1 1 100px; width: auto; min-width: 100px; }
+		/* M, S, L and A over the cards: beside them they take the width of a knob. */
+		.panel.rack:only-child > .rack-main { flex-direction: column; }
+		.panel.rack:only-child .rack-ms { flex-direction: row; gap: 8px; padding: 6px 8px 0; }
+		.panel.rack:only-child .rack-ms > button { width: 44px; height: 32px; }
+		.panel.rack:only-child .rack-arrow { display: none; }
+	}
+}
 /* The way of the sound from card to card: a chevron, drawn so it is the same in every font. */
 .rack-arrow { align-self: center; position: relative; width: 13px; height: 12px; flex: none; font-size: 0; }
 .rack-arrow::before {

@@ -5242,9 +5242,30 @@ under `/first`, so a reload loses nothing and closing a tab asks only when somet
 page (`scripts/web/project.mjs`). Two tabs of the page would overwrite each other's files, so the second one says that the
 first is open (a Web Lock).
 
-**On a phone** (`src/web/layout.ts`, and the narrow rules at the end of `page.css`) one part fills the page: the song, the Browser,
-the Files, or the panel. A bar at the bottom changes it, and opening a song shows it. The parts stay mounted, so a song plays
-on behind the Browser.
+**On a phone** (`src/web/layout.ts` says when, `phone.ts` and `phone.css` draw it) one thing fills the page: the clips, the
+timeline, the code, the Devices, the Faders or the Browser, one tap each in the bar at the bottom. Play is always in sight at
+the top right, and the rest (files, Share, Settings, MIDI, Visuals, the commands of the view) is a list behind the dots. Held
+sideways both bars are one column at the left. The parts stay mounted, so a song plays on behind the Browser. A song with
+sections opens in the Session (`strdltn.view.opensIn`), one without as code, and the first visit gets the version of the
+demo made of clips. Upright, a picture of a turning phone comes once (`rotateHint.ts`) until the phone was turned once.
+
+What a finger does, in the views themselves, so a touch screen in VS Code has it too. The pointer's type decides per
+gesture and `(pointer: coarse)` the sizes, so nothing changes for a mouse:
+
+| Where | Finger |
+|---|---|
+| Session | A tap launches a clip, also in a stopped song, which starts. A long press is the right click: edit, rename, a new clip, the part's devices. A tap on a part's title shows its devices |
+| Timeline (`src/arrangement/touchPan.ts`) | One finger scrolls, two zoom, a tap is a click. Only the clip that is picked, or the lane of the point that is picked, moves with a finger |
+| Knob (`src/ui/knob.ts`) | Up and down anywhere on its cell, with the value above the finger (`knobBubble.ts`). Sideways scrolls the view, two taps give the default, and a finger more than 70 px to the side turns finely |
+| Filter curve, envelope, bars, sample handles | A touch on a handle holds it (`holdTouch`), one beside it scrolls. The handles reach twice as far |
+
+`src/web/longPress.ts` makes the long press a `contextmenu` event, since an iPhone sends none. The line numbers scroll away
+with the code there: the gutters are clear for the visuals behind them, and the code ran through the numbers.
+
+**Which parts the Devices and the Faders show** (`src/extension/partChoice.ts`, `src/shared/partChoice.ts`): the chosen part
+(at the cursor), the parts that play now, or all, for each view on its own. The list is behind a button in the view's title,
+and over the view on a phone, with the names of the parts. Playing now means the section where the song is, from the lanes
+the engine samples, with the clips launched and stopped by hand; the view changes only when that set changes.
 
 **As an app.** `scripts/web/app.mjs` writes the manifest, the icons and `service-worker.js`, which has the list of all files of
 the build and a version made of their content. The service worker keeps them in one cache per version, so the page

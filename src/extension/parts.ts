@@ -56,6 +56,7 @@ import type { Mount } from './surface';
 import type { GuidedTour } from './tour';
 import type { Transport } from './transport';
 import type { TutorialGame } from './tutorial';
+import type { PartsShown } from './partChoice';
 import type { ViewModes } from './viewModes';
 import type { VisualsView } from './visuals';
 import type { WelcomeScreen } from './welcome';
@@ -135,6 +136,7 @@ export interface Parts {
 	/** The connected pad controllers, while `strdltn.experimental.controlSurfaces` is on. */
 	controlSurfaces: ControlSurfaces;
 	viewModes: ViewModes;
+	partsShown: PartsShown;
 	songSplit: SongSplit;
 	welcome: WelcomeScreen;
 }

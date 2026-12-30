@@ -1,60 +1,98 @@
-// The web editor on a phone: one part fills the page, a bar at the bottom changes it, and nothing hides the song by itself.
+// The web editor on a phone: one thing fills the page, the bar at the bottom changes it, Play is always in sight, and a
+// finger launches clips and turns knobs.
 import { until } from './chrome.mjs';
 
 export async function testPhone(tab, base, check) {
 	const { js, click, shot, send, load, press } = tab;
 	const size = (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true });
 	const shows = (what, expression, ms = 10_000) => until(what, () => js(expression).catch(() => false), ms).then(() => true, () => false);
-	const go = (label) => click(`.rail-button[data-label="${label}"]`);
+	const go = (view) => click(`.phone-view[data-view="${view}"]`);
+	const lit = () => js(`document.querySelector('.phone-view.active')?.dataset.view`);
+	/** A row of a list of the page (the dots, the song's name). */
+	const row = async (list, label) => {
+		await click(list);
+		await until('the list', () => js(`!!document.querySelector('dialog .pick-row')`));
+		await click(`([...document.querySelectorAll('dialog .pick-row')].find((one) => one.textContent.includes(${JSON.stringify(label)})))`);
+	};
+	const touch = (type, ...points) => send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+	const middle = (element) => js(`(() => { const { left, top, width, height } = (${element}).getBoundingClientRect(); return [left + width / 2, top + height / 2]; })()`);
+	const slide = async ([x, y], [dx, dy]) => {
+		await touch('touchStart', [x, y]);
+		for (let i = 1; i <= 10; i++) await touch('touchMove', [x + (dx * i) / 10, y + (dy * i) / 10]);
+		await touch('touchEnd');
+	};
 	/** The parts in sight, and how much of the page's width each has. */
 	const parts = () => js(`Object.fromEntries(['songs', 'side', 'panel'].flatMap((name) => { const { width, height } = document.querySelector('.' + name).getBoundingClientRect(); return width * height ? [[name, Math.round(100 * width / innerWidth)]] : []; }))`);
 	const only = async (name) => {
 		const now = await parts();
 		return Object.keys(now).join() === name && now[name] === 100;
 	};
-	const fits = () => js(`document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.rail-button')].filter((one) => one.offsetWidth).every((one) => { const { left, right, bottom } = one.getBoundingClientRect(); return left >= 0 && right <= innerWidth + 1 && bottom <= innerHeight + 1; })`);
+	const fits = () => js(`document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.phone-view, .phone-button')].filter((one) => one.offsetWidth).every((one) => { const { left, right, bottom } = one.getBoundingClientRect(); return left >= 0 && right <= innerWidth + 1 && bottom <= innerHeight + 1; })`);
 
 	await send('Emulation.setTouchEmulationEnabled', { enabled: true });
 	await size(390, 760);
 	await load(base);
 	await until('the editor', () => js(`!document.querySelector('.starting') && !!document.querySelector('.view-webview .cm-content')`), 30_000);
-	check('a visit starts with the song, over the whole width', await only('songs'), await parts());
-	check('the bar fits', await fits());
-	check('a song that is not saved has a button for it', await js(`(document.querySelector('.tabs [data-command="strdltn.saveSong"]')?.getBoundingClientRect().right ?? 1e4) <= innerWidth && !!document.querySelector('.tabs [data-command="strdltn.saveSong"] svg')`));
-	await shot('web-phone-song');
+	check('a visit starts with the clips, over the whole width', (await only('songs')) && (await shows('the clips', `document.querySelectorAll('.slot').length > 10`)) && (await lit()) === 'session', await parts());
+	check('the bars fit, Play in the corner', (await fits()) && (await js(`innerWidth - document.querySelector('.phone-play').getBoundingClientRect().right < 20`)));
+	check('a song that is not saved has a button for it', await js(`document.querySelector('.phone-save').offsetWidth > 30`));
+	await shot('web-phone-clips');
 
-	await go('Files');
-	check('Files fills the page', await only('side'), await parts());
-	await shot('web-phone-files');
+	const slot = `document.querySelector('.slot.filled')`;
+	await touch('touchStart', await middle(slot));
+	await touch('touchEnd');
+	check('a tap on a clip starts the song with it', (await shows('Stop', `document.querySelector('.phone-play').title === 'Stop'`)) && (await shows('the clip', `!!document.querySelector('.slot.launched')`, 20_000)));
+	check('it is heard', await tab.heard());
+	await touch('touchStart', await middle(slot));
+	check('a long press opens the menu of the clip', await shows('the menu', `!!document.querySelector('.menu .menu-item')`));
+	await touch('touchEnd');
+	check('the end of the press does not launch', await js(`!!document.querySelector('.menu')`));
+	await click(`([...document.querySelectorAll('.menu-item')].find((one) => one.textContent === 'Devices'))`);
+	check('its Devices fill the page', (await shows('the devices', `document.querySelectorAll('.view-devices .panel.rack').length === 1`)) && (await only('panel')) && (await lit()) === 'devices', await parts());
+
+	await click(`([...document.querySelectorAll('.phone-part')].find((one) => one.textContent === 'grow'))`);
+	const knob = `document.querySelector('.view-devices .knob-cell:not(.disabled)')`;
+	await shows('a knob', `!!${knob}`);
+	await js(`${knob}.scrollIntoView({ block: 'center', inline: 'center' })`);
+	const value = () => js(`Number(${knob}.getAttribute('aria-valuenow'))`);
+	const before = await value();
+	await slide(await middle(knob), [0, -60]);
+	check('a finger turns a knob', (await value()) > before, [before, await value()]);
+	await shot('web-phone-devices');
+	const choose = (mode) => js(`(() => { const list = document.querySelector('.phone-mode'); list.value = '${mode}'; list.dispatchEvent(new Event('change')); })()`);
+	await choose('all');
+	check('every part shows its devices', await shows('all', `document.querySelectorAll('.view-devices .panel.rack').length > 5`));
+	await choose('chosen');
+	check('and one again', await shows('one', `document.querySelectorAll('.view-devices .panel.rack').length === 1`));
+
+	await go('mixer');
+	check('the Faders fill the page with every part', (await shows('the faders', `document.querySelectorAll('.view-mixer .strip').length > 5`)) && (await only('panel')), await parts());
+	await shot('web-phone-faders');
+	await go('arrangement');
+	check('the timeline is one tap away', (await shows('the timeline', `document.querySelector('.timeline')?.offsetWidth > 100`)) && (await only('songs')) && (await lit()) === 'arrangement');
+	await shot('web-phone-arrangement');
+	await go('code');
+	check('so is the code', (await shows('the code', `document.querySelector('.view-webview .cm-content').offsetWidth > 100`)) && (await lit()) === 'code');
+	check('the line numbers go with the code', await js(`getComputedStyle(document.querySelector('.view-webview .cm-gutters')).position !== 'sticky'`));
+	await click('.phone-play');
+	check('Play stops the song', await shows('stopped', `document.querySelector('.phone-play').title === 'Play'`));
+
+	await go('browser');
+	check('the Browser fills the page and fits', (await only('side')) && (await shows('the library', `/Sounds\\s*\\d+/.test(document.querySelector('.view-browser').innerText)`, 30_000)) && (await js(`document.querySelector('.view-browser').scrollWidth <= innerWidth`)), await parts());
+	await shot('web-phone-browser');
+	await row('.phone-more', 'All files');
+	check('the files fill the page', await until('the files', () => only('side')).then(() => true, () => false), await parts());
 	await click('.side-head [title="New file"]');
 	await until('the question', () => js(`!!document.querySelector('dialog .field')`));
 	await js(`document.querySelector('dialog .field').select()`);
 	await tab.type('mine.strudel');
 	await press('Enter', 'Enter', 0, '\r');
-	check('a new file shows', (await until('the file', () => only('songs')).then(() => true, () => false)) && (await shows('its tab', `document.querySelector('.tab.active').textContent.includes('mine')`)));
-	await go('Files');
-	await until('its row', () => js(`!!document.querySelector('.file-row.active')`));
-	await click('.file-row.active .file-name');
-	check('a tap on the open file goes to the song', await until('the song', () => only('songs')).then(() => true, () => false));
-	await click(`([...document.querySelectorAll('.tab .tab-name')].find((one) => one.textContent.includes('On My Way')))`);
-	await shows('the demo again', `document.querySelector('.tab.active').textContent.includes('On My Way')`);
-
-	await go('Browser');
-	check('the Browser fills the page and fits', (await only('side')) && (await shows('the library', `/Sounds\\s*\\d+/.test(document.querySelector('.view-browser').innerText)`, 30_000)) && (await js(`document.querySelector('.view-browser').scrollWidth <= innerWidth`)), await parts());
-	await shot('web-phone-browser');
-	await click(`([...document.querySelectorAll('.view-browser button')].find((one) => one.title.startsWith('Play')))`);
-	check('Play is heard', await tab.heard());
-	check('Play leaves the Browser in sight', await only('side'), await parts());
-	await go('Mix');
-	check('the Faders and Devices fill the page', await only('panel'), await parts());
-	await click('.panel-name[data-view="strdltn.mixer"]');
-	check('the Faders show the parts', await shows('the faders', `document.querySelector('.view-mixer').innerText.length > 20`));
-	await shot('web-phone-faders');
-	await go('Mix');
-	check('a second tap goes back to the song', await only('songs'), await parts());
+	check('a new file shows, as code: it has no clips', (await shows('its name', `document.querySelector('.phone-name').textContent.includes('mine')`)) && (await only('songs')) && (await shows('code', `document.querySelector('.phone-view.active')?.dataset.view === 'code'`)));
+	await row('.phone-name', 'On My Way');
+	check('the list of open files goes back to the demo', await shows('the demo', `document.querySelector('.phone-name').textContent.includes('On My Way')`));
 
 	await size(760, 360);
-	check('held sideways the song still has the page', (await until('the song', () => only('songs')).then(() => true, () => false)) && (await fits()), await parts());
+	check('held sideways the song still has the page', (await until('the song', () => only('songs').then((yes) => yes || js(`document.querySelector('.songs').offsetWidth >= innerWidth - 60`))).then(() => true, () => false)) && (await fits()), await parts());
 	await shot('web-phone-sideways');
 	await size(1400, 900);
 	check('a large window has all parts again', await shows('all', `document.querySelector('.side').offsetWidth > 200 && document.querySelector('.panel').offsetHeight > 80 && document.querySelector('.songs').offsetWidth > 300`), await parts());

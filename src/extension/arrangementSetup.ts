@@ -6,6 +6,7 @@ import { ClipMidi } from './clipMidi';
 import { registerMappings } from './mappings';
 import type { Parts } from './parts';
 import { SongSplit } from './songSplit';
+import { setupPartChoice, showDevices } from './partChoice';
 import { ViewModes } from './viewModes';
 
 /** What the text editor of the host shows of a song's parts, and Collapse and Expand in either editor. */
@@ -39,6 +40,7 @@ export function setupArrangement(p: Parts): Disposable[] {
 		},
 		toggleChain: (document, chain, button) => p.edits.toggleChain(document, chain, button),
 		openClip: (document, chain, bar, clip) => void p.clipOpener.open(document, chain, { from: bar, clip }),
+		devices: (chain) => void showDevices(p, chain),
 		reveal: (document, offset) => void p.edits.revealOffset(document, offset),
 		evaluate: (document) => sessions.evaluateIfPlaying(document),
 		isPlaying: (document) => sessions.isPlaying(document),
@@ -67,6 +69,7 @@ export function setupArrangement(p: Parts): Disposable[] {
 			p.arrangement.automationChanged(uri);
 		}),
 		p.viewModes,
+		...setupPartChoice(p),
 		...p.songSplit.register(),
 		...registerMappings({
 			front: () => p.mixer.front(),

@@ -11,6 +11,7 @@ export class StatusBar {
 	private readonly left = el('div', 'status-items');
 	private readonly said = el('div', 'said');
 	private readonly right = el('div', 'status-items');
+	private readonly owned: { item: HTMLElement; text: string; run: () => void }[] = [];
 	private timer: ReturnType<typeof setTimeout> | undefined;
 
 	constructor(
@@ -28,12 +29,18 @@ export class StatusBar {
 		this.timer = setTimeout(() => this.said.replaceChildren(), ms);
 	}
 
+	/** The page's own signs that show now, for a page without this line. */
+	get signs(): { text: string; run: () => void }[] {
+		return this.owned.filter(({ item }) => item.isConnected && !item.hidden);
+	}
+
 	/** A sign of the page's own, at the right. */
 	own(text: string, tooltip: string, run: () => void): HTMLButtonElement {
 		const item = this.right.appendChild(el('button', 'status-item'));
 		withIcons(item, text);
 		item.title = tooltip;
 		item.addEventListener('click', run);
+		this.owned.push({ item, text, run });
 		return item;
 	}
 

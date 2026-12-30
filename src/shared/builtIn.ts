@@ -12,6 +12,8 @@ export interface BuiltIn {
 export const NO_CONTENT: BuiltIn = { songs: [], snippets: [] };
 /** The song the Welcome Screen plays and the first visit to the web editor opens. */
 export const DEMO_SONG = 'on-my-way-to-hell';
+/** The same song as clips and scenes: what a phone opens, where the clips are what fits best. */
+export const DEMO_CLIPS = 'on-my-way-to-hell-session';
 
 const START = 'built-in:';
 export const songId = (name: string) => `${START}song:${name}`;

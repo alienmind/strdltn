@@ -10,7 +10,10 @@
 	padding: 3px 2px;
 	border-radius: 6px;
 	outline: none;
-	touch-action: none;
+	/* Up and down turn the knob, sideways scrolls the row of devices. */
+	touch-action: pan-x;
+	user-select: none;
+	-webkit-touch-callout: none;
 	transition: background 0.1s ease;
 }
 .knob-cell:not(.disabled):hover,
@@ -91,6 +94,24 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+/* The value of the knob under a finger (knobBubble.ts). */
+.knob-bubble {
+	position: fixed;
+	z-index: 70;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding: 5px 12px 6px;
+	border: 1px solid var(--strdltn-line-strong);
+	border-radius: 8px;
+	color: var(--strdltn-text);
+	background: var(--strdltn-raised);
+	box-shadow: 0 6px 20px var(--strdltn-drop);
+	font: 11px var(--vscode-font-family, sans-serif);
+	white-space: nowrap;
+	pointer-events: none;
+}
+.knob-bubble strong { font-size: 20px; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) {
 	.knob-cell {
 		transition: none;

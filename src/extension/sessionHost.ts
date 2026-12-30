@@ -55,6 +55,7 @@ function playbackReports(p: Parts): Partial<SessionHost> {
 			p.clips.setClock(document, clock);
 			p.rack.clockTick(document, clock.cycle, clock.cps);
 			p.mixer.setClock(document, clock);
+			if (document === p.mixer.front()) p.partsShown.follow(document, clock.cycle);
 			p.arrangement.setClock(document, clock);
 			p.automation.setClock(document, clock);
 		},
@@ -107,6 +108,7 @@ function pageReports(p: Parts): Partial<SessionHost> {
 		functionDoc: (name) => findFunction(p.browser.functionDocs(), name),
 		onReady: (session) => {
 			p.plugins.ready(session);
+			if (session.mode === 'editor') p.viewModes.pageReady(session);
 			if (session.mode === 'editor') p.tutorial.pageReady(session.document);
 			if (session.mode === 'editor') tourPages.attach('editor', session.panel.page, session.document.place);
 			p.clipSlot.pageReady(session);
@@ -161,6 +163,7 @@ function stateChanged(p: Parts, session: Session): void {
 	p.mixer.setPlaying(document, started);
 	p.rack.playingChanged(document);
 	p.arrangement.setPlaying(document, started);
+	if (!started && document === p.mixer.front()) p.partsShown.follow(document, undefined);
 	p.clips.setPlaying(document, started);
 	p.automation.setPlaying(document, p.sessions.isPlaying(document));
 	p.audioThread.follow();

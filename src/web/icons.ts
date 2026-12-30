@@ -33,6 +33,9 @@ const OWN: Record<string, string> = {
 	'new-file': svg('<path d="M4 1.500h5l3 3v10H4z"/><path d="M8 7v5M5.5 9.500h5"/>'),
 	picture: svg('<rect x="2" y="3" width="12" height="10" rx="1"/><circle cx="5.5" cy="6.3" r="1.1"/><path d="M2.5 12l3.5-3.5 2 2 3-3.5 3 3.5"/>'),
 	text: svg('<path d="M4 1.500h5l3 3v10H4zM6 7.500h4M6 9.500h4M6 11.500h3"/>'),
+	'list-filter': svg('<path d="M2 4h12M4.500 8h7M6.500 12h3"/>'),
+	knobs: svg('<circle cx="5" cy="5" r="3"/><path d="M5 5L6.8 3.200M11.5 8.500a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM11.5 11.500L9.7 9.700M2.5 12h4M9.5 4.500h4"/>'),
+	faders: svg('<path d="M4 2v5M4 10.500V14M8 2v2M8 7.500V14M12 2v7M12 12.500V14M2.500 8.700h3M6.500 5.700h3M10.500 10.700h3"/>'),
 	more: svg('<circle cx="3.5" cy="8" r=".8" fill="currentColor"/><circle cx="8" cy="8" r=".8" fill="currentColor"/><circle cx="12.5" cy="8" r=".8" fill="currentColor"/>'),
 };
 const SAME: Record<string, string> = { 'arrow-left': 'back', 'arrow-right': 'forward', 'layout-grid': 'gallery', 'open-preview': 'screen', 'arrow-swap': 'swap', book: 'text' };

@@ -389,7 +389,7 @@ output.value:hover, .add-gain:hover { border-color: var(--strdltn-dim); }
 .macro-bar { flex: none; display: flex; align-items: center; gap: 10px; padding: 3px 10px; border-bottom: 1px solid var(--strdltn-line); color: var(--strdltn-text); background: var(--strdltn-panel); overflow-x: auto; }
 .macro-bar:empty { display: none; }
 .macros { display: flex; gap: 4px; }
-.knob-cell.macro { position: relative; display: flex; flex-direction: column; align-items: center; width: 48px; padding: 1px 0; border-radius: 5px; cursor: ns-resize; --track-color: var(--strdltn-dim); touch-action: none; }
+.knob-cell.macro { position: relative; display: flex; flex-direction: column; align-items: center; width: 48px; padding: 1px 0; border-radius: 5px; cursor: ns-resize; --track-color: var(--strdltn-dim); }
 .knob-cell.macro.used { --track-color: var(--strdltn-solo); }
 .knob-cell.macro.chosen { outline: 2px solid var(--strdltn-rec); outline-offset: -1px; }
 .tool.map.on { background: var(--strdltn-rec); color: var(--strdltn-on-accent); border-color: transparent; }

@@ -51,6 +51,11 @@ export class Panel {
 		this.draw();
 	}
 
+	/** The view in front. */
+	get inFront(): string {
+		return this.front;
+	}
+
 	place({ view }: Mount, root: HTMLElement): void {
 		const page = this.pages.find((one) => one.id === view);
 		if (page) page.root = root;

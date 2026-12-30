@@ -10,6 +10,7 @@ import { readChains } from '../shared/chains';
 import type { FromWebview } from '../shared/protocol';
 import type { PageMode } from '../shared/viewHistory';
 import { el } from '../ui/dom';
+import { isTouch } from '../ui/touch';
 import { ClipEditorPopup } from './clipEditorPopup';
 import { ClipPopup } from './clipPopup';
 
@@ -48,7 +49,8 @@ export class Viewport {
 		this.box.hidden = !song;
 		this.options.onMode?.(mode);
 		if (!song) {
-			this.options.editor()?.focus();
+			// On a touch screen the focus opens the keyboard over the code: there the first tap does.
+			if (!isTouch()) this.options.editor()?.focus();
 			return;
 		}
 		if (!this.panel) {

@@ -1,7 +1,7 @@
 // The Welcome tab and what its buttons do: play the demo song, start the tutorial or the tour, show a view.
 import { actions, desk, type Disposable, home, notices, settings, views } from '#host';
 import { BROWSER_VIEW } from '../shared/browser';
-import { DEMO_SONG, songId } from '../shared/builtIn';
+import { DEMO_CLIPS, DEMO_SONG, songId } from '../shared/builtIn';
 import type { WelcomeAction } from '../shared/welcome';
 import type { Parts } from './parts';
 import { transportOn } from './transport';
@@ -12,7 +12,7 @@ export function setupWelcome(p: Parts): Disposable[] {
 		linux: () => linuxRow(p),
 		runAction: (action) => runAction(p, action),
 	});
-	return [p.welcome, actions.register('strdltn.openWelcome', () => p.welcome.open()), actions.register('strdltn.openDemo', () => openDemo(p)), actions.register('strdltn.openSettings', () => settings.show()), ...(p.linux ? [p.linux.onChanged(() => p.welcome.refresh())] : [])];
+	return [p.welcome, actions.register('strdltn.openWelcome', () => p.welcome.open()), actions.register('strdltn.openDemo', (clips?: boolean) => openDemo(p, clips === true ? DEMO_CLIPS : DEMO_SONG)), actions.register('strdltn.openSettings', () => settings.show()), ...(p.linux ? [p.linux.onChanged(() => p.welcome.refresh())] : [])];
 }
 
 /** The Linux row of the Welcome tab: the last report, or that it is still being made. Undefined off Linux. */
@@ -22,7 +22,7 @@ function linuxRow(p: Parts): { state: string; summary: string } | undefined {
 }
 
 /** The demo song in the Strudel editor: a copy without a file. */
-const openDemo = (p: Parts) => p.builtIn.open(songId(DEMO_SONG));
+const openDemo = (p: Parts, song = DEMO_SONG) => p.builtIn.open(songId(song));
 
 async function playDemoSong(p: Parts): Promise<void> {
 	const song = await openDemo(p);

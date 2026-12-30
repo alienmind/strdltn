@@ -2,7 +2,8 @@
 // button launches the whole row on the next bar line; a cell launches its part alone (it loops that section or clip,
 // the others go on), as in Live's Session view. A part in clip form (src/shared/partClips.ts) shows in each scene the
 // clip it plays there, and its clips that no scene plays in rows below the scenes (src/shared/sessionGrid.ts): a click
-// launches that clip, a double click on an empty cell adds one in that scene, F2 or Ctrl+R renames one. A part made by
+// launches that clip, a double click on an empty cell adds one in that scene, F2 or Ctrl+R renames one, and a right click
+// (a long press of a finger) lists these. A tap on a part's title shows its devices. A part made by
 // code has a read-only cell where it plays, whose double click goes to its code. The grid is DOM: few cells, each takes
 // focus and a tooltip.
 import { type ArrangementTrack, type FromArrangement, type Lane, sectionAt, songPosition, textOn } from '../shared/arrangement.ts';
@@ -13,6 +14,8 @@ import { countdownLabel } from '../shared/quantize.ts';
 import { clipProgress, type ColumnState, columnState, runProgress } from '../shared/sessionColumn.ts';
 import { columnCells, isFilled, pressCell, type SessionCell, type SessionRow, sessionRows } from '../shared/sessionGrid.ts';
 import { el } from '../ui/dom.ts';
+import { type MenuEntry, showMenu } from '../ui/menu.ts';
+import { isTouch } from '../ui/touch.ts';
 import { RingFrames } from './rings.ts';
 
 export interface GridSong {
@@ -64,9 +67,11 @@ export class SessionGrid {
 		this.cells = tracks.map((_, column) => columnCells(lanes[column], sections, this.rows));
 		this.grid.replaceChildren();
 		this.grid.style.gridTemplateColumns = `${tracks.map(() => 'var(--col)').join(' ')} var(--scenes)`;
-		tracks.forEach((track) => {
+		tracks.forEach((track, column) => {
 			const title = this.grid.appendChild(el('div', `title${track.muted ? ' muted' : ''}`, track.name || '(song)'));
 			title.title = track.label;
+			// A phone has no cursor in sight that would choose the part of the Devices.
+			if (isTouch()) title.addEventListener('click', () => this.post({ type: 'devices', chain: column }));
 			if (track.color) title.style.setProperty('--track-color', track.color);
 		});
 		const scenes = this.grid.appendChild(el('div', 'title scenes-title sticky-right', 'Scenes'));
@@ -110,6 +115,10 @@ export class SessionGrid {
 		slot.title = cellTitle(track.name, cell, section, this.rows[row]?.section !== undefined);
 		slot.addEventListener('click', () => this.launchCell(row, column, cell));
 		slot.addEventListener('dblclick', () => (cell.kind === 'code' ? this.post({ type: 'openClip', chain: column, bar: 0, generated: true }) : this.addClip(row, column, cell)));
+		slot.addEventListener('contextmenu', (event) => {
+			event.preventDefault();
+			showMenu(event.clientX, event.clientY, this.cellMenu(row, column, cell));
+		});
 		slot.addEventListener('keydown', (event) => this.onCellKey(event, row, column, cell));
 		return slot;
 	}
@@ -175,6 +184,22 @@ export class SessionGrid {
 		const section = index === undefined ? undefined : this.song.sections[index];
 		const gesture = section ? { op: 'draw' as const, start: section.start, bars: section.cycles } : { op: 'add' as const };
 		this.post({ type: 'clipEdit', chain: column, part: lane.chain, gesture });
+	}
+
+	private cellMenu(row: number, column: number, cell: SessionCell): MenuEntry[] {
+		const index = this.rows[row]?.section;
+		const bar = index === undefined ? 0 : (this.song.sections[index]?.start ?? 0);
+		const entries: MenuEntry[] = [{ label: 'Devices', run: () => this.post({ type: 'devices', chain: column }) }];
+		if (cell.kind === 'code') return [{ label: 'Show the code', run: () => this.post({ type: 'openClip', chain: column, bar, generated: true }) }, ...entries];
+		if (cell.kind === 'clip') {
+			const { key } = cell;
+			return [
+				{ label: 'Edit the clip', run: () => this.post({ type: 'openClip', chain: column, bar, clip: key }) },
+				{ label: 'Rename...', run: () => this.post({ type: 'clipRename', chain: column, key }) },
+				...entries,
+			];
+		}
+		return isFilled(cell) ? entries : [{ label: 'New empty clip', run: () => this.addClip(row, column, cell) }, ...entries];
 	}
 
 	private onCellKey(event: KeyboardEvent, row: number, column: number, cell: SessionCell): void {
@@ -252,7 +277,7 @@ export class SessionGrid {
 /** The tooltip of a cell in row `row` (a scene's name, or the key of a row below the scenes). */
 function cellTitle(name: string, cell: SessionCell, row: string, scene: boolean): string {
 	if (cell.kind === 'code') return `${name} is made by code: its clips are read-only. Double click: go to its code`;
-	if (cell.kind === 'clip') return `Clip ${cell.key} of ${name}${scene ? ` in ${row}` : ''}. Click: it loops from the next bar, the other parts go on; click again to stop it. Double click in the Arrangement edits it; F2 renames it`;
+	if (cell.kind === 'clip') return `Clip ${cell.key} of ${name}${scene ? ` in ${row}` : ''}. Click: it loops from the next bar, the other parts go on; click again to stop it. Right click: edit or rename it`;
 	if (cell.kind === 'section' && cell.filled) return `${name} in ${row}. Click: ${name} alone loops ${row} from the next bar, the other parts go on; click again to stop it`;
 	if (cell.kind === 'section') return `${name} is silent in ${row}. Click: stop ${name} at the next bar. Double click: a new empty clip in ${row}`;
 	return scene ? `Double click: a new empty clip of ${name} in ${row}` : `Double click: a new empty clip of ${name}`;

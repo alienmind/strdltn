@@ -29,6 +29,7 @@ export function setupRack(p: Parts): Disposable[] {
 		signatures: () => p.browser.functionDocs(),
 		playingClip: (document, chain) => p.clips.playingClip(document, chain),
 		animations: animations.on,
+		shown: (document, count) => p.partsShown.of('devices', document, count),
 		visible: () => p.devices.visible,
 	});
 	p.devices.setRack(p.rack);

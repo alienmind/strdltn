@@ -34,6 +34,9 @@ export class ViewModes implements Disposable {
 	private readonly disposables: Disposable[] = [];
 	/** While Back or Forward shows a place, the place is not visited again. */
 	private walking = false;
+	/** The view a song opens in. The web editor on a phone asks for the Session (`strdltn.view.opensIn`). */
+	private first: PageMode = 'strudel';
+	private readonly opened = new WeakSet<ModePage>();
 
 	constructor(private readonly actions: ViewModeActions) {
 		this.disposables.push(
@@ -48,6 +51,7 @@ export class ViewModes implements Disposable {
 			// VS Code's, is VS Code's own editor picker; the button does not choose.
 			commands.register('strdltn.view.code', () => this.show('strudel')),
 			commands.register('strdltn.view.codeOn', () => undefined),
+			commands.register('strdltn.view.opensIn', (mode: PageMode) => void (this.first = mode)),
 		);
 		for (const mode of ['strudel', 'text', 'arrangement', 'session'] as const) {
 			this.disposables.push(
@@ -61,6 +65,13 @@ export class ViewModes implements Disposable {
 
 	dispose(): void {
 		for (const d of this.disposables) d.dispose();
+	}
+
+	/** A song's page is there for the first time. A song without sections has nothing to launch: it opens as code. */
+	pageReady(page: ModePage): void {
+		if (this.opened.has(page)) return;
+		this.opened.add(page);
+		if (this.first !== page.viewMode && parseArrangement(page.document.text).sections.length) page.showMode(this.first);
 	}
 
 	/** The mode of the song in front, undefined when the front tab is not a song. */

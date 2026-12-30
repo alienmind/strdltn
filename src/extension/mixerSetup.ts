@@ -10,6 +10,7 @@ import { registerMixerTitle } from './mixerTitle';
 import type { Parts } from './parts';
 import { followMeters } from './meterFollow';
 import { FadersSight } from './fadersSight';
+import { makePartsShown } from './partChoice';
 import { Mount } from './surface';
 import { transportOn } from './transport';
 
@@ -24,6 +25,7 @@ export function setupMixer(p: Parts): Disposable[] {
 	p.fadersExtras = fadersExtras();
 	// Before the Mixer: its first read asks for the automation buttons of Music Controls.
 	p.automation = new Automation(ends, output, { evaluate });
+	p.partsShown = makePartsShown(p);
 	p.fadersSight = new FadersSight();
 	p.mixer = new MixerView(ends, output, { ...mixerSongs(p), ...mixerControls(p) });
 	p.fadersSight.onChange((document) => {
@@ -69,7 +71,7 @@ function mixerSongs(p: Parts): Pick<MixerActions, 'reveal' | 'moveSlider' | 'eva
 			if (p.mixerPlace) followMeters(p);
 		},
 		// The strips shown follow the editor's cursor; until the Mount exists no engine is told what to meter.
-		sight: (document, chains) => p.fadersSight.of(document, chains),
+		sight: (document, chains) => p.partsShown.of('mixer', document, chains.length) ?? p.fadersSight.of(document, chains),
 		sightChanged: () => {
 			if (p.mixerPlace) followMeters(p);
 		},

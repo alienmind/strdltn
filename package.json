@@ -310,6 +310,16 @@
 				"icon": "$(layout-panel)"
 			},
 			{
+				"command": "strdltn.devices.parts",
+				"title": "strdltn: Choose the parts the Devices show",
+				"icon": "$(list-filter)"
+			},
+			{
+				"command": "strdltn.mixer.parts",
+				"title": "strdltn: Choose the parts the Faders show",
+				"icon": "$(list-filter)"
+			},
+			{
 				"command": "strdltn.mixer.expandAll",
 				"title": "strdltn: Expand all strips",
 				"icon": "$(expand-all)",
@@ -634,6 +644,16 @@
 					"command": "strdltn.mixer.float",
 					"when": "view == strdltn.mixer",
 					"group": "navigation@1"
+				},
+				{
+					"command": "strdltn.devices.parts",
+					"when": "view == strdltn.devices",
+					"group": "navigation@-1"
+				},
+				{
+					"command": "strdltn.mixer.parts",
+					"when": "view == strdltn.mixer",
+					"group": "navigation@-1"
 				},
 				{
 					"command": "strdltn.devices.still",

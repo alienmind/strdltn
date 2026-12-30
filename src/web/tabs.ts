@@ -18,6 +18,8 @@ export class Tabs {
 	/** The files that are only shown, by tab. */
 	private readonly files = new Map<number, HTMLElement>();
 	private song: number | undefined;
+	/** The song that was in front last. */
+	private last: number | undefined;
 	private readonly list = el('div', 'tab-list');
 	private readonly buttons = el('div', 'actions');
 	private readonly path = el('div', 'crumbs');
@@ -50,6 +52,16 @@ export class Tabs {
 		return this.tabs.find((tab) => tab.id === this.active);
 	}
 
+	get all(): readonly TabInfo[] {
+		return this.tabs;
+	}
+
+	/** The song in front, or the one that was before another kind of file came. */
+	get lastSong(): TabInfo | undefined {
+		const songs = this.tabs.filter((tab) => tab.kind === 'song');
+		return songs.find((tab) => tab.id === this.last) ?? songs[0];
+	}
+
 	place({ webview, place }: Mount, root: HTMLElement): void {
 		if (place === 'song') this.song = webview;
 		this.pages.append(root);
@@ -74,6 +86,7 @@ export class Tabs {
 		const before = this.active;
 		this.tabs = tabs;
 		this.active = active;
+		if (this.activeTab?.kind === 'song') this.last = active;
 		for (const [id, page] of this.files) {
 			if (tabs.some((tab) => tab.id === id)) continue;
 			page.remove();

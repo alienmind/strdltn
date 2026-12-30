@@ -20,6 +20,8 @@
 	*, *::before, *::after { box-sizing: border-box; }
 	button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 	button:disabled { cursor: default; opacity: .35; }
+	/* It stays in place over the cells that scroll under it, so it is not see-through. */
+	button.scene:disabled { opacity: 1; color: var(--strdltn-dim); }
 	[hidden] { display: none !important; }
 
 	.bar {
@@ -215,6 +217,39 @@
 	.status { height: 26px; display: flex; align-items: center; justify-content: center; gap: 4px; background: var(--strdltn-surface-raised); }
 	@media (prefers-reduced-motion: reduce) {
 		.slot.queued .tri, .scene.queued .tri { animation: none; }
+	}
+
+	/* ---- A finger: cells to tap, and more room for them. The timeline has gestures of its own (touchPan.ts). ---- */
+	.timeline { touch-action: none; }
+	.slot, .scene, .badge, .title { touch-action: manipulation; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+	.slot:active, .scene:active:not(:disabled) { filter: brightness(1.5); }
+	@media (hover: none) {
+		.slot:not(.launched):hover, .scene:hover { box-shadow: none; }
+	}
+	@media (pointer: coarse) {
+		--head: 104px;
+		--col: 104px;
+		--scenes: 104px;
+		.bar .song { display: none; }
+		.bar .readout { flex: none; white-space: nowrap; }
+		.bar { overflow-x: auto; scrollbar-width: none; }
+		.tool { height: 32px; min-width: 32px; justify-content: center; }
+		.grid { gap: 3px; }
+		.title { height: 38px; padding-top: 6px; }
+		.slot, .scene { height: 52px; border-radius: 6px; font-size: 12px; }
+		.scene { padding: 0 6px 0 5px; }
+		.scene .num { display: none; }
+		.scene .label { white-space: normal; line-height: 1.2; }
+		.slot .tri, .scene .tri { width: 11px; height: 14px; }
+		.slot .progress { height: 4px; }
+		.status { height: 46px; gap: 6px; }
+		.status .badge { width: 40px; height: 36px; font-size: 13px; }
+		.head .badge { height: 30px; width: 26px; }
+		.head { gap: 2px; padding: 0 3px 0 5px; }
+	}
+	@media (pointer: coarse) and (max-height: 480px) {
+		.slot, .scene { height: 44px; }
+		.title { height: 32px; padding-top: 3px; }
 	}
 
 	/* ---- Automation lanes under the parts ---- */

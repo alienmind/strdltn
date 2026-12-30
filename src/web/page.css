@@ -277,36 +277,6 @@ body {
 
 .starting { position: fixed; inset: auto 0 45%; margin: 0; text-align: center; }
 
-/* ---- a small page (layout.ts): the rail is a bar at the bottom, and one part fills the rest */
-.rail-button[data-label='Song'] { display: none; }
-.shell.small {
-	grid-template: minmax(0, 1fr) 22px 52px / minmax(0, 1fr);
-	grid-template-areas: 'middle' 'status' 'rail';
-}
-.small .side { grid-area: middle; }
-.small:not(.no-side) .middle, .small.no-side .side, .small .side-line, .small .panel-line { display: none; }
-.small .middle { grid-template-rows: minmax(0, 1fr); }
-.small.no-panel .panel, .small:not(.no-panel) .songs { display: none; }
-.small .rail { flex-direction: row; border-top: var(--line); border-right: 0; }
-.small .rail-space { display: none; }
-.small .rail-button {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	gap: 3px;
-	min-width: 0;
-	height: 100%;
-	border-top: 2px solid transparent;
-	border-left: 0;
-}
-.small .rail-button.active { border-top-color: var(--vscode-focusBorder); }
-.small .rail-button::after { content: attr(data-label); font-size: 10px; }
-.small .tabs { height: auto; flex-direction: column; }
-.small .tabs > .actions { height: 34px; overflow-x: auto; }
-.small .tab-list { flex: none; }
-
 @media (max-width: 760px) {
 	.link-row { grid-template-columns: 1fr auto; }
 	.link-row span { grid-column: 1 / -1; }
@@ -320,7 +290,6 @@ body {
 	.file-row > .action, .tab-close { opacity: 1; }
 	.tab { height: 40px; }
 	.tab-close { width: 30px; height: 30px; }
-	.small .tabs > .actions { height: 40px; }
 }
 
 }

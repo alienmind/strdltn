@@ -2,6 +2,7 @@
 // files from the computer, and how far something has come.
 import type { PickItem, Question, ToShell, Upload } from '../host/web/protocol';
 import { el } from '../ui/dom';
+import { isTouch } from '../ui/touch';
 import { openDialog } from './dialog';
 import type { Host } from './host';
 import { iconHtml, withIcons } from './icons';
@@ -10,6 +11,7 @@ type Of<K extends Question['kind']> = Extract<Question, { kind: K }>;
 type Progress = Extract<ToShell, { type: 'progress' }>;
 
 const NOTICE_MS = 12_000;
+const SHORT_LIST = 25;
 
 export async function readUploads(list: Iterable<File>): Promise<Upload[]> {
 	return Promise.all([...list].map(async (file) => ({ name: file.webkitRelativePath || file.name, data: new Uint8Array(await file.arrayBuffer()) })));
@@ -142,7 +144,11 @@ export class Prompts {
 		dialog.body.append(field, rows);
 		if (many) dialog.body.append(this.buttons(['OK'], () => finish([...picked].sort((a, b) => a - b))));
 		mark(all[0]);
-		field.focus();
+		// On a touch screen the field would open the keyboard over the list: a short list has no field there.
+		if (!isTouch()) return field.focus();
+		field.hidden = items.length <= SHORT_LIST;
+		rows.tabIndex = -1;
+		rows.focus();
 	}
 
 	private input({ title, prompt, value: first = '', placeHolder, problem }: Of<'input'>, answer: (value: unknown) => void): void {

@@ -38,6 +38,11 @@ export class Actions {
 		});
 	}
 
+	/** A context key of the extension, as its `when` clauses read it. */
+	value(key: string): unknown {
+		return this.values.get(key);
+	}
+
 	setting(key: string): unknown {
 		return this.settings[key];
 	}
@@ -63,9 +68,15 @@ export class Actions {
 	/** Fills `into` with the buttons of a view's title or, without a view, of the open tab's. */
 	fill(into: HTMLElement, view?: string): void {
 		const context = this.context(view);
+		redraw(into, this.title(view).map(({ command }) => this.button(command, context)));
+	}
+
+	/** The commands of a view's title or, without a view, of the open tab's, in their order. */
+	title(view?: string): Command[] {
+		const context = this.context(view);
 		const order = (entry: Entry) => Number(entry.group?.split('@')[1] ?? 0);
 		const entries = (view ? manifest.viewTitle : manifest.editorTitle).filter((entry) => holds(entry.when, context) && !DESKTOP_ONLY.test(entry.command));
-		redraw(into, entries.sort((a, b) => order(a) - order(b)).map((entry) => this.button(entry.command, context)));
+		return entries.sort((a, b) => order(a) - order(b)).map(({ command }) => known.get(command) ?? { command, title: command });
 	}
 
 	private button(command: string, context: Context): HTMLButtonElement {

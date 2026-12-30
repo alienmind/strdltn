@@ -38,6 +38,12 @@
 	background: var(--vscode-menu-selectionBackground, var(--vscode-list-hoverBackground));
 	outline: none;
 }
+@media (pointer: coarse) {
+	.menu-item {
+		padding: 11px 14px;
+		font-size: 14px;
+	}
+}
 .menu-sep {
 	height: 1px;
 	margin: 3px 4px;

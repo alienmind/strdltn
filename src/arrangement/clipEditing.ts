@@ -45,6 +45,13 @@ export class ClipEditor {
 		return lane >= 0 && lane < state.tracks.length ? lane : undefined;
 	}
 
+	/** Whether the clip at `x` of a lane is the one picked. */
+	isPicked(lane: number | undefined, x: number): boolean {
+		const pick = this.host.state.clipPick;
+		const bar = this.barAt(x);
+		return !!pick && pick.lane === lane && bar >= pick.start && bar < pick.start + pick.bars;
+	}
+
 	/** A press on part lane `lane`: picks the clip under the pointer and starts its drag, or sets the insert marker. */
 	start(event: PointerEvent, lane: number, x: number): void {
 		const state = this.host.state;

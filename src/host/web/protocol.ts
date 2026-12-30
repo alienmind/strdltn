@@ -74,7 +74,8 @@ export type FileAction =
 	| { action: 'downloadAll' };
 
 export type FromShell =
-	| { type: 'start'; base: string; songs: { text: string; folder: string }[] }
+	/** `opensIn`: the view a song opens in, when it is not the code. */
+	| { type: 'start'; base: string; songs: { text: string; folder: string }[]; opensIn?: 'session' }
 	| { type: 'view'; webview: number; message: unknown }
 	| { type: 'sight'; view: string; visible: boolean }
 	| { type: 'tab'; tab: number; action: 'show' | 'close' }

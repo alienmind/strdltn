@@ -111,3 +111,16 @@ test('edge of the demo On My Way to Hell is heard at bar 33 as at bar 113', asyn
 	assert.match(code, /const edgePart = edge\.postgain\("<0@112 0\.19@16/);
 	assert.deepEqual(parseArrangement(code).sections, parseArrangement(demo).sections);
 });
+
+test('a clip that a mask lets through gets a name, and the part plays the same', async () => {
+	const song = '// @length 16\nconst on = "<0@4 1@6 0@2 1@4>"\n$kick: s("bd*4").gain(.3).mask(on).orbit(1)\n$bass: note("<c2 e2 g2>*2").mask("<1@8 0@8>").s("sine")\n';
+	const kick = done(song, 0, { op: 'rename', key: '1', to: 'Kick', start: 4 });
+	assert.match(kick.code, /const Kick = kick\n\$kick: arrange\(\[4, silence\], \[6, Kick\], \[2, silence\], \[4, kick\]\)/);
+	assert.match(kick.notice ?? '', /arranged in blocks/);
+	assert.deepEqual(await heard(kick.code, 0, 16), await heard(song, 0, 16));
+	const bass = done(song, 1, { op: 'rename', key: '1', to: 'Low', start: 0 });
+	assert.match(bass.code, /const Low = /);
+	assert.deepEqual(await heard(bass.code, 0, 16), await heard(song, 0, 16));
+	const cell = partGesture(song, 0, { op: 'rename', key: 'A', to: 'Kick' }, 'arrange', undefined, undefined, true);
+	assert.ok('code' in cell && /pickRestart\(KICK\)/.test(cell.code), JSON.stringify(cell));
+});

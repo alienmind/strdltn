@@ -408,7 +408,7 @@ list draws its rows again on each scroll), F2 or Rename... starts it, Enter send
 The host checks the name (`renamedFile`: `.strudel` kept or added, no folder, none of `<>:"|?*`, no trailing dot or
 space) and renames with `WorkspaceEdit.renameFile`, so VS Code moves the open editors (expected, the integration test
 records `editorOnNewName`). The menu of a song or a snippet has Rename... (F2), Reveal in Explorer (`revealInExplorer`),
-Reveal in File Explorer (`revealFileInOS`; the lead chose both), Copy path (the full path; "Copy the relative path" stays
+Reveal in File Explorer (`revealFileInOS`; the lead chose both; on the web page these are Show in Files and Download, by `Desk.downloads`), Copy path (the full path; "Copy the relative path" stays
 too) and Delete...: a modal question, the song stopped where it plays, its tabs without unsaved changes closed, then
 `fs.delete` with `useTrash: true`, and a second question to delete for good where there is no trash. Snippets in `lib/`
 get the same menu but no `+`. Places: the setting `strdltn.browser.folders` lists folders, absolute (`D:/Music`,
@@ -3117,7 +3117,8 @@ author's form.
   the move is refused with the reason. A part with a mask that also changes from bar to bar (`steady.ts`) gets blocks,
   `arrange([12, silence], [8, bass.ribbon(0, 8)])`, instead of its mask. The first time a part gets blocks its old code stays above it
   as a comment, and the page says so (`notice`, the line of `ArrangementPanel.say`). Not carried: the calls after a
-  `pickRestart` of named clips, whose clips keep their editors, and automation lanes. The tests compare with what upstream plays.
+  `pickRestart` of named clips, whose clips keep their editors, and automation lanes. A new name for a clip in the Arrangement that
+  a mask lets through also makes blocks (`maskInBlocks`): a mask holds only 1 and 0. The tests compare with what upstream plays.
 - **Edits in the author's form** (`src/shared/runGestures.ts`). Move, resize, delete, duplicate and draw rewrite only
   the selector string: a run keeps `@` or `!` as written (`A!3` restarts the clip every bar, `A@3` plays it once over
   three, so the style is part of what plays), a rest keeps `~` or `-`, `/N` stays, the spaces and line breaks between

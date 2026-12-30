@@ -407,7 +407,7 @@ export class BrowserView {
 		// previews are ready even before firmwares are downloaded.
 		this.actions.wantFirmware();
 		const flashEnabled = settings.get<boolean>('strdltn.experimental.fm1Flash', false);
-		this.post({ type: 'init', items: this.items, user: this.user, preview: this.preview, filter: this.filter, flashEnabled });
+		this.post({ type: 'init', items: this.items, user: this.user, preview: this.preview, filter: this.filter, flashEnabled, downloads: !!desk.downloads });
 	}
 
 	/** A color on or off for some items; color 0 takes all of them off. A color kept under another name of a sound moves to it. */

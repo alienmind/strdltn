@@ -2,7 +2,7 @@
 // clipEdit.ts, any other to runGestures.ts.
 import { songBars, songSections } from './arrangement.ts';
 import { arrangeForm, type ArrangementStyle } from './arrangeCut.ts';
-import { moveMasked, voiceOnItsOwn } from './carriedMove.ts';
+import { maskInBlocks, moveMasked, voiceOnItsOwn } from './carriedMove.ts';
 import { type ClipEditResult, clipGesture, type ClipGesture, type CopiedClip, copyClip } from './clipEdit.ts';
 import { keepScenes, parseArrangement } from './controls.ts';
 import { chainStatements } from './chains.ts';
@@ -52,11 +52,21 @@ function inBlocks(code: string, index: number): boolean {
 	return !!span && !!arrangeForm(code, span.expression);
 }
 
+/** A gesture on part `index`, whose `arrange` says when it plays. */
+function inBlocksNamed(code: string, index: number, gesture: ClipGesture, total: number, style: ArrangementStyle): ClipEditResult {
+	const part = songParts(code)[index];
+	const span = part && partSpan(code, part);
+	return span ? partRunGesture(code, span, gesture, total, style) : { refused: 'the code does not parse right now' };
+}
+
 function inItsForm(code: string, index: number, gesture: ClipGesture, style: ArrangementStyle, clipboard: CopiedClip | undefined, shown: readonly { start: number; bars: number }[] | undefined, session: boolean): ClipEditResult {
 	const part = songParts(code)[index];
 	if (!part) return { refused: 'the code does not parse right now' };
 	const total = songBars(songSections(parseArrangement(code).sections));
 	const form = part.member === undefined ? partForms(code)[part.chain]?.form : undefined;
+	// The Arrangement shows the clips a mask lets through, also of a part of one plain string. The Session shows that string.
+	const blocks = gesture.op === 'rename' && form !== 'clips' && !(session && form === 'plain') ? maskInBlocks(code, index) : undefined;
+	if (blocks) return 'refused' in blocks ? blocks : inBlocksNamed(blocks.code, index, gesture, total, style);
 	// A paste into a part of one plain string makes that string its first clip, and what is pasted the second.
 	if (form === 'clips' || ((session || NAMED.has(gesture.op)) && form === 'plain')) return clipGesture(code, part.chain, gesture, total, clipboard);
 	const span = partSpan(code, part);

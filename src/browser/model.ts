@@ -32,6 +32,8 @@ export class Model {
 	user: UserIndex = emptyUserIndex();
 	preview = true;
 	flashEnabled = false;
+	/** The files live in the page, with no folder of the computer to show. */
+	downloads = false;
 	nativeRunning = new Set<string>();
 	/** Sounds can be kept for a time without a network. */
 	keeps = false;
@@ -61,11 +63,12 @@ export class Model {
 		return this.history.toState();
 	}
 
-	start(message: { items: CatalogItem[]; user: UserIndex; preview: boolean; filter: BrowserFilterState; flashEnabled?: boolean }): void {
+	start(message: { items: CatalogItem[]; user: UserIndex; preview: boolean; filter: BrowserFilterState; flashEnabled?: boolean; downloads?: boolean }): void {
 		this.items = message.items;
 		this.user = message.user;
 		this.preview = message.preview;
 		this.flashEnabled = !!message.flashEnabled;
+		this.downloads = !!message.downloads;
 		this.filter = message.filter;
 		this.ready = true;
 		this.history.seed(this.snapshot());

@@ -20,6 +20,7 @@ export const desk: Desk = {
 		if (outside) await downloadPlace(file);
 		else post({ type: 'reveal', view: 'files', focus: true });
 	},
+	downloads: true,
 	profiles: async () => void notices.tell('The strdltn profile is for VS Code on your computer. Here everything is set up already.'),
 	keepOffline,
 	about: { app: 'strdltn web', host: 'web', version: '-', ui: 'Web' },

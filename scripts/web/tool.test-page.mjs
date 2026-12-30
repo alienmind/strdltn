@@ -195,6 +195,17 @@ export async function testTool(tab, base, check) {
 	await js(`location.hash = '#~broken'`);
 	check('a damaged link says so', await shows('the notice', `document.querySelector('.notice.error')?.innerText.includes('was not opened')`));
 
+	// ---- the menu of a song in the Browser
+	await click('.rail-button[title="Browser"]');
+	await js(`(() => { const field = document.querySelector('.view-browser .search input'); field.value = 'Kept from before'; field.dispatchEvent(new Event('input')); })()`);
+	const songRow = `[...document.querySelectorAll('.view-browser .results .row')].find((row) => row.innerText.includes('Kept from before'))`;
+	if (await shows('the song in the Browser', `!!(${songRow})`)) {
+		await js(`(${songRow}).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 200, clientY: 200 }))`);
+		const entries = await js(`[...document.querySelectorAll('.menu-item')].map((item) => item.textContent.trim())`);
+		check('its menu downloads the file, there is no Explorer here', entries.includes('Download') && !entries.some((entry) => entry.startsWith('Reveal')), entries);
+		await press('Escape', 'Escape');
+	} else check('the song is listed in the Browser', false);
+
 	// ---- delete, and bring back
 	await click('.rail-button[title="Files"]');
 	await js(`document.querySelector('.file-row[data-path="Kept from before.strudel"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 200, clientY: 200 }))`);

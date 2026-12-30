@@ -108,7 +108,8 @@ export async function testPhone(tab, base, check) {
 	check('the Browser fills the page and fits', (await only('side')) && (await shows('the library', `/Sounds\\s*\\d+/.test(document.querySelector('.view-browser').innerText)`, 30_000)) && (await js(`document.querySelector('.view-browser').scrollWidth <= innerWidth`)), await parts());
 	await shot('web-phone-browser');
 	await row('.phone-more', 'All files');
-	check('the files fill the page', await until('the files', () => only('side')).then(() => true, () => false), await parts());
+	// The Browser fills the same place, so the wait is for the head of the files.
+	check('the files fill the page', await until('the files', async () => (await js(`document.querySelector('.side-head [title="New file"]').offsetWidth > 0`)) && (await only('side'))).then(() => true, () => false), await parts());
 	await click('.side-head [title="New file"]');
 	await until('the question', () => js(`!!document.querySelector('dialog .field')`));
 	await js(`document.querySelector('dialog .field').select()`);

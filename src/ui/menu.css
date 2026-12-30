@@ -29,6 +29,15 @@
 	background: none;
 	cursor: pointer;
 }
+.menu-item[aria-checked]::before {
+	content: '\2713';
+	display: inline-block;
+	width: 1.4em;
+	visibility: hidden;
+}
+.menu-item[aria-checked='true']::before {
+	visibility: visible;
+}
 .menu-item:disabled {
 	opacity: 0.5;
 	cursor: default;

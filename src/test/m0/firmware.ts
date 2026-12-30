@@ -22,7 +22,7 @@ export async function runFirmware(t: Ctx): Promise<void> {
 			await vscode.commands.executeCommand('vscode.openWith', loader, EDITOR);
 			found.installed = await until(() => api.firmware().installed.some((fw) => fw.id === 'obervave'), 60000);
 			await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
-			const all = { query: '', chips: [] as string[], color: undefined, place: undefined, scope: undefined, builtin: undefined };
+			const all = { query: '', chips: [] as string[], color: undefined, place: undefined, builtin: undefined };
 			await api.browserShow({ ...all, category: 'fm1' });
 			found.hubListed = await until(() => api.firmware().hub > 0, 30000);
 			found.hub = api.firmware().hub;
@@ -30,18 +30,18 @@ export async function runFirmware(t: Ctx): Promise<void> {
 			found.available = api.firmware().available.length;
 			found.counts = { plugins: api.browserCounts().plugins, fm1: api.browserCounts().fm1 };
 			found.oldCategoriesGone = !('instruments' in api.browserCounts()) && !('firmware' in api.browserCounts());
-			// Pictures: OBERVAVE's and the first Available ones, which the Library shows at the top.
+			// Pictures: OBERVAVE's and the first Available ones, which the list shows at the top.
 			const first = api.firmware().available.slice(0, 3);
 			found.picturesOfFirst = await until(() => ['obervave', ...first].every((id) => api.firmware().pictures.includes(`firmware:${id}`) || api.firmware().picturesFailed.some((f) => f.startsWith(`firmware:${id}:`))), 180000);
 			found.results = await api.browserShow({ ...all, category: 'fm1' });
 			await shot('firmware-library');
-			// The groups of FM-1 Synths are in the Library tree; picking one shows only its rows.
+			// The groups of FM-1 Synths are places in it; each shows only its rows.
 			found.installedGroup = await api.browserShow({ ...all, category: 'fm1', group: 'Installed' });
 			found.availableGroup = await api.browserShow({ ...all, category: 'fm1', group: 'Available' });
 			await shot('firmware-available');
-			// The Library opened again (Ctrl+F does that), with the tree unfolded to FM-1 Synths > Available.
+			// The search field has the keyboard, and the place stays FM-1 Synths > Available.
 			await vscode.commands.executeCommand('strdltn.focusSearch');
-			// For the picture only: the tree unfolds on the page's next frames.
+			// For the picture only: the field lights up on the page's next frames.
 			await sleep(300);
 			found.treeShown = api.browserState();
 			await shot('firmware-tree');

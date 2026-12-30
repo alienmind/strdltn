@@ -55,6 +55,13 @@ test('a line moves what is on both sides of it, and leaves the rest', () => {
 	assert.equal(boxes(moveLine(START, line, 0))['browser+files']![2], 80);
 });
 
+test('under a finger the Browser is never narrower than its rows need, where there is room', () => {
+	const wide = (w: number, least: number) => place(START.tree, new Set(START.hidden), { ...BOX, w }, least).groups.map(({ box }) => Math.round(box.w));
+	assert.deepEqual(wide(1001, 280), [280, 720, 720]);
+	assert.deepEqual(wide(1201, 280), wide(1201, 0));
+	assert.deepEqual(wide(501, 280), wide(501, 0));
+});
+
 test('what is not a layout is not read', () => {
 	for (const value of [undefined, {}, { tree: { views: ['song'], front: 'song' }, hidden: [] }, { ...START, hidden: ['x'] }, { tree: { dir: 'row', parts: [], shares: [] }, hidden: [] }]) assert.equal(readDock(value), undefined);
 });

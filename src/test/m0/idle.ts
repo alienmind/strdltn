@@ -73,10 +73,14 @@ export async function runIdle(t: Ctx): Promise<void> {
 async function meteredParts(t: Ctx, results: Record<string, unknown>): Promise<void> {
 	const { api, until, expect, expectTrue } = t;
 	const chains = () => api.mixer().lastChains;
-	const first = api.mixer().model?.chains[0]?.from ?? 0;
-	api.mixerSelect(first, first);
+	// Without a model there is no part to pick, and the start of the file is in none: every strip would stay.
+	const from = () => api.mixer().model?.chains[0]?.from;
+	await until(() => from() !== undefined, 5000);
+	const first = from() ?? -1;
+	results.onePartPicked = { first, sight: api.mixerSelect(first, first), wanted: api.mixer().sight };
 	results.onePart = await until(() => chains().length > 0 && chains().filter((chain) => chain !== '@master').length <= 1, 4000);
 	results.onePartChains = chains();
+	results.onePartSight = api.mixer().sight;
 	t.allStrips();
 	results.allParts = await until(() => chains().filter((chain) => chain !== '@master').length >= 3, 4000);
 	results.allPartsChains = chains();

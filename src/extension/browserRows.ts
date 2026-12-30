@@ -1,7 +1,7 @@
 // What a row of the Browser does when it is played, inserted, copied or asked for a firmware action. The Browser's host
 // (BrowserView, browser.ts) owns the items and the views; these read them through a RowHost.
 import { desk, type Log, notices, type Page, type Place } from '#host';
-import type { BrowserPage, FromBrowser, ToBrowser } from '../shared/browser';
+import type { FromBrowser, ToBrowser } from '../shared/browser';
 import { type CatalogItem, soundCode } from '../shared/catalog';
 import type { ControlsState } from '../shared/controls';
 import { firmwareCode, HARDWARE_FM1_PROFILES } from '../shared/firmware';
@@ -16,10 +16,10 @@ export interface RowHost {
 	songText(item: CatalogItem): Promise<string | undefined>;
 	extensionUri: Place;
 	item(id: string): CatalogItem | undefined;
-	page(id: BrowserPage): Page | undefined;
+	page(): Page | undefined;
 	sounds(): SoundInfo[];
 	controls(): ControlsState | undefined;
-	post(message: ToBrowser, page?: BrowserPage): void;
+	post(message: ToBrowser): void;
 	/** Opens a song, a render or a tutorial stage. */
 	open(item: CatalogItem): Promise<void>;
 }
@@ -28,7 +28,7 @@ const firmwareId = (item: CatalogItem) => item.id.slice('firmware:'.length);
 const pluginId = (item: CatalogItem) => item.id.slice('plugin:'.length);
 
 /** Play on a row: the engine of the playing song, the hardware, or a preview in the Browser's own page. */
-export async function playRow(host: RowHost, message: Extract<FromBrowser, { type: 'play' }>, page: BrowserPage): Promise<void> {
+export async function playRow(host: RowHost, message: Extract<FromBrowser, { type: 'play' }>): Promise<void> {
 	const item = host.item(message.id);
 	if (!item?.sound) return;
 	const index = message.index ?? item.index ?? firstVariation(item.urls);
@@ -38,9 +38,9 @@ export async function playRow(host: RowHost, message: Extract<FromBrowser, { typ
 	// While a song plays, route previews to its engine so they land on the next beat.
 	// Exception: a firmware the playing engine does not hold yet (e.g. Available) plays in the Browser.
 	if (host.actions.playing() && (item.kind !== 'firmware' || item.index !== undefined)) return host.actions.preview(item.sound, index);
-	if (item.kind === 'firmware') return previewFirmware(host, item, page, bpm, duration);
+	if (item.kind === 'firmware') return previewFirmware(host, item, bpm, duration);
 	const plan = previewPlan(host.sounds().find((sound) => sound.name === item.sound), index);
-	if (plan) return host.post({ type: 'playPreview', plan: { ...plan, duration } }, page);
+	if (plan) return host.post({ type: 'playPreview', plan: { ...plan, duration } });
 	host.actions.preview(item.sound, index);
 }
 
@@ -52,9 +52,9 @@ async function previewHardware(host: RowHost, item: CatalogItem, duration: numbe
 }
 
 /** A firmware plays in the Browser's page, in the worklet of its runtime. */
-async function previewFirmware(host: RowHost, item: CatalogItem, page: BrowserPage, bpm: number, duration: number): Promise<void> {
+async function previewFirmware(host: RowHost, item: CatalogItem, bpm: number, duration: number): Promise<void> {
 	const id = firmwareId(item);
-	const shown = host.page(page);
+	const shown = host.page();
 	const file = shown ? await host.actions.firmwareFile(id) : undefined;
 	if (!file || !shown) return;
 	const worklet = (name: string) => shown.address(host.extensionUri.at('dist', name));
@@ -63,9 +63,9 @@ async function previewFirmware(host: RowHost, item: CatalogItem, page: BrowserPa
 		const emu = await host.actions.emuWasmFile();
 		if (!emu) return;
 		const emuUrl = shown.address(emu);
-		return host.post({ type: 'playPreview', plan: { kind: 'fm1', id, url, emuUrl, workletUrl: worklet('fm1-worklet.js'), bpm, duration } }, page);
+		return host.post({ type: 'playPreview', plan: { kind: 'fm1', id, url, emuUrl, workletUrl: worklet('fm1-worklet.js'), bpm, duration } });
 	}
-	return host.post({ type: 'playPreview', plan: { kind: 'firmware', id, url, workletUrl: worklet('vibe-worklet.js'), bpm, duration } }, page);
+	return host.post({ type: 'playPreview', plan: { kind: 'firmware', id, url, workletUrl: worklet('vibe-worklet.js'), bpm, duration } });
 }
 
 /** Insert (Enter, a double click): the row's code at the cursor, or the song, render or stage opened. */

@@ -97,7 +97,7 @@ export function registerBrowser(p: Parts): Disposable[] {
 		ports,
 		// The Browser keeps its page while hidden, so its filters and open headings survive a
 		// switch to another side bar.
-		views.fill('strdltn.browser', (view) => browser.fill(view, 'library'), { keep: true }),
+		views.fill('strdltn.browser', (view) => browser.fill(view), { keep: true }),
 		actions.register('strdltn.focusSearch', () => browser.focusSearch()),
 		actions.register('strdltn.refreshBrowser', () =>
 			Promise.all([browser.refresh(), ...[...p.sessions.all].flatMap((s) => [s.refreshSamples(), s.refreshFirmware()])]),

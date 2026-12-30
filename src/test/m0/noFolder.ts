@@ -40,7 +40,7 @@ async function installsFirmware(t: Ctx): Promise<void> {
 	const { api, until } = t;
 	const id = 'echofield-vibe';
 	const installed = () => api.firmware().installed.some((fw) => fw.id === id && fw.from === 'user');
-	await api.browserShow({ query: '', chips: [], color: undefined, place: undefined, scope: undefined, builtin: undefined, category: 'fm1' });
+	await api.browserShow({ query: '', chips: [], color: undefined, place: undefined, builtin: undefined, category: 'fm1' });
 	await until(() => api.firmware().available.includes(id), 30000);
 	await api.browserMessage({ type: 'insert', id: `firmware:${id}` });
 	t.expectTrue('NF6', 'a firmware installs', await until(installed, 60000));

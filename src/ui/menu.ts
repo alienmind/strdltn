@@ -1,18 +1,23 @@
-// The context menu of the Faders and Devices views: a list of actions at the pointer or under a button, as the page's
+// The context menu of the views: a list of actions at the pointer or under a button, as the page's
 // one popover (src/ui/popover.ts), so it closes the same way.
 import { el } from './dom.ts';
 import { type Anchor, closePopover, openPopover, placeAt, placeUnder } from './popover.ts';
 import './menu.css';
 
-export type MenuEntry = { label: string; run: () => void; disabled?: boolean } | { heading: string } | 'separator';
+export type MenuEntry = { label: string; run: () => void; disabled?: boolean; checked?: boolean } | { heading: string } | { node: HTMLElement } | 'separator';
 
 function build(entries: readonly MenuEntry[], className: string): HTMLElement {
 	const menu = el('div', `menu${className ? ` ${className}` : ''}`);
 	for (const entry of entries) {
 		if (entry === 'separator') menu.appendChild(el('div', 'menu-sep'));
 		else if ('heading' in entry) menu.appendChild(el('div', 'menu-head', entry.heading));
+		else if ('node' in entry) menu.appendChild(entry.node);
 		else {
 			const button = menu.appendChild(el('button', 'menu-item', entry.label));
+			if (entry.checked !== undefined) {
+				button.setAttribute('role', 'menuitemcheckbox');
+				button.setAttribute('aria-checked', String(entry.checked));
+			}
 			button.disabled = !!entry.disabled;
 			button.addEventListener('click', () => {
 				closePopover();

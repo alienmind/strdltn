@@ -65,8 +65,19 @@ function seen(one: Group, hidden: ReadonlySet<DockView>): Group | undefined {
 
 const shows = (node: DockNode, hidden: ReadonlySet<DockView>): boolean => groupsOf(node).some((one) => seen(one, hidden));
 
-/** The boxes of the visible groups and the lines between them, in `box`. */
-export function place(node: DockNode, hidden: ReadonlySet<DockView>, box: Box, path: number[] = []): Placed {
+/** The Browser's rows need this width under a finger: a name, a count and a button of 40 px. */
+export const BROWSER_LEAST = 280;
+
+/** The parts of a row, wide enough for the Browser where there is room for two of it: the others give what it lacks. */
+function widths(sizes: number[], browser: number, least: number): number[] {
+	const has = sizes[browser];
+	const all = sizes.reduce((sum, size) => sum + size, 0);
+	if (has === undefined || has >= least || all < 2 * least) return sizes;
+	return sizes.map((size, index) => (index === browser ? least : (size * (all - least)) / (all - has)));
+}
+
+/** The boxes of the visible groups and the lines between them, in `box`. `least`: the width the Browser has at least. */
+export function place(node: DockNode, hidden: ReadonlySet<DockView>, box: Box, least = 0, path: number[] = []): Placed {
 	if (isGroup(node)) {
 		const one = seen(node, hidden);
 		return { groups: one ? [{ group: one, box }] : [], lines: [] };
@@ -75,11 +86,14 @@ export function place(node: DockNode, hidden: ReadonlySet<DockView>, box: Box, p
 	const row = node.dir === 'row';
 	const length = (row ? box.w : box.h) - LINE * Math.max(0, parts.length - 1);
 	const total = parts.reduce((sum, { share }) => sum + share, 0);
+	const shared = parts.map(({ share }) => (length * share) / total);
+	const browser = parts.findIndex(({ part }) => isGroup(part) && seen(part, hidden)?.front === 'browser');
+	const sizes = row ? widths(shared, browser, least) : shared;
 	const out: Placed = { groups: [], lines: [] };
 	let at = row ? box.x : box.y;
-	parts.forEach(({ part, index, share }, i) => {
-		const size = (length * share) / total;
-		const inside = place(part, hidden, row ? { ...box, x: at, w: size } : { ...box, y: at, h: size }, [...path, index]);
+	parts.forEach(({ part, index }, i) => {
+		const size = sizes[i] ?? 0;
+		const inside = place(part, hidden, row ? { ...box, x: at, w: size } : { ...box, y: at, h: size }, least, [...path, index]);
 		out.groups.push(...inside.groups);
 		out.lines.push(...inside.lines);
 		at += size;

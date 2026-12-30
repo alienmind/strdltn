@@ -82,8 +82,8 @@ export async function runBatchB(t: Ctx): Promise<void> {
 				};
 				// The Songs menu of that row, for the picture.
 				if ('path' in renamed && renamed.path) {
-					await api.browserShow({ query: '', chips: [], color: undefined, place: undefined, scope: undefined, builtin: undefined, category: 'songs', group: '.' });
-					results.songsMenu = await api.browserStage({ controls: true, library: false, contents: true, reference: false }, `song:${renamed.path}`, true);
+					await api.browserShow({ query: '', chips: [], color: undefined, place: undefined, builtin: undefined, category: 'songs', group: '.' });
+					results.songsMenu = await api.browserStage(`song:${renamed.path}`, { menu: true });
 					await shot('browser-songs-menu');
 					// Closed again: a menu left open in the Browser takes the clicks of later steps meant for another view's menu.
 					await gesture(t, '.menu', [{ key: 'Escape' }], { read: { selector: '.menu', all: true }, until: (g) => (g.read?.count ?? 0) === 0, ms: 3000 });
@@ -99,7 +99,7 @@ export async function runBatchB(t: Ctx): Promise<void> {
 			await vscode.workspace.getConfiguration('strdltn').update('browser.folders', ['.strdltn/tmp/zz-place'], vscode.ConfigurationTarget.Global);
 			const placed = await until(() => api.files().includes('zz-place/zz-place-song.strudel'), 10000);
 			results.place = { listed: placed, places: api.songPlaces(), groups: api.browserGroups('songs').filter((g) => g.startsWith('zz-place')) };
-			results.placeShown = await api.browserShow({ query: '', chips: [], color: undefined, place: undefined, scope: undefined, builtin: undefined, category: 'songs', group: 'zz-place' });
+			results.placeShown = await api.browserShow({ query: '', chips: [], color: undefined, place: undefined, builtin: undefined, category: 'songs', group: 'zz-place' });
 
 			// Firmware: .vp() at 20, then at 90; the Devices view draws the copy, so its values come with the frames.
 			const vpSong = (cutoff: number) =>

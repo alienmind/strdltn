@@ -39,11 +39,13 @@ export function openPopover(node: HTMLElement, closed?: () => void): void {
 	open = closed ? { node, closed } : { node };
 }
 
-export function closePopover(): void {
+/** Closes the open one. False when there was none. */
+export function closePopover(): boolean {
 	const was = open;
 	open = undefined;
 	was?.node.remove();
 	was?.closed?.();
+	return !!was;
 }
 
 /** True while `node` is the open popover. */

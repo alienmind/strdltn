@@ -1,0 +1,28 @@
+// The "..." of the Browser's place row: what is about the whole Browser or the place it is in, and used now and then.
+import type { FromBrowser } from '../shared/browser.ts';
+import { parentOf } from '../shared/catalog.ts';
+import { isNarrowed } from '../shared/places.ts';
+import type { MenuEntry } from '../ui/menu.ts';
+import type { App } from './app.ts';
+import { openFm1Help } from './fm1Help.ts';
+
+export function pageMenu({ model, post }: App, saveSearch: () => void): MenuEntry[] {
+	const { filter, preview, found } = model;
+	const add = (label: string, message: FromBrowser): MenuEntry => ({ label, run: () => post(message) });
+	const inPlugins = filter.category === 'plugins' || parentOf(filter.category) === 'plugins';
+	const missing = found.items.filter((item) => item.kind === 'firmware' && item.available && !item.externalUrl);
+	return [
+		{ label: 'Listen on click', checked: preview, run: () => post({ type: 'setPreview', on: !preview }) },
+		{ label: 'Save this search...', disabled: !isNarrowed(filter), run: saveSearch },
+		add('Hot-swap the sound under the cursor (Ctrl+Alt+H)', { type: 'hotSwap' }),
+		'separator',
+		add('New track', { type: 'newTrack', group: filter.category === 'songs' ? filter.group : undefined }),
+		add('Synths gallery', { type: 'openGallery', tab: inPlugins ? 'fm1' : 'synths' }),
+		add('User manual (PDF)', { type: 'openManual' }),
+		'separator',
+		...(inPlugins && missing.length ? [add(`Download all of these firmwares (${missing.length})...`, { type: 'installAll', ids: missing.map((item) => item.id) })] : []),
+		add('Add a WebCLAP plugin...', { type: 'addPlugin' }),
+		add('Firmware repositories...', { type: 'manageRepos' }),
+		{ label: 'About FM-1 synths', run: () => openFm1Help(() => post({ type: 'manageRepos' })) },
+	];
+}

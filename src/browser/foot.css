@@ -1,0 +1,77 @@
+/* The foot of the Browser: the player of the picked row, and the details over the list. */
+.player {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	height: 52px;
+	padding: 0 8px 0 6px;
+	border-top: 1px solid var(--line);
+	background: var(--vscode-sideBarSectionHeader-background);
+}
+.player-play:empty { display: none; }
+.player-play .icon-button { min-width: 30px; height: 30px; }
+.player-play .playing { color: var(--strdltn-play); }
+.player-title { flex: 1 1 90px; min-width: 60px; overflow: hidden; cursor: pointer; }
+.player-name { display: flex; align-items: center; gap: 5px; font-weight: 600; }
+.player-name span, .player-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player-sub { font-size: 11px; color: var(--vscode-descriptionForeground); }
+.player-wave { flex: 1 1 60px; min-width: 0; height: 30px; overflow: hidden; }
+.player-wave .waveform-wrap, .player-wave canvas { height: 30px; }
+.player .star.on { color: var(--c1); }
+.player-more svg { transform: rotate(-90deg); transition: transform 0.1s; }
+.player-more.open svg { transform: rotate(90deg); }
+.player-add {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	height: 28px;
+	padding: 0 10px 0 6px;
+	border-radius: 3px;
+	font-weight: 600;
+	color: var(--vscode-button-foreground);
+	background: var(--vscode-button-background);
+}
+.player-add:hover { background: var(--vscode-button-hoverBackground); }
+@media (max-width: 420px) {
+	.player-wave { display: none; }
+}
+@media (pointer: coarse) {
+	.player { height: 64px; }
+	.player-play .icon-button { min-width: 44px; height: 44px; }
+	.player-add { height: 44px; padding: 0 14px 0 9px; }
+	.low .player { height: 50px; }
+}
+
+.details { flex: none; max-height: 55%; overflow-y: auto; padding: 6px 10px 8px; border-top: 1px solid var(--line); user-select: text; outline: none; }
+.details p { margin: 4px 0; white-space: pre-wrap; }
+.details pre {
+	margin: 4px 0;
+	padding: 4px 6px;
+	font-family: var(--vscode-editor-font-family);
+	font-size: var(--vscode-editor-font-size, 12px);
+	white-space: pre-wrap;
+	word-break: break-word;
+	background: var(--vscode-textCodeBlock-background);
+}
+.details .sub { margin: 4px 0; font-size: 11px; color: var(--vscode-descriptionForeground); }
+.details table { border-collapse: collapse; font-size: 11px; }
+.details td { padding: 1px 6px 1px 0; vertical-align: top; }
+.details td:first-child { white-space: nowrap; color: var(--vscode-descriptionForeground); }
+.details .tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.details .picture { display: block; width: 100%; max-width: 240px; margin: 6px auto; aspect-ratio: 3 / 2; border-radius: 3px; background: var(--strdltn-screen); }
+
+/* The colors of the picked rows, in the details and in the menu of a row. */
+.collect { display: flex; align-items: center; gap: 6px; padding: 4px; }
+.dot { width: 18px; height: 18px; border: 2px solid transparent; border-radius: 50%; background-clip: padding-box; }
+.dot.active { border-color: var(--vscode-foreground); }
+@media (pointer: coarse) {
+	.dot { width: 30px; height: 30px; }
+}
+
+/* The line above the waveform: its length, rate and trim, and its buttons. The waveform is src/ui/waveform.css. */
+.waveform-box { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 6px; }
+.waveform-meta { display: flex; align-items: center; gap: 4px; font-size: 10.5px; color: var(--vscode-descriptionForeground); }
+.waveform-info { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.waveform-actions { flex: none; display: inline-flex; align-items: center; gap: 3px; }

@@ -1,6 +1,6 @@
 import { desk, disk, type Disposable, home, type Log, notices, type Page, type Place, project, settings, songs, stores, tabs, type View, views } from '#host';
 import type { MidiPorts } from '../shared/midi';
-import type { BrowserFilterState, BrowserPage, FromBrowser, HotSwapState, ToBrowser } from '../shared/browser';
+import type { BrowserFilterState, FromBrowser, HotSwapState, ToBrowser } from '../shared/browser';
 import {
 	type CatalogItem,
 	type FunctionDoc,
@@ -33,7 +33,6 @@ import type { BrowserActions } from './browserActions';
 import { DEFAULT_PREVIEW_BPM, firstVariation, previewCycleSeconds, type PreviewPlan, previewPlan } from '../shared/preview';
 import { PREVIEWS, setPage } from './surface';
 import { copyRow, firmwareRow, insertRow, insertSong, openRow, playRow, type RowHost, uninstallRow } from './browserRows';
-import { ViewTogglesHost } from './viewToggles';
 import { builtInItems, builtInText, isBuiltIn } from '../shared/builtIn';
 import { DropRelay } from '../shared/dropRelay';
 
@@ -47,24 +46,17 @@ const MANUAL_URL = 'https://github.com/alienmind/strdltn/releases/latest/downloa
 const NO_FILTER: BrowserFilterState = { category: 'all', query: '', chips: [] };
 
 /**
- * The Browser: three views in the side bar, like the browser of Live. Library (sounds,
- * renders, MIDI ports, songs and snippets, with the one search field, the colors and the
- * Built-in button) and Reference (functions and the tutorial's stages) pick what is shown;
- * Results shows it, from both, in one list with chips and a details pane. A tree cannot
- * show colors, chips or a search field, so these replaced the old trees.
- *
- * All three are the same page. The host owns the data and the filter: it builds the items,
- * keeps the user's colors and tags in `strdltn.index.json`, keeps the filter for all
- * views, and does what a row asks (play, insert, open). A view that changes the filter
- * sends it here, and the host hands it to the others.
+ * The Browser, like the one of Live: places to walk through, one search, colors and tags. The page (src/browser/) draws
+ * it. This host owns the data and keeps the filter: it builds the items, keeps the user's colors and tags in
+ * `strdltn.index.json`, and does what a row asks (play, insert, open).
  */
 export class BrowserView {
-	private readonly views = new Map<BrowserPage, View>();
+	private view?: View;
 	/** The previews the pages played themselves, as they reported them. For the integration test. */
 	readonly previews: string[] = [];
-	/** What Results reported last. */
+	/** What the page reported last. */
 	private lastState?: Extract<FromBrowser, { type: 'state' }>;
-	/** The filter of all views. Kept per workspace, so a reload shows the same. */
+	/** What the page shows. Kept per workspace, so a reload shows the same. */
 	private filter: BrowserFilterState;
 	private sounds: SoundInfo[] = [];
 	private firmware: InstalledFirmware[] = [];
@@ -83,7 +75,6 @@ export class BrowserView {
 	private lastDrag?: { id: string; index?: number; trim?: string; at: number };
 	/** Matches the end of a Browser drag with the pointer coming into a target: see src/shared/dropRelay.ts. */
 	private readonly relay = new DropRelay();
-	private readonly toggles = new ViewTogglesHost((message) => this.post(message, 'library'));
 	/** What the actions of a row (browserRows.ts) read of this host. */
 	private get rowHost(): RowHost {
 		return {
@@ -92,10 +83,10 @@ export class BrowserView {
 			songText: (item) => this.songText(item),
 			extensionUri: home.tool,
 			item: (id) => this.item(id),
-			page: (page) => this.views.get(page)?.page,
+			page: () => this.view?.page,
 			sounds: () => this.sounds,
 			controls: () => this.controls,
-			post: (message, page) => this.post(message, page),
+			post: (message) => this.post(message),
 			open: (item) => this.open(item),
 		};
 	}
@@ -174,32 +165,33 @@ export class BrowserView {
 		return this.sounds;
 	}
 
-	/** The Browser's view is in sight for the first time. `id` is always `library` now: its three panes are one page. */
-	fill(view: View, id: BrowserPage): void {
-		this.views.set(id, view);
+	/** The Browser's view is in sight for the first time. */
+	fill(view: View): void {
+		this.view = view;
 		// The page plays previews itself: sample files, superdough synths/soundfonts and VIBE FM-1 worklets.
 		setPage(view.page, { name: 'browser', reads: [...project.folders.map((folder) => folder.place), this.imageRoot], policy: PREVIEWS });
-		view.page.hear((message: FromBrowser) => void this.handle(message, id));
-		view.onClose(() => this.views.get(id) === view && this.views.delete(id));
+		view.page.hear((message: FromBrowser) => void this.handle(message));
+		view.onClose(() => this.view === view && (this.view = undefined));
 	}
 
 	/** Puts the cursor in the search field, opening the side bar first. */
 	async focusSearch(): Promise<void> {
 		await views.reveal('strdltn.browser');
-		this.post({ type: 'focusSearch' }, 'library');
+		this.post({ type: 'focusSearch' });
 	}
 
-	/** Sets what the Browser shows, as a click in a tree would: Contents shows it. For the integration test. */
+	/** Sets what the Browser shows, as a click would. For the integration test. */
 	show(filter: Partial<BrowserFilterState>): void {
-		this.setFilter({ ...this.filter, ...filter }, undefined, true);
+		this.setFilter({ ...this.filter, whole: undefined, ...filter });
+		this.post({ type: 'filter', filter: this.filter });
 	}
 
-	/** Opens and folds panes and selects a row, as the hand would. For the pictures of the manual. */
+	/** Selects a row and opens its details or its menu, as the hand would. For the pictures of the manual. */
 	stage(message: Omit<Extract<ToBrowser, { type: 'stage' }>, 'type'>): void {
 		this.post({ type: 'stage', ...message });
 	}
 
-	/** What Results reported last: the filter, and how many results and rows it shows. */
+	/** What the page reported last: the filter, and how many results and rows it shows. */
 	state(): Extract<FromBrowser, { type: 'state' }> | undefined {
 		return this.lastState;
 	}
@@ -323,8 +315,8 @@ export class BrowserView {
 		// The engine's order of its firmwares: a row plays by its position, as `vibefm1:3` or `fm1:0` does.
 		const engine = this.sounds.find((sound) => sound.name === 'vibefm1')?.variations ?? [];
 		const fm1Engine = this.sounds.find((sound) => sound.name === 'fm1')?.variations ?? [];
-		// A page's address is the same for every view of the Browser; without a view yet there are no pictures to show.
-		const page = [...this.views.values()][0]?.page;
+		// Without a view yet there are no pictures to show.
+		const page = this.view?.page;
 		const images = page ? Object.fromEntries(Object.entries(this.images).map(([id, uri]) => [id, page.address(uri)])) : {};
 		this.items = [...soundItems(this.sounds), ...firmwareItems(this.firmware, availableFirmware(this.hub, this.firmware), engine, images, fm1Engine), ...pluginItems(this.plugins.installed, this.plugins.catalog, images), ...snippetItems, ...this.songs.all().map(songItem), ...builtInItems(this.builtIn.content, [...this.songs.all(), ...this.snippets.all().map(({ uri }) => uri.path)]), ...renders, ...midi, ...this.functions.map(functionItem), ...this.tutorial];
 		// A pack loads hundreds of sounds one by one, and each change would send 2000 items.
@@ -350,20 +342,15 @@ export class BrowserView {
 		this.controls = state;
 	}
 
-	/**
-	 * The filter changed: kept for the next start, and sent to the page unless it came from there. `show` opens Contents
-	 * alone, as a click in a tree does; the page does that itself for its own clicks.
-	 */
-	private setFilter(filter: BrowserFilterState, from?: BrowserPage, show = false): void {
+	/** The filter changed: kept for the next start. */
+	private setFilter(filter: BrowserFilterState): void {
 		this.filter = filter;
 		if (filter.category === 'plugins' || parentOf(filter.category) === 'plugins') this.actions.wantFirmware();
 		void stores.project.set(FILTER_KEY, filter);
-		for (const [page, view] of this.views) if (page !== from) void view.page.post({ type: 'filter', filter, show } satisfies ToBrowser);
 	}
 
-	/** To one view, or to all when no view is named. */
-	private post(message: ToBrowser, page?: BrowserPage): void {
-		for (const [id, view] of this.views) if (!page || id === page) void view.page.post(message);
+	private post(message: ToBrowser): void {
+		void this.view?.page.post(message);
 	}
 
 	private item(id: string): CatalogItem | undefined {
@@ -371,13 +358,13 @@ export class BrowserView {
 	}
 
 	/** What a message of the webview asks. Public for the integration test, which cannot click in a webview. */
-	async handle(message: FromBrowser, page: BrowserPage = 'library'): Promise<void> {
+	async handle(message: FromBrowser): Promise<void> {
 		const rows = this.rowHost;
 		switch (message.type) {
 			case 'ready':
-				return this.pageReady(page);
+				return this.pageReady();
 			case 'play':
-				return playRow(rows, message, page);
+				return playRow(rows, message);
 			case 'insert':
 				return insertRow(rows, message);
 			case 'insertText':
@@ -405,23 +392,20 @@ export class BrowserView {
 				return copyRow(rows, message.id, message.index);
 			case 'open':
 				return openRow(rows, message.id);
-			case 'setToggle':
-				return this.toggles.set(message.setting, message.on);
 			default:
-				return this.handleUser(message, page);
+				return this.handleUser(message);
 		}
 	}
 
 	/** A view is ready: it gets the items, the user's colors and tags, and the filter. */
-	private pageReady(page: BrowserPage): void {
+	private pageReady(): void {
 		// The first view: the pictures get their webview URLs now.
 		if (Object.keys(this.images).length && !this.items.some((item) => item.image)) this.rebuild();
 		// Pre-load the FM-1 catalog and lightweight (~2-7 KB) screen thumbnails right away so
 		// previews are ready even before firmwares are downloaded.
 		this.actions.wantFirmware();
 		const flashEnabled = settings.get<boolean>('strdltn.experimental.fm1Flash', false);
-		this.post({ type: 'init', page, items: this.items, user: this.user, preview: this.preview, filter: this.filter, flashEnabled }, page);
-		if (page === 'library') this.toggles.send();
+		this.post({ type: 'init', items: this.items, user: this.user, preview: this.preview, filter: this.filter, flashEnabled });
 	}
 
 	/** A color on or off for some items; color 0 takes all of them off. A color kept under another name of a sound moves to it. */
@@ -441,7 +425,7 @@ export class BrowserView {
 	}
 
 	/** The user's colors, tags, searches and filter. */
-	private async handleUser(message: FromBrowser, page: BrowserPage): Promise<void> {
+	private async handleUser(message: FromBrowser): Promise<void> {
 		switch (message.type) {
 			case 'color':
 				this.setColor(message);
@@ -468,7 +452,7 @@ export class BrowserView {
 				this.lastState = message;
 				return;
 			case 'filter':
-				return this.setFilter(message.filter, page);
+				return this.setFilter(message.filter);
 			case 'focusSearch':
 				return this.focusSearch();
 			case 'transport':
@@ -538,7 +522,7 @@ export class BrowserView {
 	async setHotSwap(swap: HotSwapState | undefined): Promise<void> {
 		if (swap && !this.hotSwapShown) await views.reveal('strdltn.browser').then(undefined, () => undefined);
 		this.hotSwapShown = !!swap;
-		this.post({ type: 'hotSwap', swap }, 'library');
+		this.post({ type: 'hotSwap', swap });
 	}
 
 	private hotSwapShown = false;
@@ -578,7 +562,7 @@ export class BrowserView {
 			if (rename && id) {
 				await views.reveal('strdltn.browser').then(undefined, () => undefined);
 				// After the items reach the page (they go 150 ms after a rebuild), or the row is not there yet.
-				setTimeout(() => this.post({ type: 'rename', id }, 'library'), 400);
+				setTimeout(() => this.post({ type: 'rename', id }), 400);
 			}
 		}
 		this.output.line(`browser: new track ${project.label(uri)}`);

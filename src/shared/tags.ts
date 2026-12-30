@@ -195,6 +195,9 @@ export function soundTags(sound: SoundInfo): string[] {
 }
 
 /** The free words of a snippet's `@tags` line, `acid, 303, techno`. */
+/** A credit may go on in words after the name ("whose track this is"): that is no maker. */
+const isName = (text: string): boolean => text.split(/\s+/).length <= 3;
+
 export function splitWords(value: string | undefined): string[] {
 	return (value ?? '')
 		.split(/[,;]/)
@@ -208,7 +211,7 @@ export function snippetTags(fields: { name: string; value: string }[], category:
 	const tags = new Set<string>();
 	if (category) tags.add(`Category/${category.charAt(0).toUpperCase()}${category.slice(1)}`);
 	for (const word of splitWords(field('tags'))) tags.add(`Tag/${word}`);
-	for (const name of [field('by'), field('credits')]) for (const who of splitWords(name)) tags.add(`Creator/${who}`);
+	for (const name of [field('by'), field('credits')]) for (const who of splitWords(name)) if (isName(who)) tags.add(`Creator/${who}`);
 	return [...tags];
 }
 

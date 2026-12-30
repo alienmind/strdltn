@@ -149,7 +149,7 @@ async function runCatalog(t: Ctx, r: Record<string, unknown>): Promise<void> {
 	r.offered = rows('Available')[0];
 	r.found = api.browserFind({ category: 'plugins', query: 'camera' }).includes(`plugin:${CAMERA}`);
 	await vscode.commands.executeCommand('strdltn.browser.focus');
-	const nothing = { query: '', chips: [], color: undefined, place: undefined, scope: undefined, group: undefined };
+	const nothing = { query: '', chips: [], color: undefined, place: undefined, group: undefined };
 	r.shown = await api.browserShow({ ...nothing, category: 'webclap' });
 	// The picture comes over the network; nothing reports it to the test.
 	await sleep(4000);

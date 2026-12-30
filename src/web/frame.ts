@@ -2,7 +2,8 @@
 // again and the sound goes on. Where they are is a tree (dock.ts) that the user changes by dragging a view's name or a line, and
 // that is kept for the next visit. On a phone one view fills the page and the tree waits.
 import { el } from '../ui/dom';
-import { type Box, type Dock, DOCK_VIEWS, type DockView, type Group, groupsOf, hideView, LAYOUTS, type Line, moveLine, moveView, place, type Side, showView } from './dock';
+import { isTouch } from '../ui/touch';
+import { type Box, BROWSER_LEAST, type Dock, DOCK_VIEWS, type DockView, type Group, groupsOf, hideView, LAYOUTS, type Line, moveLine, moveView, place, type Placed, type Side, showView } from './dock';
 import { iconHtml } from './icons';
 import { keptLayouts } from './layouts';
 import { redraw } from './redraw';
@@ -197,7 +198,7 @@ export class Frame {
 		const { shell, into } = this.options;
 		shell.classList.toggle('small', this.small);
 		const box = { x: 0, y: 0, w: into.clientWidth, h: into.clientHeight };
-		const placed = place(this.dock.tree, new Set([...this.dock.hidden, ...this.away]), box);
+		const placed = this.placed(box);
 		this.groups = placed.groups;
 		const only = this.small ? this.filled : this.full;
 		const shown = only ? [{ group: { views: [only], front: only }, box }] : placed.groups;
@@ -291,11 +292,15 @@ export class Frame {
 		node.onpointerdown = (event) => this.dragLine(event, node, line);
 	}
 
+	private placed(box: Box): Placed {
+		return place(this.dock.tree, new Set([...this.dock.hidden, ...this.away]), box, isTouch() ? BROWSER_LEAST : 0);
+	}
+
 	private dragLine(event: PointerEvent, node: HTMLElement, line: Line): void {
 		event.preventDefault();
 		const row = line.dir === 'row';
 		const around = this.options.into.getBoundingClientRect();
-		const lines = place(this.dock.tree, new Set([...this.dock.hidden, ...this.away]), { x: 0, y: 0, w: around.width, h: around.height }).lines.filter(({ path }) => path.join() === line.path.join());
+		const lines = this.placed({ x: 0, y: 0, w: around.width, h: around.height }).lines.filter(({ path }) => path.join() === line.path.join());
 		const at = lines.findIndex(({ index }) => index === line.index);
 		const edge = (one: Line | undefined, fallback: number) => (one ? (row ? one.box.x : one.box.y) : fallback);
 		const start = edge(lines[at - 1], row ? line.split.x : line.split.y);

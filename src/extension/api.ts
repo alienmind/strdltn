@@ -78,10 +78,10 @@ export interface StrdltnApi extends TutorialApi, EngineApi, SurfaceApi, PluginAp
 	browserGroups(category: BrowserFilterState['category']): string[];
 	/** Sets what the Browser shows, as a click in a tree would, and returns what it reports back. */
 	browserShow(filter: Partial<BrowserFilterState>, open?: string[]): Promise<unknown>;
-	/** What the Browser's page reported last: the filter, the counts, which panes are open. */
+	/** What the Browser's page reported last: the filter and the counts. */
 	browserState(): unknown;
-	/** Opens and folds the Browser's panes and selects a row by item id (`menu`: and opens its right-click menu). For the pictures. */
-	browserStage(panes: Record<string, boolean>, select?: string, menu?: boolean): Promise<unknown>;
+	/** Selects a row by item id, and opens its details or its right-click menu. For the pictures. */
+	browserStage(select?: string, options?: { details?: boolean; menu?: boolean }): Promise<unknown>;
 	/** Opens or closes the Browser's Filter popup, and returns what the page reports. */
 	browserFilterPopup(open: boolean): Promise<unknown>;
 	/** Hands a message to the Strudel editor's host as if its page had sent it (a pointer coming in, for the drop relay). */
@@ -424,8 +424,8 @@ function browserApi(d: ApiDeps): Pick<StrdltnApi, 'browserCounts' | 'browserFind
 	},
 	browserMessage: (message) => d.browser.handle(message),
 	browserState: () => d.browser.state(),
-	browserStage: async (panes, select, menu) => {
-		d.browser.stage({ panes, select, menu });
+	browserStage: async (select, options) => {
+		d.browser.stage({ select, ...options });
 		await new Promise((resolve) => setTimeout(resolve, 600));
 		return d.browser.state();
 	},

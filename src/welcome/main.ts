@@ -51,7 +51,7 @@ function render(state: ToWelcome): void {
 		el(
 			'p',
 			'hero-pitch',
-			'Your IDE is your DAW. Live-code Strudel patterns with a two-column sample browser, track-colored faders, sidechain cables, FM-1 hardware synths, and studio audio rendering - while keeping plain .strudel code as the song.',
+			'Your code is your DAW. Live-code Strudel patterns with a two-column sample browser, track-colored faders, sidechain cables, FM-1 hardware synths, and studio audio rendering - while keeping plain .strudel code as the song.',
 		),
 	);
 

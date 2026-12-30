@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="doc/logo.jpg" alt="[str]dltn Live[code] - your IDE is your DAW" width="760">
+  <img src="doc/logo.jpg" alt="[str]dltn Live[code] - your code is your DAW" width="760">
 </p>
 
 # [str]dltn Live[code]

@@ -123,7 +123,7 @@ export interface Pickup {
  * jump. A slider moved by a drag, a fader or an edit drops the knob again until it catches
  * up once more. Returns the new state and the value to write, if any.
  */
-export function pickup(state: Pickup, binding: KnobBinding, slider: number, position: number): { state: Pickup; write?: number } {
+export function pickup(state: Pickup, binding: Pick<KnobBinding, 'min' | 'max' | 'step'>, slider: number, position: number): { state: Pickup; write?: number } {
 	const value = binding.min + position * (binding.max - binding.min);
 	const near = Math.abs(binding.max - binding.min) / 127;
 	const ours = [state.written, ...(state.recent ?? [])].some((v) => v !== undefined && Math.abs(slider - v) <= near / 2);

@@ -216,7 +216,7 @@ const songLength = (sections: ArrangementSection[]) => sections.reduce((sum, s) 
  * The sections of the `arrange()` that is the song's form. One that the song plays itself (`$: arrange(...)`, or as its
  * last line) wins over one nested in a `const`; among equals, the one with the most sections. Left for last: an
  * `arrange()` of one part (`partLocal`). Skipped: one in a list of values (a filter sweep in a list, as `PAD_CUTOFF` in
- * sea-of-souls-club-mix.strudel: the Transport bar showed the song as three sections called 300, S2 and 2400), and an
+ * demo-sea-of-souls.strudel: the Transport bar showed the song as three sections called 300, S2 and 2400), and an
  * automation curve.
  */
 function songSectionsOf(code: string, statements: AnyNode[], numberLists: Map<string, { values: number[]; at: number }>): { sections: ArrangementSection[]; partLength?: number } {

@@ -2,7 +2,7 @@
 // a velocity lane under them. One canvas, so a redraw for the playhead is one pass. Every gesture sends the whole new
 // clip to the host, which writes it into the song as one undoable edit.
 import { mixColors } from '../shared/colors.ts';
-import { degreeToken, degreeToMidi, GRIDS, noteName, type RollNote } from '../shared/pianoroll.ts';
+import { degreeToken, degreeToMidi, drawnVelocity, GRIDS, noteName, type RollNote } from '../shared/pianoroll.ts';
 import { scaleFlats } from '../shared/scaleLock.ts';
 import { cssContext, fitCanvas, roundRect } from '../ui/canvas.ts';
 import { el } from '../ui/dom.ts';
@@ -483,9 +483,7 @@ export class PianoRoll {
 		const pitch = this.rowAtY(y, list);
 		if (pitch === undefined) return false;
 		const start = Math.max(0, Math.min(this.cycles - 1 / this.snap, this.floorT(this.tOf(x))));
-		const first = this.notes[0]?.velocity;
-		const velocity = first !== undefined && this.notes.every((n) => n.velocity === first) ? first : 1;
-		this.notes.push(fitBar({ start, length: 1 / this.snap, pitch, velocity, chance: 1 }));
+		this.notes.push(fitBar({ start, length: 1 / this.snap, pitch, velocity: drawnVelocity(this.notes, start), chance: 1 }));
 		this.selected = new Set([this.notes.length - 1]);
 		this.drag = { kind: 'resize', index: this.notes.length - 1, changed: true };
 		return true;

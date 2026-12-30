@@ -1,15 +1,10 @@
 // The recorder of Record, Render and the test hook. It taps superdough's output, so it hears the whole mix.
 import * as strudelWebaudio from '@strudel/webaudio';
 import type { RecorderBlock } from './recorderWorklet';
+import { masterTap } from './masterTap';
 import { joinFrames, type PcmPart, pcmParts, peakOf, scaleFrames, wavOf } from '../shared/wav';
 
 const WORKLET_URL = new URL('recorder-worklet.js', import.meta.url).href;
-
-/** superdough's output node in front of the destination. */
-function destinationGain(): AudioNode | undefined {
-	const controller = strudelWebaudio.getSuperdoughAudioController() as { output?: { destinationGain?: AudioNode } } | undefined;
-	return controller?.output?.destinationGain;
-}
 
 /** Bytes of a WAV handed to a runner at a time. */
 const CHUNK = 1 << 20;
@@ -70,7 +65,7 @@ export type Recorder = ReturnType<typeof recorder>;
 /**
  * For the test and for videos: records what superdough sends to the
  * speakers, as a 16-bit stereo WAV that a runner pulls through DevTools in base64 chunks.
- * It taps `destinationGain`, the node in front of `ac.destination`, so it hears the whole
+ * It taps `masterTap`, the node in front of `ac.destination`, so it hears the whole
  * mix, firmwares included, and nothing else of the machine.
  *
  * On the audio thread (recorderWorklet.ts): a ScriptProcessorNode skips a quantum or two between its blocks when the
@@ -97,7 +92,7 @@ export function recorder() {
 				void worklet.ready().catch((error) => console.warn('[recorder]', error));
 				return 'the recorder is loading';
 			}
-			const tap = destinationGain();
+			const tap = masterTap();
 			if (!tap) return 'no output yet: play first';
 			left = [];
 			right = [];

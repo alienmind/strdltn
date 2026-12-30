@@ -203,6 +203,14 @@
 				"title": "strdltn: Stop native FM-1 emulator"
 			},
 			{
+				"command": "strdltn.plugins.show",
+				"title": "strdltn: Master Plugins..."
+			},
+			{
+				"command": "strdltn.plugins.add",
+				"title": "strdltn: Add a Master Plugin..."
+			},
+			{
 				"command": "strdltn.manageFirmwareRepos",
 				"title": "strdltn: Manage FM-1 firmware repositories..."
 			},
@@ -930,6 +938,11 @@
 						"default": "webview",
 						"description": "Experimental: where the songs make their sound. The engine page stays experimental until its scheduler keeps time on a computer with 2 slow cores; until then the songs play in their tabs with the priority helper (strdltn.engine.highPriority)."
 					},
+					"strdltn.experimental.controlSurfaces": {
+						"type": "boolean",
+						"default": false,
+						"description": "Experimental: a Novation Launchkey MK3, Ableton Push 2 or Push 3 plugged into this computer plays the Session. Its pads launch and stop the clips inside the frame drawn in the Session, and its faders or encoders move the gains of those parts. The Launchkey's knobs stay free for .knob(21) to .knob(28) in a song. A Push is used in its User mode. Desktop VS Code in a local window only."
+					},
 					"strdltn.experimental.samplePrefetch": {
 						"type": "boolean",
 						"default": false,
@@ -1258,6 +1271,8 @@
 		"test:lanes": "node scripts/test-lanes.mjs",
 		"test:stress": "node scripts/test-vscode.mjs --stress",
 		"test:corpus": "node scripts/test-corpus.mjs",
+		"surface:page": "node scripts/surface/serve.mjs",
+		"surface:probe": "node scripts/surface/probe.mjs",
 		"smoke": "node scripts/build.mjs && node scripts/smoke/serve.mjs",
 		"standalone": "node standalone/app/launch.mjs",
 		"standalone:package": "node scripts/standalone-package.mjs",

@@ -18,6 +18,8 @@ export interface ClipModelInput {
 	/** The part's statement in the text, for the title's tooltip. */
 	span?: { from: number; to: number };
 	from: number;
+	/** The cycle of the part's string that plays at `from` (`clipCycle` of partClips.ts for a clip); `from` without it. */
+	stringFrom?: number;
 	cycles: number;
 	played?: PlayedNote[];
 	/** Drum rows the editor showed before: they stay, empty, so a row cleared by hand can be filled again. */
@@ -68,7 +70,7 @@ export function buildClipModel(input: ClipModelInput): { model: ClipModel; rows:
 }
 
 function melodyModel(base: ClipModel, input: ClipModelInput): ClipModel {
-	const melody = readMelody(input.source, input.cycles, input.from);
+	const melody = readMelody(input.source, input.cycles, input.stringFrom ?? input.from);
 	if ('error' in melody) {
 		return { ...base, reason: melody.error, melody: { notes: playedNotes(input.played), style: 'names', flats: false, velocityWritable: false, grid: 16 } };
 	}

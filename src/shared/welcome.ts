@@ -16,6 +16,18 @@ export type WelcomeAction =
 	/** The details of the Linux performance helper. */
 	| 'linuxPerformance';
 
+/** The template's demo song, and the name it has in projects made from an older template. */
+export const DEMO_FILES: readonly string[] = ['demo-on-my-way-to-hell.strudel', 'demo.strudel'];
+
+/** The demo song among the paths of a project's songs. */
+export function findDemo(paths: readonly string[]): string | undefined {
+	for (const file of DEMO_FILES) {
+		const found = paths.find((path) => path.split('/').at(-1)?.toLowerCase() === file);
+		if (found) return found;
+	}
+	return undefined;
+}
+
 export interface WelcomeCard {
 	id: string;
 	badge: string;

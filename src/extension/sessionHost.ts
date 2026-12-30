@@ -21,6 +21,8 @@ export function createSessionHost(p: Parts): SessionHost {
 			p.sessions.all.delete(session);
 			p.audioThread.forget(session);
 			p.remoteEngine.closed(session);
+			// Another view of the song has its plugins now.
+			p.plugins.follow(session);
 			p.devices.forget(session);
 			p.clipSlot.pageGone(session);
 			if (session.viewMode !== 'strudel') p.arrangement.setPage(session.document.uri.toString(), undefined);
@@ -34,7 +36,9 @@ export function createSessionHost(p: Parts): SessionHost {
 			p.remoteEngine.state(session);
 			stopRivals(p, session);
 			stateChanged(p, session);
+			p.plugins.follow(session);
 		},
+		onPlugins: (session, message) => p.plugins.receive(session, message),
 		onAudio: (session, kind, wav, info) => audioCameBack(p, session, kind, wav, info),
 		...playbackReports(p),
 		...pageReports(p),
@@ -66,6 +70,7 @@ function playbackReports(p: Parts): Partial<SessionHost> {
 			p.rack.sliderLive(document, from, value);
 			p.mixer.sliderLive(document, from, value);
 			p.automation.sliderLive(document, from, value);
+			p.controlSurfaces.sliderLive(document, from, value);
 		},
 		onKnobGhost: (document, from, value) => p.mixer.knobGhost(document, from, value),
 		onPost: (session, message) => p.remoteEngine.forward(session, message),
@@ -75,6 +80,7 @@ function playbackReports(p: Parts): Partial<SessionHost> {
 		onEvaluated: (session, ok, code, at) => {
 			p.remoteEngine.evaluated(session, ok, code, at);
 			p.clips.evaluated(session.document);
+			p.controlSurfaces.evaluated(session.document);
 			if (ok) p.rack.songEvaluated(session.document);
 			p.stageCode.follow();
 		},
@@ -91,15 +97,17 @@ function pageReports(p: Parts): Partial<SessionHost> {
 	return {
 		onOpenClip: (document, chain, cursor) => void p.clipOpener.open(document, chain, { cursor }),
 		onClipEditor: (session, message) => p.clipSlot.fromPage(session, message),
+		onFront: () => p.viewModes?.follow(),
 		onViewMode: (session, mode) => {
 			p.arrangement.setPage(session.document.uri.toString(), mode === 'strudel' ? undefined : (message) => session.arrangement(message));
 			p.viewModes.follow();
 			p.tour.viewMode(session.document, mode);
 		},
-		onArrangement: (_session, message) => p.arrangement.fromPage(message),
+		onArrangement: (session, message) => p.arrangement.fromPage(session.document, message),
 		onViewJump: (session, offset) => p.viewModes.jumped(session.document, offset),
 		functionDoc: (name) => findFunction(p.browser.functionDocs(), name),
 		onReady: (session) => {
+			p.plugins.ready(session);
 			if (session.mode === 'editor') p.tutorial.pageReady(session.document);
 			if (session.mode === 'editor') tourPages.attach('editor', session.panel.webview, session.document.uri);
 			p.clipSlot.pageReady(session);

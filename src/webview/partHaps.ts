@@ -37,8 +37,8 @@ const MIDI_FIELDS = new Set(['note', 'freq', 'n', 's', 'velocity', 'gain', 'midi
 /** At most this many haps of one part go to the host; more is a part no DAW wants as one track. */
 const MAX_RENDER_HAPS = 20000;
 const MAX_TUTORIAL_HAPS = 4000;
-/** Bars compared before the page gets a turn to draw. */
-const COMPARE_STEP = 8;
+/** Bars asked of the parts before the page gets a turn to draw: a long song in one go holds the whole window for seconds. */
+const STEP_BARS = 8;
 
 const NOT_LOADED = 'the editor is not loaded yet';
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -72,7 +72,7 @@ export class PartHaps {
 		return this.inTurn(async () => {
 			try {
 				if (!this.host.started() && (await this.evaluate(this.code()))) throw new Error('the song does not evaluate: see the error in the editor');
-				const parts = this.notes(cycles, MAX_RENDER_HAPS, (key) => MIDI_FIELDS.has(key), chains);
+				const parts = await this.notes(cycles, MAX_RENDER_HAPS, (key) => MIDI_FIELDS.has(key), chains);
 				return { type: 'midiHaps', id, cps: this.host.cps(), parts };
 			} catch (error) {
 				return { type: 'midiHaps', id, cps: this.host.cps(), error: messageOf(error) };
@@ -90,7 +90,7 @@ export class PartHaps {
 			try {
 				const failed = await this.evaluate(this.code());
 				if (failed) return { type: 'tutorialHaps', id, cps: this.host.cps(), error: failed.message, ...(failed.from === undefined ? {} : { errorFrom: failed.from }) };
-				return { type: 'tutorialHaps', id, cps: this.host.cps(), parts: this.notes(cycles, MAX_TUTORIAL_HAPS, (key) => key !== CHAIN_KEY) };
+				return { type: 'tutorialHaps', id, cps: this.host.cps(), parts: await this.notes(cycles, MAX_TUTORIAL_HAPS, (key) => key !== CHAIN_KEY) };
 			} catch (error) {
 				return { type: 'tutorialHaps', id, cps: this.host.cps(), error: messageOf(error) };
 			}
@@ -145,16 +145,19 @@ export class PartHaps {
 		for (const hap of pattern.queryArc(from, to, { _cps: this.host.cps() })) if (hap?.hasOnset?.() && audible(hap.value)) yield hap;
 	}
 
-	private notes(cycles: number, max: number, wanted: (key: string) => boolean, chains?: string[]): PartNotes {
-		return this.host.patterns().flatMap(([chain, pattern]) => {
-			if (chains && !chains.includes(chain)) return [];
-			const haps: RenderHap[] = [];
-			for (const hap of this.sounding(pattern, 0, cycles)) {
-				const value = plainValue(hap.value, wanted);
-				if (value !== undefined && haps.length < max) haps.push({ begin: Number(hap.whole.begin), end: Number(hap.whole.end), value });
+	private async notes(cycles: number, max: number, wanted: (key: string) => boolean, chains?: string[]): Promise<PartNotes> {
+		const asked = this.host.patterns().filter(([chain]) => !chains || chains.includes(chain));
+		const parts = asked.map(([chain, pattern]) => ({ chain, pattern, haps: [] as RenderHap[] }));
+		for (let from = 0; from < cycles; from += STEP_BARS) {
+			for (const { pattern, haps } of parts) {
+				for (const hap of this.sounding(pattern, from, Math.min(cycles, from + STEP_BARS))) {
+					const value = plainValue(hap.value, wanted);
+					if (value !== undefined && haps.length < max) haps.push({ begin: Number(hap.whole.begin), end: Number(hap.whole.end), value });
+				}
 			}
-			return [{ chain, haps }];
-		});
+			await pause();
+		}
+		return parts.map(({ chain, haps }) => ({ chain, haps }));
 	}
 
 	/** Every note of the whole song under `code`, whichever part plays it. */
@@ -163,17 +166,20 @@ export class PartHaps {
 		if (failed) throw new Error(failed.message);
 		const counts = new Map<string, number>();
 		const patterns = this.host.patterns();
-		for (let from = 0; from < cycles; from += COMPARE_STEP) {
+		for (let from = 0; from < cycles; from += STEP_BARS) {
 			for (const [, pattern] of patterns) {
 				const played: PlayedValue[] = [];
-				for (const hap of this.sounding(pattern, from, Math.min(cycles, from + COMPARE_STEP))) played.push({ begin: Number(hap.whole.begin), end: Number(hap.whole.end), value: hap.value });
+				for (const hap of this.sounding(pattern, from, Math.min(cycles, from + STEP_BARS))) played.push({ begin: Number(hap.whole.begin), end: Number(hap.whole.end), value: hap.value });
 				noteCounts(played, counts);
 			}
-			await new Promise((resolve) => setTimeout(resolve, 0));
+			await pause();
 		}
 		return counts;
 	}
 }
+
+/** The page's turn to draw and to answer. */
+const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 /** The numbers and texts of a hap's value under the wanted keys; undefined for a value that is neither. */
 function plainValue(value: unknown, wanted: (key: string) => boolean): RenderHap['value'] | undefined {

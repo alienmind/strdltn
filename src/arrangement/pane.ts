@@ -45,6 +45,8 @@ export class TimelinePane {
 	private layerDirty = true;
 	/** A bar to scroll to at the next draw, when the timeline has its width. */
 	private wantedBar?: number;
+	/** A section picked by name is in sight: Follow waits until the playhead comes into view, or the song stops. */
+	private parked = false;
 	private frame = 0;
 
 	constructor(
@@ -151,6 +153,7 @@ export class TimelinePane {
 
 	private setFollow(on: boolean): void {
 		this.host.state.follow = on;
+		this.parked = false;
 		this.followButton.classList.toggle('on', on);
 		this.host.keep();
 		this.invalidate();
@@ -396,6 +399,7 @@ export class TimelinePane {
 		if (this.wantedBar !== undefined && state.sections.length) {
 			state.scrollX = clampScroll(Math.max(0, this.wantedBar - 0.25) * state.zoom, state.zoom, songBars(state.sections), w);
 			this.wantedBar = undefined;
+			this.parked = true;
 		}
 		const position = songNow(state);
 		const at = position === undefined ? undefined : songPosition(position, state.sections);
@@ -422,9 +426,12 @@ export class TimelinePane {
 	/** Follow: when the playhead leaves the right part of the view, the view pages on so it is at a tenth from the left. */
 	private followPlayhead(at: number | undefined, w: number): void {
 		const state = this.host.state;
+		if (!state.playing) this.parked = false;
 		if (!state.follow || at === undefined || !state.zoom) return;
 		const x = at * state.zoom - state.scrollX;
-		if (x <= w * 0.9 && x >= 0) return;
+		const seen = x <= w * 0.9 && x >= 0;
+		if (seen) this.parked = false;
+		if (seen || this.parked) return;
 		state.scrollX = clampScroll(at * state.zoom - w * 0.1, state.zoom, songBars(state.sections), w);
 		this.layerDirty = true;
 	}

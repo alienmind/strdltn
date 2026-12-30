@@ -12,6 +12,7 @@ import { gainTexts, sightLabels, stackBuses } from '../shared/songParts';
 import { FADERS_EXTRAS, type FadersExtras } from './fadersExtras';
 import { withMapped } from '../shared/fadersSight';
 import { lf } from '../shared/sync';
+import { viewMessageProblem } from '../shared/viewMessages';
 import { SliderWrites } from './sliderWrite';
 import { VersionMemo } from './versionMemo';
 import { SongHistory } from './songHistory';
@@ -132,6 +133,8 @@ export class MixerView implements Surface {
 				if (document !== this.document) return;
 				this.document = this.model = this.error = undefined;
 				this.send();
+				// Its tab may be open again already: no other change of the tabs would say so.
+				this.follow();
 			}),
 		);
 		this.follow();
@@ -179,6 +182,8 @@ export class MixerView implements Surface {
 	 * state goes back through `actions.controls`. MAP is not a control of the song: the extension takes it first.
 	 */
 	control(message: Exclude<FromControls, MachineControl>): void {
+		const problem = viewMessageProblem('controls', message);
+		if (problem) return this.output.appendLine(`controls: message dropped: ${problem}`);
 		if (isSongControl(message)) return void this.editSong(message);
 		if (message.type === 'automation') return this.actions.automation?.(this.document, message.action);
 		if (!isTransportAction(message.action)) return;
@@ -275,6 +280,8 @@ export class MixerView implements Surface {
 
 	/** A message of the Mixer's page, or as the page would send it (the integration test). */
 	receive(message: FromMixer): void {
+		const problem = viewMessageProblem('mixer', message);
+		if (problem) return this.output.appendLine(`mixer: message dropped: ${problem}`);
 		switch (message.type) {
 			case 'ready':
 				return this.ready();
@@ -527,7 +534,7 @@ export class MixerView implements Surface {
 		const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
 		const uri = input instanceof vscode.TabInputText || input instanceof vscode.TabInputCustom ? input.uri : undefined;
 		if (!uri || !uri.path.endsWith('.strudel')) return;
-		if (this.document?.uri.toString() === uri.toString()) return;
+		if (this.document?.uri.toString() === uri.toString() && !this.document.isClosed) return;
 		const document = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString());
 		if (document) return this.use(document);
 		void vscode.workspace.openTextDocument(uri).then(

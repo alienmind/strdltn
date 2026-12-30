@@ -58,8 +58,12 @@ export async function runOneEngine(t: Ctx): Promise<void> {
 	await until(() => !!session('stage', demo)?.started, 40000);
 	record('textModePlayAgain');
 	// The buttons of the Strudel editor's margin, as a CodeLens per part in VS Code's text editor.
-	const lenses = (await vscode.commands.executeCommand<vscode.CodeLens[]>('vscode.executeCodeLensProvider', demo)) ?? [];
-	const titles = [...new Set(lenses.map((lens) => lens.command?.title))];
+	// The demo has drums and synths of its own functions, whose notes are in no string a piano roll edits: a song with a
+	// written melody is asked too.
+	const melody = vscode.Uri.joinPath(demo, '../examples/12-video.strudel');
+	await vscode.workspace.openTextDocument(melody);
+	const lensesOf = async (uri: vscode.Uri) => (await vscode.commands.executeCommand<vscode.CodeLens[]>('vscode.executeCodeLensProvider', uri)) ?? [];
+	const titles = [...new Set([...(await lensesOf(demo)), ...(await lensesOf(melody))].map((lens) => lens.command?.title))];
 	steps.textModeLenses = titles;
 	expect('OE5', 'Text mode has Mute, Solo, Piano roll and Step sequencer as CodeLens', ['Mute', 'Solo', 'Piano roll', 'Step sequencer'].every((title) => titles.includes(title)), true);
 	steps.oneEngineSecondStage = { tabs: tabs(demo), stage: !!session('stage', demo), active: vscode.window.activeTextEditor?.document.uri.toString() === demo.toString() };

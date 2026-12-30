@@ -12,14 +12,14 @@ import * as strudelHydra from '@strudel/hydra';
 import { getWidgetID, transpiler } from '@strudel/transpiler';
 import * as strudelWebaudio from '@strudel/webaudio';
 import { LensEngine } from './lens';
-import { type ActivityReport, audible, type BarActivity, pitchOf, sampleBars, songSections } from '../shared/arrangement';
+import { type ActivityReport, type BarActivity, pitchOf, sampleBars, songSections } from '../shared/arrangement';
 import { activities, countBar, memberCounts, tagStacks } from './stackTags';
 import { parseArrangement } from '../shared/controls';
 import { chooseInsertEdits, type InsertArgument, visualLabel } from '../shared/context';
 import { locateError } from '../shared/diagnostic';
 import { DROP_MIME } from '../shared/drop';
 import { SyncClient, type SyncUpdate } from '../shared/sync';
-import { type ClipHap, type EditorSettings, type FirmwareInfo, type FromWebview, type Mode, type SampleMap, type SoundInfo, type ToWebview } from '../shared/protocol';
+import { type EditorSettings, type FirmwareInfo, type FromWebview, type Mode, type SampleMap, type SoundInfo, type ToWebview } from '../shared/protocol';
 import { initMidi, listenEverywhere, midiMessage, midiScope, midiStopped, onControlChange, withMidiIn } from './midi';
 import { findKnobs, type KnobBinding, type Pickup, pickup, sliderAt } from '../shared/knob';
 import { addFirmware, deviceRequest, firmwareTransport, initSongFirmware, previewFirmwares, pruneFm1, setFirmwareCache, setFirmwareList, stopFirmwares } from './songFirmware';
@@ -58,6 +58,8 @@ import { installTestHook } from './testHook';
 import { installSilentScopes } from './silentScopes';
 import { sliderGestures } from './sliderGestures';
 import { SongTakes } from './songTakes';
+import { clipHaps } from './clipHaps';
+import { clapTransport, SongPlugins } from './plugins/songPlugins';
 import { VisualsNote } from './visualsNote';
 import { installWidgetIdentity } from './widgetIdentity';
 
@@ -134,7 +136,7 @@ initMidi(post, log);
 
 window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 	const message = event.data;
-	if (midiMessage(message) || functionHelp.message(message) || diagnoseMessage(message, log) || firmwareStore.message(message) || audioProbe.message(message) || songClock.message(message)) return;
+	if (midiMessage(message) || functionHelp.message(message) || diagnoseMessage(message, log) || firmwareStore.message(message) || audioProbe.message(message) || songClock.message(message) || songPlugins.message(message)) return;
 	switch (message.type) {
 		case 'init':
 			sync = new SyncClient(message.version, syncId);
@@ -256,7 +258,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			if (mode === 'editor') viewport().clipEditor(message);
 			break;
 		case 'clipQuery':
-			post(clipHaps(message.id, message.chain, message.from, message.cycles));
+			post(clipHaps(message.id, chainPatterns.get(message.chain) ?? (message.chain === '' ? songPatterns()[0]?.[1] : undefined), Number(mirror?.repl?.scheduler?.cps ?? 0.5), message.from, message.cycles));
 			break;
 		case 'lensQuery':
 			void lens.answer(message, Number(mirror?.repl?.scheduler?.cps ?? 0.5)).then(post);
@@ -382,6 +384,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			if (mode === 'stage') fillDock(meta?.widgets ?? []);
 			showErrorToast(undefined);
 			syncMasterLimiter();
+			songPlugins.transportChanged();
 			postClock();
 			post({ type: 'evaluated', ...(sound.here ? {} : { code: mirror.code, at: launches.timing }) });
 			chainPatterns = new Map(collecting);
@@ -509,6 +512,7 @@ function transportChanged(started: boolean): void {
 		syncMasterLimiter();
 		postClock();
 	}
+	songPlugins.transportChanged();
 	songMeters.update();
 	postState();
 }
@@ -1015,7 +1019,7 @@ const visuals = new Visuals(strudelCore as unknown as ConstructorParameters<type
 const visualBudget = new VisualBudget({ context: () => strudelWebaudio.getAudioContext(), visuals, meters: songMeters, note: (line) => log('warn', line) });
 const idleAudio = new IdleAudio({
 	context: () => strudelWebaudio.getAudioContext(),
-	busy: () => playing() || songTakes.rendering || songTakes.recording,
+	busy: () => playing() || songTakes.rendering || songTakes.recording || songPlugins.awake,
 	log: (level, message) => log(level, message),
 });
 
@@ -1096,37 +1100,6 @@ async function sampleActivity(run: number): Promise<void> {
 	activityStale = false;
 	log('info', `activity: ${chains.length} parts, ${sampled.length} bars, ${report.ms} ms`);
 	post({ type: 'activity', report });
-}
-
-/**
- * What one part plays from cycle `from` for `cycles` cycles, for a clip editor: every onset that makes a sound, with its
- * pitch or its sound. From the part's pattern of the last good evaluation, kept before upstream silences a muted part,
- * so the piano roll shows what the code plays, transforms after the string (`.fast`, `.add`, `.mask`) included.
- */
-function clipHaps(id: number, chain: string, from: number, cycles: number): Extract<FromWebview, { type: 'clipHaps' }> {
-	const pattern = chainPatterns.get(chain) ?? (chain === '' ? (launches.sections.songPattern ?? mirror?.repl?.scheduler?.pattern) : undefined);
-	if (!pattern) return { type: 'clipHaps', id };
-	try {
-		const cps = Number(mirror?.repl?.scheduler?.cps ?? 0.5);
-		const haps: ClipHap[] = [];
-		for (const hap of pattern.queryArc(from, from + cycles, { _cps: cps })) {
-			if (!hap?.hasOnset?.() || !audible(hap.value) || haps.length >= 2000) continue;
-			const value = hap.value && typeof hap.value === 'object' ? hap.value : { s: hap.value };
-			const note = pitchOf(value);
-			const sound = typeof value.s === 'string' ? (value.n !== undefined && typeof value.n === 'number' ? `${value.s}:${value.n}` : value.s) : undefined;
-			const velocity = typeof value.velocity === 'number' ? value.velocity : undefined;
-			haps.push({
-				begin: Number(hap.whole.begin),
-				end: Number(hap.whole.end),
-				...(note === undefined ? {} : { note }),
-				...(sound === undefined ? {} : { sound }),
-				...(velocity === undefined ? {} : { velocity }),
-			});
-		}
-		return { type: 'clipHaps', id, haps };
-	} catch (error) {
-		return { type: 'clipHaps', id, error: (error as Error).message };
-	}
 }
 
 const lens = new LensEngine();
@@ -1239,6 +1212,16 @@ installSilentScopes(strudelCore.Pattern.prototype as unknown as Record<string, u
 
 const mappingsPopup = new MappingsPopup(document.body, post);
 
+const songPlugins = new SongPlugins({
+	context: () => strudelWebaudio.getAudioContext(),
+	post,
+	transport: () => clapTransport(mirror?.repl?.scheduler, songTakes.recording, songTakes.rendering),
+	wake: () => void withAudio(() => undefined),
+	log,
+	here: () => sound.here,
+	batchMs: 0,
+});
+
 /** Record and Render: the song's sound, recorded here (the engine page has its own, src/engine/pageTakes.ts). */
 const songTakes = new SongTakes({
 	scheduler: () => mirror?.repl?.scheduler,
@@ -1258,7 +1241,7 @@ const songTakes = new SongTakes({
 
 /** A silent page's song sounds in the engine page, which records it: here Record and Render only play the song. */
 async function take(message: { type: 'record'; on: boolean } | { type: 'render'; cycles: number }): Promise<void> {
-	if (sound.here) return message.type === 'record' ? songTakes.record(message.on) : songTakes.render(message.cycles);
+	if (sound.here) return (message.type === 'record' ? songTakes.record(message.on) : songTakes.render(message.cycles)).finally(() => songPlugins.transportChanged());
 	if (message.type === 'render') mirror?.stop();
 	if (message.type === 'render' || (message.on && !playing())) await play();
 }

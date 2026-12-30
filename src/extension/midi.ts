@@ -39,6 +39,11 @@ export class MidiBridge implements vscode.Disposable {
 	readonly onOut = this.outSent.event;
 	/** The views were told once that MIDI is not available here. */
 	private missingSaid = false;
+	/** The open control surfaces, by input. */
+	private readonly surfaces = new Map<string, { output: string; receive(bytes: number[]): boolean; farewell(): number[][]; opened(error?: string): void }>();
+	private readonly surfacesLost = new vscode.EventEmitter<void>();
+	/** The worker ended with the ports of the control surfaces. The next list of ports is the time to open them again. */
+	readonly onSurfacesLost = this.surfacesLost.event;
 	private statsWaiting: ((stats: Extract<FromMidiWorker, { type: 'stats' }>) => void)[] = [];
 
 	/** The setting strdltn.midi.debug: every message in and out goes to the Output as text. */
@@ -295,6 +300,7 @@ export class MidiBridge implements vscode.Disposable {
 		this.stopPreview();
 		const worker = this.worker;
 		if (!worker) return;
+		this.leaveSurfaces();
 		this.send({ type: 'panic' });
 		this.worker = undefined;
 		await new Promise((r) => setTimeout(r, 60));
@@ -304,12 +310,49 @@ export class MidiBridge implements vscode.Disposable {
 		this.output.appendLine('[midi] bridge suspended for hardware firmware flashing');
 	}
 
+	/**
+	 * Opens the ports of a control surface for it alone: what its pads and faders send is no note of a keyboard, so
+	 * recording, `.midiin('all')` and MIDI learn do not hear it. Only what `receive` answers false to (the pots of a
+	 * Launchkey) goes on as the input of a controller does. `farewell` goes out when the bridge ends first.
+	 */
+	async openSurface(input: string, output: string, receive: (bytes: number[]) => boolean, farewell: () => number[][]): Promise<void> {
+		if (!(await this.listPorts())) throw new Error('MIDI is not available here');
+		this.surfaces.get(input)?.opened('opened again');
+		const error = await new Promise<string | undefined>((opened) => {
+			this.surfaces.set(input, { output, receive, farewell, opened });
+			this.send({ type: 'openSurface', input, output });
+		});
+		if (error === undefined) return;
+		this.closeSurface(input);
+		throw new Error(error);
+	}
+
+	/** Messages to a port at once and in order: the lights and the screen of a control surface. */
+	direct(port: string, messages: number[][]): void {
+		if (messages.length) this.send({ type: 'direct', port, messages });
+	}
+
+	closeSurface(input: string): void {
+		const surface = this.surfaces.get(input);
+		if (!surface) return;
+		this.surfaces.delete(input);
+		this.send({ type: 'closeSurface', input, output: surface.output });
+	}
+
+	/** Gives the control surfaces back before the worker ends. */
+	private leaveSurfaces(): void {
+		for (const { output, farewell } of this.surfaces.values()) this.direct(output, farewell());
+		this.surfaces.clear();
+		this.surfacesLost.fire();
+	}
+
 	/** Restarts the MIDI worker after hardware flashing completes. */
 	resume(): void {
 		if (!vscode.env.remoteName) void this.listPorts();
 	}
 
 	dispose(): void {
+		this.leaveSurfaces();
 		this.send({ type: 'panic' });
 		const worker = this.worker;
 		this.worker = undefined;
@@ -338,7 +381,11 @@ export class MidiBridge implements vscode.Disposable {
 			worker.on('message', (message: FromMidiWorker) => this.fromWorker(message));
 			worker.on('error', (error) => this.output.appendLine(`[midi] error: ${error.message}`));
 			worker.on('exit', (code) => {
-				if (this.worker === worker) this.worker = undefined;
+				if (this.worker === worker) {
+					this.worker = undefined;
+					this.surfaces.clear();
+					this.surfacesLost.fire();
+				}
 				this.applyPriority();
 				this.output.appendLine(`[midi] the worker ended (${code})`);
 			});
@@ -350,6 +397,15 @@ export class MidiBridge implements vscode.Disposable {
 			this.output.appendLine(`[midi] does not start: ${(error as Error).message}`);
 			return false;
 		}
+	}
+
+	/** A message of a control surface goes to it alone. False: it goes on to the song. */
+	private surfaceInput({ port, bytes }: Extract<FromMidiWorker, { type: 'input' }>): boolean {
+		const surface = this.surfaces.get(port);
+		if (!surface) return false;
+		const taken = surface.receive(bytes);
+		if (taken && this.debug) this.output.appendLine(`[midi] in <- ${port}: ${describeMidi(bytes)}   (control surface)`);
+		return taken;
 	}
 
 	private send(message: ToMidiWorker): void {
@@ -365,7 +421,11 @@ export class MidiBridge implements vscode.Disposable {
 				this.portsChanged.fire(message.ports);
 				this.listenAll();
 				break;
+			case 'surface':
+				this.surfaces.get(message.input)?.opened(message.error);
+				break;
 			case 'input':
+				if (this.surfaceInput(message)) break;
 				this.captured(message.port, message.bytes);
 				if (this.debug) {
 					const heard = [...this.clients.values()].some((client) => client.listens.has(message.port));

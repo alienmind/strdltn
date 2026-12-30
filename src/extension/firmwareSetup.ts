@@ -5,6 +5,7 @@ import { Fm1Flasher } from './fm1Flasher';
 import { SynthsGallery } from './gallery';
 import { FirmwareMarket } from './market';
 import { NativeFm1Host } from './nativeFm1';
+import { PluginMarket } from './plugins/market';
 import type { Parts } from './parts';
 import { FirmwareScreen } from './screen';
 
@@ -13,6 +14,8 @@ const flashEnabled = () => vscode.workspace.getConfiguration('strdltn').get<bool
 export function setupFirmware(p: Parts): vscode.Disposable[] {
 	const { context, output, browser, firmwareLibrary } = p;
 	p.market = new FirmwareMarket(context, firmwareLibrary, browser, output);
+	// The plugins' pictures are kept with the firmwares'.
+	p.pluginMarket = new PluginMarket({ context, output, browser, library: p.pluginLibrary, previews: p.market.previews });
 	p.nativeFm1 = new NativeFm1Host(context, firmwareLibrary, p.market, output);
 	p.fm1Flasher = new Fm1Flasher(context, context.asAbsolutePath('dist'), firmwareLibrary, p.market, p.midi, output);
 	let nativeRunningIds: string[] = [];
@@ -44,6 +47,7 @@ export function setupFirmware(p: Parts): vscode.Disposable[] {
 	void firmwareLibrary.refresh();
 	return [
 		p.market,
+		p.pluginMarket,
 		p.gallery,
 		browser.onDidChangeItems(() => p.gallery.refreshItems()),
 		browser.onDidChangeUser((user) => p.gallery.setUser(user)),

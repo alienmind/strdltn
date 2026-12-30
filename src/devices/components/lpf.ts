@@ -6,6 +6,7 @@ import { FILTER_ADSR } from '../../shared/envelope.ts';
 import type { FilterSlope } from '../../shared/filterCurve.ts';
 import type { RackCard } from '../../shared/rack/types.ts';
 import { resolvedCalls } from '../../shared/rack/calls.ts';
+import { BAND_PREFIX, withStages } from '../../shared/rack/envelopeCard.ts';
 import { el } from '../../ui/dom.ts';
 import { FilterCurve } from '../curve.ts';
 import { envelopeEditor } from './envelopeEditor.ts';
@@ -18,14 +19,13 @@ import { besideKnobs, withValues } from './picture.ts';
 import { type RackComponent, type RackContext, songCps } from './types.ts';
 
 const KINDS = ['lpf', 'hpf', 'bpf', 'ftype'];
-const ENVELOPE_PREFIX: Record<string, string> = { lpf: 'lp', hpf: 'hp', bpf: 'bp' };
 
 /** A band's envelope beside its knobs, when the code writes its amount (`.lpenv(4)`): without it superdough plays none. */
 function bandEnvelope(card: RackCard, node: HTMLElement, ctx: RackContext): void {
-	const prefix = ENVELOPE_PREFIX[card.kind];
+	const prefix = BAND_PREFIX[card.kind];
 	const amount = prefix && card.params.find((p) => p.name === `${prefix}env`);
 	if (!prefix || !amount || amount.kind === 'missing' || card.bypassed) return;
-	const plot = envelopeEditor(card, FILTER_ADSR, ctx, prefix);
+	const plot = envelopeEditor(withStages(card), FILTER_ADSR, ctx, prefix);
 	plot.root.classList.add('band-env');
 	besideKnobs(node, plot.root);
 	ctx.onDispose(() => plot.dispose());
@@ -33,7 +33,7 @@ function bandEnvelope(card: RackCard, node: HTMLElement, ctx: RackContext): void
 
 /** The LFO of a band's cutoff, when the code writes one of its calls: superdough plays none without. */
 function bandLfo(card: RackCard, node: HTMLElement, ctx: RackContext): void {
-	const prefix = ENVELOPE_PREFIX[card.kind];
+	const prefix = BAND_PREFIX[card.kind];
 	const mover = (shown: RackCard) => (prefix ? moverOf(shown, prefix, songCps(ctx.view), { depth: 1, offset: -0.5 }) : undefined);
 	if (card.bypassed || !mover(card)) return;
 	const moved = new Map<string, number>();

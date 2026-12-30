@@ -15,6 +15,7 @@ import type { StageCodeView } from '../shared/stageCode';
 import { EngineServer } from './engineServer';
 import type { FirmwareCache } from './firmware';
 import type { FirmwareStore } from './firmwareStore';
+import { pluginsFolder } from './plugins/library';
 import { type PageAddresses, PageResources } from './pageResources';
 import type { PackCache } from './packs';
 
@@ -37,6 +38,8 @@ export interface EnginePageDeps {
 
 /** The name the page loads fm1-emu's wasm by, as `extra/<name>`. */
 const EMU_WASM = 'fm1_web.wasm';
+/** An installed master plugin, named by its hash (src/extension/plugins/library.ts). */
+const PLUGIN_FILE = /^[0-9a-f]{64}\.wasm$/;
 
 export class EnginePage implements vscode.Disposable {
 	private server: EngineServer | undefined;
@@ -214,7 +217,7 @@ export class EnginePage implements vscode.Disposable {
 			pageDir: vscode.Uri.joinPath(context.extensionUri, 'dist').fsPath,
 			roots: () => this.roots(),
 			ask: (question) => this.answer(question),
-			extra: (name) => (name === EMU_WASM ? this.emuWasmPath : undefined),
+			extra: (name) => (name === EMU_WASM ? this.emuWasmPath : PLUGIN_FILE.test(name) ? vscode.Uri.joinPath(pluginsFolder(context), name).fsPath : undefined),
 			log: (line) => output.appendLine(`engine server: ${line}`),
 		});
 		await server.listen();

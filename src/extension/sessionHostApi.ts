@@ -8,6 +8,7 @@ import type { ClipLaunchView } from '../shared/clipLaunch';
 import type { FromClipPopup } from '../shared/clipView';
 import type { DeviceInfo } from '../shared/devices';
 import type { ClipHap, FromWebview, ScopeFrame, SoundInfo, ToWebview, TutorialView } from '../shared/protocol';
+import type { FromPlugins } from '../shared/plugins';
 import type { HudPlace, TutorialAction } from '../shared/tutorial';
 import type { PageMode } from '../shared/viewHistory';
 import type { FirmwareCache } from './firmware';
@@ -26,6 +27,8 @@ export interface SessionHost {
 	/** The songs sound in the engine page: every webview is silent. */
 	engineSilent(): boolean;
 	onDispose(session: Session): void;
+	/** Its tab came to the front or left it. VS Code tells the tab groups first, when `panel.active` still says the tab before. */
+	onFront?(session: Session): void;
 	onSounds(sounds: SoundInfo[]): void;
 	/** The waves of the song's inline scopes, for the Mixer. */
 	onScopes?(document: vscode.TextDocument, scopes: ScopeFrame[]): void;
@@ -101,6 +104,8 @@ export interface SessionHost {
 	onFirmwareStoreRead?(session: Session, firmware: string): Promise<Record<string, Uint8Array>>;
 	/** A firmware wrote a stored file, or deleted it (`data` null). */
 	onFirmwareStore?(session: Session, firmware: string, name: string, data: Uint8Array | null): void;
+	/** What a master plugin says: messages for its page, its state for the song, whether it works. */
+	onPlugins?(session: Session, message: FromPlugins): void;
 	/** The page has its content: a tutorial file gets its HUD now. */
 	onReady?(session: Session): void;
 	/** A button of the tutorial HUD. */

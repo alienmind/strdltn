@@ -3,6 +3,7 @@
 // (src/shared/partClips.ts) shows the key of its run there, so a clip that lasts several sections shows in each of
 // their rows; its clips that no section plays get rows of their own below the scenes, one per key, still launchable.
 import { type Lane, playsIn } from './arrangement.ts';
+import type { ClipLaunchView } from './clipLaunch.ts';
 import type { ArrangementSection } from './controls.ts';
 
 export type SessionCell =
@@ -25,6 +26,22 @@ const EMPTY: SessionCell = { kind: 'empty' };
 /** Whether a cell holds something to launch or to light: a clip, a code cell, or a section the part plays in. */
 export function isFilled(cell: SessionCell | undefined): boolean {
 	return cell?.kind === 'clip' || cell?.kind === 'code' || (cell?.kind === 'section' && cell.filled);
+}
+
+/** What a press on a cell does to its part: loops a section or a clip, stops it, or nothing for the reason given. */
+export type CellPress = { section: number } | { clip: string } | 'stop' | 'code' | 'empty';
+
+/**
+ * A press on the cell in `row` of a part whose last launch is `own` (from the cell in `ownRow`): the part loops that
+ * section or clip. The cell that loops already stops it, and so does a section the part is silent in. `empty`: a part in
+ * clip form has no clip there.
+ */
+export function pressCell(cell: SessionCell | undefined, row: number, own?: ClipLaunchView, ownRow = row): CellPress {
+	if (cell?.kind === 'code') return 'code';
+	// A clip in several scenes is one clip: only a press on the cell it was launched from stops it.
+	if (cell?.kind === 'clip') return own?.clip === cell.key && ownRow === row ? 'stop' : { clip: cell.key };
+	if (cell?.kind !== 'section') return 'empty';
+	return cell.filled && own?.section !== row ? { section: row } : 'stop';
 }
 
 /** The clip a part in clip form plays in `section`: the key of its run at the section's first bar. */

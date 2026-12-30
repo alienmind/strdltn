@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FILTER_ADSR, SAMPLE_ADSR, SYNTH_ADSR } from '../envelope.ts';
-import { cardEnvelope, defaultEnvelope, envelopeChanges, soundOf } from './envelopeCard.ts';
+import { cardEnvelope, defaultEnvelope, envelopeChanges, soundOf, withStages } from './envelopeCard.ts';
+import { rackValueEdits } from './edits.ts';
 import { readRack } from './read.ts';
 
 const cards = (code: string) => readRack(code, 0)!.cards;
@@ -50,4 +51,24 @@ test('an envelope written as one line gives the picture its stages, a call after
 	const line = cardEnvelope(amp('$a: s("saw").adsr(".1:.2:.5:.3")\n'), defaultEnvelope('"saw"'));
 	assert.deepEqual(line.adsr, { attack: 0.1, decay: 0.2, sustain: 0.5, release: 0.3 });
 	assert.equal(cardEnvelope(amp('$a: s("saw").adsr(".1:.2:.5:.3").attack(.4)\n'), defaultEnvelope('"saw"')).adsr.attack, 0.4);
+});
+
+test('a corner of a filter envelope writes a stage the code does not have, and holds the others where they were', () => {
+	const drag = (code: string, corner: number, x: number, level: number) => {
+		const band = withStages(cards(code).find((c) => c.kind === 'lpf')!);
+		const changes = envelopeChanges(band, cardEnvelope(band, FILTER_ADSR, 'lp'), corner, x, level, 'lp');
+		const written = rackValueEdits(code, 0, changes);
+		if ('refused' in written) return written.refused;
+		return written.edits.reduce((text, e) => text.slice(0, e.from) + e.insert + text.slice(e.to), code);
+	};
+	const bare = '$a: note("c3").lpf(400).lpenv(4)\n';
+	assert.equal(drag(bare, 1, 0.125, 1), '$a: note("c3").lpf(400).lpenv(4).lpattack(0.125).lpdecay(0.14).lprelease(0.1)\n');
+	assert.equal(drag(bare, 4, 0.875, 0), '$a: note("c3").lpf(400).lpenv(4).lpdecay(0.14).lprelease(0.125)\n');
+	const full = '$a: note("c3").lpf(400).lpenv(4).lpattack(.1).lpdecay(.2).lpsustain(.5).lprelease(.3)\n';
+	assert.equal(drag(full, 1, 0.125, 1), full.replace('(.1)', '(0.125)'));
+});
+
+test('a value past the range of its knob is held to it', () => {
+	const turned = rackValueEdits('$a: note("c3").lpf(800).lpq(4)\n', 0, [{ card: 'lpf', param: 'lpq', value: -5 }]);
+	assert.ok('edits' in turned && turned.edits[0]?.insert === '0', JSON.stringify(turned));
 });

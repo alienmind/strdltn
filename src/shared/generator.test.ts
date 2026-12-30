@@ -52,3 +52,12 @@ test('the kit of a drum machine: its sounds from the sound list in any case, kic
 	assert.deepEqual(drumKit(items, 'RolandTR909'), ['bd', 'sd']);
 	assert.deepEqual(drumKit(items, undefined), ['bd']);
 });
+
+test('a melody that starts with rests is shown from its first bar with a note', () => {
+	const late = readGenerator('$pad: note("<~!9 [c3 e3]!7>")\n', 0);
+	assert.ok(late?.kind === 'melody');
+	assert.equal(late.from, 9);
+	assert.equal(late.notes.length, 8);
+	const early = readGenerator('$pad: note("<~ c3>")\n', 0);
+	assert.ok(early?.kind === 'melody' && early.from === undefined);
+});

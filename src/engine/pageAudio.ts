@@ -2,7 +2,7 @@
 // meters and spectrum of the parts, with the song's webview's own modules (src/webview/songFirmware.ts,
 // songMeters.ts). Their frames go up the channel and reach the views as the webview's would.
 import { readByteRecord } from '../shared/bytesJson';
-import type { DeviceInfo } from '../shared/devices';
+import { type DeviceInfo, devicesOf } from '../shared/devices';
 import type { EngineSounds, PageQuestion } from '../shared/engineControl';
 import type { FromPage, ToPage } from '../shared/engineRelay';
 import { addFirmware, deviceRequest, firmwareTransport, initSongFirmware, pruneFm1, setFirmwareCache, setFirmwareList, stopFirmwares } from '../webview/songFirmware';
@@ -34,6 +34,8 @@ export class PageAudio {
 	readonly firmwareScope = addFirmware;
 	/** The firmwares that run, as last sent: a song that takes the page over gets them again on its play. */
 	private devices: DeviceInfo[] = [];
+	/** The code that plays: the devices of a song before it are not listed. */
+	private code = '';
 
 	private readonly post: (message: FromPage) => void;
 
@@ -54,7 +56,7 @@ export class PageAudio {
 			clock: deps.clock,
 			devices: (devices) => {
 				this.devices = devices;
-				deps.post({ type: 'devices', devices });
+				this.postDevices();
 			},
 			frame: deps.frame,
 			meter: (value) => this.meters.input(value),
@@ -83,13 +85,19 @@ export class PageAudio {
 
 	evaluated(code: string): void {
 		pruneFm1(code);
+		this.code = code;
+		if (this.devices.length) this.postDevices();
 	}
 
 	toggled(started: boolean): void {
 		firmwareTransport(started);
 		this.meters.update();
 		// The list goes to the song that plays: after another song took the page over, its Devices view has it at once.
-		if (started) this.post({ type: 'devices', devices: this.devices });
+		if (started) this.postDevices();
+	}
+
+	private postDevices(): void {
+		this.post({ type: 'devices', devices: devicesOf(this.code, this.devices) });
 	}
 
 	stop(): void {

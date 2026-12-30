@@ -83,6 +83,10 @@ You can either use the specialized panels OR keep writing code OR a mix of both.
   walks through sounds, rhythm, notes, effects, parts, clips and sliders in 23 steps. A bubble
   points at the line of code, the Rack card or the fader to use, and the tour goes on by itself
   when you have done it; Skip writes the code for you. Each section opens a chapter of the game.
+- **Plugins on the master**: WebCLAP plugins (CLAP plugins in WebAssembly) from **Plugins > WebCLAP** in
+  the Browser, or from a file or an address. The first one is
+  [DAWCamWeb](https://github.com/alienmind/DAWCamWeb), which records your jam as a video with your camera
+  in the corner.
 - **Your files**: songs, samples, firmwares and snippets are plain files in a folder, so
   they work with git, search and everything else in your editor.
 
@@ -136,7 +140,7 @@ Extensions view press `...` and choose "Install from VSIX...". Then make a file 
 
 **In Codespaces:** on GitHub press Code, Codespaces, `...`, "New with options", and
 choose the configuration "[str]dltn Live[code] music (released extension)". Open
-`demo.strudel`, click in the code and press Ctrl+Enter. The sound comes out of your
+`demo-on-my-way-to-hell.strudel`, click in the code and press Ctrl+Enter. The sound comes out of your
 browser.
 
 **Standalone app (experimental):** an app of its own, without VS Code, for Windows, Linux and macOS. Download
@@ -256,7 +260,7 @@ covers the folder a song came in.
   it. Click again, or Stop, to end the take. Each take is kept.
 - Render audio, the arrow down: plays the whole song once from the start with the sound off, and writes it into
   `<song>.wav` and `<song>.mp3`. It takes as long as the song; a notification shows it, and its Cancel stops it. A
-  song says its length with `// @length <cycles>` in its header; without it, 16 cycles (setting
+  song says its length with its `arrange()` or with `// @length <cycles>` in its header; without either, 16 cycles (setting
   `strdltn.render.cycles`). Everything you hear is in it, firmwares included; MIDI devices stay quiet meanwhile.
 - The MP3's bitrate is the setting `strdltn.render.mp3Bitrate` (320 kbit/s by default).
 - Renders and recordings show under Render in the Library. A click plays one.
@@ -614,7 +618,8 @@ for one click ("Click to enable audio"). Browsers do not start sound without a c
 
 | Folder | Holds |
 |---|---|
-| `demo.strudel` | A first song |
+| `demo-on-my-way-to-hell.strudel` | A first song; `-session` is a grid of scenes to launch by hand, `-live` is played from the code with MIDI knobs |
+| `demo-sea-of-souls.strudel` | A second full song |
 | `examples/` | Songs to learn from and to play, from a first beat to full tracks |
 | `lib/` | Snippets: drums, bass lines, chords, effects, helper functions |
 | `samples/` | Your own audio files |
@@ -666,4 +671,4 @@ Alex McLean and the Strudel contributors. [str]dltn Live[code] hosts the upstrea
 packages unchanged.
 
 Several snippets use techniques learned from Switch Angel, and her trance gate is in
-`lib/function/trancegate.strudel` and on the pad of `sea-of-souls-club-mix.strudel`.
+`lib/function/trancegate.strudel` and on the pad of `demo-sea-of-souls.strudel`.

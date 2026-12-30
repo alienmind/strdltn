@@ -15,6 +15,7 @@ import { chainStatements, expressionOf, readChains, walk } from './chains.ts';
 import { follow } from './follow.ts';
 import { arrangeForm, isPartArrange } from './arrangeCut.ts';
 import { songSelectors } from './partRuns.ts';
+import { mod } from './mini.ts';
 import { placeSelector } from './runSelector.ts';
 import { textMemo } from './textMemo.ts';
 
@@ -125,6 +126,16 @@ export function fitRuns(runs: readonly Run[], total: number): Run[] {
 }
 
 /**
+ * The runs repeated until they fill `total` bars: a selector shorter than the song loops, so written out this way it plays
+ * the same. Runs already that long stay as they are.
+ */
+export function loopRuns(runs: readonly Run[], total: number): Run[] {
+	const once = runs.reduce((sum, run) => sum + run.bars, 0);
+	if (once <= 0 || once >= total) return runs.map((run) => ({ ...run }));
+	return fitRuns(Array.from({ length: Math.ceil(total / once) }, () => runs).flat(), total);
+}
+
+/**
  * Bars `start` to `start + bars` set to `key` (empty when none), over whatever was there, as a clip dropped in Live's
  * Arrangement replaces what it covers. A run cut in two keeps its key on both sides; the right side then starts its clip
  * from the beginning, as `pickRestart` restarts at every run.
@@ -161,6 +172,17 @@ function strip(run: PlacedRun): Run {
 /** The run that holds bar `bar`. */
 export function runAt(runs: readonly PlacedRun[], bar: number): PlacedRun | undefined {
 	return runs.find((run) => bar >= run.start && bar < run.start + run.bars);
+}
+
+/**
+ * The cycle of clip `key`'s own string that plays at song bar `bar`: `pickRestart` starts the string again at every run, so
+ * it counts from the run's first bar. 0, the string's start, when the clip does not play at that bar.
+ */
+export function clipCycle(clips: Pick<PartClips, 'runs' | 'total'>, key: string | undefined, bar: number): number {
+	if (clips.total <= 0) return 0;
+	const at = mod(bar, clips.total);
+	const run = runAt(clips.runs, at);
+	return run?.key !== undefined && run.key === key ? at - run.start : 0;
 }
 
 /** The first key of the form `A`, `B`... `Z`, `A2`... that `taken` does not have. */

@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { createApi, type ApiDeps, type StrdltnApi } from './api';
 import { setupArrangement } from './arrangementSetup';
 import { registerBrowser, setupBrowser } from './browserSetup';
+import { ControlSurfaces } from './controlSurfaces';
 import { clearFirmwareCache, registerCacheCommands, workspaceUris } from './cacheCommands';
 import { setupClips } from './clipSetup';
 import { identityOf, registerDiagnostics } from './diagnostics';
@@ -22,6 +23,7 @@ import type { Parts } from './parts';
 import { setupRack } from './rackSetup';
 import { createSessionHost } from './sessionHost';
 import { setupEngine } from './engineSetup';
+import { setupPlugins } from './plugins/setup';
 import { SnippetLibrary } from './snippets';
 import { SongEdits } from './songEdits';
 import { SongSessions } from './songSessions';
@@ -39,6 +41,7 @@ export type { StrdltnApi };
 export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	const p = createCore(context);
 	const subscribe = (disposables: vscode.Disposable[]) => context.subscriptions.push(...disposables);
+	subscribe(setupPlugins(p));
 	subscribe(setupEngine(p));
 	setupBrowser(p);
 	subscribe(setupFirmware(p));
@@ -48,6 +51,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	subscribe(setupClips(p));
 	setupTutorialParts(p);
 	subscribe(setupArrangement(p));
+	subscribe([(p.controlSurfaces = new ControlSurfaces(p))]);
 	subscribe([
 		p.transport.registerEditor(),
 		...registerBrowser(p),

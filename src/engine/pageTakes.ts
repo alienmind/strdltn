@@ -44,6 +44,10 @@ export class PageTakes {
 		});
 	}
 
+	get recording(): boolean {
+		return this.takes.recording;
+	}
+
 	get rendering(): boolean {
 		return this.takes.rendering;
 	}
@@ -69,8 +73,9 @@ export class PageTakes {
 		return { ok: true };
 	}
 
-	/** The song stopped (Stop, or another song took the page over): a recording ends with what it has, as Stop does. */
+	/** The song stopped (Stop, or another song took the page over): a recording ends with what it has, as Stop does, and a render without a file. */
 	stopped(): void {
+		this.takes.stopped();
 		if (this.current?.kind === 'record' && this.takes.recording) void this.takes.record(false);
 	}
 

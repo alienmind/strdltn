@@ -5,7 +5,8 @@ import type { Session } from './session';
 
 /** The labels of the parts the Faders show of this engine's song (empty: the Master alone), false when it reads no meters. */
 export function metersWanted(p: Parts, session: Session): string[] | false {
-	if (!p.mixerPlace?.visible || p.mixer.front() !== session.document) return false;
+	// By address: a song closed and opened again is another document object, and the Faders may still hold the one before.
+	if (!p.mixerPlace?.visible || p.mixer.front()?.uri.toString() !== session.document.uri.toString()) return false;
 	return p.mixer.sightLabels();
 }
 

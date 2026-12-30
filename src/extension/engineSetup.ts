@@ -37,7 +37,7 @@ export function setupEngine(p: Parts): vscode.Disposable[] {
 	const page = new EnginePage({ context: p.context, output: p.output, packs: p.packs, firmwareCache: p.firmwareCache, firmwareStore: p.firmwareStore, emuWasm: () => emuWasm(p) });
 	// The key on the stage writes the user setting, as the Browser's chip does.
 	const showCode = (on: boolean) => void vscode.workspace.getConfiguration('strdltn').update(SHOW_CODE_SETTING, on, vscode.ConfigurationTarget.Global);
-	p.remoteEngine = new RemoteEngine(page, p.output, { midi: () => p.midi, limiterOn: () => p.limiter.on, showCode, resume: (document, gone) => resumeElsewhere(p, document, gone) });
+	p.remoteEngine = new RemoteEngine(page, p.output, { midi: () => p.midi, limiterOn: () => p.limiter.on, plugins: (session) => p.plugins.messageFor(session), showCode, resume: (document, gone) => resumeElsewhere(p, document, gone) });
 	p.stageCode = new StageCodeHost({
 		front: () => p.mixer?.front(),
 		playing: () => p.remoteEngine.playing,
@@ -56,6 +56,7 @@ export function setupEngine(p: Parts): vscode.Disposable[] {
 		page.onDidChangeHost((host) => {
 			p.transport.stopAll(...p.sessions.all);
 			for (const session of p.sessions.all) if (session.ready) session.post({ type: 'settings', settings: editorSettings(host === 'browser') });
+			for (const session of p.sessions.all) p.plugins.ready(session);
 		}),
 	];
 }

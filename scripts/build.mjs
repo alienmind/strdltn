@@ -193,6 +193,33 @@ const builds = [
 		format: 'iife',
 		target: 'es2022',
 	},
+	{
+		...shared,
+		// Runs a CLAP plugin of the master (src/webview/plugins/songPlugins.ts).
+		entryPoints: ['src/webview/plugins/worklet.ts'],
+		outfile: 'dist/clap-worklet.js',
+		platform: 'browser',
+		format: 'iife',
+		target: 'es2022',
+	},
+	{
+		...shared,
+		// The thread that reads what a plugin's file holds before it is installed (src/extension/plugins/library.ts).
+		entryPoints: ['src/extension/plugins/inspect-worker.ts'],
+		outfile: 'dist/plugin-worker.cjs',
+		platform: 'node',
+		format: 'cjs',
+		target: 'node20',
+	},
+	{
+		...shared,
+		// The page around a master plugin's own page, in an editor tab or a browser. Its CSS lands in dist/plugin-page.css.
+		entryPoints: ['src/pluginPage/main.ts'],
+		outfile: 'dist/plugin-page.js',
+		platform: 'browser',
+		format: 'iife',
+		target: 'es2022',
+	},
 ];
 
 if (process.argv.includes('--test')) {

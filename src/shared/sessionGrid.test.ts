@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Clip, Lane } from './arrangement.ts';
-import { cellOf, columnCells, keyRow, sessionRows, unusedKeys } from './sessionGrid.ts';
+import { cellOf, columnCells, keyRow, pressCell, sessionRows, unusedKeys } from './sessionGrid.ts';
 
 const clip = (start: number, bars: number, key?: string, section = 0): Clip => ({ section, start, bars, density: [], notes: [], ticks: [], pitched: false, ...(key ? { key } : {}) });
 const sections = [
@@ -44,4 +44,16 @@ test('the row of a launched clip is the clicked one when it holds the key, else 
 	assert.equal(keyRow(cells, 'A', 1), 1);
 	assert.equal(keyRow(cells, 'D', 0), 4);
 	assert.equal(keyRow(cells, 'Q'), -1);
+});
+
+test('a press on a cell loops it, and stops it from the cell it was launched from', () => {
+	const filled = { kind: 'section', filled: true } as const;
+	assert.deepEqual(pressCell(filled, 1), { section: 1 });
+	assert.equal(pressCell(filled, 1, { chain: 'a', at: 0, section: 1 }), 'stop');
+	assert.equal(pressCell({ kind: 'section', filled: false }, 0), 'stop');
+	assert.equal(pressCell(undefined, 0), 'empty');
+	const own = { chain: 'a', at: 0, clip: 'A' };
+	assert.equal(pressCell({ kind: 'clip', key: 'A' }, 1, own, 1), 'stop');
+	assert.deepEqual(pressCell({ kind: 'clip', key: 'A' }, 0, own, 1), { clip: 'A' });
+	assert.equal(pressCell({ kind: 'code' }, 0), 'code');
 });

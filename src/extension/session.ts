@@ -7,6 +7,8 @@ import type { EvalTiming } from '../shared/quantize';
 import { pageMessageProblem } from '../shared/pageMessage';
 import { PageResources, songRoots } from './pageResources';
 import { editorSettings, turnOnVisuals } from './editorSettings';
+import { pluginsFolder } from './plugins/library';
+import { readFromPlugins } from '../shared/plugins';
 import type { SessionHost } from './sessionHostApi';
 import { isMidiMessage } from './midi';
 import type { InsertArgument } from '../shared/context';
@@ -73,7 +75,7 @@ export class Session {
 		this.writes = new DocumentWrites(this.sync.text);
 		panel.webview.options = {
 			enableScripts: true,
-			localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, 'dist'), vscode.Uri.joinPath(context.globalStorageUri, 'firmware'), ...songRoots(document.uri)],
+			localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, 'dist'), vscode.Uri.joinPath(context.globalStorageUri, 'firmware'), pluginsFolder(context), ...songRoots(document.uri)],
 		};
 		panel.webview.html = editorPageHtml(panel.webview, context.extensionUri);
 		this.resources = new PageResources({ document, addresses: panel.webview, packs: host.packs, firmwareCache: host.firmwareCache, post: (message) => this.post(message), ready: () => this.ready });
@@ -99,6 +101,7 @@ export class Session {
 			panel.onDidChangeViewState(() => {
 				if (panel.active) this.lastActiveAt = Date.now();
 				host.onState(this);
+				host.onFront?.(this);
 			}),
 		);
 		panel.onDidDispose(() => {
@@ -334,6 +337,8 @@ export class Session {
 		if (problem) return this.logLine(`[${this.mode}] a message of the page was dropped: ${problem}`);
 		if (isMidiMessage(message)) return this.host.midi.receive(this.midiId, (m) => this.post(m), message);
 		if (message.type === 'ready') return this.pageReady();
+		const plugins = readFromPlugins(message);
+		if (plugins) return this.host.onPlugins?.(this, plugins);
 		if (this.relayPage(message) || this.relayPlayback(message)) return;
 		switch (message.type) {
 			case 'push':

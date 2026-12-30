@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { type ActivityReport, type ArrangementMode, songBars, type FromArrangement, type JumpState, type Lane, songSections, type ToArrangement } from '../shared/arrangement';
+import { type ActivityReport, type ArrangementMode, songBars, type FromArrangement, type JumpState, type Lane, laneKey, songSections, type ToArrangement } from '../shared/arrangement';
 import type { AutomationView, Point } from '../shared/automation';
 import { memberToggleEdits, readChains } from '../shared/chains';
 import { type ClockSnapshot, parseArrangement } from '../shared/controls';
@@ -10,6 +10,10 @@ import { CLIP_KEY, partForm, partForms } from '../shared/partClips';
 import { partLanes, type PartLanes, partSpan } from '../shared/partLanes';
 import type { ArrangementStyle } from '../shared/arrangeCut';
 import { partRunGesture } from '../shared/runGestures';
+import type { RingView } from '../shared/controlSurface/ring';
+import type { SurfaceSession } from '../shared/controlSurface/sessionPads';
+import { type SongSession, surfaceSession, withTime } from '../shared/controlSurface/songSession';
+import { viewMessageProblem } from '../shared/viewMessages';
 import { applyEdits } from './textEdits';
 
 export type ClipMidiMessage = Extract<FromArrangement, { type: 'clipMidi' }>;
@@ -60,9 +64,6 @@ const PAUSE = 300;
  */
 export class ArrangementView {
 	private document?: vscode.TextDocument;
-	private stale = false;
-	/** The song changed while no page showed the view: read on the next show, `ready`, message or `current()`. */
-	private unread = false;
 	private timer?: ReturnType<typeof setTimeout>;
 	/** The last sampling of each song, by URI, so a song brought back to the front shows its clips at once. */
 	private readonly reports = new Map<string, ActivityReport>();
@@ -74,8 +75,16 @@ export class ArrangementView {
 	private readonly jumps: JumpState[] = [];
 	/** The parts launched by hand from the grid, as the engine reports them. */
 	private launches: ClipLaunchView[] = [];
+	/** The cell each part was launched from, by column: a clip can show in several rows. */
+	private readonly launchRows = new Map<number, number>();
+	/** The scene that waits for its bar. */
+	private queued?: { section: number; at: number };
+	/** The frames of the control surfaces. While one is connected the engines sample the parts as for a page. */
+	private rings: RingView[] = [];
 	/** The clip of the last Ctrl+C or Ctrl+X, and the song it came from. */
 	private clipboard?: { uri: string; clip: CopiedClip };
+	/** The clip gestures, one after the other. */
+	private edits: Promise<void> = Promise.resolve();
 	pages = 0;
 
 	constructor(
@@ -90,20 +99,19 @@ export class ArrangementView {
 			vscode.workspace.onDidChangeTextDocument((event) => {
 				if (event.document !== this.document) return;
 				clearTimeout(this.timer);
-				this.timer = setTimeout(() => this.read(), PAUSE);
+				this.timer = setTimeout(() => this.send(), PAUSE);
 			}),
 			vscode.workspace.onDidCloseTextDocument((document) => {
 				this.reports.delete(document.uri.toString());
 				this.clocks.delete(document.uri.toString());
 				if (document !== this.document) return;
 				this.document = undefined;
-				this.send();
 			}),
 		);
 		this.follow();
 	}
 
-	/** The Strudel editors' pages that show the Arrangement or the Session in their viewport, by a key of the page. */
+	/** The Strudel editors' pages that show the Arrangement or the Session in their viewport, by the URI of their song. */
 	private readonly pageSurfaces = new Map<string, (message: ToArrangement) => void>();
 
 	/** True while a page's viewport shows the Arrangement or the Session. */
@@ -116,31 +124,74 @@ export class ArrangementView {
 		if (post) this.pageSurfaces.set(key, post);
 		else this.pageSurfaces.delete(key);
 		this.wantActivity();
-		if (post && this.unread) this.read();
+		if (!post) return;
+		this.sendTo(key);
 	}
 
-	/** A message of a page's viewport. */
-	fromPage(message: FromArrangement): void {
+	/**
+	 * A message of the page of `document`. With two songs side by side a gesture can arrive before VS Code says that its
+	 * tab came to the front: it is for the song of its own page.
+	 */
+	fromPage(document: vscode.TextDocument, message: FromArrangement): void {
+		if (document !== this.document) {
+			if (message.type === 'state' || message.type === 'log') return;
+			if (message.type === 'ready') return this.sendTo(document.uri.toString());
+			this.use(document);
+		}
 		this.handle(message);
+	}
+
+	/** The model of a song that is not in front, for its own page. */
+	private sendTo(uri: string): void {
+		const document = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri);
+		if (document) this.send(document);
 	}
 
 	/** The engines sample their parts while a page shows the Arrangement or the Session. */
 	private wantActivity(): void {
-		this.actions.want(this.visible);
+		this.actions.want(this.visible || this.rings.length > 0);
+	}
+
+	/** The control surfaces moved, came or went. */
+	setRings(rings: RingView[]): void {
+		const changed = !rings.length !== !this.rings.length;
+		this.rings = rings;
+		if (changed) this.wantActivity();
+		this.post({ type: 'rings', rings });
+	}
+
+	/** The parts, rows and cells of the Session: read again only for another text or another sampling. */
+	private songSession?: { document: vscode.TextDocument; version: number; report?: ActivityReport; session: SongSession };
+
+	/** The Session of the song in front as it is now, for a control surface. */
+	session(): SurfaceSession | undefined {
+		const document = this.document;
+		if (!document) return undefined;
+		const report = this.report();
+		const read = this.songSession;
+		if (!read || read.document !== document || read.version !== document.version || read.report !== report) {
+			const { tracks, lanes } = this.partLanes();
+			// Half typed code: the pads keep what they had.
+			if (tracks.length || read?.document !== document) this.songSession = { document, version: document.version, report, session: surfaceSession(document.uri.toString(), tracks, lanes, this.sections()) };
+		}
+		const playing = this.actions.isPlaying(document);
+		const clock = playing ? this.clocks.get(document.uri.toString()) : undefined;
+		return withTime(this.songSession!.session, { playing, ...(clock ? { clock } : {}), launches: this.launches, launchRows: this.launchRows, ...(this.queued ? { queued: this.queued } : {}) });
 	}
 
 	/** The engine reported the parts launched by hand. */
 	setClipLaunches(document: vscode.TextDocument, launches: ClipLaunchView[]): void {
 		if (document !== this.document) return;
 		this.launches = launches;
-		this.post({ type: 'clipLaunches', launches });
+		if (!launches.length) this.launchRows.clear();
+		this.post({ type: 'clipLaunches', launches, rows: [...this.launchRows] });
 	}
 
 	/** An engine sampled its song after an evaluation. */
 	setActivity(document: vscode.TextDocument, report: ActivityReport): void {
 		this.reports.set(document.uri.toString(), report);
 		this.output.appendLine(`arrangement: ${vscode.workspace.asRelativePath(document.uri)}: ${report.chains.length} parts, ${report.sampled.length} bars sampled in ${report.ms} ms`);
-		if (document === this.document) this.send();
+		this.send(document);
 	}
 
 	setClock(document: vscode.TextDocument, clock: ClockSnapshot): void {
@@ -150,7 +201,10 @@ export class ArrangementView {
 
 	setPlaying(document: vscode.TextDocument, on: boolean): void {
 		const uri = document.uri.toString();
-		if (!on) this.clocks.delete(uri);
+		if (!on) {
+			this.clocks.delete(uri);
+			if (document === this.document) this.queued = undefined;
+		}
 		if (on && this.startAt?.uri === uri) {
 			const section = this.startAt.section;
 			this.startAt = undefined;
@@ -165,6 +219,7 @@ export class ArrangementView {
 		if (document !== this.document) return;
 		this.jumps.push(jump);
 		if (this.jumps.length > 20) this.jumps.shift();
+		this.queued = jump.state === 'queued' ? { section: jump.section, at: jump.at } : undefined;
 		this.post({ type: 'jump', ...jump });
 		// A scene launch takes every part back to the song.
 		if (jump.state === 'queued') this.launches = [];
@@ -178,7 +233,6 @@ export class ArrangementView {
 
 	/** What the view shows, for the integration test. */
 	current(): { song?: string; launches: ClipLaunchView[]; sections: string[]; tracks: string[]; lanes: { chain: string; clips: number; spans: string[]; form?: string; generated?: boolean; reason?: string; keys?: string[]; runs?: string[] }[]; sampled: boolean; ms?: number; state?: Extract<FromArrangement, { type: 'state' }>; jumps: JumpState[]; pages: number; automationLanes: number; automationPoints: number } {
-		if (this.unread) this.readNow();
 		const report = this.report();
 		const lanes = this.lanes();
 		const automation = this.document ? this.actions.automation(this.document) : undefined;
@@ -213,18 +267,19 @@ export class ArrangementView {
 		return this.lastState;
 	}
 
-	/** A message as the page would send it. For the integration test. */
+	/** A message for the song in front, as its page would send it: from a control surface or the integration test. */
 	receive(message: FromArrangement): void {
 		this.handle(message);
 	}
 
 	private handle(message: FromArrangement): void {
-		if (this.unread) this.readNow();
+		const problem = viewMessageProblem('arrangement', message);
+		if (problem) return this.output.appendLine(`arrangement: message dropped: ${problem}`);
 		switch (message.type) {
 			case 'ready': {
 				this.pages++;
 				this.send();
-				if (this.launches.length) this.post({ type: 'clipLaunches', launches: this.launches });
+				if (this.launches.length) this.post({ type: 'clipLaunches', launches: this.launches, rows: [...this.launchRows] });
 				const document = this.document;
 				if (document) {
 					const playing = this.actions.isPlaying(document);
@@ -246,9 +301,10 @@ export class ArrangementView {
 				return;
 			}
 			case 'launchClip':
+				if (message.row !== undefined) this.launchRows.set(message.chain, message.row);
 				return this.launchClip(message.chain, message.section, message.clip);
 			case 'clipEdit':
-				void this.clipEdit(message.chain, message.gesture);
+				void this.clipEdit(message.chain, message.gesture, message.part);
 				return;
 			case 'clipMidi':
 				void this.clipMidi(message);
@@ -317,15 +373,23 @@ export class ArrangementView {
 	}
 
 	/**
-	 * A gesture on the clips of a part: the new song as one edit (one undo step), then heard if it plays. A copy is read
-	 * here at once, before the delete of a cut that the page sends right after it.
+	 * A gesture on the clips of a part, after those before it: a held Ctrl+D sends the next one before the last edit is in
+	 * the text. In the same order a cut copies its clip before it deletes it.
 	 */
-	private async clipEdit(chain: number, gesture: ClipGesture): Promise<void> {
+	private clipEdit(chain: number, gesture: ClipGesture, name?: string): Promise<void> {
 		const document = this.document;
-		if (!document) return;
+		if (!document) return Promise.resolve();
+		this.edits = this.edits.then(() => this.writeClipEdit(document, chain, gesture, name)).catch((error: Error) => this.output.appendLine(`arrangement: ${gesture.op} on part ${chain}: ${error.message}`));
+		return this.edits;
+	}
+
+	/** The new song of a gesture as one edit (one undo step), then heard if it plays. `name`: the part the page showed there. */
+	private async writeClipEdit(document: vscode.TextDocument, chain: number, gesture: ClipGesture, name: string | undefined): Promise<void> {
 		const text = lf(document.getText());
-		const part = this.partLanes().parts[chain];
+		const { parts, lanes } = this.partLanes(document);
+		const part = parts[chain];
 		if (!part) return;
+		if (name !== undefined && laneKey(lanes[chain]?.chain ?? '') !== laneKey(name)) return this.output.appendLine(`arrangement: ${gesture.op} dropped: part ${chain} is now ${lanes[chain]?.chain}, the page showed ${name}`);
 		const total = songBars(songSections(parseArrangement(text).sections));
 		const ours = part.member === undefined && partForms(text)[part.chain]?.form === 'clips';
 		if (gesture.op === 'copy') return ours ? this.copy(document, text, part.chain, gesture) : undefined;
@@ -383,24 +447,24 @@ export class ArrangementView {
 		await applyEdits(document, text, memberToggleEdits(text, part.member, button));
 	}
 
-	private report(): ActivityReport | undefined {
-		return this.document && this.reports.get(this.document.uri.toString());
+	private report(document = this.document): ActivityReport | undefined {
+		return document && this.reports.get(document.uri.toString());
 	}
 
 	/**
 	 * The sections of the text now. Not those of the last sampling: after the song stops and gets shorter, the page would
 	 * still draw the old bars, and a clip dragged there would be cut off by the edit.
 	 */
-	private sections() {
-		return songSections(this.document ? parseArrangement(lf(this.document.getText())).sections : undefined);
+	private sections(document = this.document) {
+		return songSections(document ? parseArrangement(lf(document.getText())).sections : undefined);
 	}
 
 	/** The parts of the song and their tracks and lanes (src/shared/partLanes.ts). */
-	private partLanes(): PartLanes {
-		const text = this.document ? lf(this.document.getText()) : '';
+	private partLanes(document = this.document): PartLanes {
+		const text = document ? lf(document.getText()) : '';
 		const model = readChains(text);
 		if ('error' in model) return { parts: [], tracks: [], lanes: [] };
-		return partLanes(text, model, this.sections(), this.report());
+		return partLanes(text, model, this.sections(document), this.report(document));
 	}
 
 	private lanes(): Lane[] {
@@ -421,52 +485,44 @@ export class ArrangementView {
 	}
 
 	private use(document: vscode.TextDocument): void {
+		// The control surfaces play the song in front, so the page of the one before loses their frames.
+		if (this.rings.length) this.post({ type: 'rings', rings: [] });
 		this.document = document;
+		this.queued = undefined;
 		this.actions.fronted(document);
-		this.read();
+		this.send();
 		const playing = this.actions.isPlaying(document);
 		this.post({ type: 'playing', on: playing });
 		const clock = this.clocks.get(document.uri.toString());
 		if (playing && clock) this.post({ type: 'clock', ...clock });
 	}
 
-	private read(): void {
-		if (!this.document) return;
-		// With no page to show it an edit costs nothing here: the next show, `ready`, message or `current()` reads.
-		if (!this.visible) {
-			this.unread = true;
-			return;
-		}
-		this.readNow();
-		this.send();
+	/** The model of a song for its own page. Nothing is built while that page does not show the view: lanes and sections cost a parse each. */
+	private send(document = this.document): void {
+		if (!document || !this.pageSurfaces.has(document.uri.toString())) return;
+		const report = this.report(document);
+		const { tracks, lanes } = this.partLanes(document);
+		const text = lf(document.getText());
+		this.post(
+			{
+				type: 'model',
+				song: document.uri.path.split('/').pop(),
+				tracks,
+				sections: this.sections(document),
+				lanes,
+				endless: !parseArrangement(text).sections.length,
+				sampled: !!report,
+				ms: report?.ms,
+				stale: 'error' in readChains(text) || undefined,
+				automation: this.actions.automation(document),
+			},
+			document,
+		);
+		this.post({ type: 'rings', rings: document === this.document ? this.rings : [] }, document);
 	}
 
-	private readNow(): void {
-		this.unread = false;
-		if (!this.document) return;
-		this.stale = 'error' in readChains(lf(this.document.getText()));
-	}
-
-	/** The model for the pages. Nothing is built while none shows the view: lanes and sections cost a parse each. */
-	private send(): void {
-		if (!this.visible) return;
-		const report = this.report();
-		const { tracks, lanes } = this.partLanes();
-		this.post({
-			type: 'model',
-			song: this.document?.uri.path.split('/').pop(),
-			tracks,
-			sections: this.sections(),
-			lanes,
-			endless: this.document ? !parseArrangement(lf(this.document.getText())).sections.length : undefined,
-			sampled: !!report,
-			ms: report?.ms,
-			stale: this.stale || undefined,
-			automation: this.document ? this.actions.automation(this.document) : undefined,
-		});
-	}
-
-	private post(message: ToArrangement): void {
-		for (const post of this.pageSurfaces.values()) post(message);
+	/** To the page of `document` alone: another song's page would draw this song's parts. */
+	private post(message: ToArrangement, document = this.document): void {
+		if (document) this.pageSurfaces.get(document.uri.toString())?.(message);
 	}
 }

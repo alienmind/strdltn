@@ -1,6 +1,5 @@
 import * as vscode from 'vscode';
 import type { MidiPorts } from '../shared/midi';
-import type { InsertArgument } from '../shared/context';
 import type { BrowserFilterState, BrowserPage, FromBrowser, HotSwapState, ToBrowser } from '../shared/browser';
 import {
 	type CatalogItem,
@@ -9,6 +8,7 @@ import {
 	functionItem,
 	knownCategory,
 	midiItem,
+	parentOf,
 	readUserIndex,
 	renderItem,
 	snippetItem,
@@ -25,62 +25,19 @@ import { indexTags, snippetWords } from '../shared/tagEdits';
 import { NEW_TRACK, renamedFile, starterTrack, uniqueTrackName } from '../shared/songFiles';
 import type { SongList } from './files';
 import type { SnippetLibrary } from './snippets';
-import type { ControlsState, FromControls } from '../shared/controls';
-import type { GalleryTab } from '../shared/gallery';
-import { DEFAULT_PREVIEW_BPM, previewCycleSeconds, type PreviewPlan, previewPlan } from '../shared/preview';
+import type { ControlsState } from '../shared/controls';
+import { type CatalogPlugin, pluginItems } from '../shared/pluginCatalog';
+import type { InstalledPlugin } from '../shared/plugins';
+import type { BrowserActions } from './browserActions';
+import { DEFAULT_PREVIEW_BPM, firstVariation, previewCycleSeconds, type PreviewPlan, previewPlan } from '../shared/preview';
 import { setPage } from './surface';
-import { copyRow, firmwareRow, insertRow, insertSong, openRow, playRow, type RowHost } from './browserRows';
+import { copyRow, firmwareRow, insertRow, insertSong, openRow, playRow, type RowHost, uninstallRow } from './browserRows';
 import { ViewTogglesHost } from './viewToggles';
 import { DropRelay } from '../shared/dropRelay';
 
 /** The file in the root of the project that keeps the colors, tags and saved searches. */
 export const INDEX_FILE = 'strdltn.index.json';
 const PREVIEW_KEY = 'strdltn.previewSounds';
-
-export interface BrowserActions {
-	/** Plays a sound through the engine of a song. */
-	preview(name: string, index: number): void;
-	/** True while a song plays: then the engine plays previews, on its beat. */
-	playing(): boolean;
-	/** Play, Stop, BPM, Bars and the rest of Music Controls, for the song the Mixer shows. */
-	control(message: FromControls): void;
-	/** `bare` goes in instead when the cursor is inside a string. `bank` adds/updates `.bank("...")` inside `s("...")`. */
-	insert(text: string, bare?: string, argument?: InsertArgument, bank?: string): Promise<void>;
-	/** As insert, and a cached firmware's `firmware('<url>')` line at the top of the song when it has none. */
-	insertFirmware(text: string, bare: string, url?: string): Promise<void>;
-	/** Inserts a real FM-1 hardware MIDI profile line plus its `midimaps(...)` definition. */
-	insertHardware(id: string): Promise<void>;
-	/** Opens the popup with a firmware's screen. */
-	showScreen(id: string): void;
-	/** Opens a firmware's companion web editor (e.g. SHRUB editor). */
-	openEditor(id: string): void;
-	/** Starts or stops native `fm1-live` (240 MHz JIT) for SHRUB or any `.fwsc` firmware. */
-	runNative(id: string): Promise<void>;
-	/** Opens the firmware repository manager (built-in Hub, shrub.audio, and custom URLs). */
-	manageRepos(): Promise<void>;
-	/** Flashes a `.fwsc` firmware directly onto connected M-VAVE FM-1 hardware over USB-MIDI SysEx. */
-	flashHardware(id: string): Promise<void>;
-	/** Installs a firmware of the hub into the project. */
-	install(id: string): Promise<void>;
-	/** Batch-installs multiple Available firmwares into the project. */
-	installAll(ids: string[]): Promise<void>;
-	/** Local file of a firmware (installed or cached from the hub) for standalone Browser preview. */
-	firmwareFile(id: string): Promise<vscode.Uri | undefined>;
-	/** Cached `fm1_web.wasm` for standalone `.fwsc` Browser preview. */
-	emuWasmFile(): Promise<vscode.Uri | undefined>;
-	/** Sends a 1-loop preview note to a real FM-1 hardware MIDI device, returning the matched port name if connected. */
-	previewMidi(portHint: string, durationMs: number): Promise<string | undefined>;
-	/** FM-1 Synths is in sight: read the hub's list and make the pictures that are missing. */
-	wantFirmware(): void;
-	/** Opens the optional Full-Screen Synths Gallery editor tab. */
-	openGallery?(tab?: GalleryTab): void;
-	/** The hot-swap: lock at the cursor of the song in front, step, pick, end (src/extension/hotSwap.ts). */
-	hotSwap?(message: Extract<FromBrowser, { type: 'hotSwap' | 'hotSwapStep' | 'hotSwapPick' | 'hotSwapEnd' }>): Promise<void>;
-	/** Stops a song that plays, before its file is deleted. */
-	stopSong?(uri: vscode.Uri): void;
-	/** Plays a stage of the tutorial game: its file in the Strudel editor, with the HUD (src/extension/tutorial.ts). */
-	openTutorial?(id: string): Promise<void>;
-}
 
 const FILTER_KEY = 'strdltn.browserFilter';
 /** The manual of the latest release, attached to every release by ci.yml (scripts/manual-pdf.mjs). */
@@ -110,6 +67,7 @@ export class BrowserView {
 	private sounds: SoundInfo[] = [];
 	private firmware: InstalledFirmware[] = [];
 	private hub: HubFirmware[] = [];
+	private plugins: { installed: readonly InstalledPlugin[]; catalog: readonly CatalogPlugin[] } = { installed: [], catalog: [] };
 	private images: Record<string, vscode.Uri> = {};
 	private functions: FunctionDoc[] = [];
 	private items: CatalogItem[] = [];
@@ -187,6 +145,12 @@ export class BrowserView {
 		this.firmware = installed;
 		this.hub = hub;
 		this.images = images;
+		this.rebuild();
+	}
+
+	/** The WebCLAP plugins on this computer and the ones of the catalog, from PluginMarket. */
+	setPlugins(installed: readonly InstalledPlugin[], catalog: readonly CatalogPlugin[]): void {
+		this.plugins = { installed, catalog };
 		this.rebuild();
 	}
 
@@ -282,7 +246,7 @@ export class BrowserView {
 	async playForWebview(id: string, webview: vscode.Webview, index?: number): Promise<PreviewPlan | undefined> {
 		const item = this.item(id);
 		if (!item?.sound) return undefined;
-		const variation = index ?? item.index ?? 0;
+		const variation = index ?? item.index ?? firstVariation(item.urls);
 		const bpm = this.controls?.tempo?.bpm ?? DEFAULT_PREVIEW_BPM;
 		const duration = previewCycleSeconds({ bpm });
 		if (item.kind === 'firmware' && item.runtime === 'hardware') {
@@ -364,7 +328,7 @@ export class BrowserView {
 		// A webview URL is the same for every view of the Browser; without a view yet there are no pictures to show.
 		const webview = [...this.views.values()][0]?.webview;
 		const images = webview ? Object.fromEntries(Object.entries(this.images).map(([id, uri]) => [id, webview.asWebviewUri(uri).toString()])) : {};
-		this.items = [...soundItems(this.sounds), ...firmwareItems(this.firmware, availableFirmware(this.hub, this.firmware), engine, images, fm1Engine), ...snippetItems, ...this.songs.all().map(songItem), ...renders, ...midi, ...this.functions.map(functionItem), ...this.tutorial];
+		this.items = [...soundItems(this.sounds), ...firmwareItems(this.firmware, availableFirmware(this.hub, this.firmware), engine, images, fm1Engine), ...pluginItems(this.plugins.installed, this.plugins.catalog, images), ...snippetItems, ...this.songs.all().map(songItem), ...renders, ...midi, ...this.functions.map(functionItem), ...this.tutorial];
 		// A pack loads hundreds of sounds one by one, and each change would send 2000 items.
 		clearTimeout(this.pushTimer);
 		this.pushTimer = setTimeout(() => {
@@ -397,7 +361,7 @@ export class BrowserView {
 	 */
 	private setFilter(filter: BrowserFilterState, from?: BrowserPage, show = false): void {
 		this.filter = filter;
-		if (filter.category === 'plugins' || filter.category === 'fm1') this.actions.wantFirmware();
+		if (filter.category === 'plugins' || parentOf(filter.category) === 'plugins') this.actions.wantFirmware();
 		void this.context.workspaceState.update(FILTER_KEY, filter);
 		for (const [page, view] of this.views) if (page !== from) void view.webview.postMessage({ type: 'filter', filter, show } satisfies ToBrowser);
 	}
@@ -429,6 +393,10 @@ export class BrowserView {
 			case 'runNative':
 			case 'flashHardware':
 				return firmwareRow(rows, message.type, message.id);
+			case 'uninstall':
+				return uninstallRow(rows, message.id);
+			case 'addPlugin':
+				return this.actions.addPlugin();
 			case 'installAll':
 				if (message.ids.length) await this.actions.installAll(message.ids);
 				return;

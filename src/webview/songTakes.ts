@@ -4,6 +4,7 @@
 // renderPatternAudio) does not do: the demo comes out with most notes missing.
 import * as strudelWebaudio from '@strudel/webaudio';
 import { detachLimiter, reattachLimiter } from './limiter';
+import { masterTap } from './masterTap';
 import { setMidiMuted } from './midi';
 import { type Recorder, recorder } from './recorder';
 
@@ -48,16 +49,15 @@ const OUTPUT_WAIT_MS = 2000;
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function outputTap(): AudioNode | undefined {
-	return (strudelWebaudio.getSuperdoughAudioController() as { output?: { destinationGain?: AudioNode } } | undefined)?.output?.destinationGain;
-}
-
 export class SongTakes {
 	/** One recorder for Record, Render and the test hook: they tap the same output. */
 	readonly takes = recorder();
 	private renderingNow = false;
 
 	constructor(private readonly deps: SongTakesDeps) {}
+
+	/** The render was cut off: the song stopped, also when another one started at once. */
+	private cut = false;
 
 	/** True while a render plays the song: firmwares hear that it plays, the limiter stays out. */
 	get rendering(): boolean {
@@ -66,6 +66,14 @@ export class SongTakes {
 
 	get recording(): boolean {
 		return this.takes.recording();
+	}
+
+	/**
+	 * The scheduler stopped. A render looks at it every 100 ms and misses a stop that a play follows at once (another
+	 * song in the engine page), so it is told.
+	 */
+	stopped(): void {
+		this.cut = true;
 	}
 
 	/**
@@ -80,7 +88,7 @@ export class SongTakes {
 			return;
 		}
 		if (!deps.scheduler()?.started) await deps.play();
-		for (let waited = 0; waited < OUTPUT_WAIT_MS && !outputTap(); waited += 100) await pause(100);
+		for (let waited = 0; waited < OUTPUT_WAIT_MS && !masterTap(); waited += 100) await pause(100);
 		const started = await takes.ready().then(
 			() => takes.start(),
 			(error) => `the recorder did not load (${error instanceof Error ? error.message : String(error)})`,
@@ -104,7 +112,7 @@ export class SongTakes {
 			await this.deps.wake();
 			if (context.state !== 'running') await Promise.race([context.resume().catch(() => undefined), pause(1500)]);
 			if (context.state !== 'running') throw new Error(`audio is not on yet: click once in ${this.deps.clickWhere}, then press Render again`);
-			tap = outputTap();
+			tap = masterTap();
 			if (!tap) throw new Error('the audio output is not there');
 			this.speakersOff(context, tap);
 			await this.playThrough(context, cycles);
@@ -145,6 +153,7 @@ export class SongTakes {
 		await deps.play();
 		const scheduler = deps.scheduler();
 		if (!scheduler?.started) throw new Error('the song did not start: see the error in the editor');
+		this.cut = false;
 		// Nothing past the song's length plays: stopped at the end, the scheduler had already queued the first notes of
 		// the next round, and they were in the tail (measured with an 8-bar song).
 		const kept = scheduler.pattern?.filterHaps?.((hap) => (hap.whole?.begin.valueOf() ?? 0) < cycles);
@@ -155,7 +164,7 @@ export class SongTakes {
 		const songEnd = from + Math.round((seconds + RENDER_PREROLL) * rate);
 		let lastLog = 0;
 		while (takes.frames() < songEnd) {
-			if (!deps.scheduler()?.started) throw new Error('stopped before the end');
+			if (this.cut || !deps.scheduler()?.started) throw new Error('stopped before the end');
 			const done = (takes.frames() - from) / (songEnd - from);
 			if (done - lastLog >= 0.1) {
 				lastLog = done;

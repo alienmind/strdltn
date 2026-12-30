@@ -1,7 +1,7 @@
 // The Welcome tab and what its buttons do: play the demo song, start the tutorial or the tour, show a view.
 import * as vscode from 'vscode';
 import { BROWSER_VIEW } from '../shared/browser';
-import type { WelcomeAction } from '../shared/welcome';
+import { DEMO_FILES, findDemo, type WelcomeAction } from '../shared/welcome';
 import type { Parts } from './parts';
 import { EDITOR_VIEW_TYPE } from './songSessions';
 import { transportOn } from './transport';
@@ -22,8 +22,6 @@ const STARTER_SONG = [
 	'',
 ].join('\n');
 
-const isDemo = (path: string) => /(^|\/)demo\.strudel$/i.test(path);
-
 /** The Settings editor filtered to strdltn: the gear of the Browser and of a song's title bar. */
 function openSettings(): Thenable<unknown> {
 	return vscode.commands.executeCommand('workbench.action.openSettings', '@ext:alienmind.strdltn');
@@ -31,7 +29,7 @@ function openSettings(): Thenable<unknown> {
 
 export function setupWelcome(p: Parts): vscode.Disposable[] {
 	p.welcome = new WelcomeScreen(p.context, {
-		hasDemo: () => p.songs.all().some(isDemo),
+		hasDemo: () => findDemo(p.songs.all()) !== undefined,
 		hasProfile: () => Boolean(vscode.workspace.workspaceFolders?.length),
 		linux: () => linuxRow(p),
 		runAction: (action) => runAction(p, action),
@@ -47,12 +45,14 @@ function linuxRow(p: Parts): { state: string; summary: string } | undefined {
 
 async function findDemoUri(p: Parts): Promise<vscode.Uri | undefined> {
 	const listed = p.songs.all();
-	const exact = listed.find(isDemo);
+	const exact = findDemo(listed);
 	if (exact) return p.songs.uri(exact);
 	const first = listed[0];
 	if (first) return p.songs.uri(first);
-	const found = await vscode.workspace.findFiles('**/demo.strudel', '**/.strdltn/**', 1);
-	if (found.length) return found[0];
+	for (const file of DEMO_FILES) {
+		const [found] = await vscode.workspace.findFiles(`**/${file}`, '**/.strdltn/**', 1);
+		if (found) return found;
+	}
 	const anySong = await vscode.workspace.findFiles('**/*.strudel', '**/.strdltn/**', 1);
 	return anySong[0];
 }

@@ -26,6 +26,8 @@ export interface SongControlsDeps {
 	moved(): void;
 	/** A firmware's knob, or which of the sound's streams a view reads (src/engine/pageAudio.ts). */
 	audio(message: Extract<ToPage, { type: 'device' | 'meters' | 'spectrum' }>): unknown;
+	/** The master plugins: true when the message was for them. */
+	plugins(message: ToPage): boolean;
 	warn(message: string): void;
 }
 
@@ -82,6 +84,7 @@ export class SongControls {
 	}
 
 	async handle(message: ToPage): Promise<unknown> {
+		if (this.deps.plugins(message)) return true;
 		const result = await this.apply(message);
 		this.seen[message.type] = message.type === 'midiIn' || message.type === 'midiPong' ? ((this.seen[message.type] as number | undefined) ?? 0) + 1 : { ...message, result };
 		return result;

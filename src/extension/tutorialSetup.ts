@@ -88,6 +88,8 @@ async function openView(d: TutorialDeps, view: TourOpen): Promise<void> {
 	try {
 		if (view === 'devices' && !d.devices.visible) await d.devices.place.reveal();
 		if (view === 'mixer' && !d.mixerPlace.visible) await d.mixerPlace.reveal();
+		// The song's tab may be on its code, after a Skip of the step that switches it.
+		if (view === 'session') await vscode.commands.executeCommand('strdltn.view.session');
 		if (view !== 'browser') return;
 		await vscode.commands.executeCommand('strdltn.browser.focus');
 		// The step is about sounds: the Library shows them, as a click on Sounds in its tree would.

@@ -26,3 +26,8 @@ test('a render takes the song\'s @length, else the default', () => {
 	assert.equal(renderCycles('// @length 0\n', 8), 8);
 	assert.equal(renderCycles('const x = 1 // @length 5', 8), 8);
 });
+
+test('a render of an arrangement with no @length takes its sections', () => {
+	assert.equal(renderCycles('$a: arrange([4, s("bd")], [20, s("hh")])\r\n', 16), 24);
+	assert.equal(renderCycles('// @length 8\n$a: arrange([4, s("bd")], [20, s("hh")])\n', 16), 8);
+});

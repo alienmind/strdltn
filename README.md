@@ -136,7 +136,7 @@ Extensions view press `...` and choose "Install from VSIX...". Then make a file 
 
 **In Codespaces:** on GitHub press Code, Codespaces, `...`, "New with options", and
 choose the configuration "[str]dltn Live[code] music (released extension)". Open
-`demo.strudel`, click in the code and press Ctrl+Enter. The sound comes out of your
+`demo-on-my-way-to-hell.strudel`, click in the code and press Ctrl+Enter. The sound comes out of your
 browser.
 
 **Standalone app (experimental):** an app of its own, without VS Code, for Windows, Linux and macOS. Download
@@ -614,7 +614,8 @@ for one click ("Click to enable audio"). Browsers do not start sound without a c
 
 | Folder | Holds |
 |---|---|
-| `demo.strudel` | A first song |
+| `demo-on-my-way-to-hell.strudel` | A first song; `-session` is a grid of scenes to launch by hand, `-live` is played from the code with MIDI knobs |
+| `demo-sea-of-souls.strudel` | A second full song |
 | `examples/` | Songs to learn from and to play, from a first beat to full tracks |
 | `lib/` | Snippets: drums, bass lines, chords, effects, helper functions |
 | `samples/` | Your own audio files |
@@ -666,4 +667,4 @@ Alex McLean and the Strudel contributors. [str]dltn Live[code] hosts the upstrea
 packages unchanged.
 
 Several snippets use techniques learned from Switch Angel, and her trance gate is in
-`lib/function/trancegate.strudel` and on the pad of `sea-of-souls-club-mix.strudel`.
+`lib/function/trancegate.strudel` and on the pad of `demo-sea-of-souls.strudel`.

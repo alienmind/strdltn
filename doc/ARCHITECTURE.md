@@ -1174,10 +1174,17 @@ drop, made for the tests. It has 8 bars in four sections of 2 (the sub and the g
 breakbeat, then everything with the 909 snare and hats), 7 parts and no Hydra, so a step that waits for a section waits
 seconds.
 
+A demo is `demo-<song>.strudel`, and another version of it `demo-<song>-<version>.strudel`. The Welcome tab opens the first
+name of `DEMO_FILES` (`src/shared/welcome.ts`) it finds; `demo.strudel` stays there for projects made from an older template.
+Measurements in this document that name `demo.strudel` or `demo-vanilla.strudel` were made under the old names.
+
 | Path | Holds |
 |---|---|
-| `demo.strudel` | "On My Way to Hell", with credit to Tinnitus |
-| `sea-of-souls-club-mix.strudel` | "Sea of Souls (club mix)" by AlienMind. It uses the vocals in `samples/sos-vocals/`, loaded with `samples('github:alienmind/strdltn-template/main/samples')` from `samples/strudel.json`, so the song also plays when pasted into strudel.cc. In [str]dltn the same files come from the local folder too, and a pack that cannot be read is a warning, not an error of the song (`taggedSamples`) |
+| `demo-on-my-way-to-hell.strudel` | "On My Way to Hell", with credit to Tinnitus |
+| `demo-on-my-way-to-hell-session.strudel` | The same sounds as 12 scenes of 8 bars by 12 parts, each part with a clip per scene: the song to try the Session and control surfaces on. Its scenes come from the `BARS` list, whose names are in the comment above it. A song with `// @length` and no such list is one scene |
+| `demo-on-my-way-to-hell-live.strudel` | The same without an arrangement, played from the code with eight MIDI knobs |
+| `demo-sea-of-souls-vanilla.strudel` | Sea of Souls without the OBERVAVE firmware |
+| `demo-sea-of-souls.strudel` | "Sea of Souls (club mix)" by AlienMind. It uses the vocals in `samples/sos-vocals/`, loaded with `samples('github:alienmind/strdltn-template/main/samples')` from `samples/strudel.json`, so the song also plays when pasted into strudel.cc. In [str]dltn the same files come from the local folder too, and a pack that cannot be read is a warning, not an error of the song (`taggedSamples`) |
 | `examples/` | Songs to learn from: three of ours, Hydra visuals, `coastline` from Strudel's own examples, and "Array (Lil Data Edit)" |
 | `lib/` | Snippets by category, one folder each |
 | `samples/` | Local samples |

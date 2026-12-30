@@ -71,7 +71,7 @@ its authors.
 Extensions view, press `...` and choose "Install from VSIX...".
 
 **Welcome.** The first time the extension starts, a Welcome tab opens with a short tour:
-**Play the demo song** opens `demo.strudel` and plays it, and each card has a **Try it**
+**Play the demo song** opens `demo-on-my-way-to-hell.strudel` and plays it, and each card has a **Try it**
 button. Tick "Do not show me this again" to keep it closed. It opens by itself only once; the
 home button in the title of the [str]dltn side bar brings it back any time.
 
@@ -89,9 +89,9 @@ without a click inside the page; one click is enough.
 
 **Start from the template.** The repository
 [alienmind/strdltn-template](https://github.com/alienmind/strdltn-template) is a ready music project ("Use this
-template" on GitHub, or clone it): `demo.strudel` (a full song), `examples/` (songs to learn from, from a first beat
+template" on GitHub, or clone it): `demo-on-my-way-to-hell.strudel` (a full song), `examples/` (songs to learn from, from a first beat
 to full tracks), `lib/` (snippets) and `samples/` (your own sounds). Open the folder in VS
-Code and open `demo.strudel`.
+Code and open `demo-on-my-way-to-hell.strudel`.
 
 **A clean music profile.** The music folder holds `strdltn.code-profile`, a VS Code profile
 called "strdltn": the extension on, autosave off for songs, and the bottom panel tidied

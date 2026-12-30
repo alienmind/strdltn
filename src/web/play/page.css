@@ -231,6 +231,10 @@ main {
 	display: block;
 }
 
+#editor .cm-slider {
+	pointer-events: none;
+}
+
 dialog {
 	width: min(560px, 90vw);
 	padding: 18px;

@@ -9,7 +9,7 @@ export class LinkDialog {
 	private readonly paste = byId('link-open', HTMLInputElement);
 	private readonly note = byId('link-note', HTMLElement);
 
-	constructor(private readonly opened: (text: string) => void) {
+	constructor(private readonly opened: (link: string) => void) {
 		for (const field of [this.ours, this.strudel]) byId(`${field.id}-copy`, HTMLButtonElement).addEventListener('click', () => void this.copy(field));
 		byId('link-close', HTMLButtonElement).addEventListener('click', () => this.dialog.close());
 		byId('link-form', HTMLFormElement).addEventListener('submit', (event) => {
@@ -45,7 +45,7 @@ export class LinkDialog {
 				return;
 			}
 			this.dialog.close();
-			this.opened(text);
+			this.opened(this.paste.value.trim());
 		} catch (error) {
 			this.note.textContent = `Not opened: ${(error as Error).message}.`;
 		}

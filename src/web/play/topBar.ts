@@ -26,14 +26,13 @@ export class TopBar {
 
 	/** `clock` is asked only while the song plays. */
 	constructor(private readonly clock: () => SongClock) {
-		for (const [id, name] of [['new', 'add'], ['demo', 'song'], ['open', 'folder'], ['save', 'save'], ['share', 'open']] as const) byId(id, HTMLButtonElement).insertAdjacentHTML('afterbegin', icon(name));
+		for (const [id, name] of [['demo', 'song'], ['share', 'open']] as const) byId(id, HTMLButtonElement).insertAdjacentHTML('afterbegin', icon(name));
 		setInterval(() => this.follow(), CLOCK_MS);
 	}
 
 	toggled(playing: boolean): void {
 		this.playing = playing;
 		this.play.classList.toggle('on', playing);
-		this.play.title = playing ? 'Play the changes (Ctrl+Enter)' : 'Play (Ctrl+Enter)';
 		this.follow();
 	}
 

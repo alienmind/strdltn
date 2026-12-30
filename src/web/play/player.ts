@@ -1,6 +1,8 @@
 // The song on the page: upstream's StrudelMirror (editor, scheduler and visuals together, as on strudel.cc) with the
 // sounds and the scope our other pages set up. It is a top-level page, so Chromium gives its audio thread real-time
 // priority.
+import { EditorState, StateEffect } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
 import * as strudelCodemirror from '@strudel/codemirror';
 import * as strudelDraw from '@strudel/draw';
 import * as strudelHydra from '@strudel/hydra';
@@ -23,7 +25,7 @@ interface Mirror {
 	code: string;
 	prebaked: Promise<void>;
 	repl: { scheduler: { started: boolean; cps: number; now(): number } };
-	editor: { focus(): void };
+	editor: EditorView;
 	evaluate(): Promise<void>;
 	stop(): Promise<void>;
 	setCode(code: string): void;
@@ -42,7 +44,7 @@ export class Player {
 		private readonly events: PlayerEvents,
 	) {
 		const { codemirrorSettings, StrudelMirror } = strudelCodemirror;
-		codemirrorSettings.set({ ...codemirrorSettings.get(), fontFamily: FONT, fontSize: 15, isAutoCompletionEnabled: true, isLineWrappingEnabled: true });
+		codemirrorSettings.set({ ...codemirrorSettings.get(), fontFamily: FONT, fontSize: 15, isAutoCompletionEnabled: false, isLineWrappingEnabled: true });
 		this.mirror = new StrudelMirror({
 			id: 'strdltn',
 			root,
@@ -59,6 +61,8 @@ export class Player {
 			onEvalError: (error: Error) => events.error(String(error.message)),
 			onToggle: (playing: boolean) => events.toggled(playing),
 		}) as Mirror;
+		// To read only: no cursor and no typing. page.css does the same for the sliders in the code.
+		this.mirror.editor.dispatch({ effects: StateEffect.appendConfig.of([EditorState.readOnly.of(true), EditorView.editable.of(false)]) });
 		strudelCodemirror.activateTheme('strudelTheme');
 		this.mirror.prebaked.then(events.ready, (error: Error) => events.error(`the sounds did not load: ${error.message}`));
 	}
@@ -80,7 +84,6 @@ export class Player {
 	open(text: string): void {
 		void this.stop();
 		this.mirror.setCode(text);
-		this.mirror.editor.focus();
 	}
 
 	async play(): Promise<void> {

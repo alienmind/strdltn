@@ -5269,7 +5269,16 @@ under `/first`, so a reload loses nothing and closing a tab asks only when somet
 page (`scripts/web/project.mjs`). Two tabs of the page would overwrite each other's files, so the second one says that the
 first is open (a Web Lock).
 
-**On a phone** (`src/web/layout.ts` says when, `phone.ts` and `phone.css` draw it) one thing fills the page: the clips, the
+**The layout** is a tree of rows and columns with groups of tabs at its ends (`src/web/dock.ts`, pure, tests in `dock.test.ts`):
+`place` gives each visible group a box, `moveView`, `moveLine`, `showView` and `hideView` change it, `LAYOUTS` are the ready ones and
+`readDock` checks one that was kept. `Frame` (`src/web/frame.ts`) draws it. A view's element is made once and only its position
+changes: an element that moves in the document loses its scroll position and its focus. A hidden view keeps its place in the tree. The
+Arrangement and the Session can have places of their own beside the code: the page hands their elements to the song's page
+(`songPanes`), which draws one more `ArrangementPanel` in each (`src/webview/songPanes.ts`), and that page tells the host, so the song's
+parts are sent also while the viewport shows the code. In VS Code nobody sends `songPanes`. `src/web/layouts.ts` keeps the layout in
+`localStorage` (`strdltn.dock`).
+
+**On a phone** (`src/web/frame.ts` says when, `phone.ts` and `phone.css` draw it) one thing fills the page: the clips, the
 timeline, the code, the Devices, the Faders or the Browser, one tap each in the bar at the bottom. Play is always in sight at
 the top right, and the rest (files, Share, Settings, MIDI, Visuals, the commands of the view) is a list behind the dots. Held
 sideways both bars are one column at the left. The parts stay mounted, so a song plays on behind the Browser. A song with

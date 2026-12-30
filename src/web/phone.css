@@ -9,11 +9,8 @@
 	grid-template: var(--bar) auto minmax(0, 1fr) 66px / minmax(0, 1fr);
 	grid-template-areas: 'top' 'parts' 'middle' 'views';
 }
-.small > .rail, .small .tabs, .small .crumbs, .small .panel-head { display: none; }
-.small .side { grid-area: middle; }
-.small:not(.no-side) .middle, .small.no-side .side, .small .side-line, .small .panel-line { display: none; }
-.small .middle { grid-template-rows: minmax(0, 1fr); }
-.small.no-panel .panel, .small:not(.no-panel) .songs { display: none; }
+.small > .rail, .small .tabs, .small .crumbs { display: none; }
+.small .dock { grid-area: middle; }
 
 .phone-button, .phone-name, .phone-view, .phone-part, .rotate-hint {
 	margin: 0;

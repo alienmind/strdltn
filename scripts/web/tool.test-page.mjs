@@ -1,6 +1,7 @@
 // The web editor as a user has it: every view, the files in the browser's storage, songs that play, and links.
 import { deflateSync } from 'node:zlib';
 import { sleep, until } from './chrome.mjs';
+import { testDock } from './dock.test-page.mjs';
 import { testSamples } from './samples.test-page.mjs';
 import { testSession } from './session.test-page.mjs';
 
@@ -64,7 +65,7 @@ export async function testTool(tab, base, check) {
 	await click('.rail-button[title="Files"]');
 	const rows = () => js(`[...document.querySelectorAll('.file-row')].map((one) => one.dataset.path).join()`);
 	check('Files has the user\'s files and nothing else', (await rows()) === 'Kept from before.strudel', await rows());
-	await click('.side-head [title="New file"]');
+	await click('.panel-head [title="New file"]');
 	await answer('test/first.strudel');
 	await until('the new file', async () => (await front()) === 'first.strudel');
 	await sleep(500);
@@ -149,6 +150,7 @@ export async function testTool(tab, base, check) {
 	const first = await text();
 	await testSession(tab, { text, replaceText, shows, check });
 	await testSamples(tab, { text, replaceText, shows, check });
+	await testDock(tab, { replaceText, shows, check });
 	await replaceText(first);
 
 	// ---- help, settings, commands

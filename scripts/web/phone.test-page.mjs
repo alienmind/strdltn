@@ -22,7 +22,7 @@ export async function testPhone(tab, base, check) {
 		await touch('touchEnd');
 	};
 	/** The parts in sight, and how much of the page's width each has. */
-	const parts = () => js(`Object.fromEntries(['songs', 'side', 'panel'].flatMap((name) => { const { width, height } = document.querySelector('.' + name).getBoundingClientRect(); return width * height ? [[name, Math.round(100 * width / innerWidth)]] : []; }))`);
+	const parts = () => js(`Object.fromEntries([...document.querySelectorAll('.pane')].flatMap((pane) => { const { width, height } = pane.getBoundingClientRect(); const { view } = pane.dataset; const name = view === 'song' ? 'songs' : view === 'browser' || view === 'files' ? 'side' : 'panel'; return width * height ? [[name, Math.round(100 * width / innerWidth)]] : []; }))`);
 	const only = async (name) => {
 		const now = await parts();
 		return Object.keys(now).join() === name && now[name] === 100;
@@ -109,8 +109,8 @@ export async function testPhone(tab, base, check) {
 	await shot('web-phone-browser');
 	await row('.phone-more', 'All files');
 	// The Browser fills the same place, so the wait is for the head of the files.
-	check('the files fill the page', await until('the files', async () => (await js(`document.querySelector('.side-head [title="New file"]').offsetWidth > 0`)) && (await only('side'))).then(() => true, () => false), await parts());
-	await click('.side-head [title="New file"]');
+	check('the files fill the page', await until('the files', async () => (await js(`document.querySelector('.panel-head [title="New file"]').offsetWidth > 0`)) && (await only('side'))).then(() => true, () => false), await parts());
+	await click('.panel-head [title="New file"]');
 	await until('the question', () => js(`!!document.querySelector('dialog .field')`));
 	await js(`document.querySelector('dialog .field').select()`);
 	await tab.type('mine.strudel');
@@ -120,9 +120,9 @@ export async function testPhone(tab, base, check) {
 	check('the list of open files goes back to the demo', await shows('the demo', `document.querySelector('.phone-name').textContent.includes('On My Way')`));
 
 	await size(760, 360);
-	check('held sideways the song still has the page', (await until('the song', () => only('songs').then((yes) => yes || js(`document.querySelector('.songs').offsetWidth >= innerWidth - 68`))).then(() => true, () => false)) && (await fits()), await parts());
+	check('held sideways the song still has the page', (await until('the song', () => only('songs').then((yes) => yes || js(`document.querySelector('.pane[data-view="song"]').offsetWidth >= innerWidth - 68`))).then(() => true, () => false)) && (await fits()), await parts());
 	await shot('web-phone-sideways');
 	await size(1400, 900);
-	check('a large window has all parts again', await shows('all', `document.querySelector('.side').offsetWidth > 200 && document.querySelector('.panel').offsetHeight > 80 && document.querySelector('.songs').offsetWidth > 300`), await parts());
+	check('a large window has all parts again', await shows('all', `document.querySelector('.pane[data-view="browser"]').offsetWidth > 200 && document.querySelector('.pane[data-view="strdltn.devices"]').offsetHeight > 80 && document.querySelector('.pane[data-view="song"]').offsetWidth > 300`), await parts());
 	check('no error in the page', !tab.problems.length, tab.problems.slice(0, 3));
 }

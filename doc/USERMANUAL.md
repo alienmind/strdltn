@@ -879,6 +879,12 @@ this manual. From the project's source, `pnpm web` builds it and serves it at ht
 
 One tab at a time: a second tab of the page says that the first is open.
 
+**The layout.** On a computer or a tablet any view can be beside any other. Drag a view's name to a side of another view, or into its
+tabs: the blue area shows where it goes. Drag the line between two views to change their sizes. A double click on a name, or the button
+with the two arrows, gives the view the full window; Escape puts it back. The layout button at the left shows and closes views (the
+Arrangement and the Session can stand beside the code), has ready layouts such as **Code and Session**, saves yours under a name, and
+resets to the default. The browser remembers it. A phone shows one view at a time.
+
 ## This manual as a PDF
 
 Every release carries this manual as `strdltn-manual.pdf`; "User manual (PDF)" under the

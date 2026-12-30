@@ -30,6 +30,7 @@ import { codeDrop } from './codeDrop';
 import { colorSquares } from './colorSquares';
 import { slashComment } from './slashComment';
 import { LineActionsGutter } from './lineActionsGutter';
+import { readPanePlaces } from './songPanes';
 import { Viewport } from './viewport';
 import { FunctionHelp } from './functionHover';
 import { captureErrors, diagnoseMessage } from './diagnose';
@@ -480,6 +481,7 @@ function openAnother(text: string, samples: SampleMap, firmware: FirmwareInfo[],
 	activityStale = true;
 	pushing = false;
 	if (viewport().mode !== 'strudel') viewport().show('strudel');
+	viewport().songChanged();
 	openText(mirror, text);
 	applyEditorSettings(settings, mirror, log, visualBudget);
 	void songSounds.loadLocal(samples).then(publishSoundsSoon);
@@ -1131,6 +1133,11 @@ function postState(): void {
 		state: { started: !!mirror?.repl?.scheduler?.started, audio: context.state, needsClick: unlockElement.classList.contains('visible') },
 	});
 }
+
+window.addEventListener('message', ({ data }) => {
+	const places = readPanePlaces(data);
+	if (places) viewport().showBeside(places);
+});
 
 /** The code, the Arrangement or the Session in this page, made on the first switch away from the code. */
 let songViewport: Viewport | undefined;

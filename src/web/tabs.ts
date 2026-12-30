@@ -22,6 +22,8 @@ export class Tabs {
 	private last: number | undefined;
 	private readonly list = el('div', 'tab-list');
 	private readonly buttons = el('div', 'actions');
+	/** Buttons of the page beside those of the open tab. */
+	readonly tools = el('div', 'actions');
 	private readonly path = el('div', 'crumbs');
 	private readonly pages = el('div', 'pages');
 	private readonly empty = el('div', 'nothing-open');
@@ -33,7 +35,7 @@ export class Tabs {
 		into: HTMLElement,
 	) {
 		const strip = el('div', 'tabs');
-		strip.append(this.list, this.buttons);
+		strip.append(this.list, this.buttons, this.tools);
 		this.empty.append(el('p', undefined, 'No file is open.'), this.opener('Open the demo song', () => host.run('strdltn.openDemo')), this.opener('Open the manual', () => host.post({ type: 'file', request: { action: 'open', path: 'help/USERMANUAL.md' } })));
 		this.pages.append(this.empty);
 		into.append(strip, this.path, this.pages);
@@ -66,6 +68,11 @@ export class Tabs {
 		if (place === 'song') this.song = webview;
 		this.pages.append(root);
 		this.front();
+	}
+
+	/** A message of the page for the song's view. */
+	tellSong(message: unknown): void {
+		this.views.tell(this.song, message);
 	}
 
 	get songRoot(): HTMLElement | undefined {

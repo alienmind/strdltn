@@ -22,12 +22,10 @@ body {
 .shell {
 	--line: 1px solid var(--vscode-panel-border);
 	display: grid;
-	grid-template: minmax(0, 1fr) 22px / 44px min(var(--side), 70vw) 1px minmax(0, 1fr);
-	grid-template-areas: 'rail side line middle' 'status status status status';
+	grid-template: minmax(0, 1fr) 22px / 44px minmax(0, 1fr);
+	grid-template-areas: 'rail dock' 'status status';
 	height: 100%;
 }
-.shell.no-side { grid-template-columns: 44px 0 1px minmax(0, 1fr); }
-.shell.no-side .side { visibility: hidden; }
 
 .shell [hidden], .box [hidden] { display: none !important; }
 
@@ -62,38 +60,14 @@ body {
 .rail-button.active { border-left-color: var(--vscode-focusBorder); }
 .rail-space { flex: 1; }
 
-/* ---- the side */
-.side {
-	grid-area: side;
-	display: flex;
-	flex-direction: column;
-	min-width: 0;
-	overflow: hidden;
-}
-.side-head {
-	display: flex;
-	flex: none;
-	align-items: center;
-	height: 35px;
-	padding: 0 8px 0 14px;
-	font-size: 11px;
-	text-transform: uppercase;
-}
-.side-head > span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.side-body { position: relative; flex: 1; min-height: 0; }
-.browser-place { position: absolute; inset: 0; }
-
-.side-line { grid-area: line; }
-.side-line, .panel-line {
-	position: relative;
-	z-index: 2;
-	background: var(--vscode-panel-border);
-	touch-action: none;
-}
-.side-line::after, .panel-line::after { content: ''; position: absolute; inset: 0 -3px; cursor: col-resize; }
-.panel-line::after { inset: -3px 0; cursor: row-resize; }
-.side-line:hover::after, .panel-line:hover::after { background: var(--vscode-focusBorder); opacity: 0.7; transition: opacity 0.1s 0.3s; }
-.no-side .side-line, .no-panel .panel-line { visibility: hidden; }
+/* ---- the views, each at the place frame.ts gives it */
+.dock { grid-area: dock; position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+.pane { position: absolute; overflow: hidden; background: var(--vscode-sideBar-background); }
+.dock-line { position: absolute; z-index: 2; background: var(--vscode-panel-border); touch-action: none; }
+.dock-line::after { content: ''; position: absolute; inset: 0 -3px; cursor: col-resize; }
+.dock-line[data-dir='column']::after { inset: -3px 0; cursor: row-resize; }
+.dock-line:hover::after { background: var(--vscode-focusBorder); opacity: 0.7; transition: opacity 0.1s 0.3s; }
+.drop-mark { position: absolute; z-index: 4; box-sizing: border-box; border: 2px solid var(--vscode-focusBorder); background: color-mix(in srgb, var(--vscode-focusBorder) 25%, transparent); pointer-events: none; }
 
 .actions { display: flex; flex: none; align-items: center; gap: 2px; }
 .action {
@@ -108,20 +82,8 @@ body {
 .action:disabled { opacity: 0.4; cursor: default; }
 
 /* ---- the songs */
-.middle {
-	grid-area: middle;
-	display: grid;
-	grid-template: minmax(0, 1fr) 1px min(var(--panel), 80vh) / minmax(0, 1fr);
-	min-width: 0;
-}
-.no-panel .middle { grid-template-rows: minmax(0, 1fr) 0 0; }
-.no-panel .panel { visibility: hidden; }
-.songs {
-	display: flex;
-	flex-direction: column;
-	min-height: 0;
-	background: var(--vscode-editor-background);
-}
+.pane[hidden] { display: none; }
+.pane[data-view='song'] { display: flex; flex-direction: column; background: var(--vscode-editor-background); }
 .tabs { display: flex; flex: none; height: 35px; border-bottom: var(--line); background: var(--vscode-sideBar-background); }
 .tabs > .actions { padding: 0 8px; }
 .tab-list { display: flex; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
@@ -165,13 +127,11 @@ body {
 .markdown :is(td, th) { padding: 4px 10px; border: 1px solid var(--vscode-widget-border); text-align: left; }
 
 /* ---- the panel */
-.panel { display: flex; flex-direction: column; min-height: 0; background: var(--vscode-sideBar-background); }
-.panel-head { display: flex; flex: none; align-items: center; height: 32px; padding: 0 8px; }
+.panel-head { position: absolute; display: flex; align-items: center; box-sizing: border-box; padding: 0 8px; background: var(--vscode-sideBar-background); }
 .panel-names { display: flex; flex: 1; height: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.panel-name { flex: none; margin: 0 10px; border-bottom: 1px solid transparent; color: var(--vscode-descriptionForeground); font-size: 12px; }
+.panel-name { flex: none; touch-action: none; user-select: none; margin: 0 10px; border-bottom: 1px solid transparent; color: var(--vscode-descriptionForeground); font-size: 12px; }
 .panel-name:hover, .panel-name.active { color: var(--strdltn-white); }
 .panel-name.active { border-bottom-color: var(--vscode-focusBorder); }
-.panel-body { position: relative; flex: 1; min-height: 0; }
 .output { position: absolute; inset: 0; margin: 0; overflow: auto; padding: 4px 16px; font: 12px / 1.45 var(--vscode-editor-font-family); white-space: pre-wrap; }
 
 .visuals, .visuals-stage { position: absolute; inset: 0; overflow: hidden; }
@@ -285,7 +245,6 @@ body {
 /* ---- a finger: larger targets, and nothing that only shows under a pointer */
 @media (pointer: coarse) {
 	.action { width: 34px; height: 34px; }
-	.side-head, .panel-head { height: 40px; }
 	.file-row { height: 38px; }
 	.file-row > .action, .tab-close { opacity: 1; }
 	.tab { height: 40px; }

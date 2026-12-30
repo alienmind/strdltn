@@ -92,6 +92,11 @@ function playbackReports(p: Parts): Partial<SessionHost> {
 	};
 }
 
+/** A page that shows the Arrangement or the Session, in its viewport or beside it, gets the song's parts. */
+function feedPage(p: Parts, session: Session): void {
+	p.arrangement.setPage(session.document.key, session.viewMode === 'strudel' && !session.panes ? undefined : (message) => session.arrangement(message));
+}
+
 /** What the page of a song asks: a clip editor, a view mode, help, a drop. */
 function pageReports(p: Parts): Partial<SessionHost> {
 	return {
@@ -99,10 +104,11 @@ function pageReports(p: Parts): Partial<SessionHost> {
 		onClipEditor: (session, message) => p.clipSlot.fromPage(session, message),
 		onFront: () => p.viewModes?.follow(),
 		onViewMode: (session, mode) => {
-			p.arrangement.setPage(session.document.key, mode === 'strudel' ? undefined : (message) => session.arrangement(message));
+			feedPage(p, session);
 			p.viewModes.follow();
 			p.tour.viewMode(session.document, mode);
 		},
+		onSongPanes: (session) => feedPage(p, session),
 		onArrangement: (session, message) => p.arrangement.fromPage(session.document, message),
 		onViewJump: (session, offset) => p.viewModes.jumped(session.document, offset),
 		functionDoc: (name) => findFunction(p.browser.functionDocs(), name),

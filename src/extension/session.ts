@@ -129,6 +129,8 @@ export class Session {
 
 	/** What the page's viewport shows: the code, the Arrangement or the Session. */
 	viewMode: PageMode = 'strudel';
+	/** The Arrangement or the Session shows beside the viewport too, on the web page. */
+	panes = false;
 
 	/** Collapse or Expand: every part of the song folds, or everything unfolds. */
 	foldParts(fold: boolean): true {
@@ -349,6 +351,10 @@ export class Session {
 				break;
 			case 'functionDoc':
 				this.post({ type: 'functionDoc', id: message.id, doc: this.host.functionDoc?.(message.name) });
+				break;
+			case 'songPanes':
+				this.panes = message.shown;
+				this.host.onSongPanes?.(this);
 				break;
 			case 'viewJump':
 				this.viewMode = 'strudel';

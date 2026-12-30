@@ -6,18 +6,22 @@ import './theme.css';
 import './page.css';
 import './phone.css';
 import { el } from '../ui/dom';
+import { showMenuUnder } from '../ui/menu';
 import { Actions } from './actions';
 import { App } from './app/app';
+import type { DockView } from './dock';
 import { FilesView } from './filesView';
+import { Frame } from './frame';
 import { Host } from './host';
 import { iconHtml } from './icons';
 import { undoKey } from './keys';
-import { Layout } from './layout';
+import { layoutMenu } from './layoutMenu';
 import { longPressMenus } from './longPress';
 import { PageMidi } from './midi';
-import { Panel } from './panel';
+import { outputView } from './output';
 import { Phone, type PhonePart } from './phone';
 import { Prompts } from './prompts';
+import { redraw } from './redraw';
 import { openSettings } from './settingsDialog';
 import { openShare } from './shareDialog';
 import { StatusBar } from './statusBar';
@@ -27,6 +31,12 @@ import { fromAddress, fromLightEditor, sharedSong, taken } from './visit';
 import { VisualsPanel } from './visualsPanel';
 
 const BROWSER = 'strdltn.browser';
+const PANEL: readonly DockView[] = ['strdltn.devices', 'strdltn.mixer', 'strdltn.visuals', 'output'];
+/** The context keys that are true while a view is in a tab of its own. */
+const AWAY: Readonly<Record<string, DockView>> = { 'strdltn.devicesFloating': 'strdltn.devices', 'strdltn.mixerFloating': 'strdltn.mixer' };
+/** The Arrangement and the Session beside the code: the song's page draws in them. */
+const BESIDE = ['arrangement', 'session'] as const;
+const dockViewOf = (view: string): DockView | undefined => (view === BROWSER ? 'browser' : view === 'files' ? view : PANEL.find((one) => one === view));
 const part = (name: string) => document.querySelector<HTMLElement>(`.${name}`)!;
 
 class WebEditor {
@@ -36,34 +46,33 @@ class WebEditor {
 	private readonly status = new StatusBar(this.host, part('status'));
 	private readonly app = new App(this.host, this.status, this.prompts, () => this.actions.value('strdltn.playing') === true);
 	private readonly views = new Views(this.host, (mounted, root) => this.place(mounted, root), (problem) => void this.prompts.notice(`A view did not load. ${problem}`, 'error'));
-	private readonly tabs = new Tabs(this.host, this.views, this.actions, part('songs'));
+	private readonly frame: Frame = new Frame({ shell: part('shell'), into: part('dock'), fill: (place, view) => this.fillHead(place, view), changed: () => this.arranged() });
+	private readonly tabs = new Tabs(this.host, this.views, this.actions, this.frame.pane('song'));
 	private readonly visuals = new VisualsPanel((key, value) => this.host.post({ type: 'setting', key, value }));
-	private readonly files = new FilesView(this.host, () => this.layout.showSong());
-	private readonly sideTitle = el('span');
-	private readonly sideActions = el('div', 'actions');
-	private readonly browser = el('div', 'browser-place');
+	private readonly files = new FilesView(this.host, () => this.frame.showSong());
+	private readonly beside = new Map(BESIDE.map((view) => [view, el('div', 'view view-webview vscode-dark')]));
+	private besideShown = '';
 	private readonly rail = new Map<string, HTMLButtonElement>();
-	private side: 'browser' | 'files' = 'browser';
 	private running = false;
 	/** The tab in front. */
 	private front: number | undefined;
-	private readonly panel = new Panel(this.host, this.views, this.actions, part('panel'), this.visuals.root, (front, shown) => this.visuals.setShown(shown && front === 'strdltn.visuals'));
 	private phone: Phone | undefined;
-	private readonly layout: Layout = new Layout(part('shell'), part('side-line'), part('panel-line'), () => this.arranged());
 
 	start(): void {
 		this.drawRail();
-		const head = part('side-head');
-		head.append(this.sideTitle, this.sideActions, this.files.buttons);
-		part('side-body').append(this.browser, this.files.root);
-		this.actions.watch(() => this.actions.fill(this.sideActions, BROWSER));
+		this.frame.pane('files').append(this.files.root);
+		this.frame.pane('strdltn.visuals').append(this.visuals.root);
+		this.frame.pane('output').append(outputView(this.host));
+		for (const [view, root] of this.beside) this.frame.pane(view).append(root);
+		this.tabs.tools.addEventListener('click', (event) => this.frame.act(event));
+		this.actions.watch(() => this.frame.drawHeads());
 		this.listen();
 		this.midi();
 		this.phone = this.drawPhone();
 		longPressMenus(part('shell'));
 		const { song, problem } = fromAddress();
 		const light = fromLightEditor();
-		this.host.post({ type: 'start', base: new URL('.', document.baseURI).href, songs: [light, song].filter((one) => one !== undefined), ...(this.layout.small ? { opensIn: 'session' as const } : {}) });
+		this.host.post({ type: 'start', base: new URL('.', document.baseURI).href, songs: [light, song].filter((one) => one !== undefined), ...(this.frame.small ? { opensIn: 'session' as const } : {}) });
 		if (problem) void this.prompts.notice(problem, 'error');
 		this.onlyOnce();
 	}
@@ -82,8 +91,12 @@ class WebEditor {
 		host.on('settings', ({ values }) => this.visuals.settings(values));
 		host.on('reveal', ({ view, focus }) => this.reveal(view, focus));
 		host.on('tabs', ({ active }) => {
-			if (active !== this.front) this.layout.showSong();
+			if (active !== this.front) this.frame.showSong();
 			this.front = active;
+		});
+		host.on('context', ({ key, value }) => {
+			const view = AWAY[key];
+			if (view) this.frame.setAway(view, !!value);
 		});
 		host.on('openSettings', () => this.settings());
 		host.on('external', ({ url }) => /^https?:/.test(url) && this.external(url));
@@ -100,10 +113,15 @@ class WebEditor {
 	}
 
 	private place(mounted: Parameters<Tabs['place']>[0], root: HTMLElement): void {
-		if (mounted.view === BROWSER) this.browser.replaceChildren(root);
-		else if (this.panel.has(mounted.view)) this.panel.place(mounted, root);
+		// The Devices or the Faders in a tab of their own come as a panel.
+		const view = mounted.place === 'view' ? dockViewOf(mounted.view) : undefined;
+		if (view) this.frame.pane(view).replaceChildren(root);
 		else this.tabs.place(mounted, root);
-		if (mounted.place === 'song') this.visuals.watch(root);
+		if (mounted.place === 'song') {
+			this.visuals.watch(root);
+			this.besideShown = '';
+		}
+		this.arranged();
 	}
 
 	// ---- the parts of the page
@@ -118,9 +136,10 @@ class WebEditor {
 			button.addEventListener('click', run);
 			this.rail.set(name, button);
 		};
-		add('browser', 'media/strdltn.svg', 'Browser', () => this.showSide('browser'));
-		add('files', 'files', 'Files', () => this.showSide('files'));
-		add('panel', 'layout-panel', 'Devices, Faders and Visuals', () => this.layout.showPanel(!this.layout.panelShown));
+		add('browser', 'media/strdltn.svg', 'Browser', () => this.frame.toggle('browser'));
+		add('files', 'files', 'Files', () => this.frame.toggle('files'));
+		add('panel', 'layout-panel', 'Devices, Faders and Visuals', () => this.frame.toggleAll(PANEL));
+		add('layout', 'layout', 'Layout: views side by side, saved layouts, reset', () => showMenuUnder(this.rail.get('layout')!.getBoundingClientRect(), layoutMenu(this.frame, this.prompts)));
 		rail.append(el('div', 'rail-space'));
 		for (const { icon, label, run } of this.services()) add(label, icon, label, run);
 	}
@@ -156,55 +175,59 @@ class WebEditor {
 
 	/** On a phone one part fills the page. */
 	private fill(which: PhonePart): void {
-		if (which === 'song') return this.layout.showSong();
-		if (which === 'browser' || which === 'files') {
-			this.side = which;
-			return this.layout.showSide(true);
-		}
-		this.panel.open(which === 'output' ? which : `strdltn.${which}`);
-		this.layout.showPanel(true);
+		this.frame.open(which === 'devices' || which === 'mixer' || which === 'visuals' ? `strdltn.${which}` : which);
 	}
 
-	private showSide(side: 'browser' | 'files'): void {
-		const same = this.side === side && this.layout.sideShown;
-		this.side = side;
-		this.layout.showSide(!same);
+	/** The buttons of a view in its head. */
+	private fillHead(place: HTMLElement, view: DockView): void {
+		if (view === 'files') place.replaceChildren(this.files.buttons);
+		else if (view === 'browser' || PANEL.includes(view)) this.actions.fill(place, view === 'browser' ? BROWSER : view);
+		else place.replaceChildren();
 	}
 
 	/** After every change of what is shown, and of a size. */
 	private arranged(): void {
-		// The layout calls this while it is made, before the parts it needs are.
+		// The frame calls this while the page is made, before the parts it needs are.
 		if (!this.running) return;
-		const { sideShown, panelShown, part: filled } = this.layout;
-		const browser = sideShown && this.side === 'browser';
-		this.sideTitle.textContent = this.side === 'browser' ? 'strdltn: Browser' : 'Files';
-		this.sideActions.hidden = this.browser.hidden = !browser;
-		this.files.root.hidden = this.files.buttons.hidden = browser;
-		this.views.setShown(this.browser.querySelector<HTMLElement>('.view') ?? undefined, browser);
-		this.host.post({ type: 'sight', view: BROWSER, visible: browser });
-		for (const name of ['browser', 'files']) this.rail.get(name)?.classList.toggle('active', sideShown && this.side === name);
-		this.rail.get('panel')?.classList.toggle('active', panelShown);
-		this.panel.setShown(panelShown);
-		this.phone?.shown(filled === 'side' ? this.side : filled === 'panel' ? (this.panel.inFront.replace('strdltn.', '') as PhonePart) : 'song');
+		const { frame, host, views } = this;
+		for (const view of ['browser', 'strdltn.devices', 'strdltn.mixer'] as const) {
+			const shown = frame.shows(view);
+			views.setShown(frame.pane(view).querySelector<HTMLElement>('.view') ?? undefined, shown);
+			host.post({ type: 'sight', view: view === 'browser' ? BROWSER : view, visible: shown });
+		}
+		this.visuals.setShown(frame.shows('strdltn.visuals'));
+		for (const name of ['browser', 'files'] as const) this.rail.get(name)?.classList.toggle('active', frame.shows(name));
+		this.rail.get('panel')?.classList.toggle('active', PANEL.some((view) => frame.shows(view)));
+		redraw(this.tabs.tools, frame.small ? [] : frame.tools('song'));
+		this.showBeside();
+		this.phone?.shown(frame.part.replace('strdltn.', '') as PhonePart);
 	}
 
-	private reveal(view: string, focus: boolean): void {
+	/** Tells the song's page which of its places are in sight. */
+	private showBeside(): void {
+		const shown = [...this.beside].filter(([view]) => this.frame.shows(view));
+		const names = shown.map(([view]) => view).join();
+		if (names === this.besideShown || !this.tabs.songRoot) return;
+		this.besideShown = names;
+		this.tabs.tellSong({ type: 'songPanes', places: Object.fromEntries(shown) });
+	}
+
+	private reveal(name: string, focus: boolean): void {
 		// Play shows the Faders without taking the focus. On a small page they would cover the song.
-		if (this.layout.small && !focus && view !== 'output') return;
-		if (view === BROWSER || view === 'files') {
-			this.side = view === BROWSER ? 'browser' : 'files';
-			this.layout.showSide(true);
-			if (focus) this.views.focus(this.views.named(BROWSER));
-		} else if (this.panel.has(view)) {
-			this.panel.open(view);
-			this.layout.showPanel(true);
-			if (focus) this.panel.focus();
-		}
+		if (this.frame.small && !focus && name !== 'output') return;
+		const view = dockViewOf(name);
+		if (!view) return;
+		this.frame.open(view);
+		if (focus) this.views.focus(this.frame.pane(view).querySelector<HTMLElement>('.view') ?? undefined);
 	}
 
 	// ---- what the user does
 
 	private key(event: KeyboardEvent): void {
+		if (event.key === 'Escape' && this.frame.isFull && !document.querySelector('dialog[open], .menu, .clip-window:not([hidden])')) {
+			event.preventDefault();
+			return this.frame.fullOf(undefined);
+		}
 		if (event.key === 'F1' || (event.key.toLowerCase() === 'p' && event.shiftKey && (event.ctrlKey || event.metaKey))) {
 			event.preventDefault();
 			return void this.palette();

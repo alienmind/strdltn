@@ -45,6 +45,8 @@ export interface SessionHost {
 	onClipEditor?(session: Session, message: FromClipPopup): void;
 	/** The viewport of the page shows the code, the Arrangement or the Session. */
 	onViewMode?(session: Session, mode: PageMode): void;
+	/** `session.panes` changed, or the page took another song. */
+	onSongPanes?(session: Session): void;
 	/** A message of the Arrangement or Session drawn in the page's viewport. */
 	onArrangement?(session: Session, message: FromArrangement): void;
 	/** A click in a clip's popup went to the code at this offset. */

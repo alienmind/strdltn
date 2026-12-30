@@ -3,13 +3,14 @@
 // page's channel. A clip opens in a window over all of them (clipWindow.ts).
 import type { EditorView } from '@codemirror/view';
 import { ArrangementPanel } from '../arrangement/panel';
-import type { FromArrangement, ToArrangement } from '../shared/arrangement';
+import type { ArrangementMode, FromArrangement, ToArrangement } from '../shared/arrangement';
 import type { ToClipPopup } from '../shared/clipView';
 import type { FromWebview } from '../shared/protocol';
 import type { PageMode } from '../shared/viewHistory';
 import { el } from '../ui/dom';
 import { isTouch } from '../ui/touch';
 import { ClipWindow } from './clipWindow';
+import { type PanePlaces, SongPanes } from './songPanes';
 
 export interface ViewportOptions {
 	/** The element of the code, hidden while the Arrangement or the Session shows. */
@@ -33,6 +34,7 @@ export class Viewport {
 	private panel?: ArrangementPanel;
 	private readonly box = el('div', 'viewport-song');
 	private readonly clip: ClipWindow;
+	private panes: SongPanes | undefined;
 
 	constructor(private readonly options: ViewportOptions) {
 		this.box.hidden = true;
@@ -60,8 +62,8 @@ export class Viewport {
 			return;
 		}
 		if (!this.panel) {
-			this.panel = new ArrangementPanel({ root: this.box, post: (message) => this.fromPanel(message), state: this.options.state, mode });
-			this.fromPanel({ type: 'ready' });
+			this.panel = new ArrangementPanel({ root: this.box, post: (message) => this.fromPanel(message, this.mode === 'session' ? 'session' : 'arrangement'), state: this.options.state, mode });
+			this.fromPanel({ type: 'ready' }, mode);
 		} else this.panel.setMode(mode);
 		this.panel.focus();
 	}
@@ -69,6 +71,18 @@ export class Viewport {
 	/** A message of the host for the Arrangement. */
 	handle(message: ToArrangement): void {
 		this.panel?.handle(message);
+		this.panes?.handle(message);
+	}
+
+	/** The Arrangement and the Session beside the code, in places the web page gives. */
+	showBeside(places: PanePlaces): void {
+		this.panes ??= new SongPanes({ post: (message, mode) => this.fromPanel(message, mode), state: this.options.state, onShown: (shown) => this.options.post({ type: 'songPanes', shown }) });
+		this.panes.set(places);
+	}
+
+	/** The page has another song. */
+	songChanged(): void {
+		this.panes?.sync();
 	}
 
 	/** A message of the host for the clip window. It stays open while the viewport changes mode. */
@@ -93,8 +107,12 @@ export class Viewport {
 		if (away) this.options.post({ type: 'viewJump', offset });
 	}
 
-	private fromPanel(message: FromArrangement): void {
-		if (message.type === 'openClip') return this.clip.open(message.chain, { clip: message.clip, bar: message.bar, generated: message.generated, scenes: this.mode === 'session' });
+	private fromPanel(message: FromArrangement, mode: ArrangementMode): void {
+		if (message.type === 'openClip') {
+			// The window opens over the code: the web page brings that into sight.
+			this.options.host.dispatchEvent(new CustomEvent('strdltn-clip', { bubbles: true }));
+			return this.clip.open(message.chain, { clip: message.clip, bar: message.bar, generated: message.generated, scenes: mode === 'session' });
+		}
 		this.options.post({ type: 'arrangement', message });
 	}
 }

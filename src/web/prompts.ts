@@ -46,6 +46,11 @@ export class Prompts {
 		return new Promise((resolve) => this.list({ kind: 'pick', items, many: false, title, placeHolder }, (value) => resolve((value as number[] | undefined)?.[0])));
 	}
 
+	/** A line of text, or undefined when the question was closed. */
+	line(title: string): Promise<string | undefined> {
+		return new Promise((resolve) => this.input({ kind: 'input', title }, (value) => resolve(value as string | undefined)));
+	}
+
 	private ask(question: Question, answer: (value: unknown) => void): void {
 		switch (question.kind) {
 			case 'message':

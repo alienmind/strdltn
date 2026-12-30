@@ -264,6 +264,8 @@ export type FromWebview =
 	| { type: 'functionDoc'; id: number; name: string }
 	/** A click in a clip's popup moved the viewport to the code at this offset (`\n` line ends): a step of the history. */
 	| { type: 'viewJump'; offset: number }
+	/** The Arrangement or the Session shows beside the code too (src/webview/songPanes.ts), whatever the viewport shows. */
+	| { type: 'songPanes'; shown: boolean }
 	/** The webview's unconfirmed changes, on top of `version`. Dropped by the host when it has moved on. */
 	| { type: 'push'; version: number; updates: SyncUpdate[] }
 	| { type: 'state'; state: EngineState }

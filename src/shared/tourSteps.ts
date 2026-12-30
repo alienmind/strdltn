@@ -213,15 +213,15 @@ export const TOUR_SECTIONS: TourSection[] = [
 		steps: [
 			{
 				id: 'arrangement',
-				target: { view: 'editor', where: 'the Arrangement button in the title bar of the song tab' },
-				say: 'Show the song as an Arrangement: the Arrangement button in the title bar of this tab.',
+				target: { view: 'editor', selector: '.strip-view[data-view="arrangement"]', where: 'Arrange, in the strip on top of the song' },
+				say: 'Show the song as an Arrangement: Arrange, in the strip on top of the song.',
 				watch: 'Each part is a track; its clips are the bars where it plays.',
 				until: { kind: 'message', view: 'editor', any: [{ type: 'viewMode', mode: 'arrangement' }] },
 			},
 			{
 				id: 'session',
-				target: { view: 'editor', where: 'the Session button in the title bar of the song tab' },
-				say: 'Now the Session: the Session button next to it.',
+				target: { view: 'editor', selector: '.strip-view[data-view="session"]', where: 'Clips, in the strip on top of the song' },
+				say: 'Now the Session: Clips, next to it.',
 				watch: 'A column per part and a row per section, as in Live.',
 				until: { kind: 'message', view: 'editor', any: [{ type: 'viewMode', mode: 'session' }] },
 			},
@@ -235,8 +235,8 @@ export const TOUR_SECTIONS: TourSection[] = [
 			},
 			{
 				id: 'code',
-				target: { view: 'editor', where: 'the Code button in the title bar of the song tab' },
-				say: 'Go back to the code: the Code button in the title bar.',
+				target: { view: 'editor', selector: '.strip-view[data-view="code"]', where: 'Code, in the strip on top of the song' },
+				say: 'Go back to the code: Code, in the same strip.',
 				watch: 'Everything you did in the views is in the code.',
 				until: { kind: 'message', view: 'editor', any: [{ type: 'viewMode', mode: 'strudel' }] },
 			},

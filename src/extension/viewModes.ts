@@ -26,8 +26,8 @@ export interface ViewModeActions {
 
 /**
  * The song's central viewport: its tab shows the Strudel editor, VS Code's text editor, the
- * Arrangement or the Session, switched by the buttons of its title bar, Live's keys, and Back and Forward. The context
- * key `strdltn.viewMode` picks the lit button. See "Central viewport" in doc/ARCHITECTURE.md.
+ * Arrangement or the Session, switched by the strip on top of it, Live's keys, and Back and Forward. The context key
+ * `strdltn.viewMode` says which to the key bindings. See "Central viewport" in doc/ARCHITECTURE.md.
  */
 export class ViewModes implements Disposable {
 	private history: History = emptyHistory();
@@ -47,18 +47,13 @@ export class ViewModes implements Disposable {
 			commands.register('strdltn.view.toggleArrangementSession', () => this.show(otherSongView(this.mode() ?? 'strudel'))),
 			commands.register('strdltn.view.toggleDetail', () => this.actions.toggleDetail()),
 			commands.register('strdltn.view.sections', () => this.pickSection()),
-			// One button for the code: back to it from the Arrangement or the Session. Which code editor, the Strudel editor or
+			// The Code button of the strip: back to it from the Arrangement or the Session. Which code editor, the Strudel editor or
 			// VS Code's, is VS Code's own editor picker; the button does not choose.
 			commands.register('strdltn.view.code', () => this.show('strudel')),
-			commands.register('strdltn.view.codeOn', () => undefined),
 			commands.register('strdltn.view.opensIn', (mode: PageMode) => void (this.first = mode)),
 		);
 		for (const mode of ['strudel', 'text', 'arrangement', 'session'] as const) {
-			this.disposables.push(
-				commands.register(`strdltn.view.${mode}`, () => this.show(mode)),
-				// The lit button of the mode in front: a click on it does nothing but say where you are.
-				commands.register(`strdltn.view.${mode}On`, () => this.show(mode)),
-			);
+			this.disposables.push(commands.register(`strdltn.view.${mode}`, () => this.show(mode)));
 		}
 		this.follow();
 	}
@@ -87,7 +82,7 @@ export class ViewModes implements Disposable {
 		return texts.front?.song.place;
 	}
 
-	/** The front tab changed, or its mode: the lit button follows, and the place goes into the history. */
+	/** The front tab changed, or its mode: the context key follows, and the place goes into the history. */
 	follow(): void {
 		const mode = this.mode();
 		views.flag('strdltn.viewMode', mode ?? '');
@@ -115,7 +110,7 @@ export class ViewModes implements Disposable {
 	}
 
 	/**
-	 * The title bar's list of the song's sections, in either editor: the one picked shows in the Arrangement with its
+	 * The strip's list of the song's sections, in either editor: the one picked shows in the Arrangement with its
 	 * first bar at the left (a song in VS Code's text editor goes over to the Strudel editor for it).
 	 */
 	private async pickSection(): Promise<void> {

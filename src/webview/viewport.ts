@@ -7,10 +7,11 @@ import type { ArrangementMode, FromArrangement, ToArrangement } from '../shared/
 import type { ToClipPopup } from '../shared/clipView';
 import type { FromWebview } from '../shared/protocol';
 import type { PageMode } from '../shared/viewHistory';
+import { Strip } from '../strip/strip';
 import { el } from '../ui/dom';
 import { isTouch } from '../ui/touch';
 import { ClipWindow } from './clipWindow';
-import { type PanePlaces, SongPanes } from './songPanes';
+import { type Places, SongPanes } from './songPanes';
 
 export interface ViewportOptions {
 	/** The element of the code, hidden while the Arrangement or the Session shows. */
@@ -31,12 +32,17 @@ export interface ViewportOptions {
 
 export class Viewport {
 	mode: PageMode = 'strudel';
+	/** The row of controls on top of the song. */
+	readonly strip: Strip;
+	private stripPlaced = false;
 	private panel?: ArrangementPanel;
 	private readonly box = el('div', 'viewport-song');
 	private readonly clip: ClipWindow;
 	private panes: SongPanes | undefined;
 
 	constructor(private readonly options: ViewportOptions) {
+		this.strip = new Strip((ask) => options.post({ type: 'strip', ask }));
+		this.strip.setMode(this.mode);
 		this.box.hidden = true;
 		options.host.appendChild(this.box);
 		this.clip = new ClipWindow({
@@ -57,14 +63,16 @@ export class Viewport {
 		this.box.hidden = !song;
 		this.options.onMode?.(mode);
 		if (!song) {
+			this.strip.setMode(mode);
 			// On a touch screen the focus opens the keyboard over the code: there the first tap does.
 			if (!isTouch()) this.options.editor()?.focus();
 			return;
 		}
 		if (!this.panel) {
-			this.panel = new ArrangementPanel({ root: this.box, post: (message) => this.fromPanel(message, this.mode === 'session' ? 'session' : 'arrangement'), state: this.options.state, mode });
+			this.panel = new ArrangementPanel({ root: this.box, post: (message) => this.fromPanel(message, this.mode === 'session' ? 'session' : 'arrangement'), state: this.options.state, mode, tools: this.strip.tools });
 			this.fromPanel({ type: 'ready' }, mode);
 		} else this.panel.setMode(mode);
+		this.strip.setMode(mode);
 		this.panel.focus();
 	}
 
@@ -74,10 +82,21 @@ export class Viewport {
 		this.panes?.handle(message);
 	}
 
-	/** The Arrangement and the Session beside the code, in places the web page gives. */
-	showBeside(places: PanePlaces): void {
+	/** The editor of a song: the strip is on top of the code, unless the web page has given it another place. */
+	showStrip(): void {
+		if (!this.stripPlaced) this.strip.moveTo(this.options.host, false);
+		this.stripPlaced = true;
+	}
+
+	/** The places the web page gives: for the strip, and for the Arrangement and the Session beside the code. */
+	place({ strip, panes }: Places): void {
+		if (strip) {
+			this.stripPlaced = true;
+			this.strip.moveTo(strip.root, strip.phone);
+		}
+		if (!panes) return;
 		this.panes ??= new SongPanes({ post: (message, mode) => this.fromPanel(message, mode), state: this.options.state, onShown: (shown) => this.options.post({ type: 'songPanes', shown }) });
-		this.panes.set(places);
+		this.panes.set(panes);
 	}
 
 	/** The page has another song. */

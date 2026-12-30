@@ -1,0 +1,41 @@
+/* The tools of the timeline: in the bar of a panel of its own, or in the strip on top of the song (src/strip). */
+.arrangement-tools {
+	button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+	&[hidden] { display: none; }
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	flex: none;
+	.tool {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		height: 22px;
+		padding: 0 7px;
+		border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-medium));
+		border-radius: 3px;
+		background: var(--vscode-button-secondaryBackground, var(--strdltn-neutral-subtle));
+		color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+		font-size: 11px;
+		white-space: nowrap;
+	}
+	.tool:hover:not(:disabled) { background: var(--vscode-button-secondaryHoverBackground, var(--strdltn-neutral-hover)); }
+	.tool.on, .tool.accent {
+		background: var(--vscode-button-background, var(--strdltn-button));
+		color: var(--vscode-button-foreground, var(--strdltn-on-accent));
+		border-color: transparent;
+	}
+	.midi-chip { cursor: grab; }
+	/* Buttons that read as one switch. */
+	.segmented { display: inline-flex; }
+	.segmented .tool { border-radius: 0; }
+	.segmented .tool + .tool { border-left: 0; }
+	.segmented .tool:first-child { border-radius: 3px 0 0 3px; }
+	.segmented .tool:last-child { border-radius: 0 3px 3px 0; }
+	/* The name of a group of the toolbar, and the bar between two groups. */
+	.tool-label { font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--vscode-descriptionForeground); white-space: nowrap; }
+	.tool-sep { align-self: stretch; width: 1px; margin: 3px 4px; background: var(--vscode-panel-border, var(--strdltn-neutral-medium)); }
+	.tool.lit { color: var(--strdltn-mute); border-color: var(--strdltn-mute); background: color-mix(in srgb, var(--strdltn-mute) 20%, transparent); }
+	.tool.armed { color: var(--strdltn-rec); border-color: var(--strdltn-rec); }
+	@media (pointer: coarse) { .tool { height: 32px; min-width: 32px; justify-content: center; } }
+}

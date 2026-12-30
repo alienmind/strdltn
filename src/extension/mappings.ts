@@ -41,7 +41,7 @@ async function showMappings(host: MappingsHost): Promise<void> {
 	const rows = mappingRows(document.text);
 	const session = host.pageOf(document);
 	if (session) return session.post({ type: 'mappings', rows });
-	if (!rows.length) return void notices.tell('strdltn: this song has no MIDI mappings: MIDI MAP in Music Controls makes them.');
+	if (!rows.length) return void notices.tell('strdltn: this song has no MIDI mappings: MIDI MAP in the menu of Music Controls makes them.');
 	const picked = await notices.pick(rows.map((row) => ({ label: `CC ${row.cc}`, description: `line ${row.line}`, detail: row.code, row })), { hint: 'MIDI mappings of the song: pick one to show its line' });
 	if (!picked) return;
 	await texts.open(document, offsetAt(document.text, Math.max(0, picked.row.line - 1), 0));

@@ -2,7 +2,7 @@
 // sends the model it read from the code and which parts are in sight (the editor's cursor or selection); this page
 // draws the Master and the strips in sight, and keeps which strips are unfolded. A fader changes the
 // sound at once and the number in the code after a moment; M, S, G, the scope boxes and the cables are edits the host
-// carries out. Play, Stop, BPM and MAP are in Music Controls (src/browser/controls.ts).
+// carries out. Play, Stop, BPM and MAP are in Music Controls (src/strip/strip.ts).
 import './mixer.css';
 import type { MixerChain, MixerModel, MixerSlider, StackGroup, StackMember } from '../shared/chains.ts';
 import type { ClockSnapshot } from '../shared/controls.ts';

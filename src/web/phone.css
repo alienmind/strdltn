@@ -1,11 +1,11 @@
-/* The page on a phone (phone.ts, layout.ts): one part of the page fills it, between a bar with Play and a bar with the
+/* The page on a phone (phone.ts, layout.ts): one part of the page fills it, between a bar with the song's strip and a bar with the
    views. Held sideways the height is what is short, so both bars are one column at the left. */
 @scope (:root) to (.view) {
 
 .phone-top, .phone-parts, .phone-views, .rotate-hint { display: none; }
 
 .shell.small {
-	--bar: 52px;
+	--bar: 76px;
 	grid-template: var(--bar) auto minmax(0, 1fr) 66px / minmax(0, 1fr);
 	grid-template-areas: 'top' 'parts' 'middle' 'views';
 }
@@ -25,31 +25,23 @@
 }
 .small .phone-top {
 	grid-area: top;
-	display: flex;
+	display: grid;
+	grid-template: 28px 48px / minmax(0, 1fr) auto auto;
+	grid-template-areas: 'name save more' 'strip save more';
 	align-items: center;
-	gap: 6px;
 	min-width: 0;
-	padding: 0 8px 0 14px;
 	border-bottom: var(--line);
+	background: var(--vscode-sideBar-background);
 }
-.phone-name { flex: 1; min-width: 0; height: 100%; overflow: hidden; font-weight: 600; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.small .strip-place { align-self: stretch; height: auto; }
+.phone-name { grid-area: name; min-width: 0; height: 100%; padding-left: 12px; overflow: hidden; font-weight: 600; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 .phone-name::after { content: '\25be'; margin-left: 6px; color: var(--vscode-descriptionForeground); }
 .phone-button { display: grid; flex: none; place-content: center; width: 44px; height: 44px; border-radius: var(--strdltn-radius-md); }
 .phone-button svg { width: 20px; height: 20px; }
-.phone-play {
-	--glow: var(--strdltn-play);
-	width: 64px;
-	height: 40px;
-	border: 1px solid color-mix(in srgb, var(--glow) 70%, var(--strdltn-white));
-	border-radius: 11px;
-	background: linear-gradient(180deg, color-mix(in srgb, var(--glow) 78%, var(--strdltn-white)), var(--glow) 45%, color-mix(in srgb, var(--glow) 78%, var(--strdltn-well)));
-	color: var(--strdltn-on-bright);
-	box-shadow: 0 0 14px color-mix(in srgb, var(--glow) 45%, transparent);
-	transition: transform 90ms, box-shadow 200ms;
-}
-.phone-play.on { --glow: var(--strdltn-rec); }
+.phone-save { grid-area: save; }
+.phone-more { grid-area: more; }
 .phone-button:active { opacity: 0.75; }
-.phone-play:active, .phone-view:active { transform: scale(0.94); }
+.phone-view:active { transform: scale(0.94); }
 /* A new version waits: its line is in the list behind the dots. */
 .small:has(.status-item.new-version) .phone-more { position: relative; }
 .small:has(.status-item.new-version) .phone-more::after { content: ''; position: absolute; top: 9px; right: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--strdltn-play); }
@@ -173,27 +165,27 @@
 /* ---- held sideways */
 @media (orientation: landscape) {
 	.shell.small {
-		/* Play and the dots are 84 px high, beside the list of parts where there is one. */
+		/* The strip and the dots are 84 px high, beside the list of parts where there is one. */
 		--parts: 0px;
-		grid-template: var(--parts) calc(84px - var(--parts)) minmax(0, 1fr) / 68px minmax(0, 1fr);
+		grid-template: var(--parts) calc(84px - var(--parts)) minmax(0, 1fr) / 92px minmax(0, 1fr);
 		grid-template-areas: 'top parts' 'top middle' 'views middle';
 	}
 	.small:is([data-part='devices'], [data-part='mixer']) { --parts: 46px; }
-	.small .phone-top { flex-direction: column; gap: 2px; padding: 6px 0 2px; border-bottom: 0; border-right: var(--line); }
+	/* Play and Stop side by side, then the strip's menu and the dots. */
+	.small .phone-top { display: block; position: relative; border-bottom: 0; border-right: var(--line); }
+	.small .strip-place { height: 100%; }
 	.small :is(.phone-name, .phone-save) { display: none; }
-	.phone-play { width: 48px; height: 44px; }
-	.phone-play { order: -1; }
-	.phone-more { height: 32px; }
+	.phone-more { position: absolute; right: 3px; bottom: 2px; height: 40px; }
 	.small .phone-views { flex-direction: column; gap: 4px; padding: 4px 6px; border-top: 0; border-right: 1px solid var(--strdltn-line-strong); }
 	.phone-view { gap: 1px; font-size: 9.5px; }
 	.phone-view svg { width: 20px; height: 20px; }
 	.phone-view .logo { height: 18px; }
 	.phone-view.active::before { top: 25%; right: auto; bottom: 25%; left: -1px; width: 2.5px; height: auto; }
-	.small > .status { bottom: 8px; left: 76px; }
+	.small > .status { bottom: 8px; left: 100px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.phone-view, .phone-play { transition: none; }
+	.phone-view { transition: none; }
 	.rotate-phone { rotate: -90deg; animation: none; }
 	.small .rotate-hint { animation: none; }
 }

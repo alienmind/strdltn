@@ -89,7 +89,7 @@ extension host (Node, may be remote)          webview (browser)
 | `src/shared/quantize.ts` | The global launch quantization: Live's values, the boundary math (`nextBoundary`), the `// @quantize` header (`songQuantize`, `quantizeEdits`), the evaluation's split of a query (`switchSpans`, `songMoved`), the countdown (`firstPending`, `countdownLabel`). See "Global launch quantization" |
 | `src/shared/songHeader.ts` | The one reader and writer of a song's header comments (`// @length`, `// @quantize`): the value changed in place, or a new line after the leading comments |
 | `src/webview/launches.ts`, `src/webview/evalSwitch.ts` | What waits for the quantization where the song sounds (the song's webview and the engine page): the clip and scene launches, and an evaluation of the playing song. See "Global launch quantization" |
-| `src/browser/quantizeControl.ts` | The Quantization menu of Music Controls |
+| `src/strip/quantizeControl.ts` | The Quantization menu of Music Controls |
 | `src/extension/firmware.ts` | Lists workspace firmwares (`firmware/`), installs `.wasm`/`.fwsc` packages, and caches URL-loaded firmwares. See "Firmware" |
 | `src/desktop/nativeFm1.ts` | Runs `.fwsc` firmwares in the native `fm1-live` JIT emulator as a child process, after the user downloaded it ("Native binaries") |
 | `src/desktop/download.ts` | `askAndDownload`: the modal warning before the download of fm1-live, then the download and its check. See "Native binaries" |
@@ -294,7 +294,7 @@ the side bar is webviews only now.
 
 | Pane | Shows |
 |---|---|
-| Controls | Open by default, collapsible by its header, never auto-folded: Music Controls (Play, Stop, Record, Render, Undo, Redo, BPM, song); Back and Forward history buttons beside the search field and the preview toggle; one row with the seven colors and the Built-in button |
+| Search (`controls` in the code) | Open by default, collapsible by its header, never auto-folded: Back and Forward history buttons beside the search field and the preview toggle; one row with the seven colors and the Built-in button |
 | Library | Collections with the saved searches, when there are any; the Library tree: All, Sounds, Drums, Samples, Plugins (with FM-1 Synths under it), Render, MIDI, Songs, Snippets; the link to the manual |
 | Contents | What the trees pick, as a flat list: the result bar, the rows and the details pane. Its header says Results while a search is typed, else Contents, with the number of rows |
 | Reference | The Reference tree: All, Functions, Tutorial (the stages of the tutorial game, "Tutorial game") |
@@ -622,11 +622,24 @@ gives 6.
 The **Mixer**, `strdltn.mixer`, a webview view in a container of its own in the bottom
 panel (next to Terminal and Problems), or floating in a window of its own (see "Dock and
 float"). It shows the song's name and the strips. **Music Controls** (Play, Stop, Record,
-BPM) act on the same song but sit in one row at the top of the Library view
-(`src/browser/controls.ts`, above the search). The Mixer's host keeps the song and its
-model: it sends the controls' state through `MixerActions.controls` to the Browser's host,
-which passes it to the Library page, and the clicks come back through
-`BrowserActions.control` to `MixerView.control`.
+BPM) act on the same song but sit in the strip on top of it (below). The Mixer's host keeps the song and its
+model: it sends the controls' state through `MixerActions.controls` to `StripHost`, and the clicks come back through
+it to `MixerView.control`. The Browser's host keeps the state too, for the tempo of its previews.
+
+**The strip** (`src/strip/strip.ts`, `Strip`) is Music Controls as one row: the views, the transport, the position, BPM, Quant,
+Undo and Redo, the tools of the view in sight, and a menu. It never wraps or scrolls. When the row is too narrow, whole groups move into the menu,
+in the order of `foldOrder` (`src/shared/strip.ts`, with `foldsNeeded` and their tests); the same elements move, so a group works
+the same in both places. The row is measured again when its width, the view or the place changes, not while the menu is open or a
+number is typed. Bars, Scale, REC IN, MIDI MAP, MAPPINGS, the renders, Sections, the folds and Settings are always in the menu.
+
+The song's page draws the strip (`Viewport.strip`). In VS Code it is the first row of that page, above the code, and `body.with-strip`
+gives the code a scroll of its own below it. On the web the page around the views hands the song's page an element for it
+(`places {strip: {root, phone}}`, `readPlaces`): over all views, or in the top bar of a phone, where the views are left out.
+
+`StripHost` (`src/extension/strip.ts`) sends `controls {state}` to the page of the song the Faders show, again when a page is
+`ready`; any other open song's strip gets only its name and whether it plays. The page sends `strip {ask}`: a control, a view, a
+fold or an entry of the menu. A press in a tab beside the one in front makes its song the front one first (`MixerView.use`).
+A click in the strip is a click in the song's page, so Play there should also unlock its audio (expected, not tested).
 
 **Music Controls.** Play (green) and Stop (a red square) play the song the Mixer shows, through
 its engine; with none, Play opens the song and plays it. Play is lit while the song
@@ -637,11 +650,10 @@ Enter writes `setcpm(<bpm>/4)`, upstream's own form for BPM, in place of the cal
 first statement after the header comments (`tempoEdit`). A double click takes the call
 out, line and all. A tempo that is not plain arithmetic (a slider) disables the box. The
 row is built once and updated in place, so a redraw while typing keeps the field.
-**Beat-Synced Transport HUD, MIDI map mode, recording settings and speaker guard (`src/browser/controls.ts`, `src/shared/controls.ts`, `src/mixer/master.ts`).**
-Play, Stop, Record, Record Automation, and Render sit in a recessed `.transport-pill`
-alongside Render .mid. The grid of `.controls-table` is the pill over the bar.beat readout, BPM over Bars, and at the
-right a block over both rows: Undo and Redo, **MIDI MAP** (map mode for every Rack knob and fader at once) and
-**MAPPINGS** (the song's mappings list; right-click: remove them all). The list is a popup over the song's main view in the Strudel editor (`src/webview/mappingsPopup.ts`; the host sends `mappings {rows}` from `mappingRows` of `src/extension/mappings.ts`, command `strdltn.mappings.show`), a quick pick over VS Code's text editor; a row's Remove sends `knobLearnAt {from, toggle}`, as the knob button of its slider does. Under 330 px the rows wrap and the block is a row. The settings of the machine (MAP, Overdub, the record input) are owned by
+**Beat-Synced Transport HUD, MIDI map mode, recording settings and speaker guard (`src/strip/`, `src/shared/controls.ts`, `src/mixer/master.ts`).**
+Play and Stop, Record, Record Automation, and Undo and Redo each sit in a recessed `.transport-pill`
+(`src/strip/transport.ts`). The menu has **MIDI MAP** (map mode for every Rack knob and fader at once) and
+**MAPPINGS** (the song's mappings list; right-click: remove them all). The list is a popup over the song's main view in the Strudel editor (`src/webview/mappingsPopup.ts`; the host sends `mappings {rows}` from `mappingRows` of `src/extension/mappings.ts`, command `strdltn.mappings.show`), a quick pick over VS Code's text editor; a row's Remove sends `knobLearnAt {from, toggle}`, as the knob button of its slider does. The settings of the machine (MAP, Overdub, the record input) are owned by
 `MachineControls` (`src/extension/machine.ts`); the extension takes them (`isMachineControl`) before `MixerView.control`,
 and `MixerView` sends them with the Controls state. In the Faders view MAP outlines every fader of a slider and a click
 learns a knob for it (`src/mixer/midiMap.ts`, `mapMode` both ways; Escape ends it), as its knob button does. The macro
@@ -655,10 +667,9 @@ guards (`strdltn.masterLimiter` in `globalState`; `limiter` both ways between th
 `ready`). It inserts a brickwall `DynamicsCompressorNode` (`threshold -1.5 dB`, `ratio 20`) between
 `destinationGain` and the speakers. It is a speaker guard, not part of the song, and its tooltip says so: Strudel has no
 limiter on the summed mix (`compressor` in superdough 1.3.0 is per note), and Record and Render tap `destinationGain`,
-before it, so neither hears it. Off by default. Below the pill: a live `BAR.BEAT` readout (`tabular-nums`) and 4-dot beat LEDs
+before it, so neither hears it. Off by default. Beside the pills: a live `BAR.BEAT` readout (`tabular-nums`) and 4-dot beat LEDs
 interpolated at 60 fps from engine `clock` snapshots (`scheduler.now()`, `scheduler.cps`), in a recessed box of the pill's
-height (`--controls-row` in `src/browser/controls.css`, which holds all the Music Controls styles), so the two rows line
-up; then the **Bars** field (`src/browser/songLength.ts`): the song's length from `parseArrangement`, a number input with
+height (`--controls-row` in `src/strip/controls.css`); in the menu the **Bars** field (`src/strip/songLength.ts`): the song's length from `parseArrangement`, a number input with
 arrow-key steps (its spin arrows hidden: they covered the number) that writes only on Enter or blur (Escape goes back). The host turns `length {bars}` into
 one edit, one undo step, with `songLengthEdits` (`src/shared/songLength.ts`, via `controlEdits`, which also serves BPM
 and Scale): in clip form every part's selector is padded with `~@n` or cut at the new end (`fitRuns`; one shorter than the song was
@@ -671,9 +682,8 @@ ramps on one straight line become one (measured on demo.strudel: `[16, 1->2], [1
 values). A song arranged with `arrange()` (its bar counts, `part(LIST)` lists, `BARS`) gets `lengthFixed` from
 `parseArrangement`: the field is disabled and its tooltip says the arrangement in the code sets the length. Then a **BPM**
 button with 4-tap Tap Tempo (`tapTempoBpm`) and vertical drag on the BPM input (`Shift` for 0.1 steps),
-and an active-song status sub-row (green playing / red error or recording / gray stopped). The song's sections are a list
-icon in the song tab's title bar, in both editors (`strdltn.view.sections`, `ViewModes.pickSection`; VS Code's editor
-title row takes only icons, and a bar in the page took a row of the code): a quick pick of the sections with their bars,
+and a red border on the readout while the code has an error. The song's sections are an entry of the menu, and of the
+views menu of the text editor (`strdltn.view.sections`, `ViewModes.pickSection`): a quick pick of the sections with their bars,
 and the one picked shows in the Arrangement (a song in the text editor goes over to the Strudel editor), which gets
 `showBar {bar}` and puts that bar at its left at its next draw (`ArrangementPane.showBar`, after the first fit).
 Playback does not move. The sections are those of `parseArrangement`: the song's `arrange()` when it
@@ -1040,8 +1050,7 @@ engine page and the firmware runtimes, which call untyped `@strudel/*` code, and
 block, the correctness rules; it warns on a function over 60 lines and a file over 600. On 2026-12-04 it gives no
 error and 5 such warnings: the size of `src/browser/main.ts` (about 1500 lines of code, its state in module variables),
 the size of `src/webview/main.ts` and its two long functions (the engine page, whose stages moved
-pieces of it out), and the render loop of `src/webview/fm1/worklet.ts`. Music Controls (`controls.ts` with
-`transportPill.ts`, `beatHud.ts`, `bpmControl.ts`), the Browser's previews (`preview.ts`: `PreviewPlayer` owns the state,
+pieces of it out), and the render loop of `src/webview/fm1/worklet.ts`. Music Controls (`src/strip/`), the Browser's previews (`preview.ts`: `PreviewPlayer` owns the state,
 `previewLoad.ts` and `previewSources.ts`) and the Faders page (`stripDrop.ts`, `colorPopover.ts`, `cableDrag.ts`,
 `levels.ts` own theirs) were split into pieces that own their state. `tsconfig.json` has `noUncheckedIndexedAccess`: an index read is narrowed, given the
 value the code would produce anyway (`?? 0` for a typed array read inside its length), or read with `must()`
@@ -1646,8 +1655,8 @@ the switch, beside the Strudel editor after its play, and after Stop; after the 
 the Strudel editor alone after its play, nothing after Stop and after the song's tabs closed. The same step reads the
 Text mode's CodeLens (OE5).
 
-**Buttons in Text mode.** The song tab's title bar has the same buttons in both editors (their `when` holds
-`resourceExtname == .strudel`). The Strudel editor's margin has M, S, C and the clip button on a part's lines; VS Code's
+**Buttons in Text mode.** VS Code's text editor has no strip: its title bar has Play or Stop in one place and a submenu with the views,
+the sections and the folds (`strdltn.views` in `package.json`). The Strudel editor's margin has M, S, C and the clip button on a part's lines; VS Code's
 text editor cannot put a clickable button in the margin, so it shows only what is on, as decorations: M of a muted
 part, S of a soloed one, C of a mapped slider, with the actions in the hover (`KnobLearn`), and a CodeLens above each part's first line with Mute, Solo and the part's
 piano roll or step sequencer (`PartLenses`, `src/extension/partLenses.ts`, from `lineActionMap`). The clip editor is a
@@ -2643,16 +2652,12 @@ and spectrum bars, and the messages the page sends.
 ## Central viewport
 
 The song's editor tab has four modes, as Ableton Live's main viewport has two:
-Strudel (the Strudel editor), Text (VS Code's text editor), Arrangement and Session. Buttons in the tab's title bar, in
-this order: Arrangement (Live's horizontal lines), Session (Live's vertical bars), Code (`strdltn.view.code`: back to
-the code from either; which code editor is VS Code's own editor picker in the breadcrumbs row, "Strudel editor"), the
-Sections list, then Collapse and Expand in the two code modes. VS Code shows at most 9 icons in an editor's title row
-and the rest go to "..." (measured: `overflowBehavior: { maxItems: 9 }` of the editor actions toolbar in VS Code 1.10x),
-and other extensions take some, so ours are six. Back and Forward (Alt+Left, Alt+Right), Strudel and Text (Ctrl+Alt+M),
-Play and Stop (Music Controls, the keys) are not in the row: the breadcrumbs row takes no extension buttons (the only
-other place, `editor/content`, is a proposed API, not for the Marketplace). Our own SVG icons in `media/modes/` (light,
-dark, and a lit one in amber); the button of the mode in front is a second command (`strdltn.view.<mode>On`) with the
-lit icon, picked by the context key `strdltn.viewMode`, since a title button has no pressed state.
+Strudel (the Strudel editor), Text (VS Code's text editor), Arrangement and Session. The strip on top of the song (see "Mixer")
+switches between Clips, Arrange and Code. They are not in the tab's title bar: VS Code shows at most 9 icons in an editor's title row
+and the rest go to "..." (measured: `overflowBehavior: { maxItems: 9 }` of the editor actions toolbar in VS Code 1.10x), other
+extensions and git take some, and a title button has no pressed state. The breadcrumbs row takes no extension buttons (the only
+other place, `editor/content`, is a proposed API, not for the Marketplace). The title bar has Save alone, while the song has no
+file. The context key `strdltn.viewMode` says to the key bindings which view shows.
 
 | Part | File | What |
 |---|---|---|
@@ -2677,7 +2682,7 @@ at the cursor (Live's Device and Clip View); Ctrl+Alt+A and Ctrl+Alt+S show the 
 Alt+Right go back and forward while the Strudel editor's page is in front (VS Code's own Go Back keeps them elsewhere).
 Ctrl+Alt+A and Ctrl+Alt+S were not checked against every keymap.
 
-Checked with a muted probe on 2026-11-30: the four modes switch from the title bar, the lit button follows, Arrangement
+Checked with a muted probe on 2026-11-30, with the buttons still in the title bar: the four modes switch, Arrangement
 and Session fill the viewport while the song plays, Text shows the tint. Not checked by the probe: the popup (the
 synthetic double click landed on the part heads), Back and Forward across songs.
 
@@ -2725,8 +2730,8 @@ statement, and the `$name:` line, from which a part folds. The Strudel editor (`
 in its track color with its name and how many lines it hides, and tints its lines at 6% of the color. VS Code's text
 editor (`src/extension/partShading.ts`) has a `FoldingRangeProvider` with the same ranges and a whole-line
 decoration per color. Setting `strdltn.editor.partShading`: `tint` (default), `box` (a bar of the color at the left),
-`off`; the Strudel editor uses `tint` for now. Collapse and Expand (`strdltn.parts.collapse`, `.expand`, the collapse-all and expand-all icons of the
-title bar) fold every part in the editor in front. In the text editor the fold arrows of the parts always show
+`off`; the Strudel editor uses `tint` for now. Collapse and Expand (`strdltn.parts.collapse`, `.expand`, in the menu of
+the strip) fold every part in the editor in front. In the text editor the fold arrows of the parts always show
 (`editor.showFoldingControls: always` for `[strudel]` in `configurationDefaults`), not only on hover. Folds are view state; nothing is written to the song. The contrast of comments over the tint
 was not measured.
 
@@ -2739,7 +2744,8 @@ page whose viewport shows either mode; the page's `Viewport` mounts one `Arrange
 from, so two songs side by side do not edit each other. Clip gestures wait for each other, so each reads the text the last
 one left; one that names a part which is no longer at that place is refused. The engines sample their parts only while at least one page shows either mode (`want`). The timeline's
 drawing is `src/arrangement/timeline.ts`, the grid `src/arrangement/grid.ts`. Render .mid and Re-enable Automation
-are in Music Controls, not in this toolbar or the song tab's title bar.
+are in Music Controls. In the song's tab the timeline's tools go into the strip (`tools` of `ArrangementPanelOptions`) and what the panel has to
+say is a line over the view; a panel beside the code on the web has a bar of its own.
 
 - **Arrangement**: a bar ruler with the sections under it, one lane per part (`$name:`) with a header on the left
   (name, track color as a 3px border, M and S), and a clip where a part plays. Each clip has a title strip in the
@@ -2827,7 +2833,7 @@ next boundary. It is the song's, so it is in the code (the golden rule): a heade
 after the leading comments as `// @length` is, by one reader and writer for both (`headerEdits` in
 `src/shared/songHeader.ts`). Reading forgives case, spaces and `bar`/`bars` (`readQuantize`); a song without the
 header, or with a value that is none of Live's, plays at 1 Bar, Live's default, which is where the launches always
-landed. The menu (`src/browser/quantizeControl.ts`, the cell QUANT in the transport's row of Music Controls, beside
+landed. The menu (`src/strip/quantizeControl.ts`, the cell QUANT of Music Controls, beside
 the pill in a narrow side bar) shows the value the host reads (`quantize` of the controls state, `songControlsView`)
 and a pick sends `{ type: 'quantize', value }`, written as one undo step as the Bars field's edit is
 (`controlEdits`). Live's keys for it (Ctrl+0, 9, 8, 7, 6) are left out: VS Code uses them to focus the side bar and
@@ -3386,7 +3392,7 @@ note is moved, and writes it back (`degreeToken`).
 The song scale is one constant, `const SCALE = "g:phrygian"` at the start of a line (`src/shared/songScale.ts`).
 Parts follow it with `.scale(SCALE)`: plain Strudel, so the song plays on strudel.cc, and changing the constant moves
 every such part while parts with note names or their own literal stay. Music Controls show it as a root and a mode
-(two selects, `src/browser/songScale.ts`); picking a root writes the constant before the first line of code when the
+(two selects, `src/strip/songScale.ts`); picking a root writes the constant before the first line of code when the
 song has none, and a change replaces only its string. The button after the selects reads "2 of 5": the
 parts that follow, of the ones whose scale could. It is lit while some do not, and its menu makes them follow, all or
 one scale at a time: `.scale(SCALE)` in place of each `.scale("...")` literal, as one edit. A literal in an octave of its
@@ -3448,7 +3454,7 @@ the engine, so its clips cannot be copied as MIDI.
 
 A clip tab has Rec and a status: Rec arms this part, as a track is armed in Live. Overdub and the input (All MIDI inputs,
 Computer keyboard, or one input by name) are settings of the machine in the REC IN row of Music Controls
-(`src/browser/recordControls.ts`), kept in `globalState` (`strdltn.recordOverdub`, `strdltn.recordInput`) by
+(`src/strip/recordControls.ts`), kept in `globalState` (`strdltn.recordOverdub`, `strdltn.recordInput`) by
 `MachineControls` (`src/extension/machine.ts`), the same owner as MAP; a change reaches a recording already armed
 (`ClipRecorder.followSettings`). Music Controls shows the clip armed and its phase (`armed`, from
 `ClipRecorder.showArmed`), and its Stop, like `strdltn.stop`, ends a take (`ClipEditors.stopTakes`: what was heard is
@@ -3522,7 +3528,7 @@ no side file.
 | Points | `src/shared/automation.ts` | `valueAt` (linear, a step where two points share a cycle), `thin` (at most `MAX_RATE` = 50 points a second), `simplify` (Ramer-Douglas-Peucker on the value, tolerance `SIMPLIFY` = 0.2% of the slider's range), `punchIn` and `mergeTake`, `sliderKeys`, and the edits of the lanes. Tests in `automation.test.ts` |
 | Host | `src/extension/automation.ts`, `Automation` | Arming, takes, override, the edits of the lanes, the import |
 | View | `src/arrangement/pane.ts`, `editing.ts`, `timeline.ts` `drawAutomation` | The lanes under the parts, their heads (name, LED, fold), the editing gestures |
-| Music Controls | `src/browser/controls.ts` | Record Automation (empty red circle beside Record, lit while armed) and Re-enable (circular arrow, lit amber when a lane is off) |
+| Music Controls | `src/strip/strip.ts` | Record Automation (empty red circle beside Record, lit while armed) and Re-enable (circular arrow, lit amber when a lane is off) |
 
 ### The code
 
@@ -3828,7 +3834,7 @@ back to the fix when the line is missing.
 The host sends `tourCallout` to every page of the target's view (for the editor, only the tour song's page) and
 `null` to the others. Each page answers `tourShown {step, found, docked}` once per step. When no page found the target
 within 1.5 s (the view is closed, the song shows the Session, the panels are hidden), the bubble docks at the top of the
-song's tab with `Where:` in words. A target in VS Code's own UI (the title bar's Arrangement, Session and Code buttons)
+song's tab with `Where:` in words. A target in VS Code's own UI
 is docked from the start: a page cannot point outside itself. A met step turns the bubble green ("Done.") for 1.2 s,
 then the next step. Back shows the step again without passing it. Skip of a code step writes its `fix` through the
 open document, so the steps after it find the code they expect. A step with `open` shows Devices or Faders through
@@ -3870,7 +3876,7 @@ its own row, `tutorial:tour`, first in Reference > Tutorial, and a "Start the gu
 Measured on 2026-12-01 with a scratch probe in a muted VS Code window, every step skipped through: the bubble found
 its target in the Strudel editor (the drums and bass lines), the Browser (a sound row, Sounds shown), Devices (the
 Sequence, Notes and Filter cards of the part the step selects), Faders (the bass fader, M of the drums, macro knob 1,
-snapshot slot 1) and the Session (a cell); the three steps on the title bar docked in the song's tab, and
+snapshot slot 1) and the Session (a cell); the three steps on the views, then in the title bar, docked in the song's tab, and
 `strdltn.view.arrangement` and `strdltn.view.session` met them. The Browser's play buttons show on hover only, so
 that step points at a row. A bottom panel is often lower than a fader or a Rack card plus the bubble: the bubble then
 sits beside the target without an arrow, and a card past the end of a Rack is scrolled into sight once per step.
@@ -4474,8 +4480,8 @@ same text, and the editor page reads it for its gutter and its part blocks. Meas
   shows them. Hidden, an edit marks them unread; the next show, `ready`, message from the page or test API call
   (`current()`, `curve()`) reads first.
 - Automation announces a song's lanes 300 ms after typing stops, and only when what the views draw of them changed.
-  The Faders send Music Controls a state only when it differs from the last one; the Browser keeps the last state
-  for a Library page that comes later.
+  The Faders send Music Controls a state only when it differs from the last one; `StripHost` keeps the last
+  one for a page that comes later.
 - In the Strudel editor the line-action gutter (`src/webview/lineActionsGutter.ts`) and the part blocks
   (`src/webview/partFold.ts`) read the text through `PausedRead` (`src/webview/pausedRead.ts`, tested): once, then
   250 ms after the last edit, with an effect of its own that the gutter, the tint and the fold arrows
@@ -5274,14 +5280,14 @@ first is open (a Web Lock).
 `readDock` checks one that was kept. `Frame` (`src/web/frame.ts`) draws it. A view's element is made once and only its position
 changes: an element that moves in the document loses its scroll position and its focus. A hidden view keeps its place in the tree. The
 Arrangement and the Session can have places of their own beside the code: the page hands their elements to the song's page
-(`songPanes`), which draws one more `ArrangementPanel` in each (`src/webview/songPanes.ts`), and that page tells the host, so the song's
-parts are sent also while the viewport shows the code. In VS Code nobody sends `songPanes`. `src/web/layouts.ts` keeps the layout in
+(`places {panes}`), which draws one more `ArrangementPanel` in each (`src/webview/songPanes.ts`), and that page tells the host, so the song's
+parts are sent also while the viewport shows the code. In VS Code nobody sends `places`. `src/web/layouts.ts` keeps the layout in
 `localStorage` (`strdltn.dock`).
 
 **On a phone** (`src/web/frame.ts` says when, `phone.ts` and `phone.css` draw it) one thing fills the page: the clips, the
-timeline, the code, the Devices, the Faders or the Browser, one tap each in the bar at the bottom. Play is always in sight at
-the top right, and the rest (files, Share, Settings, MIDI, Visuals, the commands of the view) is a list behind the dots. Held
-sideways both bars are one column at the left. The parts stay mounted, so a song plays on behind the Browser. A song with
+timeline, the code, the Devices, the Faders or the Browser, one tap each in the bar at the bottom. The strip is always in sight at
+the top, under the song's name, and the rest (files, Share, Settings, MIDI, Visuals, the commands of the view) is a list behind the dots. Held
+sideways both bars are one column at the left, with Play, Stop and the strip's menu at its top. The parts stay mounted, so a song plays on behind the Browser. A song with
 sections opens in the Session (`strdltn.view.opensIn`), one without as code, and the first visit gets the version of the
 demo made of clips. Upright, a picture of a turning phone comes once (`rotateHint.ts`) until the phone was turned once.
 

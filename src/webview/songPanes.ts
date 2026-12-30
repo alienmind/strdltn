@@ -7,10 +7,17 @@ import type { ArrangementMode, FromArrangement, ToArrangement } from '../shared/
 /** The places in sight. One that is missing shows nothing. */
 export type PanePlaces = Partial<Record<ArrangementMode, HTMLElement>>;
 
-/** What the page around the views says, never the host. */
-export function readPanePlaces(message: unknown): PanePlaces | undefined {
+/** What the web page around the views gives this one to draw in. */
+export interface Places {
+	panes?: PanePlaces;
+	/** Where the strip of controls goes; `phone`: without the views, which have a bar of their own there. */
+	strip?: { root: HTMLElement; phone: boolean };
+}
+
+/** What the page around the views says, never the host: it hands over elements, which no message of the host can. */
+export function readPlaces(message: unknown): Places | undefined {
 	const { type, places } = (message ?? {}) as { type?: unknown; places?: unknown };
-	return type === 'songPanes' && places && typeof places === 'object' ? (places as PanePlaces) : undefined;
+	return type === 'places' && places && typeof places === 'object' ? (places as Places) : undefined;
 }
 
 export interface SongPanesOptions {

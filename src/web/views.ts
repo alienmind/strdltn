@@ -94,6 +94,8 @@ export class Views {
 
 	/** The view that was used last takes the keys while nothing has the focus. */
 	private front(target: Element): void {
+		// The strip and the views beside the code belong to the song: the keys stay where they are.
+		if (target.closest('.strip-place')) return;
 		const front = target.closest('.view');
 		if (front) for (const { root } of this.all.values()) root.dataset.front = String(root === front);
 	}

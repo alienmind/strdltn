@@ -13,7 +13,6 @@ import { BrowserHistory, type BrowserHistoryState, type BrowserSnapshot, describ
 import { chipGroups, filterItems, groupItems } from '../shared/search.ts';
 import { TAG_GROUPS } from '../shared/tags.ts';
 import { button } from './button.ts';
-import { createControls } from './controls.ts';
 import { fm1Help } from './fm1Help.ts';
 import { pluginButtons, pluginChips, pluginMenu } from './pluginRow.ts';
 import { hasPicture, rowPicture } from './rowPicture.ts';
@@ -156,7 +155,7 @@ function pane(parent: HTMLElement, id: Pane, title: string): { box: HTMLElement;
 	const body = box.appendChild(el('div', 'pane-body'));
 	return { box, head, title: name, count, body };
 }
-const controlsPane = pane(app, 'controls', 'Controls');
+const controlsPane = pane(app, 'controls', 'Search');
 const columns = app.appendChild(el('div', 'browser-columns'));
 const leftCol = columns.appendChild(el('div', 'col-left'));
 const splitter = columns.appendChild(el('div', 'col-splitter'));
@@ -225,9 +224,7 @@ new ResizeObserver(() => {
 	if (wasSplit !== isSplit) drawPanes();
 	drawRows();
 }).observe(app);
-// Controls pane: Music Controls (centered BPM), then search + preview + Back/Forward on the right, then colors and Built-in.
-const controlsBox = controlsPane.body.appendChild(el('div'));
-const showControls = createControls(controlsBox, post);
+// Search pane: search, preview and Back/Forward on the right, then colors and Built-in.
 const searchbar = controlsPane.body.appendChild(el('div', 'searchbar'));
 const searchBox = searchbar.appendChild(el('div', 'search'));
 searchBox.innerHTML = icon('search');
@@ -1717,8 +1714,6 @@ window.addEventListener('message', (event: MessageEvent<ToBrowser>) => {
 			return showToggles(message.values);
 		case 'focusSearch':
 			return focusSearch();
-		case 'controls':
-			return showControls(message.state);
 		case 'playPreview':
 			if (message.plan.duration) setPreviewing(previewingKey, Math.ceil((message.plan.duration + 0.5) * 1000));
 			return void playPreview(message.plan, (text) => post({ type: 'log', message: text }));

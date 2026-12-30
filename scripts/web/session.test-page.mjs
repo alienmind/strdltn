@@ -45,9 +45,8 @@ export async function testSession({ js, click, shot, press }, { text, replaceTex
 	const written = (what, part) => until(what, async () => (await text()).includes(part)).then(() => true, () => false);
 
 	await replaceText(SONG);
-	// The lit button of a view has another command: this one is there once the view before has gone.
-	await until('the Session button', () => js(`!!document.querySelector('.tabs [data-command="strdltn.view.session"]')`));
-	await click('.tabs [data-command="strdltn.view.session"]');
+	await until('the Session button', () => js(`!!document.querySelector('.strip-view[data-view="session"]')`));
+	await click('.strip-view[data-view="session"]');
 	await shows('three scenes', `document.querySelectorAll('.session .scene').length === 3`);
 	const before = await scenes();
 	await click('.session .slot.filled');
@@ -68,5 +67,5 @@ export async function testSession({ js, click, shot, press }, { text, replaceTex
 	check('Delete works on the part beside it', await written('the delete', '"<~@2 Hats@2 ~@4>"'), await text());
 	await shot('web-session-keys');
 	await testSelection();
-	await click('.tabs [data-command="strdltn.view.code"]');
+	await click('.strip-view[data-view="code"]');
 }

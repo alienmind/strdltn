@@ -358,7 +358,7 @@ export type ToArrangement =
 	| { type: 'clipFile'; chain: number; start: number; bars: number; name: string; data: string }
 	/** Asks the page for a `state` report. For the integration test. */
 	| { type: 'report' }
-	/** Scroll the timeline so this bar is at its left (a section picked over the code or in the title bar). */
+	/** Scroll the timeline so this bar is at its left (a section picked from the list). */
 	| { type: 'showBar'; bar: number };
 
 export type FromArrangement =

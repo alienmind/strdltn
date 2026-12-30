@@ -181,7 +181,6 @@ export class BrowserView {
 		setPage(view.page, { name: 'browser', reads: [...project.folders.map((folder) => folder.place), this.imageRoot], policy: PREVIEWS });
 		view.page.hear((message: FromBrowser) => void this.handle(message, id));
 		view.onClose(() => this.views.get(id) === view && this.views.delete(id));
-		view.onSight(() => view.visible && this.controls && void view.page.post({ type: 'controls', state: this.controls } satisfies ToBrowser));
 	}
 
 	/** Puts the cursor in the search field, opening the side bar first. */
@@ -344,14 +343,11 @@ export class BrowserView {
 		this.rebuild();
 	}
 
-	/** What Music Controls show, kept for a Library page that starts later. */
+	/** The state of the song in front: its tempo is the one of the previews. */
 	private controls?: ControlsState;
 
-	/** Music Controls are posted only to a Library in sight; the last state comes when it shows again. */
 	setControls(state: ControlsState): void {
 		this.controls = state;
-		const view = this.views.get('library');
-		if (view?.visible) void view.page.post({ type: 'controls', state } satisfies ToBrowser);
 	}
 
 	/**
@@ -416,7 +412,7 @@ export class BrowserView {
 		}
 	}
 
-	/** A view is ready: it gets the items, the user's colors and tags, the filter and Music Controls. */
+	/** A view is ready: it gets the items, the user's colors and tags, and the filter. */
 	private pageReady(page: BrowserPage): void {
 		// The first view: the pictures get their webview URLs now.
 		if (Object.keys(this.images).length && !this.items.some((item) => item.image)) this.rebuild();
@@ -425,11 +421,10 @@ export class BrowserView {
 		this.actions.wantFirmware();
 		const flashEnabled = settings.get<boolean>('strdltn.experimental.fm1Flash', false);
 		this.post({ type: 'init', page, items: this.items, user: this.user, preview: this.preview, filter: this.filter, flashEnabled }, page);
-		if (page === 'library' && this.controls) this.post({ type: 'controls', state: this.controls }, page);
 		if (page === 'library') this.toggles.send();
 	}
 
-	/** The user's colors, tags, searches and filter, and Music Controls. */
+	/** The user's colors, tags, searches and filter. */
 	private async handleUser(message: FromBrowser, page: BrowserPage): Promise<void> {
 		switch (message.type) {
 			case 'color':

@@ -22,8 +22,8 @@ body {
 .shell {
 	--line: 1px solid var(--vscode-panel-border);
 	display: grid;
-	grid-template: minmax(0, 1fr) 22px / 44px minmax(0, 1fr);
-	grid-template-areas: 'rail dock' 'status status';
+	grid-template: auto minmax(0, 1fr) 22px / 44px minmax(0, 1fr);
+	grid-template-areas: 'strip strip' 'rail dock' 'status status';
 	height: 100%;
 }
 
@@ -38,6 +38,10 @@ body {
 	font: inherit;
 	cursor: pointer;
 }
+
+/* ---- the strip of the song, over every view (src/strip) */
+.strip-place { grid-area: strip; position: relative; height: 37px; background: var(--vscode-sideBar-background); }
+@media (pointer: coarse) { .strip-place { height: 48px; } }
 
 /* ---- the rail */
 .rail {

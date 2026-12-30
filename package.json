@@ -393,27 +393,11 @@
 				}
 			},
 			{
-				"command": "strdltn.view.codeOn",
-				"title": "strdltn: Code (shown)",
-				"icon": {
-					"light": "media/modes/strudel-on.svg",
-					"dark": "media/modes/strudel-on.svg"
-				}
-			},
-			{
 				"command": "strdltn.view.strudel",
 				"title": "strdltn: Strudel editor",
 				"icon": {
 					"light": "media/modes/strudel-light.svg",
 					"dark": "media/modes/strudel-dark.svg"
-				}
-			},
-			{
-				"command": "strdltn.view.strudelOn",
-				"title": "strdltn: Strudel editor (shown)",
-				"icon": {
-					"light": "media/modes/strudel-on.svg",
-					"dark": "media/modes/strudel-on.svg"
 				}
 			},
 			{
@@ -425,14 +409,6 @@
 				}
 			},
 			{
-				"command": "strdltn.view.textOn",
-				"title": "strdltn: Text editor (shown)",
-				"icon": {
-					"light": "media/modes/text-on.svg",
-					"dark": "media/modes/text-on.svg"
-				}
-			},
-			{
 				"command": "strdltn.view.arrangement",
 				"title": "strdltn: Arrangement",
 				"icon": {
@@ -441,27 +417,11 @@
 				}
 			},
 			{
-				"command": "strdltn.view.arrangementOn",
-				"title": "strdltn: Arrangement (shown)",
-				"icon": {
-					"light": "media/modes/arrangement-on.svg",
-					"dark": "media/modes/arrangement-on.svg"
-				}
-			},
-			{
 				"command": "strdltn.view.session",
 				"title": "strdltn: Session",
 				"icon": {
 					"light": "media/modes/session-light.svg",
 					"dark": "media/modes/session-dark.svg"
-				}
-			},
-			{
-				"command": "strdltn.view.sessionOn",
-				"title": "strdltn: Session (shown)",
-				"icon": {
-					"light": "media/modes/session-on.svg",
-					"dark": "media/modes/session-on.svg"
 				}
 			},
 			{
@@ -503,6 +463,13 @@
 				"icon": "$(gear)"
 			}
 		],
+		"submenus": [
+			{
+				"id": "strdltn.views",
+				"label": "strdltn: Views of the song",
+				"icon": "$(layout)"
+			}
+		],
 		"menus": {
 			"editor/lineNumber/context": [
 				{
@@ -529,49 +496,19 @@
 					"group": "navigation@9"
 				},
 				{
-					"command": "strdltn.view.arrangement",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode != arrangement",
+					"command": "strdltn.play",
+					"when": "editorLangId == strudel && activeCustomEditorId != strdltn.editor && !strdltn.playing",
 					"group": "navigation@10"
 				},
 				{
-					"command": "strdltn.view.arrangementOn",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode == arrangement",
+					"command": "strdltn.stop",
+					"when": "editorLangId == strudel && activeCustomEditorId != strdltn.editor && strdltn.playing",
 					"group": "navigation@10"
 				},
 				{
-					"command": "strdltn.view.session",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode != session",
+					"submenu": "strdltn.views",
+					"when": "editorLangId == strudel && activeCustomEditorId != strdltn.editor",
 					"group": "navigation@11"
-				},
-				{
-					"command": "strdltn.view.sessionOn",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode == session",
-					"group": "navigation@11"
-				},
-				{
-					"command": "strdltn.view.code",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode =~ /^(arrangement|session)$/",
-					"group": "navigation@12"
-				},
-				{
-					"command": "strdltn.view.codeOn",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode != arrangement && strdltn.viewMode != session",
-					"group": "navigation@12"
-				},
-				{
-					"command": "strdltn.view.sections",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel)",
-					"group": "navigation@13"
-				},
-				{
-					"command": "strdltn.parts.collapse",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode != arrangement && strdltn.viewMode != session",
-					"group": "navigation@14"
-				},
-				{
-					"command": "strdltn.parts.expand",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode != arrangement && strdltn.viewMode != session",
-					"group": "navigation@15"
 				},
 				{
 					"command": "strdltn.mixer.dock",
@@ -617,11 +554,6 @@
 					"command": "strdltn.faders.showScopes",
 					"when": "activeWebviewPanelId == strdltn.mixerTab && !config.strdltn.faders.scopes",
 					"group": "navigation@5"
-				},
-				{
-					"command": "strdltn.openSettings",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel)",
-					"group": "navigation@20"
 				}
 			],
 			"view/title": [
@@ -773,22 +705,6 @@
 					"when": "config.strdltn.experimental.fm1Flash"
 				},
 				{
-					"command": "strdltn.view.strudelOn",
-					"when": "false"
-				},
-				{
-					"command": "strdltn.view.textOn",
-					"when": "false"
-				},
-				{
-					"command": "strdltn.view.arrangementOn",
-					"when": "false"
-				},
-				{
-					"command": "strdltn.view.sessionOn",
-					"when": "false"
-				},
-				{
 					"command": "strdltn.mixer.expandAll",
 					"when": "false"
 				},
@@ -799,6 +715,36 @@
 				{
 					"command": "strdltn.mixer.saveColors",
 					"when": "false"
+				}
+			],
+			"strdltn.views": [
+				{
+					"command": "strdltn.view.session",
+					"group": "1_views@1"
+				},
+				{
+					"command": "strdltn.view.arrangement",
+					"group": "1_views@2"
+				},
+				{
+					"command": "strdltn.view.strudel",
+					"group": "1_views@3"
+				},
+				{
+					"command": "strdltn.view.sections",
+					"group": "2_parts@1"
+				},
+				{
+					"command": "strdltn.parts.collapse",
+					"group": "2_parts@2"
+				},
+				{
+					"command": "strdltn.parts.expand",
+					"group": "2_parts@3"
+				},
+				{
+					"command": "strdltn.openSettings",
+					"group": "3_settings@1"
 				}
 			]
 		},
@@ -819,7 +765,7 @@
 				"command": "strdltn.stop",
 				"key": "ctrl+.",
 				"mac": "cmd+.",
-				"when": "activeCustomEditorId == strdltn.editor || editorLangId == strudel"
+				"when": "activeCustomEditorId == strdltn.editor || editorLangId == strudel || activeWebviewPanelId == strdltn.mixerTab || activeWebviewPanelId == strdltn.devicesTab"
 			},
 			{
 				"command": "strdltn.hotSwap",

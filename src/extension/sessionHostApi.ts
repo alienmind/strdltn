@@ -12,6 +12,7 @@ import type { ClipHap, FromWebview, ScopeFrame, SoundInfo, ToWebview, TutorialVi
 import type { SampleFile } from '../shared/sampleClip';
 import type { FromPlugins } from '../shared/plugins';
 import type { HudPlace, TutorialAction } from '../shared/tutorial';
+import type { FromStrip } from '../shared/strip';
 import type { PageMode } from '../shared/viewHistory';
 import type { FirmwareCache } from './firmware';
 import type { MidiBridge } from './midi';
@@ -45,6 +46,8 @@ export interface SessionHost {
 	onClipEditor?(session: Session, message: FromClipPopup): void;
 	/** The viewport of the page shows the code, the Arrangement or the Session. */
 	onViewMode?(session: Session, mode: PageMode): void;
+	/** A button of the strip on top of the song. */
+	onStrip?(session: Session, ask: FromStrip): void;
 	/** `session.panes` changed, or the page took another song. */
 	onSongPanes?(session: Session): void;
 	/** A message of the Arrangement or Session drawn in the page's viewport. */

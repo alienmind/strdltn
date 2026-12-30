@@ -541,7 +541,8 @@ export class MixerView implements Surface {
 		);
 	}
 
-	private use(document: Song): void {
+	/** The Faders show this song from now on, and the controls act on it. */
+	use(document: Song): void {
 		this.document = document;
 		this.model = this.error = undefined;
 		this.lfos = [];

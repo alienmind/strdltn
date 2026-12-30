@@ -1,6 +1,6 @@
 // Messages between the extension host and the Browser's views. Both sides import this file.
 import type { CatalogItem, CategoryId, PlaceId, SavedSearch, UserIndex } from './catalog.ts';
-import type { ControlsState, FromControls } from './controls.ts';
+import type { FromControls } from './controls.ts';
 import type { GalleryTab } from './gallery.ts';
 import type { PreviewPlan } from './preview.ts';
 
@@ -55,8 +55,6 @@ export type ToBrowser =
 	/** The switches that are settings (src/shared/viewToggles.ts), by setting. */
 	| { type: 'toggles'; values: Record<string, boolean> }
 	| { type: 'focusSearch' }
-	/** What Music Controls show, at the top of the Library. */
-	| { type: 'controls'; state: ControlsState }
 	/** Plays a preview in this page, without the engine. */
 	| { type: 'playPreview'; plan: PreviewPlan }
 	/** Stops any running Browser preview immediately (e.g. when Stop is pressed in Controls). */

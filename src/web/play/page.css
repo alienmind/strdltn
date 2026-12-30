@@ -2,7 +2,7 @@
    the song behind the code. */
 @import '../../shared/tokens.css';
 @import '../../ui/fonts/inter.css';
-@import '../../browser/controls.css';
+@import '../../strip/controls.css';
 
 /* The shared pieces take VS Code's theme colors where there is a VS Code. Here they get the night panel's. */
 :root {
@@ -60,8 +60,6 @@ main {
 }
 
 header.controls {
-	/* A size container cannot be as tall as its wrapped rows and still sit in this column. */
-	container-type: normal;
 	flex-flow: row wrap;
 	align-items: center;
 	gap: 8px;

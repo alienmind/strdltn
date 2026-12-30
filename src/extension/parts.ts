@@ -53,6 +53,7 @@ import type { SongSessions } from './songSessions';
 import type { SoundMemory } from './soundMemory';
 import type { SongSplit } from './songSplit';
 import type { SongStatus } from './statusBar';
+import type { StripHost } from './strip';
 import type { Mount } from './surface';
 import type { GuidedTour } from './tour';
 import type { Transport } from './transport';
@@ -103,6 +104,8 @@ export interface Parts {
 	/** What every engine reports to, the same for all. */
 	host: SessionHost;
 	browser: BrowserView;
+	/** The strip of controls on top of each open song. */
+	strip: StripHost;
 	market: FirmwareMarket;
 	/** On a computer only, as the flasher. */
 	nativeFm1?: NativeFm1Host;

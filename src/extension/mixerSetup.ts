@@ -11,6 +11,7 @@ import type { Parts } from './parts';
 import { followMeters } from './meterFollow';
 import { FadersSight } from './fadersSight';
 import { makePartsShown } from './partChoice';
+import { StripHost } from './strip';
 import { Mount } from './surface';
 import { transportOn } from './transport';
 
@@ -25,6 +26,7 @@ export function setupMixer(p: Parts): Disposable[] {
 	p.fadersExtras = fadersExtras();
 	// Before the Mixer: its first read asks for the automation buttons of Music Controls.
 	p.automation = new Automation(ends, output, { evaluate });
+	p.strip = new StripHost(p);
 	p.partsShown = makePartsShown(p);
 	p.fadersSight = new FadersSight();
 	p.mixer = new MixerView(ends, output, { ...mixerSongs(p), ...mixerControls(p) });
@@ -91,7 +93,10 @@ function mixerControls(p: Parts): Omit<MixerActions, keyof ReturnType<typeof mix
 			// No engine has the song yet: open it and do it there, as the buttons of its title would.
 			void tabs.show(document.place).then(() => actions.run(`strdltn.${action}`));
 		},
-		controls: (state) => p.browser.setControls(state),
+		controls: (state) => {
+			p.browser.setControls(state);
+			p.strip.show(state);
+		},
 		limiter: p.limiter,
 		extras: p.fadersExtras,
 		machine: p.machine,

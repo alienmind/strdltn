@@ -36,6 +36,7 @@ export function createSessionHost(p: Parts): SessionHost {
 			stopRivals(p, session);
 			stateChanged(p, session);
 			p.plugins.follow(session);
+			p.strip.changed(session);
 		},
 		onPlugins: (session, message) => p.plugins.receive(session, message),
 		onAudio: (session, kind, wav, info) => audioCameBack(p, session, kind, wav, info),
@@ -109,11 +110,13 @@ function pageReports(p: Parts): Partial<SessionHost> {
 			p.tour.viewMode(session.document, mode);
 		},
 		onSongPanes: (session) => feedPage(p, session),
+		onStrip: (session, ask) => p.strip.take(session, ask),
 		onArrangement: (session, message) => p.arrangement.fromPage(session.document, message),
 		onViewJump: (session, offset) => p.viewModes.jumped(session.document, offset),
 		functionDoc: (name) => findFunction(p.browser.functionDocs(), name),
 		onReady: (session) => {
 			p.plugins.ready(session);
+			p.strip.send(session);
 			if (session.mode === 'editor') p.viewModes.pageReady(session);
 			if (session.mode === 'editor') p.tutorial.pageReady(session.document);
 			if (session.mode === 'editor') tourPages.attach('editor', session.panel.page, session.document.place);

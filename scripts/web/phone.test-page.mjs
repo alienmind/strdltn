@@ -34,7 +34,8 @@ export async function testPhone(tab, base, check) {
 	await load(base);
 	await until('the editor', () => js(`!document.querySelector('.starting') && !!document.querySelector('.view-webview .cm-content')`), 30_000);
 	check('a visit starts with the clips, over the whole width', (await only('songs')) && (await shows('the clips', `document.querySelectorAll('.slot').length > 10`)) && (await lit()) === 'session', await parts());
-	check('the bars fit, Play in the corner', (await fits()) && (await js(`innerWidth - document.querySelector('.phone-play').getBoundingClientRect().right < 20`)));
+	check('the bars fit, with Play and Undo at the top', (await fits()) && (await shows('the strip', `['.play', '.stop', '.undo', '.strip-more'].every((one) => { const { width, height, right } = document.querySelector('.strip-row ' + one).getBoundingClientRect(); return width >= 38 && height >= 38 && right <= innerWidth; })`)));
+	check('its views are only at the bottom', await js(`document.querySelector('.strip-views').offsetWidth === 0`));
 	check('the Browser is the first of the bar', (await js(`document.querySelector('.phone-view').dataset.view`)) === 'browser');
 	check('a song that is not saved has a button for it', await js(`document.querySelector('.phone-save').offsetWidth > 30`));
 	await shot('web-phone-clips');
@@ -42,7 +43,7 @@ export async function testPhone(tab, base, check) {
 	const slot = `document.querySelector('.slot.filled')`;
 	await touch('touchStart', await middle(slot));
 	await touch('touchEnd');
-	check('a tap on a clip starts the song with it', (await shows('Stop', `document.querySelector('.phone-play').title === 'Stop'`)) && (await shows('the clip', `!!document.querySelector('.slot.launched')`, 20_000)));
+	check('a tap on a clip starts the song with it', (await shows('Play lit', `!!document.querySelector('.strip .play.on')`)) && (await shows('the clip', `!!document.querySelector('.slot.launched')`, 20_000)));
 	check('it is heard', await tab.heard());
 	await touch('touchStart', await middle(slot));
 	check('a long press opens the menu of the clip', await shows('the menu', `!!document.querySelector('.menu .menu-item')`));
@@ -101,8 +102,8 @@ export async function testPhone(tab, base, check) {
 	await tap(`document.querySelector('.color-swatch')`);
 	check('a swatch goes in by its name and closes', (await shows('closed', `!document.querySelector('.color-field')`)) && (await color()) === 'coral');
 	check('the line numbers go with the code', await js(`getComputedStyle(document.querySelector('.view-webview .cm-gutters')).position !== 'sticky'`));
-	await click('.phone-play');
-	check('Play stops the song', await shows('stopped', `document.querySelector('.phone-play').title === 'Play'`));
+	await click('.strip .stop');
+	check('Stop stops the song', await shows('stopped', `!document.querySelector('.strip .play.on')`));
 
 	await go('browser');
 	check('the Browser fills the page and fits', (await only('side')) && (await shows('the library', `/Sounds\\s*\\d+/.test(document.querySelector('.view-browser').innerText)`, 30_000)) && (await js(`document.querySelector('.view-browser').scrollWidth <= innerWidth`)), await parts());
@@ -120,7 +121,8 @@ export async function testPhone(tab, base, check) {
 	check('the list of open files goes back to the demo', await shows('the demo', `document.querySelector('.phone-name').textContent.includes('On My Way')`));
 
 	await size(760, 360);
-	check('held sideways the song still has the page', (await until('the song', () => only('songs').then((yes) => yes || js(`document.querySelector('.pane[data-view="song"]').offsetWidth >= innerWidth - 68`))).then(() => true, () => false)) && (await fits()), await parts());
+	check('held sideways the song still has the page', (await until('the song', () => only('songs').then((yes) => yes || js(`document.querySelector('.pane[data-view="song"]').offsetWidth >= innerWidth - 92`))).then(() => true, () => false)) && (await fits()), await parts());
+	check('sideways the strip keeps Play, Stop and its menu', await js(`['.play', '.stop', '.strip-more'].every((one) => document.querySelector('.strip-row ' + one)?.offsetWidth >= 38)`));
 	await shot('web-phone-sideways');
 	await size(1400, 900);
 	check('a large window has all parts again', await shows('all', `document.querySelector('.pane[data-view="browser"]').offsetWidth > 200 && document.querySelector('.pane[data-view="strdltn.devices"]').offsetHeight > 80 && document.querySelector('.pane[data-view="song"]').offsetWidth > 300`), await parts());

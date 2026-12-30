@@ -62,6 +62,10 @@ const CONTROLS: Checks = {
 	songScale: { action: oneOf('set', 'follow'), value: optional(isScale), only: optional(isText) },
 	length: { bars: isPositive },
 	automation: { action: oneOf('record', 'reenable') },
+	midiMap: { on: isFlag },
+	midiMapMenu: { action: oneOf('list', 'clear') },
+	overdub: { on: isFlag },
+	recordInput: { input: isText },
 };
 
 const isPoint: Check = (value) => Array.isArray(value) && (value.length === 2 || value.length === 3) && isNumber(value[0]) && isNumber(value[1]) && (value[2] === undefined || isNumber(value[2]));

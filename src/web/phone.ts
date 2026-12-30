@@ -1,4 +1,4 @@
-// The page on a phone (layout.ts says when): Play is always in sight, one tap changes between the clips, the timeline,
+// The page on a phone (layout.ts says when): the strip with Play is always in sight, one tap changes between the clips, the timeline,
 // the code, the mixer and the Browser, and the rest is one list behind the dots. Upright the bars are above and below
 // the song, sideways they are one column at its left (phone.css).
 import { el } from '../ui/dom';
@@ -39,7 +39,6 @@ export interface PhoneParts {
 export class Phone {
 	private readonly name = el('button', 'phone-name');
 	private readonly save = el('button', 'phone-button phone-save');
-	private readonly play = el('button', 'phone-button phone-play');
 	private readonly targets = new Map<string, HTMLButtonElement>();
 	private readonly hint: RotateHint;
 	/** Over the Devices and the Faders: which parts they show. There is no cursor in sight to choose one. */
@@ -64,8 +63,8 @@ export class Phone {
 		this.save.innerHTML = iconHtml('save');
 		this.save.title = 'Save the song in your files';
 		this.save.addEventListener('click', () => host.run('strdltn.saveSong'));
-		this.play.addEventListener('click', () => host.run('strdltn.togglePlay'));
-		top.append(this.name, this.save, more, this.play);
+		// The strip of the song comes first in it (main.ts).
+		top.append(this.name, this.save, more);
 		shell.append(top, this.choice, this.views());
 		this.shell = shell;
 		this.hint = new RotateHint(shell);
@@ -155,12 +154,7 @@ export class Phone {
 	}
 
 	private draw(): void {
-		const { actions, tabs, host } = this.parts;
-		const playing = actions.value('strdltn.playing') === true;
-		this.play.innerHTML = iconHtml(playing ? 'debug-stop' : 'play');
-		this.play.title = playing ? 'Stop' : 'Play';
-		this.play.setAttribute('aria-label', this.play.title);
-		this.play.classList.toggle('on', playing);
+		const { tabs, host } = this.parts;
 		this.name.textContent = tabs.activeTab?.title ?? 'No file';
 		this.save.hidden = !tabs.activeTab?.unsaved;
 		const { mode } = this;

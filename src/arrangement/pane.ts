@@ -25,7 +25,7 @@ const PROBES = ['bg', 'raised', 'fg', 'dim', 'bar', 'beat', 'shade', 'section', 
 
 export class TimelinePane {
 	/** The pane's tools, for the panel's toolbar. */
-	readonly tools = el('span', 'toolbar');
+	readonly tools = el('span', 'arrangement-tools');
 	readonly root = el('div', 'arrangement');
 	private readonly snapButton: HTMLButtonElement;
 	/** How automation shows: Lanes, On parts, Off. */

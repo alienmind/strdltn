@@ -52,6 +52,9 @@ class WebEditor {
 	private readonly files = new FilesView(this.host, () => this.frame.showSong());
 	private readonly beside = new Map(BESIDE.map((view) => [view, el('div', 'view view-webview vscode-dark')]));
 	private besideShown = '';
+	/** The strip on top of the song: over the views, or in the bar of a phone. The song's page draws in it. */
+	private readonly strip = el('div', 'strip-place');
+	private stripShown: string | undefined;
 	private readonly rail = new Map<string, HTMLButtonElement>();
 	private running = false;
 	/** The tab in front. */
@@ -60,6 +63,7 @@ class WebEditor {
 
 	start(): void {
 		this.drawRail();
+		this.strip.append(el('div', 'view view-webview vscode-dark'));
 		this.frame.pane('files').append(this.files.root);
 		this.frame.pane('strdltn.visuals').append(this.visuals.root);
 		this.frame.pane('output').append(outputView(this.host));
@@ -120,6 +124,7 @@ class WebEditor {
 		if (mounted.place === 'song') {
 			this.visuals.watch(root);
 			this.besideShown = '';
+			this.stripShown = undefined;
 		}
 		this.arranged();
 	}
@@ -200,6 +205,7 @@ class WebEditor {
 		this.rail.get('panel')?.classList.toggle('active', PANEL.some((view) => frame.shows(view)));
 		redraw(this.tabs.tools, frame.small ? [] : frame.tools('song'));
 		this.showBeside();
+		this.showStrip();
 		this.phone?.shown(frame.part.replace('strdltn.', '') as PhonePart);
 	}
 
@@ -209,7 +215,16 @@ class WebEditor {
 		const names = shown.map(([view]) => view).join();
 		if (names === this.besideShown || !this.tabs.songRoot) return;
 		this.besideShown = names;
-		this.tabs.tellSong({ type: 'songPanes', places: Object.fromEntries(shown) });
+		this.tabs.tellSong({ type: 'places', places: { panes: Object.fromEntries(shown) } });
+	}
+
+	private showStrip(): void {
+		const phone = this.frame.small;
+		const place = phone ? part('phone-top') : part('shell');
+		if (this.strip.parentElement !== place) place.prepend(this.strip);
+		if (this.stripShown === String(phone) || !this.tabs.songRoot) return;
+		this.stripShown = String(phone);
+		this.tabs.tellSong({ type: 'places', places: { strip: { root: this.strip.firstElementChild, phone } } });
 	}
 
 	private reveal(name: string, focus: boolean): void {

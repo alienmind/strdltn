@@ -30,7 +30,7 @@ import { codeDrop } from './codeDrop';
 import { colorSquares } from './colorSquares';
 import { slashComment } from './slashComment';
 import { LineActionsGutter } from './lineActionsGutter';
-import { readPanePlaces } from './songPanes';
+import { readPlaces } from './songPanes';
 import { Viewport } from './viewport';
 import { FunctionHelp } from './functionHover';
 import { captureErrors, diagnoseMessage } from './diagnose';
@@ -143,6 +143,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 	switch (message.type) {
 		case 'init':
 			sync = new SyncClient(message.version, syncId);
+			if (message.mode === 'editor') viewport().showStrip();
 			init(message.text, message.mode, message.samples, message.firmware, message.settings);
 			break;
 		case 'settings':
@@ -226,8 +227,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			if (mirror && mode === 'editor') post({ type: 'knobLearnAt', from: sliderAt(mirror.editor.state.doc.toString(), mirror.editor.state.selection.main.head) });
 			break;
 		case 'select':
-			if (mirror && mode === 'editor') viewport().goTo(message.offset);
-			break;
+			return void (mirror && mode === 'editor' && viewport().goTo(message.offset));
 		case 'sliderValue':
 			moveSlider(message.index, message.from, message.value);
 			break;
@@ -237,12 +237,12 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 		case 'foldParts':
 			if (mirror) foldParts(mirror.editor, message.fold);
 			break;
+		case 'controls':
+			return viewport().strip.show(message.state);
 		case 'viewMode':
-			viewport().show(message.mode);
-			break;
+			return viewport().show(message.mode);
 		case 'arrangement':
-			viewport().handle(message.message);
-			break;
+			return viewport().handle(message.message);
 		case 'seek':
 			launches.sections.seek(message.cycle);
 			break;
@@ -1135,8 +1135,8 @@ function postState(): void {
 }
 
 window.addEventListener('message', ({ data }) => {
-	const places = readPanePlaces(data);
-	if (places) viewport().showBeside(places);
+	const places = readPlaces(data);
+	if (places) viewport().place(places);
 });
 
 /** The code, the Arrangement or the Session in this page, made on the first switch away from the code. */

@@ -1,4 +1,5 @@
 // The web editor as a user has it: every view, the files in the browser's storage, songs that play, and links.
+import { testStrip } from './strip.test-page.mjs';
 import { deflateSync } from 'node:zlib';
 import { sleep, until } from './chrome.mjs';
 import { testDock } from './dock.test-page.mjs';
@@ -140,13 +141,14 @@ export async function testTool(tab, base, check) {
 	await until('the first song', async () => (await text()).includes('First song'));
 
 	// ---- the views of a song
-	await click('.tabs [data-command="strdltn.view.arrangement"]');
+	await click('.strip-view[data-view="arrangement"]');
 	check('the Arrangement shows the parts', await shows('the Arrangement', `document.querySelector('.view-webview .viewport-song').innerText.includes('bass')`));
 	await shot('web-tool-arrangement');
-	await click('.tabs [data-command="strdltn.view.session"]');
+	await click('.strip-view[data-view="session"]');
 	check('the Session has its columns and rows', await shows('the grid', `(() => { const at = (selector, n = 0) => document.querySelectorAll('.view-webview .grid > ' + selector)[n].getBoundingClientRect(); return at('.slot').x === at('.title').x && at('.slot').y > at('.title').y && at('.status', 1).x > at('.status').x && at('.status').y > at('.slot').y; })()`));
 	await shot('web-tool-session');
-	await click('.tabs [data-command="strdltn.view.code"]');
+	await testStrip(tab, { shows, check });
+	await click('.strip-view[data-view="code"]');
 	const first = await text();
 	await testSession(tab, { text, replaceText, shows, check });
 	await testSamples(tab, { text, replaceText, shows, check });

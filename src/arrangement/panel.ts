@@ -25,6 +25,8 @@ export interface ArrangementPanelOptions {
 	state: { get(): unknown; set(value: unknown): void };
 	/** The view shown first: the timeline or the Session grid. */
 	mode: ArrangementMode;
+	/** Where the tools go. Without it the panel has a bar of its own for them, the song's name and the position. */
+	tools?: HTMLElement;
 }
 
 export class ArrangementPanel {
@@ -56,7 +58,6 @@ export class ArrangementPanel {
 		bar.appendChild(el('span', 'spacer'));
 		this.readout = bar.appendChild(el('span', 'readout', ''));
 		this.readout.title = 'Bar and beat of the song while it plays';
-		const toolbar = bar.appendChild(el('div', 'toolbar'));
 		const host: PaneHost = {
 			state: this.state,
 			post: (message) => this.post(message),
@@ -65,7 +66,12 @@ export class ArrangementPanel {
 			say: (text) => this.say(text),
 		};
 		this.pane = new TimelinePane(host, this.element);
-		toolbar.appendChild(this.pane.tools);
+		(options.tools ?? bar).appendChild(this.pane.tools);
+		if (options.tools) {
+			// The strip says the song's position, and its tab the name.
+			this.element.classList.add('bare');
+			bar.replaceChildren(this.note);
+		}
 		this.element.appendChild(this.pane.root);
 		this.grid = new SessionGrid(this.post, (text) => this.say(text));
 		this.element.appendChild(this.grid.root);
@@ -143,6 +149,7 @@ export class ArrangementPanel {
 		cancelAnimationFrame(this.sessionFrame);
 		clearTimeout(this.sayTimer);
 		this.pane.dispose();
+		this.pane.tools.remove();
 		this.element.remove();
 	}
 

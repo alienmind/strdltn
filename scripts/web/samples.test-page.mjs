@@ -33,8 +33,8 @@ export async function testSamples({ js, click, shot, press }, { text, replaceTex
 	const written = (what, ...parts) => until(what, async () => { const now = await text(); return parts.every((part) => now.includes(part)); }).then(() => true, () => false);
 	const cell = (row, column) => `document.querySelectorAll('.session .slot')[${row} * document.querySelectorAll('.session .title:not(.scenes-title)').length + ${column}]`;
 	const view = async (name) => {
-		await until(`the button of ${name}`, () => js(`!!document.querySelector('.tabs [data-command="strdltn.view.${name}"]')`));
-		await click(`.tabs [data-command="strdltn.view.${name}"]`);
+		await until(`the button of ${name}`, () => js(`!!document.querySelector('.strip-view[data-view="${name}"]')`));
+		await click(`.strip-view[data-view="${name}"]`);
 	};
 
 	await replaceText(SONG);

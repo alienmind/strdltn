@@ -1,5 +1,5 @@
 // Steps of the integration test: the help of VS Code's text editor on a song (hover, signature, completion), and the
-// section picker of the song tab's title bar.
+// section picker.
 import * as vscode from 'vscode';
 import { type Ctx, EDITOR, sleep } from './context';
 import { lookUntil } from './gesture';
@@ -42,7 +42,7 @@ async function textEditorHelp(t: Ctx, out: Results): Promise<void> {
 	}
 }
 
-/** W16: the section picker of the title bar switches the tab to the Arrangement. */
+/** W16: the section picker switches the tab to the Arrangement. */
 async function sectionPicker(t: Ctx, out: Results): Promise<void> {
 	const { api, demo, has, until, shot, expect } = t;
 	await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);

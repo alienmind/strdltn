@@ -39,7 +39,8 @@ export function manifest() {
 		version,
 		commands: contributes.commands.map(({ command, title, icon: sign, enablement }) => ({ command, title, icon: icon(sign), enablement })),
 		viewTitle: contributes.menus['view/title'],
-		editorTitle: contributes.menus['editor/title'],
+		// The submenu is for VS Code's text editor, which the page does not have.
+		editorTitle: contributes.menus['editor/title'].filter((entry) => entry.command),
 		palette: contributes.menus.commandPalette,
 		keys: contributes.keybindings,
 		settings: contributes.configuration.map(({ title, properties }) => ({ title, settings: Object.entries(properties).map(([key, value]) => [key, setting(value)]) })),

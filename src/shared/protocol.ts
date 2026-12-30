@@ -17,8 +17,10 @@ import type { SyncUpdate } from './sync';
 import type { HudPlace, TutorialAction, TutorialHud } from './tutorial';
 import type { ClipLaunch, ClipLaunchView } from './clipLaunch';
 import type { FromClipPopup, ToClipPopup } from './clipView';
+import type { ControlsState } from './controls';
 import type { EngineClock, EngineEvent } from './engineEvents';
 import type { EvalTiming } from './quantize';
+import type { FromStrip } from './strip';
 
 /** 'editor': the webview is the editor of the file. 'stage': code hidden, visuals only. */
 export type Mode = 'editor' | 'stage';
@@ -130,7 +132,9 @@ export type ToWebview =
 	| { type: 'select'; offset: number }
 	/** The song's central viewport: the code, the Arrangement or the Session (src/shared/viewHistory.ts). */
 	| { type: 'viewMode'; mode: 'strudel' | 'arrangement' | 'session' }
-	/** Collapse or Expand of the title bar: every part of the song folds, or everything unfolds. */
+	/** What the strip on top of the song shows (src/strip/strip.ts). */
+	| { type: 'controls'; state: ControlsState }
+	/** Collapse or Expand in the strip's menu: every part of the song folds, or everything unfolds. */
 	| { type: 'foldParts'; fold: boolean }
 	/** The answer to `functionDoc`: the reference of a function, or nothing when the name is none. */
 	| { type: 'functionDoc'; id: number; doc?: FunctionDoc }
@@ -266,6 +270,8 @@ export type FromWebview =
 	| { type: 'viewJump'; offset: number }
 	/** The Arrangement or the Session shows beside the code too (src/webview/songPanes.ts), whatever the viewport shows. */
 	| { type: 'songPanes'; shown: boolean }
+	/** A button of the strip on top of the song. */
+	| { type: 'strip'; ask: FromStrip }
 	/** The webview's unconfirmed changes, on top of `version`. Dropped by the host when it has moved on. */
 	| { type: 'push'; version: number; updates: SyncUpdate[] }
 	| { type: 'state'; state: EngineState }

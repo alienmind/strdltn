@@ -166,23 +166,53 @@ covers the folder a song came in.
 
 | Where | What |
 |---|---|
-| Activity bar, the [str]dltn icon | Opens the side bar with the Browser: Controls, Library, Contents and Reference |
+| Activity bar, the [str]dltn icon | Opens the side bar with the Browser: Search, Library, Contents and Reference |
 | Editor area | Your `.strudel` files, in the Strudel editor or the native VS Code editor |
 | Bottom panel, strdltn::Faders tab | A strip per part of the song in front |
 | Bottom panel, strdltn::Devices tab | A panel per firmware synth that plays |
 | Bottom panel, strdltn::Visuals tab | The visuals of a song played from the native editor |
 | Status bar, right | What the song in front does: playing, stopped, error. A click plays or stops |
 
-The editor's title bar has Play (green), Stop (red) and the button that switches between the
-two editors.
+On top of every song is one row, **Music Controls**: the three views of the song, Play, Stop, the tempo and the rest (below).
 
 ## 3. The code: two editors
 
 A `.strudel` file opens in the **Strudel editor**, the editor of strudel.cc. VS Code's own **Strudel editor**
-picker over the code (or **Ctrl+Alt+M**) switches the same file to the **native VS Code editor** and back. The tab's
-title bar has Arrangement, Session, Code (back to the code), the Sections list, Collapse all and Expand all; Back and
-Forward are **Alt+Left** and **Alt+Right**, Play and Stop are in Music Controls.
+picker over the code (or **Ctrl+Alt+M**) switches the same file to the **native VS Code editor** and back. The native
+editor has no room for Music Controls: its title bar has Play or Stop, and a menu with the views, the sections, Collapse and Expand.
+Back and Forward in the views are **Alt+Left** and **Alt+Right**.
 Both edit the same file; pick the one that suits the moment.
+
+### Music Controls
+
+The row on top of the song. When it is narrow, what does not fit moves into the menu at its right end (the two sliders); the
+views, Play, Stop, the counter and the menu always stay. A dot on the menu button says that something in the menu is on.
+
+| Control | Does |
+|---|---|
+| Clips, Arrange, Code | The three views of the song (section 6). On a phone they are in the bar at the bottom |
+| Play (green) | Plays the song. While it plays: takes your changes |
+| Stop (red) | Stops the song (and cuts off any running Browser preview immediately) |
+| Record (red circle) | Records what you hear (section 9) |
+| Record automation (empty red circle) | While the song plays, every move of a slider is written into the song (section 6). The arrow beside it lets a lane play again after you moved its slider by hand |
+| Counter | Where the song is: bar and beat, with four lights that blink on the beat. While a launch or an edit waits for the Quantization, a countdown in bars and beats (`0.3`: three beats) |
+| BPM | The tempo. Type a number, or drag the box up and down, to write `setcpm(<bpm>/4)` into the song; double click to go back to Strudel's 120. Click the BPM label four times in time to tap a tempo |
+| QUANT | The Quantization, as Live's: None, 8 Bars, 4 Bars, 2 Bars, 1 Bar, 1/2, 1/2T, 1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T, 1/32. A scene or clip launch, a jump to a section and code you evaluate in the playing song (Ctrl+Enter, Play) wait for its next boundary. Mute, Solo, a hot-swap and the edits of the Rack and the clip editors are heard at once, as in Live. 1 Bar when the song does not say; None plays your code at once too. The pick is written into the song as `// @quantize 1/4` |
+| Undo / Redo | Walks the song's edit history (typing, fader moves and toggles, cables, inserts, drops) without stealing focus |
+| The tools of the view | In the Arrangement: where the curves show, Snap, the clip as a `.mid`, Follow and the zoom |
+
+In the menu:
+
+| Control | Does |
+|---|---|
+| Bars | The length of the song in bars. Type or step a number and press Enter: the clips of every part and the automation curves end at the new length (or `// @length` is written). Escape puts the number back. Gray when `arrange(...)` in the code sets the length |
+| SCALE | The song's scale: a root and a mode. The button after them says how many parts follow it, and makes the others follow |
+| REC IN and OVR | How a clip is recorded, for every clip editor: the input (all MIDI inputs, the computer keyboard, or one port; a port that is not plugged in shows and records as all MIDI inputs until it is back) and Overdub (add to the clip instead of replacing it). Arm a part with Rec in its clip editor; the menu then shows "Armed" and the part, and Stop ends the take |
+| MIDI MAP | MIDI map mode: click a knob in any Rack of Devices, or a fader in Faders, then move a knob of your MIDI controller (section 6). A control that has a knob gets the new one. Click MIDI MAP again, or press Escape, to end: a knob moved after that maps nothing |
+| MAPPINGS | The MIDI mappings of the song: every controller knob and what it moves, with Remove. Right-click: remove them all |
+| AUDIO | Renders the whole song to a file (section 9) |
+| MIDI FILE | Writes the whole song to a MIDI file next to it, a track a part. One part: Render part .mid in its clip editor |
+| Sections, Collapse and Expand all parts, Settings | The list of the song's sections, the folds of the code, and the settings of strdltn |
 
 ### The Strudel editor
 
@@ -193,7 +223,7 @@ Both edit the same file; pick the one that suits the moment.
 - **Sliders in the code.** `slider(0.5, 0, 1)` becomes a small slider inside the line. Drag
   it while the song plays: the sound changes at once, and the number in the code follows
   when you let go. The arguments are the value, the lowest and the highest.
-- **Sections.** The list icon in the tab's title bar (in both editors) lists the song's sections with their bars; the
+- **Sections.** Sections... in the menu of Music Controls lists the song's sections with their bars; the
   one you pick shows in the Arrangement. The sections are the song's `arrange(...)`, or the places where the parts'
   clips change, named by a comment that lists them: `//   0 COUNTDOWN  1 INTRO  2 VERSE`.
 - **Notes light up.** The part of a pattern that is sounding is outlined in the code.
@@ -255,36 +285,21 @@ the song plays.
 ## 4. The Library
 
 The [str]dltn icon in the activity bar opens the Browser, one view with four panes.
-**Controls** stays open at the top (collapsible, never auto-folded) with Music Controls,
+**Search** stays open at the top (collapsible, never auto-folded) with the
 Back/Forward history, search, preview toggle, colors and the Built-in switch. **Library**
 and **Reference** pick what you want to see; **Contents** shows it, and is called
 **Results** while you search. A click on anything in the Library or the Reference folds
-Library and Reference so Contents fills the height below Controls; open Library again by
+Library and Reference so Contents fills the height below Search; open Library again by
 its header or click Back (`Alt+Left`). Opening Reference folds Library and Contents. In a side
 bar wider than 440 px, Library and Reference sit in a column on the left and Contents on the
 right, with a divider you can drag (a double click resets it).
 
-![The 4-pane Browser: Controls at top with Play/Stop/Record/Render/Undo/Redo/BPM, Back/Forward and search, Library tree, Contents with chips and details, and Reference](manual/browser.png)
+![The 4-pane Browser: search at the top with Back/Forward, Library tree, Contents with chips and details, and Reference](manual/browser.png)
 
-### Controls and Music Controls
-
-The **Controls** pane at the top of the Browser holds:
+### The Search pane
 
 | Control | Does |
 |---|---|
-| Play (green) | Plays the song in front |
-| Counter | Where the song is: bar and beat, with four lights that blink on the beat. While a launch or an edit waits for the Quantization, a countdown in bars and beats (`0.3`: three beats) |
-| QUANT | The Quantization, as Live's: None, 8 Bars, 4 Bars, 2 Bars, 1 Bar, 1/2, 1/2T, 1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T, 1/32. A scene or clip launch, a jump to a section and code you evaluate in the playing song (Ctrl+Enter, Play) wait for its next boundary. Mute, Solo, a hot-swap and the edits of the Rack and the clip editors are heard at once, as in Live. 1 Bar when the song does not say; None plays your code at once too. The pick is written into the song as `// @quantize 1/4` |
-| Bars | The length of the song in bars. Type or step a number and press Enter: the clips of every part and the automation curves end at the new length (or `// @length` is written). Escape puts the number back. Gray when `arrange(...)` in the code sets the length |
-| Stop (red) | Stops the song (and cuts off any running Browser preview immediately) |
-| Record (red circle) | Records what you hear (section 9) |
-| Render (arrow down) | Renders the whole song to a file (section 9) |
-| Undo / Redo | Walks the song's edit history (typing, fader moves and toggles, cables, inserts, drops) without stealing focus |
-| BPM | The tempo. Type a number, or drag the box up and down, to write `setcpm(<bpm>/4)` into the song; double click to go back to Strudel's 120. Click the BPM label four times in time to tap a tempo |
-| Render .mid (note) | Writes the whole song to a MIDI file next to it, a track a part. One part: Render part .mid in its clip editor |
-| MIDI MAP | MIDI map mode: click a knob in any Rack of Devices, or a fader in Faders, then move a knob of your MIDI controller (section 6). A control that has a knob gets the new one. Click MIDI MAP again, or press Escape, to end: a knob moved after that maps nothing |
-| MAPPINGS | The MIDI mappings of the song: every controller knob and what it moves, with Remove. Right-click: remove them all |
-| REC IN and OVR | How a clip is recorded, for every clip editor: the input (all MIDI inputs, the computer keyboard, or one port; a port that is not plugged in shows and records as all MIDI inputs until it is back) and Overdub (add to the clip instead of replacing it). Arm a part with Rec in its clip editor; Music Controls then shows "Armed" and the part, and Stop ends the take |
 | Back / Forward | Navigates Browser history (`Alt+Left` / `Alt+Right` or mouse side buttons): previous searches, categories and pane states |
 | Search and speaker | Filters everything (`Ctrl+F` / `Ctrl+Alt+F`, `Esc` clears); speaker toggles single-click preview |
 | Visuals in editor | Off: a playing song's Strudel editor draws no Hydra, scopes, piano rolls or highlight (setting `strdltn.visuals.inEditor`) |
@@ -292,10 +307,10 @@ The **Controls** pane at the top of the Browser holds:
 
 ### Search, colors, categories
 
-- **Search.** Ctrl+F in the side bar (opens Controls if folded), or Ctrl+Alt+F from
+- **Search.** Ctrl+F in the side bar (opens the Search pane if folded), or Ctrl+Alt+F from
   anywhere. It looks at names, banks, folders, descriptions and tags; every word must match.
   `#kick` looks only at tags. Esc clears it.
-- **Colors.** Seven dots in Controls. A click shows everything with that color. Right
+- **Colors.** Seven dots under the search. A click shows everything with that color. Right
   click a dot to rename it; the first is "Favorites". The keys 1 to 7 color the selected
   rows, 0 clears.
 - **Filter.** The Filter button opens every tag group of what the list holds: the kind of
@@ -469,9 +484,9 @@ or closing that window, puts it back. The Faders view comes to the front when a 
 
 ### The Arrangement and the Session
 
-The Arrangement and the Session are two modes of the song's own tab: the buttons in its title bar, or Ctrl+Alt+A and
-Ctrl+Alt+S, switch to them, and Tab switches between the two. The export button in that title bar renders the song to
-a MIDI file. The Arrangement shows the song on a timeline, a lane per part; the Session shows parts as columns. A part can hold
+The Arrangement and the Session are two modes of the song's own tab: Arrange and Clips in Music Controls, or Ctrl+Alt+A and
+Ctrl+Alt+S, switch to them, and Tab switches between the two. The tools of the Arrangement (automation, snap, follow, zoom) are
+in the same row. The Arrangement shows the song on a timeline, a lane per part; the Session shows parts as columns. A part can hold
 several clips, as a column of Live's Session view does:
 
     const BASS = { A: "c2 ~ c2 eb2", B: "<f2 ab2> ~ c3 g2" }
@@ -905,7 +920,7 @@ this manual. From the project's source, `pnpm web` builds it and serves it at ht
 - **A new version** comes by itself when you open the page, or while it is in the background and nothing plays. While you work
   the status line says "New version", and a click restarts with it. Your songs are saved first.
 - **On a phone** one part fills the screen. The bar at the bottom has the Browser (the strdltn logo), the clips, the arrangement, the
-  code, the devices and the faders. Play and Stop is at the top right, and the dots beside it have the rest.
+  code, the devices and the faders. Music Controls are at the top, under the song's name; the dots beside them have the rest.
 - **MIDI** works in browsers with Web MIDI, such as Chrome and Edge: click **MIDI** in the status line once to allow it.
 - **Share** makes a link that holds the whole song. A song that comes by a link never plays by itself.
 - **Only in VS Code:** the native editor and its stage, plugins on the master, Run Native and flashing for the FM-1, copies of

@@ -294,9 +294,7 @@ export class Session {
 		this.host.onState(this);
 	}
 
-	/** Ends the notification of a render in progress. */
 	private renderDone?: () => void;
-
 	/**
 	 * Renders the song: the engine plays it from the start with the speakers off and records it, so it takes as long
 	 * as the song. A notification says so, and its Cancel stops the song, which ends the render without a file.
@@ -427,6 +425,7 @@ export class Session {
 	/** What the page asks of the views that sit around it: the tutorial, the clips, the gutter, a drop. True when the message was one of them. */
 	private relayPage(message: FromWebview): boolean {
 		if (message.type === 'songCompared') this.host.onSongCompared?.(message);
+		if (message.type === 'strip') this.host.onStrip?.(this, message.ask);
 		switch (message.type) {
 			case 'tutorial':
 				this.host.onTutorial?.(this, message.action);

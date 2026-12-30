@@ -1,0 +1,87 @@
+/* The strip on top of the song (strip.ts): one row that never wraps or scrolls, and the menu that takes what does not fit. */
+@import '../shared/tokens.css';
+
+.strip {
+	box-sizing: border-box;
+	height: 37px;
+	padding: 4px 8px;
+	border-bottom: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-soft));
+	background: var(--vscode-sideBar-background, var(--strdltn-panel));
+	color: var(--vscode-foreground);
+	font-family: var(--vscode-font-family);
+	font-size: 12px;
+	user-select: none;
+}
+.strip-row { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
+.strip-row > * { flex: none; }
+.strip-row > .strip-gap { flex: 1; }
+.strip-row > .strip-tools { margin-left: 4px; }
+.strip-tools:is([hidden], :not(:has(> :not([hidden])))) { display: none; }
+.strip-group.controls { padding: 0; }
+.strip.phone .strip-group:has(> .strip-views) { display: none; }
+
+.strip.phone .beat-dots { display: none; }
+
+.strip.error .beat-hud { border-color: var(--strdltn-rec); }
+.strip .bpm { width: 54px; }
+.strip .beat-hud .quant-count:empty { display: none; }
+
+.controls button.strip-view {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	width: auto;
+	padding: 0 7px;
+	color: var(--vscode-descriptionForeground);
+	font: inherit;
+	font-size: 11.5px;
+	font-weight: 600;
+}
+.controls button.strip-view.on { background: var(--vscode-button-background, var(--strdltn-button)); color: var(--vscode-button-foreground, var(--strdltn-on-accent)); }
+.strip.no-words .word { display: none; }
+
+.controls button.strip-more { position: relative; width: 30px; height: 28px; border-color: var(--vscode-panel-border, var(--strdltn-neutral-hover)); }
+.controls button.strip-more[aria-expanded='true'] { background: var(--vscode-toolbar-hoverBackground, var(--strdltn-neutral-soft)); }
+.controls button.strip-more.dot::after { content: ''; position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: var(--strdltn-amber); }
+
+/* No weight of its own: the colors of the buttons are in controls.css. */
+:where(.strip, .strip-menu .controls) button { margin: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+
+/* ---- the menu */
+.strip-menu { box-sizing: border-box; width: 300px; max-width: calc(100vw - 12px); max-height: calc(100vh - 60px); font-family: var(--vscode-font-family); font-size: 12px; user-select: none; }
+.strip-folded { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 8px; }
+.strip-folded:empty { display: none; }
+.strip-folded .arrangement-tools { flex-wrap: wrap; }
+.strip-section.controls { flex-flow: row wrap; align-items: center; gap: 6px; padding: 3px 8px 6px; }
+.strip-section .song-length { width: 64px; }
+.strip-section .controls-scale { flex: 1; }
+.strip-section .word-btn { padding: 0 9px; }
+.strip-menu:not(.on-code) .of-code { display: none; }
+
+/* A page that is the song alone (VS Code): the strip is its first row, and what covers the code stays below it. */
+body.with-strip { display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden; }
+body.with-strip > .strip { position: relative; z-index: 2; flex: none; }
+body.with-strip > #editor { flex: 1 1 0; min-height: 0; overflow: auto; }
+body.with-strip > :is(.viewport-song, .clip-window) { top: 37px; }
+
+/* ---- a finger: what is pressed is 40 px, however small it looks */
+@media (pointer: coarse) {
+	.strip { height: 48px; padding: 3px 6px; }
+	.strip .controls, .strip-menu .controls { --controls-row: 40px; }
+	.strip .transport-pill { gap: 0; padding: 0; }
+	.strip-group button:is(.play, .stop, .record, .reenable, .undo, .redo) { width: 40px; height: 38px; }
+	.controls button.strip-view { height: 38px; padding: 0 10px; }
+	.controls button.strip-more { width: 40px; height: 40px; }
+	.strip-row { gap: 4px; }
+	.strip-menu { width: 340px; }
+	.strip-menu .controls button.word-btn, .strip-menu .controls-scale select, .strip-menu .controls-scale button.scale-more { height: 36px; }
+	/* A smaller letter makes a phone zoom into the field. */
+	.strip-menu .controls :is(.song-length input, .bpm input, .song-quantize select) { height: 22px; font-size: 16px; }
+	.strip-menu .controls-scale select { font-size: 16px; }
+	body.with-strip > :is(.viewport-song, .clip-window) { top: 48px; }
+}
+
+/* A place as narrow as two buttons (a phone held sideways): Play and Stop, the menu below them, and the rest in it. */
+.strip.narrow { height: auto; border: 0; padding: 0 3px; background: none; }
+.strip.narrow .strip-row { flex-wrap: wrap; gap: 2px 4px; }
+.strip.narrow :is(.strip-position, .strip-gap) { display: none; }

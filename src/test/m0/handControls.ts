@@ -73,7 +73,8 @@ async function selectedSlider(t: Ctx, file: vscode.Uri, out: Results): Promise<v
 /** HC3: the button beside the song scale says how many parts follow it, and makes the others follow. */
 async function songScale(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 	const { lineOf, expect, until, shot } = t;
-	await vscode.commands.executeCommand('strdltn.browser.focus');
+	const openMenu = () => gesture(t, '.strip-more', [{ click: true }], { read: { selector: '.strip-menu' }, until: (g) => (g.read?.count ?? 0) > 0 });
+	await openMenu();
 	const button = await lookUntil(t, '.scale-more', (g) => g.read?.elements[0]?.text === '0 of 2', 5000);
 	expect('HC3', 'two parts have a scale of their own', button.read?.elements[0]?.text, '0 of 2');
 	const menu = await gesture(t, '.scale-more', [{ click: true }], { read: { selector: '.menu .menu-item', all: true }, until: (g) => (g.read?.count ?? 0) > 0 });
@@ -82,6 +83,8 @@ async function songScale(t: Ctx, file: vscode.Uri, out: Results): Promise<void> 
 	await gesture(t, '.menu .menu-item', [{ click: true }], menu.target ? { target: menu.target } : {});
 	await until(async () => /scale\(SCALE\)/.test(String(await lineOf(file, '$bass'))), 5000);
 	expect('HC3', 'a click makes both follow', [await lineOf(file, '$lead'), await lineOf(file, '$bass')].map((line) => /\.scale\(SCALE\)/.test(String(line))), [true, true]);
+	// The menu of the scale took the place of the strip's.
+	await openMenu();
 	await lookUntil(t, '.scale-more', (g) => g.read?.elements[0]?.text === '2 of 2', 5000);
 	expect('HC3', 'and the button says so', (await look(t, '.scale-more')).read?.elements[0]?.text, '2 of 2');
 }

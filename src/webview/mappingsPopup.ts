@@ -24,7 +24,7 @@ export class MappingsPopup {
 		head.appendChild(el('span', 'mappings-title', 'MIDI mappings'));
 		const close = head.appendChild(el('button', 'mappings-close', 'Close'));
 		close.addEventListener('click', () => this.close());
-		if (!rows.length) box.appendChild(el('div', 'mappings-note', 'No knob is mapped yet: MIDI MAP in Music Controls maps one.'));
+		if (!rows.length) box.appendChild(el('div', 'mappings-note', 'No knob is mapped yet: MIDI MAP in the menu of Music Controls maps one.'));
 		else box.appendChild(this.table(rows));
 		this.root = back;
 		document.addEventListener('keydown', this.onKey);

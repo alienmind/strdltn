@@ -1,49 +1,12 @@
-/* Music Controls at the top of the Library: the transport, the bar.beat readout, Bars, BPM and the song. */
+/* The controls of a song, in the strip on top of it (strip.css) and on the page that plays a song from a link. */
 .controls {
-	/* The transport pill and the bar.beat readout below it are one height, so the two rows line up. */
+	/* The transport pill, the readout and the fields are one height. */
 	--controls-row: 28px;
 	flex: none;
 	display: flex;
 	flex-direction: column;
 	gap: 5px;
 	padding: 6px 8px 4px;
-	container-type: inline-size;
-}
-
-/* The transport and the readout as one table: the pill over the bar.beat readout (as wide as the pill), BPM over Bars,
-   the Quantization menu over both rows, and at the right a block over both rows: Undo and Redo, MIDI MAP, MAPPINGS. The rows' own boxes step aside
-   (display: contents) so their items sit in this grid. */
-.controls-table {
-	display: grid;
-	grid-template-columns: max-content 1fr max-content max-content;
-	align-items: center;
-	gap: 5px;
-}
-.controls-table > .controls-transport, .controls-table > .controls-hud { display: contents; }
-.controls-table .transport-pill { grid-column: 1; grid-row: 1; }
-.controls-table .bpm { grid-column: 2; grid-row: 1; margin-left: 0; }
-.controls-table .beat-hud { grid-column: 1; grid-row: 2; justify-self: stretch; }
-.controls-table .song-length { grid-column: 2; grid-row: 2; }
-.controls-table .song-quantize { grid-column: 3; grid-row: 1 / 3; align-self: stretch; height: auto; }
-.controls-table .transport-utils { grid-column: 4; grid-row: 1 / 3; flex-direction: column; align-items: stretch; justify-content: space-between; align-self: stretch; }
-.transport-utils .history { display: flex; gap: 3px; justify-content: space-between; }
-.transport-utils .history button { flex: 1; }
-.controls .transport-utils button.word-btn { height: 18px; }
-
-/* Too narrow for the block at the right: the rows wrap as plain rows, and the block is a row of its own. */
-@container (max-width: 330px) {
-	.controls-table { display: flex; flex-direction: column; }
-	.controls-table > .controls-transport, .controls-table > .controls-hud { display: flex; }
-	.controls-table .transport-utils { flex-direction: row; align-items: center; order: 2; }
-	.controls-transport .song-quantize { order: 1; height: var(--controls-row); }
-}
-
-.controls-transport {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
-	gap: 5px;
 }
 
 .transport-pill {
@@ -57,21 +20,6 @@
 	background: var(--strdltn-surface-recessed);
 	border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-hover));
 	box-shadow: var(--strdltn-inset-deep);
-}
-
-.transport-utils {
-	display: inline-flex;
-	align-items: center;
-	gap: 3px;
-}
-
-.controls-hud {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 5px;
-	width: 100%;
-	min-height: var(--controls-row);
 }
 
 .beat-hud {
@@ -178,13 +126,6 @@
 	opacity: 0.7;
 }
 
-.controls-status {
-	display: flex;
-	align-items: center;
-	gap: 5px;
-	min-width: 0;
-}
-
 .status-dot {
 	width: 7px;
 	height: 7px;
@@ -223,11 +164,8 @@
 	border: 1px solid transparent;
 }
 
-.transport-utils button {
-	border-color: var(--vscode-panel-border, var(--strdltn-neutral-hover));
-}
-
 .controls button.word-btn {
+	border-color: var(--vscode-panel-border, var(--strdltn-neutral-hover));
 	width: auto;
 	padding: 0 5px;
 	font-size: 9.5px;
@@ -314,7 +252,6 @@
 }
 
 .bpm {
-	margin-left: auto;
 	display: inline-flex;
 	gap: 3px;
 	align-items: center;
@@ -372,7 +309,7 @@
 	font-style: italic;
 }
 
-/* Bars and BPM as two compact cells of the table, each as tall as the readout: a small label over the value, as Live
+/* Bars and BPM as two compact cells, each as tall as the readout: a small label over the value, as Live
    shows its tempo field. The label of BPM is still the tap button. */
 .controls .song-length, .controls .bpm {
 	box-sizing: border-box;
@@ -390,7 +327,6 @@
 	box-shadow: var(--strdltn-inset-deep);
 }
 .controls .song-length:focus-within, .controls .bpm:focus-within { border-color: var(--vscode-focusBorder); }
-.controls-table .song-length, .controls-table .bpm { justify-self: stretch; }
 .controls .song-length-label, .controls .bpm button.tap-btn {
 	align-self: flex-start;
 	width: auto;

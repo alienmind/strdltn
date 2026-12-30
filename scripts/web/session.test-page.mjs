@@ -20,6 +20,8 @@ export async function testSession({ js, click, shot, press }, { text, replaceTex
 	const written = (what, part) => until(what, async () => (await text()).includes(part)).then(() => true, () => false);
 
 	await replaceText(SONG);
+	// The lit button of a view has another command: this one is there once the view before has gone.
+	await until('the Session button', () => js(`!!document.querySelector('.tabs [data-command="strdltn.view.session"]')`));
 	await click('.tabs [data-command="strdltn.view.session"]');
 	await shows('three scenes', `document.querySelectorAll('.session .scene').length === 3`);
 	const before = await scenes();

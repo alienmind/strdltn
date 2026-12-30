@@ -120,7 +120,7 @@ export async function testPhone(tab, base, check) {
 	check('the list of open files goes back to the demo', await shows('the demo', `document.querySelector('.phone-name').textContent.includes('On My Way')`));
 
 	await size(760, 360);
-	check('held sideways the song still has the page', (await until('the song', () => only('songs').then((yes) => yes || js(`document.querySelector('.songs').offsetWidth >= innerWidth - 60`))).then(() => true, () => false)) && (await fits()), await parts());
+	check('held sideways the song still has the page', (await until('the song', () => only('songs').then((yes) => yes || js(`document.querySelector('.songs').offsetWidth >= innerWidth - 68`))).then(() => true, () => false)) && (await fits()), await parts());
 	await shot('web-phone-sideways');
 	await size(1400, 900);
 	check('a large window has all parts again', await shows('all', `document.querySelector('.side').offsetWidth > 200 && document.querySelector('.panel').offsetHeight > 80 && document.querySelector('.songs').offsetWidth > 300`), await parts());

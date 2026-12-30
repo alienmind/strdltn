@@ -28,14 +28,9 @@ export function setupArrangement(p: Parts): Disposable[] {
 		want: (on) => sessions.wantActivity(on),
 		show: (mode) => p.viewModes.show(mode),
 		seek: (document, cycle) => sessions.ready(document)?.seek(cycle),
-		launch: (document, section) => {
+		launch: (document, message) => {
 			const session = sessions.readyAndPlaying(document);
-			session?.launch(section);
-			return !!session;
-		},
-		launchClip: (document, launch) => {
-			const session = sessions.readyAndPlaying(document);
-			session?.launchClip(launch);
+			session?.launch(message);
 			return !!session;
 		},
 		toggleChain: (document, chain, button) => p.edits.toggleChain(document, chain, button),

@@ -12,13 +12,13 @@ import type { RingView } from './controlSurface/ring.ts';
 import type { PlacedRun } from './partClips.ts';
 
 /** At most this many bars of one section are queried. A longer section is sampled at even steps. */
-export const MAX_SAMPLED_BARS = 64;
+export const MAX_SAMPLED_BARS = 256;
 /** At most this many bars of the whole song are queried, so a song of 30 parts and 500 bars stays bounded. */
 export const MAX_SONG_BARS = 1024;
 /** Hits kept per bar for the preview of a clip. The count of the bar is exact; only the drawing is thinned. */
 export const MAX_HITS_PER_BAR = 16;
 /** Notes kept per clip for its preview. */
-export const MAX_CLIP_NOTES = 256;
+export const MAX_CLIP_NOTES = 1024;
 /**
  * A song without `arrange()`, `// @length` or selectors says nowhere how long it is: it plays on and on. The
  * Arrangement shows it as one endless section of this many bars, fading out to the right, and its first cut gives it
@@ -332,7 +332,7 @@ export interface ArrangementTrack {
 
 /** A launch of a section, as the engine reports it. */
 export interface JumpState {
-	state: 'queued' | 'landed' | 'dropped';
+	state: 'queued' | 'landed' | 'dropped' | 'released';
 	section: number;
 	at: number;
 	to: number;
@@ -352,6 +352,8 @@ export type ToArrangement =
 	| ({ type: 'jump' } & JumpState)
 	/** The parts launched by hand from the Session grid, and from when; `rows`: the cells they were launched from. */
 	| { type: 'clipLaunches'; launches: ClipLaunchView[]; rows?: [column: number, row: number][] }
+	/** The scene that stays, none after Back to Arrangement or a stop. */
+	| { type: 'held'; section?: number }
 	/** The frames of the connected control surfaces around the cells their pads hold. */
 	| { type: 'rings'; rings: RingView[] }
 	/** The answer to `clipMidi` `drag`: the clip at these bars as a .mid file, base64. */
@@ -370,8 +372,10 @@ export type FromArrangement =
 	| { type: 'songKey'; key: SongKey }
 	/** A click on the ruler or on a section: play from `cycle`, at once. */
 	| { type: 'seek'; cycle: number }
-	/** A scene launch: jump to the section at the next bar line. */
+	/** A scene launch: jump to the section at the next bar line and stay in it. */
 	| { type: 'launch'; section: number }
+	/** Back to Arrangement: the song plays on, with no scene that stays and no part launched by hand. */
+	| { type: 'release' }
 	/**
 	 * One cell of the Session grid: part `chain` loops `section` from the next bar line, or stops there (no section). A
 	 * part in clip form launches its clip `clip` instead. `row`: the cell's row, where a clip of several scenes lights.

@@ -496,10 +496,23 @@ several clips, as a column of Live's Session view does:
     const BASS = { A: "c2 ~ c2 eb2", B: "<f2 ab2> ~ c3 g2" }
     $bass: note("<A@4 A@8 B@8>".pickRestart(BASS)).s("sawtooth")
 
-`A@4` plays clip A for 4 bars, `~@4` is 4 silent bars. In the Arrangement, click a clip to pick it, drag it to move it
-(Ctrl at the drop: a copy), drag its edge to make it longer or shorter, double-click empty space for a new empty clip,
-and use Delete, Ctrl+C, Ctrl+X, Ctrl+V (at the thin marker of the last click) and Ctrl+D. A part with one plain string
-turns into this form on its first edit. Each gesture is one Ctrl+Z. Double-click a clip to open its window over the
+`A@4` plays clip A for 4 bars, `~@4` is 4 silent bars. A part with one plain string turns into this form on its first
+edit. Each gesture in the Arrangement is one Ctrl+Z:
+
+| Do this | What happens |
+|---|---|
+| Click in a lane | The cursor, a white line, goes to the nearest bar line. A clip under it is picked |
+| Drag the title of a clip | Moves it; with Ctrl at the drop, a copy. Over the **Clips** button the Session comes up: drop it on a scene, and it plays there as long as the scene |
+| Drag the edge of a clip | Makes it longer or shorter |
+| Drag over a lane, or Shift and a click or an arrow key | Picks bars, or several clips |
+| Ctrl+E | Splits the clip at the cursor, or at both ends of the picked bars |
+| Ctrl+J | Joins the picked clips into one |
+| Ctrl+R or F2 | Renames the clip: type, Enter. A clip that plays in several places has one name, so it changes in all of them |
+| Delete, Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+D | Delete, cut, copy, paste at the cursor, duplicate |
+| Arrow keys | Move the cursor by a bar or to the next lane |
+| Double click empty space | A new empty clip of one bar |
+
+With a finger, tap a clip to pick it and drag it anywhere to move it. Double-click a clip to open its window over the
 song: its name and Rename, its Length, and the clip as notes, as steps, as the shape of its sample, or as code. Escape closes it.
 
 Right-click a clip for the same actions and for MIDI files:
@@ -520,14 +533,18 @@ at any time. Past the end of the song, when it loops, a pattern longer than its 
 
 In the Session
 a part in this form has a cell per clip: click it to play that clip from the next boundary of the Quantization (the
-next bar at 1 Bar; the title of the scenes' column counts down to it), double-click an empty
+next bar at 1 Bar; the title of the scenes' column counts down to it), and again to stop it there. Double-click an empty
 cell for a new clip, F2 to rename one. The arrow keys move the selection from cell to cell, Enter plays the selected one, and
 Ctrl+X, Ctrl+C, Ctrl+V and Delete cut, copy, paste and delete its clip, and Ctrl+D puts it in the scene below; a right click (a long
 press on a phone) offers the same. Shift with an arrow key or a click selects several cells, and the keys act on all of them. A cell is one scene: a clip
 that plays in several scenes leaves only that one, and a pasted clip is as long as the scene it goes in. When an edit would
 move the scenes, they are written into the song as a comment, `// INTRO 4, VERSE 8 = 12 bars`: change the names there. 
 
-A scene is edited on its name, at the right: Ctrl+D duplicates it, Delete takes it out, and a right click also has **Length...**. The
+Click a scene's name, at the right, to launch it. It plays again and again until you launch another one, as in Live, so you
+can play the song live, scene by scene. **Back to Arrangement**, which lights beside Undo and Redo, lets the song play on from there, with
+every part back in it. A song that says nowhere how long it is does not stay in a scene.
+
+A scene is edited on its name: Ctrl+D duplicates it, Delete takes it out, and a right click also has **Length...**. The
 + and - beside the title Scenes add an empty scene below the selected one, and take the selected one out. The
 bars after it move in every part, in the automation and in everything else that lasts the whole song. Code that counts the bars of
 the song as a number cannot be moved: a notice says so.
@@ -823,8 +840,10 @@ s("bd*4, ~ cp ~ cp, [~ oh]*4").bank("RolandTR909")
 | Ctrl+Alt+A, Ctrl+Alt+S | Show the song as Arrangement, as Session |
 | Space | In the Arrangement and the Session: play, stop |
 | Tab, Shift+Tab | In the Arrangement and the Session: change to the other one, open the clip. After Escape, Tab moves to the next button as everywhere |
-| Arrow keys, Enter | In the Session: select a cell, play it |
-| Shift + arrow keys, Shift + click, Ctrl+A | In the Session: select several cells, all of them. Escape goes back to one |
+| Arrow keys, Enter | In the Session: select a cell, play or stop it. In the Arrangement the arrow keys move the cursor |
+| Shift + arrow keys, Shift + click, Ctrl+A | In the Session: select several cells, all of them. Escape goes back to one. In the Arrangement, Shift picks bars and clips |
+| Ctrl+E, Ctrl+J | In the Arrangement: split the clip at the cursor, join the picked clips |
+| Ctrl+R, F2 | In the Arrangement: rename the picked clip. In the Session: F2 |
 | Ctrl+X, Ctrl+C, Ctrl+V, Delete | In the Arrangement and the Session: cut, copy, paste and delete the selected clips |
 | Ctrl+D | In the Arrangement: the clip again after itself. In the Session: the selected clips again in the scene below; on a scene, the whole scene again |
 | Alt+Left, Alt+Right | Back and forward between the views of the song |

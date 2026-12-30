@@ -25,6 +25,8 @@ export interface ArrangementState {
 	playing: boolean;
 	clock: { cycle: number; cps: number; at: number; lands?: number } | undefined;
 	queued: { section: number; at: number } | undefined;
+	/** The scene that stays, until Back to Arrangement. */
+	held: number | undefined;
 	/** The parts launched by hand from the grid, by column. */
 	launches: Map<number, ClipLaunchView>;
 	automation: AutomationView;
@@ -41,9 +43,9 @@ export interface ArrangementState {
 	/** The breakpoint picked last (Delete removes it), and the lane being dragged, drawn from this copy until mouse-up. */
 	selected: { key: string; index: number } | undefined;
 	editing: { key: string; points: Point[] } | undefined;
-	/** The clip picked last in a part lane (lane = part index), what Delete, Ctrl+C, Ctrl+X and Ctrl+D act on. */
+	/** The clip or the span of bars picked last in a part lane (lane = part index), what the keys act on. */
 	clipPick: ClipSpot | undefined;
-	/** The insert marker: where Ctrl+V pastes. */
+	/** The cursor, on a bar line: where Ctrl+V pastes and Ctrl+E cuts. */
 	marker: { lane: number; bar: number } | undefined;
 	/** Where a clip being dragged would land, drawn until the host's next model. */
 	ghost: ClipSpot | undefined;
@@ -58,6 +60,8 @@ export interface ClipSpot {
 	lane: number;
 	start: number;
 	bars: number;
+	/** Bars picked by hand: they may hold several clips, a part of one, or none. */
+	range?: boolean;
 }
 
 export function newArrangementState(mode: ArrangementMode, saved: ArrangementSaved): ArrangementState {
@@ -72,6 +76,7 @@ export function newArrangementState(mode: ArrangementMode, saved: ArrangementSav
 		playing: false,
 		clock: undefined,
 		queued: undefined,
+		held: undefined,
 		launches: new Map(),
 		automation: { lanes: [], armed: false, recording: false, overridden: false },
 		zoom: saved.zoom ?? 0,
@@ -102,6 +107,8 @@ export interface PaneHost {
 	readout(position: number | undefined): void;
 	/** Shows a line in the toolbar for a moment: why a gesture was not done. */
 	say(text: string): void;
+	/** Scrolls the timeline so a bar of a part lane is in sight. */
+	reveal(lane: number, bar: number): void;
 }
 
 /** The song's position in cycles now, from the last clock and its tempo. */

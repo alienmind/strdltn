@@ -74,7 +74,7 @@ async function session(t: Ctx, out: Results): Promise<void> {
 	await api.arrangementShow('session');
 	const slots = await lookUntil(t, '.slot', (g) => (g.read?.count ?? 0) > 0, 5000);
 	const elements = slots.read?.elements ?? [];
-	const clip = elements.findIndex((e) => e.classes.includes('filled') && !e.classes.includes('code'));
+	const clip = elements.findIndex((e) => e.classes.includes('filled') && !e.classes.includes('playing') && !e.classes.includes('code'));
 	const code = elements.findIndex((e) => e.classes.includes('code'));
 	out.slots = { count: slots.read?.count, clip, code };
 	// No read-only mode: a part made by code, growl, has cells like any other part.
@@ -88,6 +88,8 @@ async function session(t: Ctx, out: Results): Promise<void> {
 		expectTrue('A10', 'a second click stops it at the next bar', await until(() => api.arrangement().launches.some((l) => l.section === undefined), 8000));
 		await gesture(t, '.scene', [{ click: true }], { nth: 0 });
 		expect('A11', 'a scene button takes every part back to the song', await until(() => api.arrangement().launches.length === 0, 8000), true);
+		// The next parts want the song to run on.
+		api.arrangementMessage({ type: 'release' });
 	}
 	if (code >= 0) {
 		const before = api.arrangement().launches.length;

@@ -245,14 +245,9 @@ export class Session {
 		if (this.ready) this.post({ type: 'tutorialVerify' });
 	}
 
-	/** A cell of the Session grid: a part (its engine label) loops a section or a clip from the next bar line, or stops there. */
-	launchClip(launch: Omit<Extract<ToWebview, { type: 'launchClip' }>, 'type'>): void {
-		if (this.ready) this.post({ type: 'launchClip', ...launch });
-	}
-
-	/** Jumps to the start of a section at the next bar line: a scene launch of the Session grid. */
-	launch(section: number): void {
-		if (this.ready) this.post({ type: 'launch', section });
+	/** A launch of the Session grid: a scene, one part's clip, or Back to Arrangement. */
+	launch(message: Extract<ToWebview, { type: 'launch' | 'launchClip' | 'release' }>): void {
+		if (this.ready) this.post(message);
 	}
 
 	/** Scans the samples folder again, after files were added or removed. */

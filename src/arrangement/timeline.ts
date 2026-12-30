@@ -13,7 +13,7 @@ export const SECTIONS = 16;
 export const RULER = NUMBERS + SECTIONS;
 export const OVERVIEW = 14;
 export const LANE = 40;
-const TITLE = 12;
+export const TITLE = 12;
 /** How near (CSS pixels) a pointer has to be to a breakpoint to take it. */
 export const HIT = 6;
 
@@ -53,6 +53,7 @@ export function drawLayer(g: CanvasRenderingContext2D, view: TimelineView, w: nu
 	drawLanes(g, view, w, h);
 	g.restore();
 	drawRuler(g, view, w, first, last);
+	drawCursorFlag(g, view);
 	drawOverview(g, view, w, h, bars);
 }
 
@@ -115,15 +116,27 @@ function drawClipMarks(g: CanvasRenderingContext2D, view: TimelineView, lane: nu
 	g.strokeStyle = view.colors.focus ?? '';
 	g.lineWidth = 2;
 	const outline = (spot: ClipSpot) => g.strokeRect(xOf(view, spot.start) + 1, top + 2, Math.max(2, spot.bars * view.zoom - 3), LANE - 5);
-	if (marks.pick?.lane === lane) outline(marks.pick);
+	if (marks.pick?.lane === lane) {
+		outline(marks.pick);
+		if (marks.pick.range) {
+			g.globalAlpha = 0.25;
+			g.fillStyle = view.colors.focus ?? '';
+			g.fillRect(xOf(view, marks.pick.start), top + 1, marks.pick.bars * view.zoom, LANE - 3);
+			g.globalAlpha = 1;
+		}
+	}
 	if (marks.ghost?.lane === lane) {
 		g.setLineDash([4, 3]);
 		outline(marks.ghost);
 		g.setLineDash([]);
 	}
 	if (marks.marker?.lane === lane) {
+		const x = Math.round(xOf(view, marks.marker.bar));
+		// Dark beside light, so it shows on a clip of any color.
+		g.fillStyle = view.colors.bg ?? '';
+		g.fillRect(x - 2, top, 4, LANE - 1);
 		g.fillStyle = view.colors.fg ?? '';
-		g.fillRect(Math.round(xOf(view, marks.marker.bar)), top, 1, LANE - 1);
+		g.fillRect(x - 1, top, 2, LANE - 1);
 	}
 	g.lineWidth = 1;
 }
@@ -161,6 +174,20 @@ function drawRuler(g: CanvasRenderingContext2D, view: TimelineView, w: number, f
 		g.fillText(section.label, Math.max(x, 0) + 4, NUMBERS + (SECTIONS - 2) / 2);
 		g.restore();
 	}
+}
+
+/** The cursor's place on the ruler: a small flag over its bar line. */
+function drawCursorFlag(g: CanvasRenderingContext2D, view: TimelineView): void {
+	const bar = view.clipMarks?.marker?.bar;
+	if (bar === undefined) return;
+	const x = Math.round(xOf(view, bar));
+	g.fillStyle = view.colors.fg ?? '';
+	g.beginPath();
+	g.moveTo(x - 5, RULER - 7);
+	g.lineTo(x + 5, RULER - 7);
+	g.lineTo(x, RULER - 1);
+	g.closePath();
+	g.fill();
 }
 
 /** The whole song, one mark per clip and lane, the part in view outlined. */

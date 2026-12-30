@@ -15,6 +15,15 @@ export interface SelectorRun {
 	bars: number;
 	/** How the run was written: `@n`, `!n`, or a bare step (one step, or `@`/`!` would be added when it grows). */
 	style: '@' | '!' | 'bare';
+	/** Which bar of its part the run starts with, where the form can say so (arrangeCut.ts). */
+	offset?: number;
+	/** The part changes from bar to bar: a run cut in two goes on in its second half. */
+	varies?: boolean;
+}
+
+/** `run` without its first `bars` bars. */
+function later(run: SelectorRun, bars: number): SelectorRun {
+	return run.varies ? { ...run, offset: (run.offset ?? 0) + bars } : run;
 }
 
 export interface Selector {
@@ -125,16 +134,16 @@ export function mergeRuns(runs: readonly SelectorRun[]): SelectorRun[] {
 
 /**
  * Bars `start` to `start + bars` set to `key` (a rest when none), over what was there, within `total` bars: a run cut
- * keeps its key and style on both sides. A new run takes `style`.
+ * keeps its key and style on both sides. A new run takes `style`, and starts where `like` does.
  */
-export function overwriteRuns(runs: readonly SelectorRun[], start: number, bars: number, key: string | undefined, total: number, style: SelectorRun['style']): SelectorRun[] {
+export function overwriteRuns(runs: readonly SelectorRun[], start: number, bars: number, key: string | undefined, total: number, style: SelectorRun['style'], like?: Pick<SelectorRun, 'offset' | 'varies'>): SelectorRun[] {
 	const from = Math.max(0, Math.min(total, start));
 	const to = Math.max(from, Math.min(total, start + bars));
 	const out: SelectorRun[] = [];
 	const placed = placeSelector(fitSelector(runs, total));
 	let put = false;
 	const place = () => {
-		if (!put && to > from) out.push({ ...(key === undefined ? {} : { key }), bars: to - from, style: to - from === 1 ? 'bare' : style });
+		if (!put && to > from) out.push({ ...(key === undefined ? {} : { key, ...like }), bars: to - from, style: to - from === 1 ? 'bare' : style });
 		put = true;
 	};
 	for (const run of placed) {
@@ -147,7 +156,7 @@ export function overwriteRuns(runs: readonly SelectorRun[], start: number, bars:
 		} else {
 			if (run.start < from) out.push(resized(plain, from - run.start));
 			place();
-			if (end > to) out.push(resized(plain, end - to));
+			if (end > to) out.push(resized(later(plain, to - run.start), end - to));
 		}
 	}
 	place();
@@ -156,6 +165,29 @@ export function overwriteRuns(runs: readonly SelectorRun[], start: number, bars:
 
 export function resized(run: SelectorRun, bars: number): SelectorRun {
 	return { ...run, bars, style: run.style === 'bare' && bars !== 1 ? '@' : run.style };
+}
+
+/** The run at bar `at` cut in two there, or undefined when a run starts there already or none plays. */
+export function splitRuns(runs: readonly SelectorRun[], at: number): SelectorRun[] | undefined {
+	const index = placeSelector(runs).findIndex((run) => run.key !== undefined && at > run.start && at < run.start + run.bars);
+	const run = runs[index];
+	if (!run) return undefined;
+	const left = at - (placeSelector(runs)[index]?.start ?? 0);
+	return [...runs.slice(0, index), resized(run, left), resized(later(run, left), run.bars - left), ...runs.slice(index + 1)];
+}
+
+/** The runs from bar `start` to `start + bars` as one, or why they cannot be one: they must play one after the other what one run plays. */
+export function joinRuns(runs: readonly SelectorRun[], start: number, bars: number): SelectorRun[] | string {
+	const placed = placeSelector(runs);
+	const inside = placed.filter((run) => run.start >= start && run.start + run.bars <= start + bars);
+	const [first] = inside;
+	if (inside.length < 2 || !first || inside.reduce((sum, run) => sum + run.bars, 0) !== bars) return 'select two or more clips that are side by side, then join them';
+	if (inside.some((run) => run.key !== first.key)) return 'the clips play different things or have a gap between them: only clips that go on from each other can be joined here';
+	const goesOn = inside.every((run) => !run.varies || (run.offset ?? 0) - (first.offset ?? 0) === run.start - first.start);
+	if (!goesOn) return 'the second clip does not go on where the first one ends, so one clip cannot play both';
+	const { start: _start, ...plain } = first;
+	const at = placed.indexOf(first);
+	return [...runs.slice(0, at), resized(plain, bars), ...runs.slice(at + inside.length)];
 }
 
 /** The runs cut, or padded with a rest, to `total` bars. */

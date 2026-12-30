@@ -60,8 +60,11 @@ export class PageRelay {
 	/** A message of the page for the views or for the MIDI bridge. */
 	fromPage(message: FromPage): void {
 		switch (message.type) {
-			case 'jump':
 			case 'clipLaunches':
+				this.deps.owner()?.post({ type: 'clipsMoved', launches: message.launches });
+				void this.deps.owner()?.receive(message);
+				return;
+			case 'jump':
 			case 'devices':
 			case 'frame':
 			case 'scopes':

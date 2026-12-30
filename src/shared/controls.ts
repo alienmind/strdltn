@@ -205,6 +205,8 @@ export function parseArrangement(code: string): { lengthCycles?: number; section
 		const total = best.reduce((sum, s) => sum + s.cycles, 0);
 		return { lengthCycles: validHeader ?? total, sections: best, lengthFixed: ARRANGED_LENGTH };
 	}
+	const named = validHeader ? listedScenes(code, validHeader) : undefined;
+	if (validHeader && named) return { lengthCycles: validHeader, sections: named };
 	if (validHeader) return { lengthCycles: validHeader, sections: [{ label: `${validHeader} bars`, start: 0, cycles: validHeader }] };
 	const fromSelectors = selectorSections(code);
 	if (fromSelectors.length) return { lengthCycles: songLength(fromSelectors), sections: fromSelectors };

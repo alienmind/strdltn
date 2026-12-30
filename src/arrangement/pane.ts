@@ -217,6 +217,15 @@ export class TimelinePane {
 		this.invalidate();
 	}
 
+	/** The cursor went to a bar of a part lane by a key: it stays in sight. */
+	reveal(lane: number, bar: number): void {
+		const state = this.host.state;
+		const x = bar * state.zoom - state.scrollX;
+		const y = lane * LANE - state.scrollY;
+		const room = this.height - RULER - OVERVIEW - LANE;
+		this.scrollBy(x < 0 ? x - 20 : x > this.width - 20 ? x - this.width / 2 : 0, y < 0 ? y : y > room ? y - room : 0);
+	}
+
 	private overviewTo(x: number): void {
 		const state = this.host.state;
 		const bars = songBars(state.sections);
@@ -303,7 +312,7 @@ export class TimelinePane {
 			return this.editor.start(event, hit, x, y);
 		}
 		const lane = hit ? undefined : this.clips.laneAt(y);
-		if (lane !== undefined && state.zoom) this.clips.start(event, lane, x);
+		if (lane !== undefined && state.zoom) this.clips.start(event, lane, x, y);
 	}
 
 	private onContextMenu(event: MouseEvent): void {
@@ -338,7 +347,11 @@ export class TimelinePane {
 	private onKey(event: KeyboardEvent): void {
 		const state = this.host.state;
 		const key = event.key;
-		if (this.clips.key(event)) return event.preventDefault();
+		if (this.clips.key(event)) {
+			// VS Code reads the keys that reach the window: Ctrl+E, Ctrl+J and Ctrl+R are commands of its own.
+			event.stopPropagation();
+			return event.preventDefault();
+		}
 		if (key === '+' || key === '=') this.zoomBy(1.5);
 		else if (key === '-') this.zoomBy(1 / 1.5);
 		else if (key === '0') this.fit(true);

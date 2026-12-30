@@ -46,14 +46,23 @@ test('the row of a launched clip is the clicked one when it holds the key, else 
 	assert.equal(keyRow(cells, 'Q'), -1);
 });
 
-test('a press on a cell loops it, and stops it from the cell it was launched from', () => {
+test('a press on a cell loops it, and stops it when it plays, launched by hand or by its scene', () => {
 	const filled = { kind: 'section', filled: true } as const;
+	const a = { kind: 'clip', key: 'A' } as const;
 	assert.deepEqual(pressCell(filled, 1), { section: 1 });
-	assert.equal(pressCell(filled, 1, { chain: 'a', at: 0, section: 1 }), 'stop');
 	assert.equal(pressCell({ kind: 'section', filled: false }, 0), 'stop');
 	assert.equal(pressCell(undefined, 0), 'empty');
-	const own = { chain: 'a', at: 0, clip: 'A' };
-	assert.equal(pressCell({ kind: 'clip', key: 'A' }, 1, own, 1), 'stop');
-	assert.deepEqual(pressCell({ kind: 'clip', key: 'A' }, 0, own, 1), { clip: 'A' });
+	for (const launched of [true, false]) {
+		assert.equal(pressCell(filled, 1, { playing: 1, launched }), 'stop');
+		assert.equal(pressCell(a, 1, { playing: 1, launched }), 'stop');
+		assert.deepEqual(pressCell(a, 0, { playing: 1, launched }), { clip: 'A' });
+	}
+});
+
+test('a press on a cell that waits takes it back', () => {
+	const a = { kind: 'clip', key: 'A' } as const;
+	assert.equal(pressCell(a, 1, { playing: 0, queued: 1, launched: true }), 'stop');
+	assert.deepEqual(pressCell(a, 1, { playing: 1, queued: -2, launched: true }), { clip: 'A' }, 'it was about to stop');
+	assert.deepEqual(pressCell(a, 1, { playing: 1, queued: 0, launched: true }), { clip: 'A' }, 'another clip was about to play');
 	assert.equal(pressCell({ kind: 'code' }, 0), 'code');
 });

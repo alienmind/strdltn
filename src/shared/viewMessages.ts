@@ -72,6 +72,7 @@ const isPoint: Check = (value) => Array.isArray(value) && (value.length === 2 ||
 const ARRANGEMENT: Checks = {
 	seek: { cycle: isNumber },
 	launch: { section: isIndex },
+	release: {},
 	launchClip: { chain: isIndex, section: optional(isIndex), clip: optional(isText), row: optional(isIndex) },
 	// Its bars are checked against the song's length where they are written (`gestureProblem` of clipEdit.ts).
 	clipEdit: { chain: isIndex, part: optional(isText), gesture: shape({ op: isText }), scenes: optional(isFlag) },

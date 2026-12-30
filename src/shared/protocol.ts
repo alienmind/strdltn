@@ -175,8 +175,15 @@ export type ToWebview =
 	| { type: 'limiter'; on: boolean }
 	/** Jump the running scheduler to `cycle`. */
 	| { type: 'seek'; cycle: number }
-	/** A scene of the Session grid: jump to the start of section `section` at the next bar line. Answered with `jump`. */
-	| { type: 'launch'; section: number }
+	/**
+	 * A scene of the Session grid: jump to the start of section `section` at the next bar line, or at once (`now`), and
+	 * stay in it. Answered with `jump`.
+	 */
+	| { type: 'launch'; section: number; now?: boolean }
+	/** Back to Arrangement: no scene stays and no part is launched by hand any more, the song plays on. */
+	| { type: 'release' }
+	/** To a silent webview: the engine page's time line moved, its launched parts are at these cycles now. */
+	| { type: 'clipsMoved'; launches: ClipLaunchView[] }
 	/**
 	 * One clip of the Session grid: part `chain` loops `section` from the next bar line, or stops there (nothing given).
 	 * A clip `clip` of a part in clip form loops its run `span` of the song, or plays from `solo`, code evaluated beside
@@ -344,9 +351,9 @@ export type FromWebview =
 	| { type: 'activity'; report: ActivityReport }
 	/**
 	 * A launch of section `section`: `queued` waits for bar `at`, `landed` jumped there to cycle `to`, `dropped` was
-	 * replaced by another launch, or the song stopped before the bar.
+	 * replaced by another launch, or the song stopped before the bar. From `landed` on the scene stays, until `released`.
 	 */
-	| { type: 'jump'; state: 'queued' | 'landed' | 'dropped'; section: number; at: number; to: number }
+	| { type: 'jump'; state: 'queued' | 'landed' | 'dropped' | 'released'; section: number; at: number; to: number }
 	/** The parts launched by hand and what each does from when: sent on each launch, and empty when they are cleared. */
 	| { type: 'clipLaunches'; launches: ClipLaunchView[] }
 	/** The answer to `askCursor`: the offset of the main cursor in the code. */

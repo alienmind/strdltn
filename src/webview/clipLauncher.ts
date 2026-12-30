@@ -109,6 +109,24 @@ export class ClipLauncher {
 		return [...this.views.values()].map((view) => view.at);
 	}
 
+	/** The song's time line moved by `cycles`: what was launched goes on as it was, on the new one. */
+	shift(cycles: number): void {
+		if (!cycles || !this.states.size) return;
+		for (const [chain, segments] of this.states) this.states.set(chain, segments.map((s) => ({ ...s, from: s.from + cycles })));
+		for (const [chain, view] of this.views) this.views.set(chain, { ...view, at: view.at + cycles });
+		this.deps.post({ type: 'clipLaunches', launches: [...this.views.values()] });
+	}
+
+	/** Where the engine page has the launches now, for a silent webview: its own move to there. */
+	follow(launches: readonly ClipLaunchView[]): void {
+		for (const { chain, at } of launches) {
+			const view = this.views.get(chain);
+			if (!view || view.at === at) continue;
+			this.states.set(chain, (this.states.get(chain) ?? []).map((s) => ({ ...s, from: s.from + at - view.at })));
+			this.views.set(chain, { ...view, at });
+		}
+	}
+
 	clear(): void {
 		if (!this.states.size) return;
 		this.states.clear();

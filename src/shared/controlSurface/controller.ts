@@ -140,7 +140,7 @@ export class SurfaceController {
 	private pad(session: SurfaceSession, column: number, row: number): void {
 		const part = session.parts[column];
 		if (!part || row >= session.rows.length) return;
-		const press = pressCell(session.cells[column]?.[row], row, session.launches.get(column), session.launchRows.get(column));
+		const press = pressCell(session.cells[column]?.[row], row, session.playing ? columnNow(session, column) : undefined);
 		if (press === 'code') return this.host.say(`${part.name} is made by code: its clips cannot be launched`);
 		// As in Live, an empty slot stops its part.
 		if (press === 'empty' || press === 'stop') return this.stopPart(session, column, row);

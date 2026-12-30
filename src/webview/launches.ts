@@ -3,10 +3,13 @@
 // the engine page (src/engine/songControls.ts) each hold one, so both engines launch and evaluate the same way, and the
 // clock they post says when the first of them lands, for the countdown of Music Controls and the Session.
 import { type EvalTiming, firstPending } from '../shared/quantize';
-import type { FromWebview } from '../shared/protocol';
+import type { FromWebview, ToWebview } from '../shared/protocol';
 import { ClipLauncher, type ClipLauncherDeps, type LaunchScheduler } from './clipLauncher';
 import { EvalSwitch, type SwitchPat, type SwitchScheduler } from './evalSwitch';
 import { type MovableScheduler, SectionLaunch } from './sectionLaunch';
+
+/** What the host sends to move the song: a seek, a scene, a clip, Back to Arrangement. */
+export type LaunchMessage = Extract<ToWebview, { type: 'seek' | 'launch' | 'launchClip' | 'release' | 'clipsMoved' }>;
 
 export type LaunchesScheduler = LaunchScheduler & MovableScheduler & SwitchScheduler;
 
@@ -35,8 +38,29 @@ export class Launches {
 	constructor(deps: LaunchesDeps) {
 		const { scheduler, code, post, follows } = deps;
 		this.clips = new ClipLauncher({ scheduler, code, post, tag: deps.tag, log: deps.log, ...(follows ? { follows } : {}) });
-		this.sections = new SectionLaunch({ scheduler, code, post, clearClips: () => this.clips.clear(), moved: deps.moved, ...(follows ? { follows } : {}) });
+		this.sections = new SectionLaunch({ scheduler, code, post, clearClips: () => this.clips.clear(), shiftClips: (cycles) => this.clips.shift(cycles), moved: deps.moved, ...(follows ? { follows } : {}) });
 		this.evals = new EvalSwitch({ scheduler, playing: () => (this.sections.songPattern ?? scheduler()?.pattern) as SwitchPat | undefined });
+	}
+
+	/** The answer is the bar a clip launch lands on. */
+	handle(message: LaunchMessage): Promise<number | undefined> | undefined {
+		switch (message.type) {
+			case 'seek':
+				this.sections.seek(message.cycle);
+				return undefined;
+			case 'launch':
+				this.sections.launch(message.section, message.now);
+				return undefined;
+			case 'release':
+				this.sections.release();
+				this.clips.clear();
+				return undefined;
+			case 'clipsMoved':
+				this.clips.follow(message.launches);
+				return undefined;
+			case 'launchClip':
+				return this.clips.launch(message);
+		}
 	}
 
 	/** The host's `play`: the evaluation it starts lands at once for an edit from a view, else on the boundary. */
@@ -54,7 +78,7 @@ export class Launches {
 	/** A stop: what waits is dropped, the next play starts from bar 1 with the newest code. */
 	drop(): void {
 		this.clips.clear();
-		this.sections.drop();
+		this.sections.release();
 		this.evals.drop();
 	}
 

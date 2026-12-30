@@ -1,6 +1,6 @@
 // Steps of the integration test: the song tab's Arrangement and Session modes.
 import * as vscode from 'vscode';
-import type { Ctx } from './context';
+import { type Ctx, sleep } from './context';
 
 /** demo.strudel in the Arrangement and the Session, a scene launch and clip launches. */
 export async function runArrangement(t: Ctx): Promise<void> {
@@ -84,6 +84,7 @@ export async function runArrangement(t: Ctx): Promise<void> {
 			api.arrangementMessage({ type: 'launch', section: 0 });
 			const cleared = await until(() => api.arrangement().launches.length === 0, 5000);
 			results.clipLaunch = { launched, stopped, cleared, launches: api.arrangement().launches, healthy: launchedState?.mode === 'session' };
+			results.held = await sceneStays(t);
 			arrangementChecks(t, results);
 			results.toggle = await laneToggle(t, demo);
 			results.launchStopped = await launchWhileStopped(t, demo);
@@ -113,6 +114,20 @@ type Results = Record<string, unknown>;
 const at = (value: unknown, key: string): unknown => (value && typeof value === 'object' ? (value as Results)[key] : undefined);
 
 /** A1, A5, A6, A9 to A11 and W2 from what the step recorded. */
+/** The scene that was launched last (of 2 bars) plays again and again, until Back to Arrangement. */
+async function sceneStays(t: Ctx): Promise<Results> {
+	const { api, until } = t;
+	await until(() => inSection(t, 0), 5000);
+	const cps = api.controls()?.clock?.cps ?? 0.5;
+	// Longer than the scene: a song that went on would be in the next one. Nothing reports that it stayed.
+	await sleep((3 / cps) * 1000);
+	const stayed = inSection(t, 0);
+	api.arrangementMessage({ type: 'release' });
+	const released = await until(() => api.arrangement().jumps.some((jump) => jump.state === 'released'), 3000);
+	const wentOn = await until(() => inSection(t, 1), (4 / cps) * 1000);
+	return { stayed, released, wentOn };
+}
+
 function arrangementChecks(t: Ctx, results: Results): void {
 	const { expect, expectTrue } = t;
 	const song = results.demo as { sections?: string[]; lanes?: number; clips?: number } | undefined;
@@ -133,6 +148,9 @@ function arrangementChecks(t: Ctx, results: Results): void {
 	expect('A9', 'a cell launches its part', clips?.launched, true);
 	expect('A10', 'the same cell stops it', clips?.stopped, true);
 	expect('A11', 'a scene launch takes every part back to the song', clips?.cleared, true);
+	const held = results.held as Results | undefined;
+	expect('A6', 'a launched scene plays again and again', held?.stayed, true);
+	expect('A6', 'after Back to Arrangement the song plays on', [held?.released, held?.wentOn], [true, true]);
 }
 
 /** A4: M, then S, on a lane header writes `_` and `S` on the part's label, and again takes them off. */

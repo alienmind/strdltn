@@ -3,8 +3,8 @@
 // (src/shared/partClips.ts) shows the key of its run there, so a clip that lasts several sections shows in each of
 // their rows; its clips that no section plays get rows of their own below the scenes, one per key, still launchable.
 import { type Lane, playsIn } from './arrangement.ts';
-import type { ClipLaunchView } from './clipLaunch.ts';
 import type { ArrangementSection } from './controls.ts';
+import type { ColumnState } from './sessionColumn.ts';
 
 export type SessionCell =
 	/** A section of a part that is not in clip form: filled when the part plays in it. */
@@ -32,16 +32,16 @@ export function isFilled(cell: SessionCell | undefined): boolean {
 export type CellPress = { section: number } | { clip: string } | 'stop' | 'code' | 'empty';
 
 /**
- * A press on the cell in `row` of a part whose last launch is `own` (from the cell in `ownRow`): the part loops that
- * section or clip. The cell that loops already stops it, and so does a section the part is silent in. `empty`: a part in
- * clip form has no clip there.
+ * A press on the cell in `row` of a part whose column is in `state` (sessionColumn.ts): the part loops that section or
+ * clip. A cell that plays, by hand or because its scene does, stops, and so does one that waits to play and a section the
+ * part is silent in. One that waits to stop plays on. `empty`: a part in clip form has no clip there.
  */
-export function pressCell(cell: SessionCell | undefined, row: number, own?: ClipLaunchView, ownRow = row): CellPress {
+export function pressCell(cell: SessionCell | undefined, row: number, state?: ColumnState): CellPress {
 	if (cell?.kind === 'code') return 'code';
-	// A clip in several scenes is one clip: only a press on the cell it was launched from stops it.
-	if (cell?.kind === 'clip') return own?.clip === cell.key && ownRow === row ? 'stop' : { clip: cell.key };
-	if (cell?.kind !== 'section') return 'empty';
-	return cell.filled && own?.section !== row ? { section: row } : 'stop';
+	if (cell?.kind !== 'clip' && cell?.kind !== 'section') return 'empty';
+	const plays = state?.queued === row || (state?.playing === row && state.queued === undefined);
+	if (plays || !isFilled(cell)) return 'stop';
+	return cell.kind === 'clip' ? { clip: cell.key } : { section: row };
 }
 
 /** The clip a part in clip form plays in `section`: the key of its run at the section's first bar. */

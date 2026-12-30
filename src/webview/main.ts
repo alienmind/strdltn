@@ -246,13 +246,11 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 		case 'arrangement':
 			return viewport().handle(message.message);
 		case 'seek':
-			launches.sections.seek(message.cycle);
-			break;
 		case 'launch':
-			launches.sections.launch(message.section);
-			break;
 		case 'launchClip':
-			void launches.clips.launch(message);
+		case 'release':
+		case 'clipsMoved':
+			void launches.handle(message);
 			break;
 		case 'askCursor':
 			post({ type: 'cursor', id: message.id, offset: mirror ? mirror.editor.state.selection.main.head : 0 });

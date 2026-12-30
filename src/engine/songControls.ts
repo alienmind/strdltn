@@ -93,11 +93,10 @@ export class SongControls {
 	private apply(message: ToPage): Promise<unknown> | unknown {
 		switch (message.type) {
 			case 'seek':
-				return this.launches.sections.seek(message.cycle);
 			case 'launch':
-				return this.launches.sections.launch(message.section);
 			case 'launchClip':
-				return this.launches.clips.launch(message);
+			case 'release':
+				return this.launches.handle(message);
 			case 'slider':
 				return this.deps.sliders.set(message.id, message.value);
 			case 'limiter':

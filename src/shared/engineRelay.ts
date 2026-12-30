@@ -15,7 +15,7 @@ import { isPartHit } from './rack/hits.ts';
 
 /** Down, host to page. `slider` is the live value of a slider by its id (`slider_<offset>` of the evaluated code). */
 export type ToPage =
-	| Extract<ToWebview, { type: 'seek' | 'launch' | 'launchClip' | 'limiter' | 'preview' | 'midiIn' | 'midiPong' | 'midiPorts' | 'midiMonitor' | 'device' | 'meters' | 'spectrum' }>
+	| Extract<ToWebview, { type: 'seek' | 'launch' | 'launchClip' | 'release' | 'limiter' | 'preview' | 'midiIn' | 'midiPong' | 'midiPorts' | 'midiMonitor' | 'device' | 'meters' | 'spectrum' }>
 	| { type: 'slider'; id: string; value: number }
 	| ToPlugins;
 
@@ -96,7 +96,9 @@ export function readToPage(value: unknown): ToPage | undefined {
 		case 'seek':
 			return num(value.cycle) ? { type: 'seek', cycle: value.cycle } : undefined;
 		case 'launch':
-			return Number.isInteger(value.section) ? { type: 'launch', section: value.section as number } : undefined;
+			return Number.isInteger(value.section) ? { type: 'launch', section: value.section as number, ...(value.now === true ? { now: true } : {}) } : undefined;
+		case 'release':
+			return { type: 'release' };
 		case 'launchClip':
 			return readLaunchClip(value);
 		case 'limiter':
@@ -159,7 +161,7 @@ function readAudioFromPage(value: Record<string, unknown>): FromPage | undefined
 	}
 }
 
-const JUMP_STATES = new Set(['queued', 'landed', 'dropped']);
+const JUMP_STATES = new Set(['queued', 'landed', 'dropped', 'released']);
 const LOG_LEVELS = new Set(['info', 'warn', 'error']);
 
 /** A message of the page for the host, checked; undefined for anything else. */
@@ -168,7 +170,7 @@ export function readFromPage(value: unknown): FromPage | undefined {
 	switch (value.type) {
 		case 'jump': {
 			const { state, section, at, to } = value;
-			return str(state) && JUMP_STATES.has(state) && num(section) && num(at) && num(to) ? { type: 'jump', state: state as 'queued' | 'landed' | 'dropped', section, at, to } : undefined;
+			return str(state) && JUMP_STATES.has(state) && num(section) && num(at) && num(to) ? { type: 'jump', state: state as 'queued' | 'landed' | 'dropped' | 'released', section, at, to } : undefined;
 		}
 		case 'clipLaunches':
 			return Array.isArray(value.launches) && value.launches.every(readView) ? { type: 'clipLaunches', launches: value.launches as ClipLaunchView[] } : undefined;
@@ -197,6 +199,7 @@ export function pageMessageFor(message: ToWebview): ToPage | undefined {
 	switch (message.type) {
 		case 'seek':
 		case 'launch':
+		case 'release':
 		case 'limiter':
 		case 'preview':
 		case 'midiMonitor':

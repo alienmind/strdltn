@@ -9,6 +9,7 @@
 // focus and a tooltip.
 import { type ArrangementTrack, type FromArrangement, type Lane, sectionAt, songPosition, textOnTint } from '../shared/arrangement.ts';
 import type { ClipLaunchView } from '../shared/clipLaunch.ts';
+import { clipName, NO_NAME } from '../shared/clipName.ts';
 import type { RingView } from '../shared/controlSurface/ring.ts';
 import type { ArrangementSection } from '../shared/controls.ts';
 import { countdownLabel } from '../shared/quantize.ts';
@@ -19,6 +20,7 @@ import type { SamplePlace } from '../shared/sampleClip.ts';
 import { pickAudio, readSamples, takeAudioDrops } from '../ui/audioFiles.ts';
 import { el } from '../ui/dom.ts';
 import { showMenu } from '../ui/menu.ts';
+import { nameBox } from '../ui/nameBox.ts';
 import { isTouch } from '../ui/touch.ts';
 import { type EditedGrid, GridEdits } from './gridEdit.ts';
 import { RingFrames } from './rings.ts';
@@ -36,6 +38,8 @@ export interface GridSong {
 export interface GridTime {
 	position: number | undefined;
 	queued?: { section: number; at: number };
+	/** The scene that plays again and again. */
+	held?: number | undefined;
 	launches: Map<number, ClipLaunchView>;
 	lands?: number | undefined;
 }
@@ -45,6 +49,8 @@ export class SessionGrid implements EditedGrid {
 	private readonly grid = this.root.appendChild(el('div', 'grid'));
 	song: GridSong = { tracks: [], sections: [], lanes: [] };
 	private launches = new Map<number, ClipLaunchView>();
+	/** What each column plays now and what waits there; empty while the song stands. */
+	private columns: ColumnState[] = [];
 	/** The row clicked for each column's launch: a clip that shows in several scenes lights there. */
 	private launchRows = new Map<number, number>();
 	private readonly rings = new RingFrames();
@@ -143,6 +149,19 @@ export class SessionGrid implements EditedGrid {
 		if (cell) this.button(cell)?.classList.add('drop');
 	}
 
+	/** The name of a clip, typed in its cell. */
+	rename({ row, column }: CellPlace, key: string): void {
+		const slot = this.button({ row, column });
+		const lane = this.song.lanes[column];
+		if (!slot || !lane) return;
+		nameBox(this.grid, { left: slot.offsetLeft, top: slot.offsetTop + 2, width: slot.offsetWidth }, key, (text) => {
+			const to = clipName(text);
+			if (!to) this.say(NO_NAME);
+			else this.post({ type: 'clipEdit', chain: column, part: lane.chain, gesture: { op: 'rename', key, to }, scenes: true });
+			return !!to;
+		});
+	}
+
 	/** Audio files the user picks, for the cell: a phone has no drag from outside. */
 	addSamples(place: CellPlace): void {
 		void pickAudio().then((files) => files.length && this.dropSamples(place, files));
@@ -225,7 +244,9 @@ export class SessionGrid implements EditedGrid {
 	private slot(track: ArrangementTrack, row: number, column: number): HTMLButtonElement {
 		const cell = this.cells[column]?.[row] ?? { kind: 'empty' };
 		const filled = isFilled(cell);
-		const slot = el('button', `slot${filled ? ' filled' : ''}${cell.kind === 'code' ? ' code' : ''}${track.muted ? ' muted' : ''}`);
+		const slot: HTMLButtonElement = el('button', `slot${filled ? ' filled' : ''}${cell.kind === 'code' ? ' code' : ''}${track.muted ? ' muted' : ''}`);
+		const scene = this.rows[row]?.section;
+		if (scene !== undefined) Object.assign(slot.dataset, { scene, lane: column });
 		if (track.color) {
 			slot.style.setProperty('--track-color', track.color);
 			// The shares of arrangement.css.
@@ -270,11 +291,12 @@ export class SessionGrid implements EditedGrid {
 			}
 			return scene;
 		}
+		scene.dataset.scene = String(sessionRow?.section);
 		scene.appendChild(el('span', 'tri'));
 		scene.appendChild(el('span', 'num', String(row + 1)));
 		scene.appendChild(el('span', 'label', section.label));
 		scene.appendChild(el('span', 'count'));
-		scene.title = `Launch ${section.label} (${section.cycles} bars from bar ${section.start + 1}) on the next boundary of the Quantization. Ctrl+D duplicates the scene, a right click has more`;
+		scene.title = `Launch ${section.label} (${section.cycles} bars from bar ${section.start + 1}) on the next boundary of the Quantization. It plays again and again until you launch another scene or press Back to Arrangement. Ctrl+D duplicates the scene, a right click has more`;
 		scene.addEventListener('click', () => {
 			// Safari gives a clicked button no focus.
 			scene.focus();
@@ -302,12 +324,11 @@ export class SessionGrid implements EditedGrid {
 
 	/**
 	 * A cell: as Live's clip launch, the part loops that section or clip from the next bar line and the others go on. The
-	 * cell that loops already stops it, and so does an empty section cell. An empty cell of a part in clip form does
-	 * nothing on a click: its double click adds a clip.
+	 * cell that plays already stops at the next boundary, and so does an empty section cell. An empty cell of a part in
+	 * clip form does nothing on a click: its double click adds a clip.
 	 */
 	private launchCell(row: number, column: number, cell: SessionCell): void {
-		const current = this.launches.get(column);
-		const press = pressCell(cell, row, current, this.launchRows.get(column));
+		const press = pressCell(cell, row, this.columns[column]);
 		if (press === 'code') return this.say(`${this.song.tracks[column]?.name ?? 'This part'} is made by code: its clips are read-only. Double click to go to its code`);
 		if (press === 'empty' && this.song.lanes[column]?.form === 'clips') return;
 		// The cell clicked is where a clip that shows in several scenes lights.
@@ -358,15 +379,14 @@ export class SessionGrid implements EditedGrid {
 		this.sceneButtons.forEach((button, row) => {
 			button.classList.toggle('playing', row === scene && !this.launches.size);
 			button.classList.toggle('queued', row === queued?.section);
+			button.classList.toggle('held', row === time.held);
 			const count = button.querySelector('.count') as HTMLElement | null;
 			if (!count) return;
 			count.textContent = row === queued?.section && position !== undefined ? countdownLabel(queued.at - position) : '';
 		});
-		this.song.tracks.forEach((_, column) => {
-			const own = this.launches.get(column);
-			const state = columnState(this.cells[column] ?? [], { scene, position, queuedScene: queued?.section, own, ownRow: this.launchRows.get(column) });
-			this.tickColumn(column, state, position);
-		});
+		const states = this.song.tracks.map((_, column) => columnState(this.cells[column] ?? [], { scene, position, queuedScene: queued?.section, own: this.launches.get(column), ownRow: this.launchRows.get(column) }));
+		states.forEach((state, column) => this.tickColumn(column, state, position));
+		this.columns = position === undefined ? [] : states;
 	}
 
 	private tickColumn(column: number, state: ColumnState, position: number | undefined): void {
@@ -390,10 +410,10 @@ export class SessionGrid implements EditedGrid {
 		const own = this.launches.get(column);
 		const lane = this.song.lanes[column];
 		const cell = this.cells[column]?.[row];
-		if (lane && cell?.kind === 'clip') return clipProgress(lane, cell.key, own, position, this.song.sections);
-		if (lane?.generated) return runProgress(lane, position, this.song.sections);
 		const index = this.rows[row]?.section;
 		const section = index === undefined ? undefined : this.song.sections[index];
+		if (lane && cell?.kind === 'clip') return clipProgress(lane, cell.key, own, position, this.song.sections, section);
+		if (lane?.generated) return runProgress(lane, position, this.song.sections);
 		if (!section) return 0;
 		const into = own && position >= own.at ? (position - own.at) % section.cycles : songPosition(position, this.song.sections) - section.start;
 		return Math.min(1, Math.max(0, into / section.cycles));
@@ -403,7 +423,7 @@ export class SessionGrid implements EditedGrid {
 /** The tooltip of a cell in row `row` (a scene's name, or the key of a row below the scenes). */
 function cellTitle(name: string, cell: SessionCell, row: string, scene: boolean): string {
 	if (cell.kind === 'code') return `${name} is made by code: its clips are read-only. Double click: go to its code`;
-	if (cell.kind === 'clip') return `Clip ${cell.key} of ${name}${scene ? ` in ${row}` : ''}. Click: it loops from the next bar, the other parts go on; click again to stop it. Right click: edit or rename it`;
+	if (cell.kind === 'clip') return `Clip ${cell.key} of ${name}${scene ? ` in ${row}` : ''}. Click: it loops from the next bar, the other parts go on; a click on a clip that plays stops it. Right click: edit or rename it`;
 	if (cell.kind === 'section' && cell.filled) return `${name} in ${row}. Click: ${name} alone loops ${row} from the next bar, the other parts go on; click again to stop it`;
 	if (cell.kind === 'section') return `${name} is silent in ${row}. Click: stop ${name} at the next bar. Double click: a new empty clip in ${row}`;
 	return scene ? `Double click: a new empty clip of ${name} in ${row}` : `Double click: a new empty clip of ${name}`;

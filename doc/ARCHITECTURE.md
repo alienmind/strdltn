@@ -2866,6 +2866,10 @@ divided last so a bar line stays a whole number. It lands three things, in both 
 object (`src/webview/launches.ts`) that the song's webview and the engine page (`src/engine/songControls.ts`) each
 hold:
 
+- **A scene that stays.** After it lands, `SectionLaunch` keeps the scene (`held`) and jumps back to its start at its end,
+  until another launch, a seek, a stop or `release` (Back to Arrangement, `src/arrangement/backButton.ts`). Each jump moves
+  the song's time line, so the clips launched by hand are shifted with it (`shiftClips`) and play on. The host posts `held`
+  to the panels. A song that says nowhere how long it is has no end of a scene, and plays on.
 - **A scene launch** (`SectionLaunch`, below) and **a clip launch** (`ClipLauncher`, "One clip") take their cycle
   from it, reading the quantization from the code that plays.
 - **An evaluation of the user's code in a playing song** (Ctrl+Enter, Play of a changed song, an edit typed in
@@ -2994,14 +2998,19 @@ so a gesture is one undo step, then evaluates the song if it plays. `total` is t
 
 | Gesture | Writes |
 |---|---|
-| Click a clip | Nothing: picks it (outlined in the focus color) and puts the insert marker at its end |
-| Click empty space of a part lane | Nothing: the insert marker (a thin line) goes there |
+| Click in a part lane | Nothing: the cursor (`marker`, a white line with a dark edge and a flag on the ruler) goes to the nearest bar line, and the clip under the pointer is picked (outlined in the focus color) |
+| Drag over the body of a clip or empty space; Shift and a click or an arrow | Nothing: picks bars (`clipPick` with `range`), which may hold several clips |
 | Double click empty space | A new empty clip of one bar there (`draw`) |
-| Drag a clip, Ctrl at the drop | Moves it (`move`), or a copy goes there (`move` with `copy`); a dashed outline shows where it lands |
+| Drag a clip's title, Ctrl at the drop | Moves it (`move`), or a copy goes there (`move` with `copy`); a dashed outline shows where it lands. A finger drags the whole clip. Over the Clips button (or with Tab) the Session comes up, and a drop on a scene writes `place`: the clip there, as long as the scene (`src/arrangement/sceneDrop.ts` finds the cell on the page by its `data-scene`) |
 | Drag a clip's edge | Longer or shorter from that side (`resize`) |
 | Delete, Backspace | The picked clip goes (`delete`) |
 | Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste at the insert marker. A copy (`copy`) keeps the clip's key and text in the host (`copyClip`), so a paste (`paste`) works after a cut or a move of the original, and in another song as a new clip; the marker moves to the pasted clip's end |
 | Ctrl+D | The picked clip again right after it (`duplicate`) |
+| Ctrl+E | The clip in two at the cursor, or cuts at both ends of the picked bars (`split`; `splitsAt` in `src/shared/clipSpan.ts`). Of a clip that is not the same in every bar the second half plays its own bars, see "Clips that move" |
+| Ctrl+J | The picked clips as one (`join`) |
+| Ctrl+R, F2 | The name in its title (`src/ui/nameBox.ts`), written by `rename` |
+
+The pane stops these keys (`stopPropagation`), or VS Code would run its own commands of Ctrl+E, Ctrl+J and Ctrl+R too.
 
 A section picked by name is scrolled into sight, and Follow waits until the playhead comes to it or the song stops
 (`ArrangementPane.parked`).
@@ -3115,6 +3124,12 @@ author's form.
   three, so the style is part of what plays), a rest keeps `~` or `-`, `/N` stays, the spaces and line breaks between
   steps stay. A selector shorter than the song is repeated to the song's length first, so the other bars play the same. A selector shared by parts moves all of them. Copy, paste, add and rename
   are refused for these forms. Each case has a test that the text outside the selector is unchanged.
+- **Clips that move** (`src/shared/steady.ts`, `clipBars.ts`). A part that plays for the whole song plays by the song's
+  position, so bars 33 to 40 of it moved to bar 9 would play what the part has at bar 9. When the part is not the same in every
+  bar, its `arrange` gets entries that carry their own bars: `[8, upper.ribbon(32, 8)]`. `.early(32)` in place of `ribbon`
+  was measured wrong: from the second pass of the song on it plays other bars. The first cut starts from the clips the page shows
+  (`shown`), so the silent bars become `silence` and the drag moves what is seen. Levels that follow the song outside the
+  part's string (`.gain(...)` with a value per section) stay with the position.
 - **First cut of a part with no form** (`src/shared/arrangeCut.ts`, `runGestures.ts`). A part that says nowhere when it
   plays (a plain string, code, a stack member) plays for the whole song. Its first cut or insert is written as the
   setting `strdltn.arrangementStyle` says. `arrange` (the default, the form most

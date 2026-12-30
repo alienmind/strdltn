@@ -41,7 +41,7 @@ export class ClipWriter {
 			const text = song.text;
 			if (!this.isStill(song, chain, name)) return;
 			if (gesture.op === 'copy') return this.copy(song, chain, gesture);
-			const result = partGesture(text, chain, gesture, this.style, this.pasted(song).get(ALONE));
+			const result = partGesture(text, chain, gesture, this.style, this.pasted(song).get(ALONE), this.shown(song, chain));
 			this.output.line(`arrangement: ${gesture.op} on part ${chain}: ${'refused' in result ? result.refused : 'written'}`);
 			if ('refused' in result) return void (await applyEdits(song, result));
 			await this.write(song, scenes ? keepScenes(text, result.code) : result.code);
@@ -52,7 +52,7 @@ export class ClipWriter {
 	block(song: Song, gestures: BlockGesture[], keep = false): Promise<void> {
 		return this.queue(`${gestures.length} gestures`, async () => {
 			if (!gestures.every(({ chain, part }) => this.isStill(song, chain, part))) return;
-			const { code, board, refused } = blockGestures(song.text, gestures, this.style, this.pasted(song));
+			const { code, board, refused } = blockGestures(song.text, gestures, this.style, this.pasted(song), (chain) => this.shown(song, chain));
 			// The first clip is also there for a paste of one clip.
 			if (keep) this.board = { uri: song.key, clips: new Map([[ALONE, [...board.values()][0]!] as const, ...board].filter(([, clip]) => clip)) };
 			if (refused.length) void notices.hint(`strdltn: some cells were left as they are: ${refused.join('; ')}`, 6000);
@@ -88,6 +88,11 @@ export class ClipWriter {
 	private async askBars(title: string, now: number, max: number): Promise<number | undefined> {
 		const answer = await notices.line({ title, value: String(now), problem: isBars(max) });
 		return answer ? Number(answer) : undefined;
+	}
+
+	/** The clips the views show for a part. */
+	private shown(song: Song, chain: number): Lane['clips'] | undefined {
+		return this.actions.lanes(song)[chain]?.clips;
 	}
 
 	private get style(): ArrangementStyle {

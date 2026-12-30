@@ -1,18 +1,19 @@
 import { playingChains, type PlayingSong } from '../shared/partChoice';
 import { type Disposable, type Log, notices, type Place, project, type Song, songs, tabs, texts } from '#host';
 import { isSong } from './workspace';
-import { type ActivityReport, type ArrangementMode, type FromArrangement, type JumpState, type Lane, songSections, type ToArrangement } from '../shared/arrangement';
+import { type ActivityReport, type ArrangementMode, type FromArrangement, type JumpState, type Lane, songBars, songSections, type ToArrangement } from '../shared/arrangement';
 import type { AutomationView, Point } from '../shared/automation';
 import { memberToggleEdits, readChains } from '../shared/chains';
 import { type ClockSnapshot, parseArrangement } from '../shared/controls';
-import type { ClipLaunch, ClipLaunchView } from '../shared/clipLaunch';
+import { type ClipLaunch, type ClipLaunchView, launchSpan } from '../shared/clipLaunch';
 import { soloClipCode } from '../shared/clipEdit';
 import type { SampleFile, SamplePlace } from '../shared/sampleClip';
-import { partForm, partForms } from '../shared/partClips';
+import { loopRuns, partForm, partForms, placeRuns } from '../shared/partClips';
 import { partLanes, type PartLanes } from '../shared/partLanes';
 import type { RingView } from '../shared/controlSurface/ring';
 import type { SurfaceSession } from '../shared/controlSurface/sessionPads';
 import { type SongSession, surfaceSession, withTime } from '../shared/controlSurface/songSession';
+import type { ToWebview } from '../shared/protocol';
 import { viewMessageProblem } from '../shared/viewMessages';
 import { ClipWriter } from './clipWriter';
 import { applyEdits } from './textEdits';
@@ -27,10 +28,11 @@ export interface ArrangementActions {
 	show(mode: ArrangementMode): Promise<void>;
 	/** Plays the song from cycle `cycle` at once (the existing seek of Music Controls). */
 	seek(document: Song, cycle: number): void;
-	/** Jumps to a section at the next bar line. False when no engine plays the song. */
-	launch(document: Song, section: number): boolean;
-	/** A part (its engine label) loops a section or a clip from the next bar line, or stops there. False when the song does not play. */
-	launchClip(document: Song, launch: ClipLaunch): boolean;
+	/**
+	 * Jumps to a scene at the next bar line and stays there; a part (its engine label) loops a section or a clip, or stops;
+	 * or Back to Arrangement. False when no engine plays the song.
+	 */
+	launch(document: Song, message: Extract<ToWebview, { type: 'launch' | 'launchClip' | 'release' }>): boolean;
 	/** M or S of a chain, the same edit as the gutter's and the Faders view's. */
 	toggleChain(document: Song, chain: number, button: 'mute' | 'solo'): Promise<void>;
 	isPlaying(document: Song): boolean;
@@ -86,6 +88,8 @@ export class ArrangementView {
 	private readonly launchRows = new Map<number, number>();
 	/** The scene that waits for its bar. */
 	private queued?: { section: number; at: number };
+	/** The scene that stays until another launch or Back to Arrangement. */
+	private held?: number;
 	/** The frames of the control surfaces. While one is connected the engines sample the parts as for a page. */
 	private rings: RingView[] = [];
 	private sampled = false;
@@ -225,17 +229,12 @@ export class ArrangementView {
 		const uri = document.key;
 		if (!on) {
 			this.clocks.delete(uri);
-			if (document === this.document) this.queued = undefined;
+			if (document === this.document) this.queued = this.held = undefined;
 		}
 		if (on && this.startAt?.uri === uri) {
 			const wanted = this.startAt;
 			this.startAt = undefined;
-			if ('clip' in wanted) this.actions.launchClip(document, wanted.clip);
-			else {
-				const start = this.sections()[wanted.section]?.start;
-				// The song starts at bar 1: going to the section at once cuts nothing.
-				if (start) this.actions.seek(document, start);
-			}
+			this.actions.launch(document, 'clip' in wanted ? { type: 'launchClip', ...wanted.clip } : { type: 'launch', section: wanted.section, now: true });
 		}
 		if (document === this.document) this.post({ type: 'playing', on });
 	}
@@ -246,8 +245,15 @@ export class ArrangementView {
 		if (this.jumps.length > 20) this.jumps.shift();
 		this.queued = jump.state === 'queued' ? { section: jump.section, at: jump.at } : undefined;
 		this.post({ type: 'jump', ...jump });
+		if (jump.state === 'landed') this.held = jump.section;
+		else if (jump.state === 'released') this.held = undefined;
+		this.postHeld();
 		// A scene launch takes every part back to the song.
 		if (jump.state === 'queued') this.launches = [];
+	}
+
+	private postHeld(): void {
+		this.post({ type: 'held', ...(this.held === undefined ? {} : { section: this.held }) });
 	}
 
 	/** The automation of a song changed: the view draws its lanes again. */
@@ -301,33 +307,20 @@ export class ArrangementView {
 		const problem = viewMessageProblem('arrangement', message);
 		if (problem) return this.output.line(`arrangement: message dropped: ${problem}`);
 		switch (message.type) {
-			case 'ready': {
+			case 'ready':
 				this.pages++;
-				this.send();
-				if (this.launches.length) this.post({ type: 'clipLaunches', launches: this.launches, rows: [...this.launchRows] });
-				const document = this.document;
-				if (document) {
-					const playing = this.actions.isPlaying(document);
-					this.post({ type: 'playing', on: playing });
-					const clock = this.clocks.get(document.key);
-					if (playing && clock) this.post({ type: 'clock', ...clock });
-				}
-				return;
-			}
+				return this.greet();
 			case 'seek':
 				if (this.document) this.actions.seek(this.document, message.cycle);
 				return;
-			case 'launch': {
-				const document = this.document;
-				if (!document) return;
-				if (this.actions.isPlaying(document) && this.actions.launch(document, message.section)) return;
-				this.startAt = { uri: document.key, section: message.section };
-				this.actions.play(document);
+			case 'launch':
+				return this.launchScene(message.section);
+			case 'release':
+				if (this.document) this.actions.launch(this.document, message);
 				return;
-			}
 			case 'launchClip':
 				if (message.row !== undefined) this.launchRows.set(message.chain, message.row);
-				return this.launchClip(message.chain, message.section, message.clip);
+				return this.launchClip(message.chain, message.section, message.clip, message.row);
 			case 'clipEdit':
 			case 'clipBlock':
 			case 'sceneEdit':
@@ -367,6 +360,27 @@ export class ArrangementView {
 		}
 	}
 
+	/** A page that just opened gets the song and what plays in it. */
+	private greet(): void {
+		this.send();
+		if (this.launches.length) this.post({ type: 'clipLaunches', launches: this.launches, rows: [...this.launchRows] });
+		if (this.held !== undefined) this.postHeld();
+		const document = this.document;
+		if (!document) return;
+		const playing = this.actions.isPlaying(document);
+		this.post({ type: 'playing', on: playing });
+		const clock = this.clocks.get(document.key);
+		if (playing && clock) this.post({ type: 'clock', ...clock });
+	}
+
+	private launchScene(section: number): void {
+		const document = this.document;
+		if (!document) return;
+		if (this.actions.isPlaying(document) && this.actions.launch(document, { type: 'launch', section })) return;
+		this.startAt = { uri: document.key, section };
+		this.actions.play(document);
+	}
+
 	/** What the hand does to the clips and the scenes, written into the song. */
 	private edit(song: Song, message: Extract<FromArrangement, { type: 'clipEdit' | 'clipBlock' | 'sceneEdit' | 'clipLength' | 'clipRename' }>): void {
 		if (message.type === 'clipEdit') void this.writer.gesture(song, message.chain, message.gesture, message.part, message.scenes);
@@ -383,9 +397,10 @@ export class ArrangementView {
 
 	/**
 	 * A cell of the grid: the part loops that section from the next bar line, or stops there. A clip of a part in clip form
-	 * loops its first run in the song, or, with none, plays from code of its own that the engine evaluates.
+	 * loops as it plays in the scene of its row (or its first run in the song: a clip below the scenes has none), or, with
+	 * no run, plays from code of its own that the engine evaluates.
 	 */
-	private launchClip(chain: number, section: number | undefined, clip: string | undefined): void {
+	private launchClip(chain: number, section: number | undefined, clip: string | undefined, row?: number): void {
 		const document = this.document;
 		if (!document) return;
 		const { parts, lanes } = this.partLanes();
@@ -399,12 +414,13 @@ export class ArrangementView {
 		if (clip !== undefined) {
 			const text = document.text;
 			const form = partForm(text, chain);
-			const run = form.form === 'clips' ? form.clips.runs.find((r) => r.key === clip) : undefined;
-			const solo = run ? undefined : soloClipCode(text, chain, clip);
-			if (!run && !solo) return;
-			launch = { chain: label, clip, ...(run ? { span: { start: run.start, length: run.bars } } : { solo }) };
+			const runs = form.form === 'clips' ? placeRuns(loopRuns(form.clips.runs, songBars(this.sections()))) : [];
+			const span = launchSpan(runs, clip, row === undefined ? undefined : this.sections()[row]);
+			const solo = span ? undefined : soloClipCode(text, chain, clip);
+			if (!span && !solo) return;
+			launch = { chain: label, clip, ...(span ? { span } : { solo }) };
 		}
-		if (this.actions.launchClip(document, launch)) return;
+		if (this.actions.launch(document, { type: 'launchClip', ...launch })) return;
 		// An empty launch stops a part: nothing plays yet.
 		if (launch.section === undefined && launch.clip === undefined) return;
 		this.startAt = { uri: document.key, clip: launch };

@@ -17,6 +17,7 @@ export interface EditedGrid {
 	select(from: CellPlace, to: CellPlace): void;
 	addClip(place: CellPlace): void;
 	addSamples(place: CellPlace): void;
+	rename(place: CellPlace, key: string): void;
 }
 
 /** What a copied block looked like: which slots held a clip, and which of those a part of one plain string. */
@@ -41,7 +42,7 @@ export class GridEdits {
 		const ctrl = event.ctrlKey || event.metaKey;
 		const cell = this.grid.cellAt({ row, column });
 		if ((event.key === 'F2' || (ctrl && event.key.toLowerCase() === 'r')) && cell?.kind === 'clip') {
-			this.post({ type: 'clipRename', chain: column, key: cell.key });
+			this.grid.rename({ row, column }, cell.key);
 			return true;
 		}
 		const edit = cellEditOf(event);
@@ -179,7 +180,7 @@ export class GridEdits {
 			cell.kind === 'clip'
 				? [
 						{ label: 'Edit the clip', run: () => this.post({ type: 'openClip', chain: column, bar, clip: cell.key }) },
-						{ label: 'Rename...', run: () => this.post({ type: 'clipRename', chain: column, key: cell.key }) },
+						{ label: 'Rename', run: () => this.grid.rename(place, cell.key) },
 						...(section ? [{ label: 'Length...', run: () => this.askLength(place, section) }] : []),
 						'separator',
 					]

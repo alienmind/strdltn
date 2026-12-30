@@ -201,6 +201,8 @@
 	.ring.color-2 { --ring: var(--strdltn-ring-3); }
 	.scene.playing { border-left-color: var(--strdltn-play); }
 	.scene.playing .tri { background: var(--strdltn-play); }
+	/* It stays until another scene or Back to Arrangement. */
+	.scene.held .count::after { content: '\21bb'; margin-left: 3px; color: var(--strdltn-play); font-size: 12px; }
 	.status { height: 26px; display: flex; align-items: center; justify-content: center; gap: 4px; background: var(--strdltn-surface-raised); }
 	@media (prefers-reduced-motion: reduce) {
 		.slot.queued .tri, .scene.queued .tri { animation: none; }

@@ -12,6 +12,7 @@ import type { AutomationView } from '../shared/automation.ts';
 import { type ArrangementSection, cycleToBarBeat } from '../shared/controls.ts';
 import { columnCells, isFilled, sessionRows } from '../shared/sessionGrid.ts';
 import { el } from '../ui/dom.ts';
+import { BackButton } from './backButton.ts';
 import { takeMidiFile } from './midiDrag.ts';
 import { SessionGrid } from './grid.ts';
 import { listenSongKeys } from './songKeys.ts';
@@ -46,6 +47,8 @@ export class ArrangementPanel {
 	private said: string | undefined;
 	private sayTimer: ReturnType<typeof setTimeout> | undefined;
 	private disposed = false;
+	/** Back to Arrangement. */
+	private readonly back: BackButton;
 
 	constructor(options: ArrangementPanelOptions) {
 		this.post = options.post;
@@ -65,9 +68,12 @@ export class ArrangementPanel {
 			keep: () => this.keep(),
 			readout: (position) => this.updateReadout(position),
 			say: (text) => this.say(text),
+			reveal: (lane, bar) => this.pane.reveal(lane, bar),
 		};
 		this.pane = new TimelinePane(host, this.element);
 		(options.tools ?? bar).appendChild(this.pane.tools);
+		this.back = new BackButton(() => this.post({ type: 'release' }));
+		(options.tools ?? bar).before(this.back.root);
 		if (options.tools) {
 			// The strip says the song's position, and its tab the name.
 			this.element.classList.add('bare');
@@ -119,7 +125,9 @@ export class ArrangementPanel {
 				if (!state.playing) {
 					state.clock = undefined;
 					state.queued = undefined;
+					state.held = undefined;
 				}
+				this.showBack();
 				if (state.mode === 'arrangement') this.pane.schedule();
 				else this.sessionLoop();
 				return;
@@ -129,8 +137,12 @@ export class ArrangementPanel {
 					return column >= 0 ? [[column, launch] as const] : [];
 				}));
 				if (message.rows) this.grid.setLaunchRows(message.rows);
+				this.showBack();
 				if (state.mode === 'session') this.sessionLoop();
 				return;
+			case 'held':
+				state.held = message.section;
+				return this.showBack();
 			case 'rings':
 				return this.grid.setRings(message.rings);
 			case 'jump':
@@ -145,6 +157,11 @@ export class ArrangementPanel {
 		}
 	}
 
+	private showBack(): void {
+		const { playing, held, launches, sections } = this.state;
+		this.back.show(playing && (held !== undefined || launches.size > 0), held === undefined ? undefined : sections[held]?.label);
+	}
+
 	/** Stops the frames, the observers and the theme poll, and takes the panel out of its root. */
 	dispose(): void {
 		this.disposed = true;
@@ -152,6 +169,7 @@ export class ArrangementPanel {
 		clearTimeout(this.sayTimer);
 		this.pane.dispose();
 		this.pane.tools.remove();
+		this.back.root.remove();
 		this.element.remove();
 	}
 
@@ -219,7 +237,7 @@ export class ArrangementPanel {
 
 	private gridTime() {
 		const state = this.state;
-		return { position: songNow(state), launches: state.launches, lands: state.clock?.lands, ...(state.queued ? { queued: state.queued } : {}) };
+		return { position: songNow(state), launches: state.launches, lands: state.clock?.lands, held: state.held, ...(state.queued ? { queued: state.queued } : {}) };
 	}
 
 	/** Each frame while the song plays: the grid's playing cells, countdowns and progress. One frame waits at a time. */

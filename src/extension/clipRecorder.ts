@@ -1,7 +1,7 @@
 // The recording into the open clip editor: armed, a bar of count-in, then the clip's length, from a MIDI input or the
 // keys of the computer; what was heard is written into the clip at the end. See "Recording into a clip" in
 // doc/ARCHITECTURE.md.
-import type * as vscode from 'vscode';
+import type { Log } from '#host';
 import type { ClipSource } from '../shared/clip';
 import type { FromClip, RecordView, ToClip } from '../shared/clipView';
 import { drumRowFor, mergeNotes, midiToDegree, quantizeTakes, recordDrums, recordedVelocity, recordStart, type Take } from '../shared/midiRecord';
@@ -16,7 +16,7 @@ const PHASES: Record<RecordView['phase'], string> = { off: 'off', waiting: 'arme
 
 /** What the recorder needs of the clip editors. */
 export interface RecorderHost {
-	readonly output: vscode.OutputChannel;
+	readonly output: Log;
 	readonly actions: Pick<ClipActions, 'isPlaying' | 'play' | 'midi' | 'machine'>;
 	tabs(): Iterable<ClipTab>;
 	/** The tab's part in the text now, and the cycle of its string that plays at the first bar shown. */
@@ -115,7 +115,7 @@ export class ClipRecorder {
 			rec.countIn = countIn;
 			rec.start = start;
 			rec.end = start + this.recordCycles(tab);
-			this.host.output.appendLine(`clip: ${tab.label}: count-in from cycle ${countIn}, recording from ${start} to ${rec.end}`);
+			this.host.output.line(`clip: ${tab.label}: count-in from cycle ${countIn}, recording from ${start} to ${rec.end}`);
 		}
 		rec.phase = now < rec.countIn! ? 'waiting' : now < rec.start ? 'countIn' : 'recording';
 		if (now >= rec.end!) return void this.finishRecording(tab);
@@ -249,7 +249,7 @@ export class ClipRecorder {
 			}
 		}
 		tab.result = result;
-		this.host.output.appendLine(`clip: ${tab.label}: recording ended: ${result}`);
+		this.host.output.line(`clip: ${tab.label}: recording ended: ${result}`);
 		if (message) {
 			await this.host.write(tab, message);
 			if (tab.refused) tab.result = `not written: ${tab.refused}`;

@@ -1,5 +1,6 @@
 // What a row of the Browser does when it is played, inserted, copied or asked for a firmware action. The Browser's host
 // (BrowserView, browser.ts) owns the items and the views; these read them through a RowHost.
+import { desk, type Log, notices } from '#host';
 import * as vscode from 'vscode';
 import type { BrowserPage, FromBrowser, ToBrowser } from '../shared/browser';
 import { type CatalogItem, soundCode } from '../shared/catalog';
@@ -13,7 +14,7 @@ import type { SongList } from './files';
 
 export interface RowHost {
 	actions: BrowserActions;
-	output: vscode.OutputChannel;
+	output: Log;
 	songs: SongList;
 	extensionUri: vscode.Uri;
 	item(id: string): CatalogItem | undefined;
@@ -48,8 +49,8 @@ export async function playRow(host: RowHost, message: Extract<FromBrowser, { typ
 async function previewHardware(host: RowHost, item: CatalogItem, duration: number): Promise<void> {
 	const profile = HARDWARE_FM1_PROFILES.find((p) => p.id === firmwareId(item));
 	const sent = await host.actions.previewMidi(profile?.defaultPort ?? 'FM-1', Math.round(duration * 1000));
-	if (sent) host.output.appendLine(`browser: preview ${item.label} -> MIDI ${sent}`);
-	else void vscode.window.setStatusBarMessage(`strdltn: connect ${profile?.defaultPort ?? 'M-VAVE FM-1'} over MIDI to preview ${item.label}`, 4000);
+	if (sent) host.output.line(`browser: preview ${item.label} -> MIDI ${sent}`);
+	else void notices.hint(`strdltn: connect ${profile?.defaultPort ?? 'M-VAVE FM-1'} over MIDI to preview ${item.label}`, 4000);
 }
 
 /** A firmware plays in the Browser's page, in the worklet of its runtime. */
@@ -136,7 +137,7 @@ export async function uninstallRow(host: RowHost, id: string): Promise<void> {
 export async function copyRow(rows: RowHost, id: string, index?: number): Promise<void> {
 	const item = rows.item(id);
 	const text = item && copyText(item, index);
-	if (text) await vscode.env.clipboard.writeText(text);
+	if (text) await desk.copy(text);
 }
 
 export async function openRow(rows: RowHost, id: string): Promise<void> {

@@ -1,5 +1,6 @@
 // The test API of the extension: what `activate()` returns, for the integration test (src/test/m0.ts) and the probes.
 // It reads the parts of the extension and drives them as a hand would. Nothing in the extension calls it.
+import { actions, stores } from '#host';
 import * as vscode from 'vscode';
 import { BROWSER_VIEW, type BrowserFilterState, type FromBrowser } from '../shared/browser';
 import { CATEGORIES } from '../shared/catalog';
@@ -395,7 +396,7 @@ function sessionApi(d: ApiDeps): Pick<StrdltnApi, 'sessions' | 'audioThreads' | 
 		return true;
 	},
 	packs: () => d.packs.list(),
-	previewSounds:() => d.context.globalState.get('strdltn.previewSounds', true),
+	previewSounds:() => stores.user.get('strdltn.previewSounds', true),
 	};
 }
 
@@ -414,7 +415,7 @@ function browserApi(d: ApiDeps): Pick<StrdltnApi, 'browserCounts' | 'browserFind
 	browserFind: (filter) => d.browser.find(filter).map((item) => item.id),
 	browserGroups: (category) => [...new Set(d.browser.find({ category }).map((item) => item.group))].sort(),
 	browserShow: async (filter) => {
-		await vscode.commands.executeCommand(`${BROWSER_VIEW}.focus`);
+		await actions.run(`${BROWSER_VIEW}.focus`);
 		// A view opened for the first time needs a moment before it takes messages.
 		for (let i = 0; i < 20 && !d.browser.state(); i++) await new Promise((resolve) => setTimeout(resolve, 250));
 		d.browser.show({ group: undefined, ...filter });
@@ -468,7 +469,7 @@ function mixerApi(d: ApiDeps): Pick<StrdltnApi, 'mixerMessage' | 'mixer' | 'mixe
 	mixerMessage: (message) => d.mixer.receive(message),
 	mixer: () => d.mixer.current(),
 	mixerShow: async (unfold) => {
-		if (!d.mixerPlace.floating) await vscode.commands.executeCommand('strdltn.mixer.focus');
+		if (!d.mixerPlace.floating) await actions.run('strdltn.mixer.focus');
 		return d.mixer.show(unfold);
 	},
 	mixerSelect: (from, to) => {

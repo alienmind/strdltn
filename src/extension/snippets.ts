@@ -1,3 +1,4 @@
+import { settings, Signal } from '#host';
 import { gitIgnored } from './ignored';
 import * as vscode from 'vscode';
 import { parseSnippet, type SnippetInfo } from '../shared/snippet';
@@ -14,11 +15,11 @@ export interface Snippet extends SnippetInfo {
  */
 export class SnippetLibrary {
 	private snippets: Snippet[] = [];
-	private readonly changed = new vscode.EventEmitter<void>();
-	readonly onDidChange = this.changed.event;
+	private readonly changed = new Signal<void>();
+	readonly onDidChange = this.changed.on;
 
 	static folderName(): string {
-		return vscode.workspace.getConfiguration('strdltn').get<string>('libFolder', 'lib');
+		return settings.get<string>('strdltn.libFolder', 'lib');
 	}
 
 	async refresh(): Promise<void> {

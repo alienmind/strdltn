@@ -1,6 +1,7 @@
 // Extension-host coordinator for flashing real .fwsc firmwares directly onto an M-VAVE FM-1 over USB-MIDI SysEx.
 // Suspends Strudel's MidiBridge during flashing so exclusive WinMM ports are free, probes the hardware first,
 // requires explicit modal user confirmation, streams progress, and resumes MidiBridge when finished.
+import { desk, type Log, notices, settings, stores } from '#host';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import * as path from 'node:path';
@@ -20,12 +21,11 @@ export class Fm1Flasher {
 	private busy = false;
 
 	constructor(
-		private readonly context: vscode.ExtensionContext,
 		private readonly dist: string,
 		private readonly library: FirmwareLibrary,
 		private readonly market: FirmwareMarket,
 		private readonly midi: MidiBridge,
-		private readonly output: vscode.OutputChannel,
+		private readonly output: Log,
 	) {}
 
 	/** Flashes a marketplace/installed firmware by id, or prompts for a local `.fwsc` file when `id` is omitted. */
@@ -38,7 +38,7 @@ export class Fm1Flasher {
 		try {
 			unwrapped = unwrapFwsc(resolved.bytes);
 		} catch (error) {
-			void vscode.window.showErrorMessage(`strdltn: ${resolved.name} cannot be flashed: ${(error as Error).message}`);
+			void notices.fail(`strdltn: ${resolved.name} cannot be flashed: ${(error as Error).message}`);
 			return;
 		}
 
@@ -48,43 +48,34 @@ export class Fm1Flasher {
 			await this.midi.suspend();
 			suspended = true;
 
-			const probed = await vscode.window.withProgress(
-				{ location: vscode.ProgressLocation.Notification, title: 'Looking for connected M-VAVE FM-1 over USB-MIDI...' },
-				() => this.runWorker({ mode: 'probe' }),
-			);
+			const probed = await notices.during({ title: 'Looking for connected M-VAVE FM-1 over USB-MIDI...' }, () => this.runWorker({ mode: 'probe' }));
 
 			if (!probed.device) {
-				void vscode.window.showErrorMessage(
-					`strdltn: M-VAVE FM-1 not found. Connect it with a USB data cable and close any other MIDI app or web flasher. (MIDI inputs: ${probed.inputs.join(', ') || 'none'})`,
-				);
+				void notices.fail(`strdltn: M-VAVE FM-1 not found. Connect it with a USB data cable and close any other MIDI app or web flasher. (MIDI inputs: ${probed.inputs.join(', ') || 'none'})`);
 				return;
 			}
 
 			const { port, identity } = probed.device;
 			if (!sameHardwareModel(identity.text, unwrapped.product)) {
-				void vscode.window.showErrorMessage(
-					`strdltn: hardware mismatch - connected device is ${identity.text} (${port}), but ${resolved.name} is for ${unwrapped.product}. Nothing was written.`,
-				);
+				void notices.fail(`strdltn: hardware mismatch - connected device is ${identity.text} (${port}), but ${resolved.name} is for ${unwrapped.product}. Nothing was written.`);
 				return;
 			}
 
 			if (!(await confirmFlash(resolved, unwrapped.product, port, identity))) return;
 
-			this.output.show(true);
-			this.output.appendLine(`[fm1-flash] starting flash of ${resolved.name} (${unwrapped.product}) -> ${identity.text} on "${port}"`);
+			this.output.show();
+			this.output.line(`[fm1-flash] starting flash of ${resolved.name} (${unwrapped.product}) -> ${identity.text} on "${port}"`);
 			const result = await this.flashWithProgress(resolved, port);
 			if (result.done) {
 				const ok = result.done.identity.text === result.done.expected;
-				void vscode.window.showInformationMessage(
-					ok
+				void notices.tell(ok
 						? `strdltn: flashed ${resolved.name} cleanly! FM-1 is now running ${result.done.identity.text}.`
-						: `strdltn: flash finished. FM-1 rebooted as ${result.done.identity.text} (package reported ${result.done.expected}).`,
-				);
+						: `strdltn: flash finished. FM-1 rebooted as ${result.done.identity.text} (package reported ${result.done.expected}).`);
 			}
 		} catch (error) {
 			const message = (error as Error)?.message ?? String(error);
-			this.output.appendLine(`[fm1-flash] error: ${message}`);
-			void vscode.window.showErrorMessage(`strdltn: FM-1 flash failed: ${message}`);
+			this.output.line(`[fm1-flash] error: ${message}`);
+			void notices.fail(`strdltn: FM-1 flash failed: ${message}`);
 		} finally {
 			this.busy = false;
 			if (suspended) this.midi.resume();
@@ -93,23 +84,21 @@ export class Fm1Flasher {
 
 	/** The setting is on, the machine is the user's, MIDI support is there and no flash runs; else it says why not. */
 	private canFlash(): boolean {
-		if (!vscode.workspace.getConfiguration('strdltn').get<boolean>(FLASH_SETTING, false)) {
-			void vscode.window.showWarningMessage(
-				'strdltn: hardware flashing is an experimental feature (use at your own risk). Enable strdltn.experimental.fm1Flash in Settings first.',
-			);
+		if (!settings.get<boolean>(`strdltn.${FLASH_SETTING}`, false)) {
+			void notices.warn('strdltn: hardware flashing is an experimental feature (use at your own risk). Enable strdltn.experimental.fm1Flash in Settings first.');
 			return false;
 		}
-		if (vscode.env.remoteName) {
-			void vscode.window.showWarningMessage('strdltn: hardware flashing over USB-MIDI works on desktop VS Code only.');
+		if (desk.about.remote) {
+			void notices.warn('strdltn: hardware flashing over USB-MIDI works on desktop VS Code only.');
 			return false;
 		}
 		// The flash worker loads the MIDI binary, which this build may not have for this platform.
 		if (!this.midi.workerEnv()) {
-			void vscode.window.showWarningMessage(`strdltn: hardware flashing needs MIDI, and this build has no MIDI binary for ${process.platform}-${process.arch}.`);
+			void notices.warn(`strdltn: hardware flashing needs MIDI, and this build has no MIDI binary for ${process.platform}-${process.arch}.`);
 			return false;
 		}
 		if (this.busy) {
-			void vscode.window.showWarningMessage('strdltn: a hardware firmware flash is already in progress.');
+			void notices.warn('strdltn: a hardware firmware flash is already in progress.');
 			return false;
 		}
 		return true;
@@ -119,16 +108,15 @@ export class Fm1Flasher {
 	private flashWithProgress(resolved: { name: string; bytes: Uint8Array }, port: string): ReturnType<Fm1Flasher['runWorker']> {
 		let reported = 0;
 		return Promise.resolve(
-			vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Flashing ${resolved.name} to FM-1`, cancellable: false }, (progress) =>
-				this.runWorker({ mode: 'flash', fwscBytes: resolved.bytes, portHint: port }, (msg) => {
-					if (msg.type === 'progress') {
-						const pct = msg.percent ?? reported;
-						const inc = Math.max(0, pct - reported);
-						reported = Math.max(reported, pct);
-						progress.report({ message: msg.detail, ...(inc > 0 ? { increment: inc } : {}) });
-					}
-				}),
-			),
+			notices.during({ title: `Flashing ${resolved.name} to FM-1` }, (task) =>
+			this.runWorker({ mode: 'flash', fwscBytes: resolved.bytes, portHint: port }, (msg) => {
+				if (msg.type === 'progress') {
+					const pct = msg.percent ?? reported;
+					const inc = Math.max(0, pct - reported);
+					reported = Math.max(reported, pct);
+					task.report(msg.detail, inc > 0 ? inc : undefined);
+				}
+			})),
 		);
 	}
 
@@ -141,16 +129,16 @@ export class Fm1Flasher {
 				const uri = this.library.file(installed.id);
 				if (uri && existsSync(uri.fsPath)) return { name: installed.name, bytes: new Uint8Array(await vscode.workspace.fs.readFile(uri)) };
 			}
-			const configured = vscode.workspace.getConfiguration('strdltn').get<string>('shrub.fwscPath', '').trim();
+			const configured = settings.get<string>('strdltn.shrub.fwscPath', '').trim();
 			if (configured && existsSync(configured)) {
 				return { name: path.basename(configured), bytes: new Uint8Array(await vscode.workspace.fs.readFile(vscode.Uri.file(configured))) };
 			}
-			const remembered = this.context.globalState.get<string>(SHRUB_PATH_KEY);
+			const remembered = stores.user.get<string>(SHRUB_PATH_KEY);
 			if (remembered && existsSync(remembered)) {
 				return { name: path.basename(remembered), bytes: new Uint8Array(await vscode.workspace.fs.readFile(vscode.Uri.file(remembered))) };
 			}
 			const picked = await this.pickLocalFwsc('Select your SHRUB .fwsc file to flash (get it from shrub.audio)');
-			if (picked?.fsPath) await this.context.globalState.update(SHRUB_PATH_KEY, picked.fsPath);
+			if (picked?.fsPath) await stores.user.set(SHRUB_PATH_KEY, picked.fsPath);
 			return picked;
 		}
 
@@ -165,26 +153,19 @@ export class Fm1Flasher {
 		const avail = this.market.hub.all().find((f) => f.id === id);
 		if (avail) {
 			if (avail.externalUrl) {
-				const choice = await vscode.window.showInformationMessage(
-					`${avail.name} is hosted externally at ${avail.externalUrl}. Open the page to download the .fwsc, or select a downloaded .fwsc file now.`,
-					'Select .fwsc File',
-					'Open Website',
-				);
+				const choice = await notices.tell(`${avail.name} is hosted externally at ${avail.externalUrl}. Open the page to download the .fwsc, or select a downloaded .fwsc file now.`, 'Select .fwsc File', 'Open Website');
 				if (choice === 'Open Website') {
-					await vscode.env.openExternal(vscode.Uri.parse(avail.externalUrl));
+					await desk.browse(avail.externalUrl);
 					return undefined;
 				}
 				if (choice === 'Select .fwsc File') return this.pickLocalFwsc(`Select downloaded ${avail.name} .fwsc file`);
 				return undefined;
 			}
 			if (avail.runtime !== 'fwsc') {
-				void vscode.window.showWarningMessage(`strdltn: ${avail.name} is a VIBE FM (.wasm) build. Only real FM-1 (.fwsc) packages can be flashed to hardware.`);
+				void notices.warn(`strdltn: ${avail.name} is a VIBE FM (.wasm) build. Only real FM-1 (.fwsc) packages can be flashed to hardware.`);
 				return undefined;
 			}
-			const bytes = await vscode.window.withProgress(
-				{ location: vscode.ProgressLocation.Notification, title: `Downloading ${avail.name} (.fwsc)...` },
-				async () => new Uint8Array(await vscode.workspace.fs.readFile(await this.market.previews.hubFile(avail.url))),
-			);
+			const bytes = await notices.during({ title: `Downloading ${avail.name} (.fwsc)...` }, async () => new Uint8Array(await vscode.workspace.fs.readFile(await this.market.previews.hubFile(avail.url))));
 			if (avail.sha256) {
 				const got = createHash('sha256').update(bytes).digest('hex');
 				if (got.toLowerCase() !== avail.sha256.toLowerCase()) {
@@ -218,7 +199,7 @@ export class Fm1Flasher {
 			let settled = false;
 			worker.on('message', (msg: FlashWorkerMessage) => {
 				if (msg.type === 'log') {
-					this.output.appendLine(`[fm1-flash] ${msg.message}`);
+					this.output.line(`[fm1-flash] ${msg.message}`);
 					return;
 				}
 				onEvent?.(msg);
@@ -251,18 +232,11 @@ export class Fm1Flasher {
 
 /** The modal question before a flash: the device, the package, and the warning not to unplug. */
 async function confirmFlash(resolved: { name: string; bytes: Uint8Array }, product: string, port: string, identity: Fm1Identity): Promise<boolean> {
-	const confirm = await vscode.window.showWarningMessage(
-		`Flash ${resolved.name} (${product}) to ${identity.text}?`,
-		{
-			modal: true,
-			detail: [
+	const confirm = await notices.confirm({ text: `Flash ${resolved.name} (${product}) to ${identity.text}?`, detail: [
 				`Device: ${identity.text}${identity.loader ? ' [OTA update mode]' : ''} on MIDI port "${port}"`,
 				`Package: ${resolved.name} (${product}, ${(resolved.bytes.length / 1024).toFixed(0)} KB)`,
 				'',
 				'Do NOT unplug or power off your FM-1 while flashing. If interrupted, replug and run Flash again to resume.',
-			].join('\n'),
-		},
-		'Flash FM-1',
-	);
+			].join('\n'), warning: true }, 'Flash FM-1');
 	return confirm === 'Flash FM-1';
 }

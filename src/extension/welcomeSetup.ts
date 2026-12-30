@@ -1,4 +1,5 @@
 // The Welcome tab and what its buttons do: play the demo song, start the tutorial or the tour, show a view.
+import { actions, desk, type Disposable, notices } from '#host';
 import * as vscode from 'vscode';
 import { BROWSER_VIEW } from '../shared/browser';
 import { DEMO_FILES, findDemo, type WelcomeAction } from '../shared/welcome';
@@ -24,17 +25,17 @@ const STARTER_SONG = [
 
 /** The Settings editor filtered to strdltn: the gear of the Browser and of a song's title bar. */
 function openSettings(): Thenable<unknown> {
-	return vscode.commands.executeCommand('workbench.action.openSettings', '@ext:alienmind.strdltn');
+	return actions.run('workbench.action.openSettings', '@ext:alienmind.strdltn');
 }
 
-export function setupWelcome(p: Parts): vscode.Disposable[] {
+export function setupWelcome(p: Parts): Disposable[] {
 	p.welcome = new WelcomeScreen(p.context, {
 		hasDemo: () => findDemo(p.songs.all()) !== undefined,
 		hasProfile: () => Boolean(vscode.workspace.workspaceFolders?.length),
 		linux: () => linuxRow(p),
 		runAction: (action) => runAction(p, action),
 	});
-	return [p.welcome, vscode.commands.registerCommand('strdltn.openWelcome', () => p.welcome.open()), vscode.commands.registerCommand('strdltn.openSettings', openSettings), ...(p.linux ? [p.linux.onChanged(() => p.welcome.refresh())] : [])];
+	return [p.welcome, actions.register('strdltn.openWelcome', () => p.welcome.open()), actions.register('strdltn.openSettings', openSettings), ...(p.linux ? [p.linux.onChanged(() => p.welcome.refresh())] : [])];
 }
 
 /** The Linux row of the Welcome tab: the last report, or that it is still being made. Undefined off Linux. */
@@ -61,7 +62,7 @@ async function findDemoUri(p: Parts): Promise<vscode.Uri | undefined> {
 async function playDemoSong(p: Parts): Promise<void> {
 	const uri = await findDemoUri(p);
 	if (uri) {
-		await vscode.commands.executeCommand('vscode.openWith', uri, EDITOR_VIEW_TYPE);
+		await actions.run('vscode.openWith', uri, EDITOR_VIEW_TYPE);
 		for (let i = 0; i < 40; i++) {
 			const session = p.sessions.find(uri, 'editor');
 			if (session?.ready) {
@@ -70,12 +71,12 @@ async function playDemoSong(p: Parts): Promise<void> {
 			}
 			await new Promise((resolve) => setTimeout(resolve, 120));
 		}
-		await vscode.commands.executeCommand('strdltn.play');
+		await actions.run('strdltn.play');
 		return;
 	}
 	const doc = await vscode.workspace.openTextDocument({ language: 'strudel', content: STARTER_SONG });
 	await vscode.window.showTextDocument(doc, vscode.ViewColumn.Active);
-	await vscode.commands.executeCommand('strdltn.play');
+	await actions.run('strdltn.play');
 }
 
 async function runAction(p: Parts, action: WelcomeAction): Promise<void> {
@@ -95,7 +96,7 @@ async function runAction(p: Parts, action: WelcomeAction): Promise<void> {
 		case 'tryDevices':
 			return p.gallery.open('all');
 		case 'tryMidi':
-			await vscode.commands.executeCommand(`${BROWSER_VIEW}.focus`);
+			await actions.run(`${BROWSER_VIEW}.focus`);
 			p.browser.show({ category: 'midi' });
 			return;
 		case 'tryRender':
@@ -105,7 +106,7 @@ async function runAction(p: Parts, action: WelcomeAction): Promise<void> {
 		case 'linuxPerformance':
 			return p.check.show();
 		case 'openManual':
-			void vscode.env.openExternal(vscode.Uri.parse('https://github.com/alienmind/strdltn/releases/latest/download/strdltn-manual.pdf'));
+			void desk.browse('https://github.com/alienmind/strdltn/releases/latest/download/strdltn-manual.pdf');
 			return;
 	}
 }
@@ -114,13 +115,13 @@ async function tryRender(p: Parts): Promise<void> {
 	const session = p.sessions.front() ?? p.sessions.last();
 	if (session) return transportOn(session, 'render');
 	await playDemoSong(p);
-	void vscode.window.showInformationMessage('Click Render in Browser Controls (or run "strdltn: Render audio") to export .wav and .mp3 files.');
+	void notices.tell('Click Render in Browser Controls (or run "strdltn: Render audio") to export .wav and .mp3 files.');
 }
 
 /** VS Code has no command that imports a profile file; the Profiles editor's Import Profile... takes an address. */
 async function importProfile(): Promise<void> {
 	const [file] = await vscode.workspace.findFiles('strdltn.code-profile', undefined, 1);
-	if (file) await vscode.env.clipboard.writeText(file.toString());
-	await vscode.commands.executeCommand('workbench.profiles.actions.manageProfiles');
-	void vscode.window.showInformationMessage(`strdltn: click the arrow next to New Profile, Import Profile..., then ${file ? 'Ctrl+V (the address of strdltn.code-profile is in the clipboard) and Enter' : 'Select File... and pick strdltn.code-profile in your music folder'}; then Create at the bottom of the editor.`);
+	if (file) await desk.copy(file.toString());
+	await actions.run('workbench.profiles.actions.manageProfiles');
+	void notices.tell(`strdltn: click the arrow next to New Profile, Import Profile..., then ${file ? 'Ctrl+V (the address of strdltn.code-profile is in the clipboard) and Enter' : 'Select File... and pick strdltn.code-profile in your music folder'}; then Create at the bottom of the editor.`);
 }

@@ -27,6 +27,8 @@ const shared = {
 	loader: { '.ttf': 'file', '.webp': 'dataurl' },
 	assetNames: '[name]',
 	logLevel: 'warning',
+	// It names the web's side of the model for `#host`.
+	tsconfig: 'tsconfig.web.json',
 };
 
 for (const out of [TOOL, PLAY]) {

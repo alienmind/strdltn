@@ -1,7 +1,7 @@
 // The settings of this machine that Music Controls shows, not of a song: MIDI map mode (every Rack knob and fader), and
 // how a clip is recorded (overdub, the input it takes). Each view that has a part of them reads them here, so there is
 // one of each, not one per view or per editor. Overdub and the input are kept between runs.
-import * as vscode from 'vscode';
+import { actions, type Store } from '#host';
 import { type ControlsState, type MachineControl, recordInputOf } from '../shared/controls';
 import { Setting, Switch } from '../shared/switch';
 
@@ -30,12 +30,12 @@ export class MachineControls {
 
 	/** `onMapEnd`: map mode went off, so a MIDI learn still waiting for a knob must end without mapping. */
 	constructor(
-		private readonly memento: vscode.Memento,
+		private readonly store: Store,
 		onMapEnd: () => void,
 	) {
 		this.mapMode.onChange((on) => on || onMapEnd());
-		this.overdub = new Switch(memento.get<boolean>(OVERDUB_KEY, false), (on) => void memento.update(OVERDUB_KEY, on));
-		this.chosenInput = memento.get<string>(INPUT_KEY, 'all');
+		this.overdub = new Switch(store.get<boolean>(OVERDUB_KEY, false), (on) => void store.set(OVERDUB_KEY, on));
+		this.chosenInput = store.get<string>(INPUT_KEY, 'all');
 		this.recordInput = new Setting(recordInputOf(this.chosenInput, this.inputs));
 		for (const setting of [this.mapMode, this.overdub, this.recordInput, this.armed] as Setting<unknown>[]) setting.onChange(() => this.changed());
 	}
@@ -49,11 +49,11 @@ export class MachineControls {
 				return this.overdub.set(message.on);
 			case 'recordInput':
 				this.chosenInput = message.input;
-				void this.memento.update(INPUT_KEY, message.input);
+				void this.store.set(INPUT_KEY, message.input);
 				return this.recordInput.set(recordInputOf(message.input, this.inputs));
 			case 'midiMapMenu':
-				if (message.action === 'clear') return void vscode.commands.executeCommand('strdltn.mappings.clear');
-				void vscode.commands.executeCommand('strdltn.mappings.show');
+				if (message.action === 'clear') return void actions.run('strdltn.mappings.clear');
+				void actions.run('strdltn.mappings.show');
 				return;
 		}
 	}

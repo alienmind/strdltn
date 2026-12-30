@@ -1,15 +1,15 @@
 // Files on the system clipboard, as a file browser puts them there: VS Code's own clipboard holds only text. Each
 // system has its own command for it. The extension must run on the computer whose clipboard it is: not over a remote
 // connection or in the browser.
+import { desk } from '#host';
 import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import * as vscode from 'vscode';
 
 const TIMEOUT = 15000;
 
 /** Why there is no file clipboard here, or undefined. */
 export function noFileClipboard(): string | undefined {
-	if (vscode.env.remoteName || vscode.env.uiKind === vscode.UIKind.Web) return 'the extension runs on another computer than your clipboard';
+	if (desk.about.remote || desk.about.ui === 'Web') return 'the extension runs on another computer than your clipboard';
 	return undefined;
 }
 

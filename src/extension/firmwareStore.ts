@@ -1,3 +1,4 @@
+import type { Log } from '#host';
 import * as vscode from 'vscode';
 import { storeFileName, storeNameOf } from '../shared/firmware';
 import { strdltnSegments } from '../shared/workspace';
@@ -17,7 +18,7 @@ export class FirmwareStore {
 	readonly reads: { id: string; files: string[] }[] = [];
 	readonly writes: { id: string; name: string; bytes: number | null }[] = [];
 
-	constructor(private readonly output: vscode.OutputChannel) {}
+	constructor(private readonly output: Log) {}
 
 	/** `<workspace>/.strdltn/firmware-store/<id>/` for a song, or undefined outside a workspace folder. */
 	folder(song: vscode.Uri, id: string): vscode.Uri | undefined {
@@ -57,7 +58,7 @@ export class FirmwareStore {
 				await vscode.workspace.fs.writeFile(file, data);
 			} else await vscode.workspace.fs.delete(file).then(undefined, () => undefined);
 		} catch (error) {
-			this.output.appendLine(`[firmware] ${id}: could not keep "${name}" (${(error as Error).message})`);
+			this.output.line(`[firmware] ${id}: could not keep "${name}" (${(error as Error).message})`);
 		}
 	}
 }

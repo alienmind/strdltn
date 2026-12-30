@@ -2,6 +2,7 @@
 // of those files, Verify against what the engine evaluates, and the progress in globalState. The checks and the
 // scoring are pure (src/shared/tutorial.ts); this file keeps the attempts, the Hardcore timers and the files. See
 // "Tutorial game" in doc/ARCHITECTURE.md.
+import { actions, type Disposable, type Log, notices, stores } from '#host';
 import * as vscode from 'vscode';
 import type { CatalogItem } from '../shared/catalog';
 import { CHAPTERS, chapterOf, nextStage, STAGES, stageById } from '../shared/levels';
@@ -58,7 +59,7 @@ export interface VerifyOutcome {
 /** Streak lengths that get the louder fanfare. */
 const STREAK_MILESTONES = new Set([3, 5, 10, 15, 20]);
 
-export class TutorialGame implements vscode.Disposable {
+export class TutorialGame implements Disposable {
 	private progress: TutorialProgress;
 	private readonly attempts = new Map<string, Attempt>();
 	private readonly results = new Map<string, NonNullable<TutorialHud['result']>>();
@@ -71,11 +72,10 @@ export class TutorialGame implements vscode.Disposable {
 	private parOverride: number | undefined;
 
 	constructor(
-		private readonly context: vscode.ExtensionContext,
-		private readonly output: vscode.OutputChannel,
+		private readonly output: Log,
 		private readonly host: TutorialHost,
 	) {
-		this.progress = readProgress(context.globalState.get(PROGRESS_KEY));
+		this.progress = readProgress(stores.user.get(PROGRESS_KEY));
 	}
 
 	dispose(): void {
@@ -117,14 +117,14 @@ export class TutorialGame implements vscode.Disposable {
 		const stage = stageById(id);
 		const uri = stage && this.uriOf(stage);
 		if (!stage || !uri) {
-			void vscode.window.showInformationMessage('strdltn: open a folder first. The tutorial writes its stages into a tutorial/ folder there.');
+			void notices.tell('strdltn: open a folder first. The tutorial writes its stages into a tutorial/ folder there.');
 			return undefined;
 		}
 		const lock = options.anyLock ? undefined : this.host.lockOf(stage.chapter);
 		if (lock) {
 			// Not awaited: a notification's promise settles only when it is closed, which can be never.
-			void vscode.window.showInformationMessage(`strdltn: chapter ${stage.chapter} of the game opens when you finish "${lock}" in the guided tour.`, 'Start the guided tour').then((pick) => {
-				if (pick) void vscode.commands.executeCommand('strdltn.tour.start');
+			void notices.tell(`strdltn: chapter ${stage.chapter} of the game opens when you finish "${lock}" in the guided tour.`, 'Start the guided tour').then((pick) => {
+				if (pick) void actions.run('strdltn.tour.start');
 			});
 			return undefined;
 		}
@@ -137,7 +137,7 @@ export class TutorialGame implements vscode.Disposable {
 			await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(stage.starterCode));
 		} else if (options.reset) await this.writeStarter(stage, uri);
 		if (options.reset || !this.attempts.get(stage.id) || this.attempts.get(stage.id)!.passed) this.startAttempt(stage);
-		await vscode.commands.executeCommand('vscode.openWith', uri, 'strdltn.editor');
+		await actions.run('vscode.openWith', uri, 'strdltn.editor');
 		this.send(stage, 'start');
 		return uri;
 	}
@@ -195,7 +195,7 @@ export class TutorialGame implements vscode.Disposable {
 		if (!uri || !this.host.hasPage(uri)) return void this.attempts.delete(stage.id);
 		attempt.timedOut = true;
 		this.save(breakStreak(this.progress, true));
-		this.output.appendLine(`tutorial: ${stage.id} out of time (par ${attempt.parSeconds} s)`);
+		this.output.line(`tutorial: ${stage.id} out of time (par ${attempt.parSeconds} s)`);
 		this.send(stage, 'timeout');
 	}
 
@@ -230,7 +230,7 @@ export class TutorialGame implements vscode.Disposable {
 			if (!attempt.passed) attempt.fails++;
 			this.results.set(stage.id, result);
 		}
-		this.output.appendLine(`tutorial: ${stage.id} verify ${result.passed ? 'passed' : `failed: ${result.failed?.message}`}`);
+		this.output.line(`tutorial: ${stage.id} verify ${result.passed ? 'passed' : `failed: ${result.failed?.message}`}`);
 		this.send(stage, event);
 		return { stage: stage.id, passed: result.passed, result, ...(points !== undefined ? { points } : {}), score: this.progress.score, streak: this.progress.streak, ...(probe.error ? { error: probe.error } : {}) };
 	}
@@ -308,7 +308,7 @@ export class TutorialGame implements vscode.Disposable {
 
 	/** The HUD was moved or folded: every HUD opens there from now on. */
 	setPlace(place: HudPlace): void {
-		void this.context.globalState.update(PLACE_KEY, place);
+		void stores.user.set(PLACE_KEY, place);
 	}
 
 	/** A page of a stage file is ready: it gets its HUD. A page of another file gets none. */
@@ -356,13 +356,13 @@ export class TutorialGame implements vscode.Disposable {
 			seq: last?.seq ?? 0,
 			...(last ? { event: last.event } : {}),
 			now: Date.now(),
-			place: this.context.globalState.get<HudPlace>(PLACE_KEY) ?? {},
+			place: stores.user.get<HudPlace>(PLACE_KEY) ?? {},
 		};
 	}
 
 	private save(progress: TutorialProgress): void {
 		this.progress = progress;
-		void this.context.globalState.update(PROGRESS_KEY, progress);
+		void stores.user.set(PROGRESS_KEY, progress);
 		this.host.itemsChanged();
 	}
 
@@ -429,7 +429,7 @@ export class TutorialGame implements vscode.Disposable {
 		this.views.clear();
 		this.parOverride = undefined;
 		this.progress = readProgress(undefined);
-		await this.context.globalState.update(PROGRESS_KEY, undefined);
+		await stores.user.set(PROGRESS_KEY, undefined);
 		this.host.itemsChanged();
 	}
 }

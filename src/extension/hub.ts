@@ -1,3 +1,4 @@
+import { type Disposable, type Log, settings, Signal } from '#host';
 import { createHash } from 'node:crypto';
 import * as vscode from 'vscode';
 import {
@@ -17,24 +18,24 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * external vendor repos like SHRUB on shrub.audio) combined with user-configured URLs in
  * `strdltn.firmware.repositories`. Remote JSON catalogs are cached once a day in global storage for offline use.
  */
-export class HubCatalog implements vscode.Disposable {
+export class HubCatalog implements Disposable {
 	private list: HubFirmware[] = [];
-	private readonly changed = new vscode.EventEmitter<HubFirmware[]>();
-	readonly onDidChange = this.changed.event;
+	private readonly changed = new Signal<HubFirmware[]>();
+	readonly onDidChange = this.changed.on;
 	private readonly repoDir: vscode.Uri;
-	private readonly configSub: vscode.Disposable;
+	private readonly configSub: Disposable;
 	private loading?: Promise<void>;
 	readAt?: number;
 	error?: string;
 
 	constructor(
 		context: vscode.ExtensionContext,
-		private readonly output: vscode.OutputChannel,
+		private readonly output: Log,
 		private readonly userAgent: string,
 	) {
 		this.repoDir = vscode.Uri.joinPath(context.globalStorageUri, 'firmware', 'repos');
-		this.configSub = vscode.workspace.onDidChangeConfiguration((event) => {
-			if (event.affectsConfiguration('strdltn.firmware.repositories')) void this.reload();
+		this.configSub = settings.onChange((touches) => {
+			if (touches('strdltn.firmware.repositories')) void this.reload();
 		});
 	}
 
@@ -44,7 +45,7 @@ export class HubCatalog implements vscode.Disposable {
 
 	/** All active repositories: built-in defaults plus user-configured custom URLs. */
 	repos(): FirmwareRepo[] {
-		const raw = vscode.workspace.getConfiguration('strdltn').get<unknown>('firmware.repositories', []);
+		const raw = settings.get<unknown>('strdltn.firmware.repositories', []);
 		return [...DEFAULT_FIRMWARE_REPOS, ...parseCustomRepos(raw)];
 	}
 
@@ -111,11 +112,11 @@ export class HubCatalog implements vscode.Disposable {
 			await vscode.workspace.fs.createDirectory(this.repoDir);
 			await vscode.workspace.fs.writeFile(file, new TextEncoder().encode(JSON.stringify({ readAt, json })));
 			const list = parseRepoPayload(repo, json);
-			this.output.appendLine(`[firmware] repo "${repo.name}" (${repo.url}) lists ${list.length} firmwares`);
+			this.output.line(`[firmware] repo "${repo.name}" (${repo.url}) lists ${list.length} firmwares`);
 			return { list, readAt };
 		} catch (error) {
 			const msg = (error as Error).message;
-			this.output.appendLine(`[firmware] repo "${repo.name}" could not be read (${msg})${kept ? ', using cached copy' : ''}`);
+			this.output.line(`[firmware] repo "${repo.name}" could not be read (${msg})${kept ? ', using cached copy' : ''}`);
 			return { list: kept ? parseRepoPayload(repo, kept.json) : [], readAt: kept?.readAt, error: msg };
 		}
 	}

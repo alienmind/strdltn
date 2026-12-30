@@ -2,6 +2,7 @@
 // webview and changes the playing song goes to the page too, and what the page answers for the views (a jump, its
 // firmwares and their screens, the meters, the spectrum) comes back as if the webview had sent it. MIDI: the page is a client of the MIDI bridge of its own, so its `.midi()` notes leave on
 // the clock that is heard and `midin()`, `midikeys()` and `.midiin()` reach the notes it plays.
+import type { Log } from '#host';
 import type * as vscode from 'vscode';
 import { type FromPage, pageMessageFor, readToPage, type ToPage } from '../shared/engineRelay';
 import { metersMessage } from '../shared/engineWants';
@@ -22,7 +23,7 @@ export interface PageRelayDeps {
 	plugins(session: Session): ToPlugins;
 	/** The key on the stage that hides or shows the code (`strdltn.stage.showCode`). */
 	showCode(on: boolean): void;
-	output: vscode.OutputChannel;
+	output: Log;
 }
 
 export class PageRelay {
@@ -76,7 +77,7 @@ export class PageRelay {
 				this.deps.showCode(message.on);
 				return;
 			case 'log':
-				this.deps.output.appendLine(`engine page: ${message.level}: ${message.message}`);
+				this.deps.output.line(`engine page: ${message.level}: ${message.message}`);
 				return;
 			default:
 				this.deps.midi()?.receive(MIDI_ID, (reply) => this.midiReply(reply), message);

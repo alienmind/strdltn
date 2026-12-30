@@ -1,3 +1,4 @@
+import { notices } from '#host';
 import * as vscode from 'vscode';
 import { type Edits, labelEdit, type MixerModel, readChains } from '../shared/chains';
 import type { FromDevices, RackPageState, RackView, ToDevices } from '../shared/devices';
@@ -551,7 +552,7 @@ export class RackHost {
 	}
 
 	private refuse(action: string, refused: string): RackWrite {
-		void vscode.window.setStatusBarMessage(`strdltn: ${refused}`, 5000);
+		void notices.hint(`strdltn: ${refused}`, 5000);
 		return (this.lastWrite = { action, refused });
 	}
 

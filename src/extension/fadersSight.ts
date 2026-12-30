@@ -2,6 +2,7 @@
 // touched, in either editor (`chainsInRanges`, as the Rack follows them). None touched shows the Master alone. A part is
 // kept by its name and place, so a part added above does not change which strip shows. View state, kept in memory:
 // it never goes into the song. See "Faders" in doc/ARCHITECTURE.md.
+import { type Disposable, Signal } from '#host';
 import * as vscode from 'vscode';
 import { readChains } from '../shared/chains';
 import { chainsInRanges, foundChains } from '../shared/selection';
@@ -10,12 +11,12 @@ import { onStrudelSelection, type SelectionRanges } from './editorSelection';
 
 type Chosen = { name: string; chain: number }[];
 
-export class FadersSight implements vscode.Disposable {
+export class FadersSight implements Disposable {
 	/** The parts in sight of each song, by its uri. */
 	private readonly chosen = new Map<string, Chosen>();
-	private readonly changed = new vscode.EventEmitter<vscode.TextDocument>();
+	private readonly changed = new Signal<vscode.TextDocument>();
 	/** The parts in sight of a song changed. */
-	readonly onChange = this.changed.event;
+	readonly onChange = this.changed.on;
 	private readonly subscription = onStrudelSelection((document, ranges) => this.selectRanges(document, ranges));
 
 	/** The cursors or selections of a song's editor (offsets in its `\n` text) rested. Half typed code keeps the strips. */

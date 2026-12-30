@@ -1,5 +1,6 @@
 // The WebCLAP plugins in the Library: the installed ones, and the ones a user can install, from the list that comes with
 // strdltn and from our catalog, read once a day.
+import type { Disposable, Log } from '#host';
 import * as vscode from 'vscode';
 import { type CatalogPlugin, mergePlugins, PLUGIN_CATALOG, PLUGINS, readPluginCatalog } from '../../shared/pluginCatalog';
 import type { BrowserView } from '../browser';
@@ -10,14 +11,14 @@ import { pluginsFolder, type PluginLibrary } from './library';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const FETCH_MS = 15_000;
 
-export class PluginMarket implements vscode.Disposable {
+export class PluginMarket implements Disposable {
 	private catalog: CatalogPlugin[] = [...PLUGINS];
 	private readonly file: vscode.Uri;
-	private readonly subscription: vscode.Disposable;
+	private readonly subscription: Disposable;
 	private wanted = false;
 
 	constructor(
-		private readonly parts: { context: vscode.ExtensionContext; output: vscode.OutputChannel; library: PluginLibrary; browser: BrowserView; previews: FirmwarePreviews },
+		private readonly parts: { context: vscode.ExtensionContext; output: Log; library: PluginLibrary; browser: BrowserView; previews: FirmwarePreviews },
 	) {
 		this.file = vscode.Uri.joinPath(pluginsFolder(parts.context), 'catalog.json');
 		this.subscription = parts.library.onDidChange(() => this.push());
@@ -62,7 +63,7 @@ export class PluginMarket implements vscode.Disposable {
 			if (!response.ok) throw new Error(`HTTP ${response.status}`);
 			json = await response.json();
 		} catch (error) {
-			this.parts.output.appendLine(`plugins: the catalog was not read (${(error as Error).message}), the known list is shown`);
+			this.parts.output.line(`plugins: the catalog was not read (${(error as Error).message}), the known list is shown`);
 		}
 		// A failure is kept for a day too: a start without the catalog's server does not ask at each start.
 		await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(this.file, '..'));

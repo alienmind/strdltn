@@ -1,3 +1,4 @@
+import { type Disposable, type Log, Signal } from '#host';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
@@ -37,7 +38,7 @@ export const previewKey = (text: string): string => createHash('sha256').update(
 /** How often new pictures reach the views while they are being made. */
 const PUBLISH_EVERY_MS = 2000;
 
-export class FirmwarePreviews implements vscode.Disposable {
+export class FirmwarePreviews implements Disposable {
 	readonly root: vscode.Uri;
 	private readonly images = new Map<string, vscode.Uri>();
 	private readonly imageQueue: PreviewJob[] = [];
@@ -48,8 +49,8 @@ export class FirmwarePreviews implements vscode.Disposable {
 	private imageRunning = 0;
 	private workerRunning = 0;
 	private readonly downloads = new Map<string, Promise<vscode.Uri>>();
-	private readonly changed = new vscode.EventEmitter<void>();
-	readonly onDidChange = this.changed.event;
+	private readonly changed = new Signal<void>();
+	readonly onDidChange = this.changed.on;
 	private timer?: ReturnType<typeof setTimeout>;
 	/** Pictures made and failed in this session. For the integration test. */
 	readonly made: string[] = [];
@@ -57,7 +58,7 @@ export class FirmwarePreviews implements vscode.Disposable {
 
 	constructor(
 		private readonly context: vscode.ExtensionContext,
-		private readonly output: vscode.OutputChannel,
+		private readonly output: Log,
 		private readonly userAgent: string,
 	) {
 		this.root = vscode.Uri.joinPath(context.globalStorageUri, 'firmware');
@@ -128,7 +129,7 @@ export class FirmwarePreviews implements vscode.Disposable {
 		const bytes = new Uint8Array(await response.arrayBuffer());
 		await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(this.root, 'files'));
 		await vscode.workspace.fs.writeFile(file, bytes);
-		this.output.appendLine(`[firmware] ${url}: downloaded, ${Math.round(bytes.length / 1024)} KB`);
+		this.output.line(`[firmware] ${url}: downloaded, ${Math.round(bytes.length / 1024)} KB`);
 		return file;
 	}
 
@@ -237,7 +238,7 @@ export class FirmwarePreviews implements vscode.Disposable {
 		} catch (error) {
 			const reason = (error as Error).message;
 			this.failed.push(`${job.itemId}: ${reason}`);
-			this.output.appendLine(`[firmware] no picture of ${job.itemId.slice('firmware:'.length)}: ${reason}`);
+			this.output.line(`[firmware] no picture of ${job.itemId.slice('firmware:'.length)}: ${reason}`);
 			// A download that failed is tried again next time; a firmware that cannot draw is not.
 			if (!/^\d{3} for |fetch failed/.test(reason)) await vscode.workspace.fs.writeFile(this.picture(job.key, '.none'), new TextEncoder().encode(`${reason}\n`));
 		}

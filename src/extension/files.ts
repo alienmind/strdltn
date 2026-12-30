@@ -1,3 +1,4 @@
+import { type Disposable, settings, Signal } from '#host';
 import { gitIgnored } from './ignored';
 import * as vscode from 'vscode';
 import { songOfAudio } from '../shared/render';
@@ -28,18 +29,18 @@ export interface Place {
  * look (`.strdltn/`): their songs show under the Place's name. A song a Place shares with the workspace shows once,
  * under its workspace folder.
  */
-export class SongList implements vscode.Disposable {
+export class SongList implements Disposable {
 	private songs: { path: string; uri: vscode.Uri }[] = [];
 	/** The renders and recordings of the songs: `.wav` and `.mp3` named after a song, beside it. */
 	private audio: { path: string; uri: vscode.Uri; song: string }[] = [];
 	private placeList: Place[] = [];
-	private watchers: vscode.Disposable[] = [];
+	private watchers: Disposable[] = [];
 	private watched = '';
 	private timer?: ReturnType<typeof setTimeout>;
-	private readonly changed = new vscode.EventEmitter<void>();
-	readonly onDidChange = this.changed.event;
-	private readonly config = vscode.workspace.onDidChangeConfiguration((event) => {
-		if (event.affectsConfiguration('strdltn.browser.folders')) void this.refresh();
+	private readonly changed = new Signal<void>();
+	readonly onDidChange = this.changed.on;
+	private readonly config = settings.onChange((touches) => {
+		if (touches('strdltn.browser.folders')) void this.refresh();
 	});
 
 	async refresh(): Promise<void> {
@@ -143,10 +144,10 @@ export class SongList implements vscode.Disposable {
 
 /** The folders of `strdltn.browser.folders`: absolute, or relative to the first workspace folder. */
 function places(): Place[] {
-	const raw = vscode.workspace.getConfiguration('strdltn').get<unknown>('browser.folders', []);
-	const settings = (Array.isArray(raw) ? raw : []).filter((entry): entry is string => typeof entry === 'string' && !!entry.trim()).map((entry) => entry.trim());
+	const raw = settings.get<unknown>('strdltn.browser.folders', []);
+	const wanted = (Array.isArray(raw) ? raw : []).filter((entry): entry is string => typeof entry === 'string' && !!entry.trim()).map((entry) => entry.trim());
 	const root = vscode.workspace.workspaceFolders?.[0]?.uri;
-	const resolved = settings.flatMap((setting) => {
+	const resolved = wanted.flatMap((setting) => {
 		const absolute = /^([A-Za-z]:[\\/]|[\\/]|~[\\/])/.test(setting);
 		if (absolute) {
 			const home = process.env.USERPROFILE ?? process.env.HOME ?? '';

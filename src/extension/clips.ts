@@ -1,3 +1,4 @@
+import { type Log, notices } from '#host';
 import * as vscode from 'vscode';
 import { laneKey } from '../shared/arrangement';
 import { type MixerChain, readChains } from '../shared/chains';
@@ -92,7 +93,7 @@ export class ClipEditors {
 
 	constructor(
 		context: vscode.ExtensionContext,
-		private readonly output: vscode.OutputChannel,
+		private readonly output: Log,
 		private readonly actions: ClipActions,
 	) {
 		this.recorder = new ClipRecorder({
@@ -141,7 +142,7 @@ export class ClipEditors {
 		const now = this.cycleNow(document);
 		const scene = clip !== undefined ? from : now === undefined ? undefined : Math.floor(now);
 		if (!source) {
-			void vscode.window.showInformationMessage('strdltn: this part plays no notes or drums a clip editor can show.');
+			void notices.tell('strdltn: this part plays no notes or drums a clip editor can show.');
 			return false;
 		}
 		const key = laneKey(source.label);
@@ -194,7 +195,7 @@ export class ClipEditors {
 		const model = readChains(text);
 		const label = 'error' in model ? undefined : model.chains[chain]?.label;
 		if (label === undefined || !readClipSource(text, chain)) {
-			void vscode.window.setStatusBarMessage('strdltn: this part plays no notes or drums to record into', 5000);
+			void notices.hint('strdltn: this part plays no notes or drums to record into', 5000);
 			return;
 		}
 		let tab = [...this.tabs].find((t) => t.document === document && laneKey(t.label) === laneKey(label));
@@ -366,13 +367,13 @@ export class ClipEditors {
 
 	/** Runs `job` after the writes before it, so each reads the text the last one left. */
 	private queue(job: () => Promise<void>): Promise<unknown> {
-		this.writing = this.writing.then(job).catch((error) => this.output.appendLine(`clip: ${(error as Error).message}`));
+		this.writing = this.writing.then(job).catch((error) => this.output.line(`clip: ${(error as Error).message}`));
 		return this.writing;
 	}
 
 	private async handle(tab: ClipTab, message: FromClip): Promise<void> {
 		const problem = viewMessageProblem('clip', message);
-		if (problem) return this.output.appendLine(`clip: message dropped: ${problem}`);
+		if (problem) return this.output.line(`clip: message dropped: ${problem}`);
 		switch (message.type) {
 			case 'ready':
 				await this.refresh(tab);
@@ -418,7 +419,7 @@ export class ClipEditors {
 				tab.state = message;
 				return;
 			case 'log':
-				this.output.appendLine(`clip: ${message.message}`);
+				this.output.line(`clip: ${message.message}`);
 				return;
 		}
 	}
@@ -476,7 +477,7 @@ export class ClipEditors {
 
 	private refuse(tab: ClipTab, reason: string): void {
 		tab.refused = reason;
-		this.output.appendLine(`clip: ${tab.label}: not written: ${reason}`);
+		this.output.line(`clip: ${tab.label}: not written: ${reason}`);
 		this.post(tab, { type: 'refused', reason });
 		this.send(tab);
 	}

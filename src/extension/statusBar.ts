@@ -1,4 +1,5 @@
 // The status bar item of the song in front, and `strdltn.showPanels`, the `when` of the panel views.
+import { actions, type Disposable, settings } from '#host';
 import * as vscode from 'vscode';
 import type { Session } from './session';
 import { isStrudel, type SongSessions } from './songSessions';
@@ -80,17 +81,17 @@ export class SongStatus {
 	 * undefined there: the active tab says which file is in front.
 	 */
 	updatePanels(): void {
-		const autoHide = vscode.workspace.getConfiguration('strdltn').get<boolean>('panels.autoHide', true);
+		const autoHide = settings.get<boolean>('strdltn.panels.autoHide', true);
 		const tab = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
 		const uri = tab instanceof vscode.TabInputCustom || tab instanceof vscode.TabInputText ? tab.uri : undefined;
 		const strudelInFront = !!uri && uri.path.endsWith('.strudel');
 		const show = !autoHide || strudelInFront || this.playing.size > 0;
 		this.panelsShown = show;
-		void vscode.commands.executeCommand('setContext', 'strdltn.showPanels', show);
+		void actions.run('setContext', 'strdltn.showPanels', show);
 	}
 
 	/** The item, and both kept current as tabs, editors and the setting change. */
-	register(): vscode.Disposable[] {
+	register(): Disposable[] {
 		this.update();
 		this.updatePanels();
 		return [
@@ -99,8 +100,8 @@ export class SongStatus {
 			vscode.window.tabGroups.onDidChangeTabGroups(() => this.updatePanels()),
 			vscode.window.tabGroups.onDidChangeTabs(() => this.updatePanels()),
 			vscode.window.onDidChangeActiveTextEditor(() => this.updatePanels()),
-			vscode.workspace.onDidChangeConfiguration((event) => {
-				if (event.affectsConfiguration('strdltn.panels.autoHide')) this.updatePanels();
+			settings.onChange((touches) => {
+				if (touches('strdltn.panels.autoHide')) this.updatePanels();
 			}),
 		];
 	}

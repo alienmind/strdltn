@@ -1,5 +1,6 @@
 // What every engine (a Session: a Strudel editor tab or a stage) reports to, and where each report goes: the views that
 // follow the clock, the clip editors, the Arrangement, the tutorial, the Devices view.
+import { actions, notices } from '#host';
 import * as vscode from 'vscode';
 import { findFunction } from '../shared/functionHelp';
 import { removeMapping } from './mappings';
@@ -147,7 +148,7 @@ function deviceReports(p: Parts): Partial<SessionHost> {
 function stopRivals(p: Parts, session: Session): void {
 	if (!session.started) return;
 	for (const rival of p.sessions.rivals(session)) {
-		p.output.appendLine(`[engines] ${vscode.workspace.asRelativePath(session.document.uri)}: plays in the ${session.mode} now, so it stops in the ${rival.mode}`);
+		p.output.line(`[engines] ${vscode.workspace.asRelativePath(session.document.uri)}: plays in the ${session.mode} now, so it stops in the ${rival.mode}`);
 		rival.stop();
 	}
 }
@@ -174,14 +175,14 @@ async function audioCameBack(p: Parts, session: Session, kind: 'record' | 'rende
 	try {
 		const files = await saveAudio(session.document.uri, kind, wav);
 		const clipped = info.peak !== undefined && info.peak > 1 ? `, clipped: it peaked at ${info.peak.toFixed(2)} of full scale` : '';
-		p.output.appendLine(`${kind}: ${files.map((f) => vscode.workspace.asRelativePath(f)).join(', ')} (${info.seconds.toFixed(1)} s${clipped})`);
+		p.output.line(`${kind}: ${files.map((f) => vscode.workspace.asRelativePath(f)).join(', ')} (${info.seconds.toFixed(1)} s${clipped})`);
 		void p.songs.refresh();
 		const name = files[0]?.path.split('/').pop();
-		void vscode.window.showInformationMessage(`strdltn: ${kind === 'render' ? 'rendered' : 'recorded'} ${name} and its .mp3 (${info.seconds.toFixed(1)} s${clipped})`, 'Play', 'Reveal').then((choice) => {
-			if (choice === 'Play') void vscode.commands.executeCommand('vscode.open', files[0]);
-			if (choice === 'Reveal') void vscode.commands.executeCommand('revealInExplorer', files[0]);
+		void notices.tell(`strdltn: ${kind === 'render' ? 'rendered' : 'recorded'} ${name} and its .mp3 (${info.seconds.toFixed(1)} s${clipped})`, 'Play', 'Reveal').then((choice) => {
+			if (choice === 'Play') void actions.run('vscode.open', files[0]);
+			if (choice === 'Reveal') void actions.run('revealInExplorer', files[0]);
 		});
 	} catch (error) {
-		void vscode.window.showErrorMessage(`strdltn: could not write the ${kind === 'render' ? 'render' : 'recording'}: ${(error as Error).message}`);
+		void notices.fail(`strdltn: could not write the ${kind === 'render' ? 'render' : 'recording'}: ${(error as Error).message}`);
 	}
 }

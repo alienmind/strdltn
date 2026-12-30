@@ -1,6 +1,7 @@
 // A song whose instruments are all inside one `arrange(...)` shows as one track. When such a song comes to the front or
 // is pasted in, the user is asked whether to split it into a track per instrument (src/shared/reorganize.ts). Nothing is
 // written without a yes, nor when the engine finds that the new code plays one note more, less or different.
+import { actions, type Disposable, type Log, notices, stores } from '#host';
 import * as vscode from 'vscode';
 import { Answers } from '../shared/answers';
 import { singleEdit } from '../shared/clipEdit';
@@ -38,14 +39,13 @@ export class SongSplit {
 	private readonly asked = new Set<string>();
 
 	constructor(
-		private readonly context: vscode.ExtensionContext,
-		private readonly output: vscode.OutputChannel,
+		private readonly output: Log,
 		private readonly actions: SplitActions,
 	) {}
 
-	register(): vscode.Disposable[] {
+	register(): Disposable[] {
 		return [
-			vscode.commands.registerCommand('strdltn.splitSong', () => this.command()),
+			actions.register('strdltn.splitSong', () => this.command()),
 			vscode.workspace.onDidChangeTextDocument((event) => {
 				if (event.contentChanges.some((change) => change.text.length >= PASTED) && event.document === this.actions.front()) this.fronted(event.document);
 			}),
@@ -64,19 +64,19 @@ export class SongSplit {
 	}
 
 	private never(): string[] {
-		return this.context.workspaceState.get<string[]>(NEVER_KEY, []);
+		return stores.project.get<string[]>(NEVER_KEY, []);
 	}
 
 	private async ask(document: vscode.TextDocument, plan: ReorganizePlan): Promise<void> {
 		const name = document.uri.path.split('/').pop();
-		const choice = await vscode.window.showInformationMessage(`${name} plays ${plan.tracks.length} instruments inside one track. Split it into ${plan.tracks.length} tracks, with their clips in the Arrangement? The notes stay the same, and Undo takes it back.`, SPLIT, NEVER);
+		const choice = await notices.tell(`${name} plays ${plan.tracks.length} instruments inside one track. Split it into ${plan.tracks.length} tracks, with their clips in the Arrangement? The notes stay the same, and Undo takes it back.`, SPLIT, NEVER);
 		if (choice === SPLIT) await this.split(document);
-		else if (choice === NEVER) await this.context.workspaceState.update(NEVER_KEY, [...this.never(), document.uri.toString()]);
+		else if (choice === NEVER) await stores.project.set(NEVER_KEY, [...this.never(), document.uri.toString()]);
 	}
 
 	private async command(): Promise<void> {
 		const document = this.actions.front() ?? vscode.window.activeTextEditor?.document;
-		if (!document?.uri.path.endsWith('.strudel')) return void vscode.window.showInformationMessage('strdltn: open a .strudel song to split it into tracks.');
+		if (!document?.uri.path.endsWith('.strudel')) return void notices.tell('strdltn: open a .strudel song to split it into tracks.');
 		await this.split(document);
 	}
 
@@ -89,20 +89,20 @@ export class SongSplit {
 		const session = await this.actions.engineFor(document);
 		if (!session) return this.refuse('the song has no engine to compare the notes with');
 		if (session.started && !(await this.stop(document, session))) return { refused: 'the song plays' };
-		const compared = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: 'strdltn: comparing the notes' }, () => this.compare(session, plan));
+		const compared = await notices.during({ title: 'strdltn: comparing the notes', quiet: true }, () => this.compare(session, plan));
 		if (compared?.error) return this.refuse(compared.error);
 		if (!compared?.notes || compared.different === undefined) return this.refuse(compared ? 'the song plays no notes to compare' : 'the engine did not answer');
 		if (compared.different) return this.refuse(`${compared.different} of its notes would change`);
 		if (lf(document.getText()) !== text) return this.refuse('the song was edited in the meantime: try again');
 		if (!(await applyEdits(document, text, { edits: [singleEdit(text, plan.code)] }))) return this.refuse('VS Code did not take the edit');
-		this.output.appendLine(`split song: ${vscode.workspace.asRelativePath(document.uri)}: ${plan.tracks.length} tracks (${plan.tracks.join(', ')}), ${compared.notes} notes compared over ${plan.bars} bars, none different`);
-		void vscode.window.showInformationMessage(`strdltn: split into ${plan.tracks.length} tracks. All ${compared.notes} notes are the same. Undo takes it back.`);
+		this.output.line(`split song: ${vscode.workspace.asRelativePath(document.uri)}: ${plan.tracks.length} tracks (${plan.tracks.join(', ')}), ${compared.notes} notes compared over ${plan.bars} bars, none different`);
+		void notices.tell(`strdltn: split into ${plan.tracks.length} tracks. All ${compared.notes} notes are the same. Undo takes it back.`);
 		return { tracks: plan.tracks, notes: compared.notes };
 	}
 
 	/** A playing song is stopped only when the user says so. */
 	private async stop(document: vscode.TextDocument, session: Session): Promise<boolean> {
-		const choice = await vscode.window.showInformationMessage('strdltn: the song must be stopped to compare its notes.', STOP_AND_SPLIT);
+		const choice = await notices.tell('strdltn: the song must be stopped to compare its notes.', STOP_AND_SPLIT);
 		if (choice !== STOP_AND_SPLIT) return false;
 		this.actions.stop(document);
 		for (let i = 0; session.started && i < 50; i++) await new Promise((resolve) => setTimeout(resolve, 50));
@@ -117,8 +117,8 @@ export class SongSplit {
 	}
 
 	private refuse(reason: string): SplitResult {
-		this.output.appendLine(`split song: not done: ${reason}`);
-		void vscode.window.showWarningMessage(`strdltn: the song is not split: ${reason}. Nothing was changed.`);
+		this.output.line(`split song: not done: ${reason}`);
+		void notices.warn(`strdltn: the song is not split: ${reason}. Nothing was changed.`);
 		return { refused: reason };
 	}
 }

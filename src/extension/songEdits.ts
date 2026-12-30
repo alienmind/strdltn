@@ -1,6 +1,7 @@
 // What the Browser, the Mixer and the gutter write into a song: an insert at the cursor, a drop at a place, a mute or a
 // solo, and the cursor put at an offset. Each goes into the Strudel editor's page when the song has one in front, else
 // into VS Code's text editor of it.
+import { actions, type Disposable, notices } from '#host';
 import * as vscode from 'vscode';
 import type { CatalogItem } from '../shared/catalog';
 import { labelEdit } from '../shared/chains';
@@ -47,7 +48,7 @@ export class SongEdits {
 		const session = this.p.sessions.activeEditor() ?? this.p.sessions.last();
 		// Samples and plain waves play in the Browser without this. What is left needs the
 		// engine: soundfonts, supersaw, firmwares.
-		if (!session) return void vscode.window.showInformationMessage(`"${name}" is played by the Strudel engine: open a .strudel file first.`);
+		if (!session) return void notices.tell(`"${name}" is played by the Strudel engine: open a .strudel file first.`);
 		session.preview(name, index);
 	}
 
@@ -83,7 +84,7 @@ export class SongEdits {
 		// A tab of ours is in front (the firmware screen), and the song is in the native editor beside it.
 		const visible = vscode.window.visibleTextEditors.find(isStrudel);
 		if (visible) return applyNative(visible, [visible.selection]);
-		void vscode.window.showInformationMessage('Open a .strudel file to insert into.');
+		void notices.tell('Open a .strudel file to insert into.');
 	}
 
 	/** The song an insert goes into, picked as insertText picks it. */
@@ -165,7 +166,7 @@ export class SongEdits {
 	}
 
 	/** Dropping a synth, firmware, drum or snippet from the Browser onto the native VS Code editor. */
-	dropProvider(): vscode.Disposable {
+	dropProvider(): Disposable {
 		return vscode.languages.registerDocumentDropEditProvider('strudel', {
 			provideDocumentDropEdits: async (document, position, dataTransfer) => {
 				const named = await this.droppedId(dataTransfer);
@@ -210,12 +211,12 @@ export class SongEdits {
 	}
 
 	/** The Browser calls these itself. They stay commands for keybindings and for the test, with a sound or a snippet given by name. */
-	commands(): vscode.Disposable[] {
+	commands(): Disposable[] {
 		return [
-			vscode.commands.registerCommand('strdltn.previewSound', (arg: { sound: { name: string }; index?: number }) => this.previewSound(arg.sound.name, arg.index ?? 0)),
-			vscode.commands.registerCommand('strdltn.insertSound', (arg: { sound: { name: string } }) => this.insertText(arg.sound.name)),
+			actions.register('strdltn.previewSound', (arg: { sound: { name: string }; index?: number }) => this.previewSound(arg.sound.name, arg.index ?? 0)),
+			actions.register('strdltn.insertSound', (arg: { sound: { name: string } }) => this.insertText(arg.sound.name)),
 			// The header of a snippet describes it. Only the code goes into the song.
-			vscode.commands.registerCommand('strdltn.insertSnippet', (snippet: { name: string }) => {
+			actions.register('strdltn.insertSnippet', (snippet: { name: string }) => {
 				const found = this.p.snippets.find(snippet.name);
 				if (found) return this.insertText(found.code);
 			}),

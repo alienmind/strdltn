@@ -1,6 +1,7 @@
 // What the page of a song loads from the workspace: the samples and firmware folders nearest to the song, the remote
 // packs it names with their cached copies, and the cached firmwares. The page reaches a file by an address the host
 // gives it; `PageAddresses` makes that address, so a page served outside a webview (a browser page) can get its own.
+import { settings } from '#host';
 import * as vscode from 'vscode';
 import { findFirmwareUrls, type FirmwareCacheMap } from '../shared/firmware';
 import { findPackSources, type PackInfo } from '../shared/packs';
@@ -23,7 +24,7 @@ export interface PageResourcesDeps {
 }
 
 /** The name of the samples or the firmware folder, by its setting. */
-const folderName = (kind: 'samples' | 'firmware'): string => vscode.workspace.getConfiguration('strdltn').get<string>(`${kind}Folder`, kind);
+const folderName = (kind: 'samples' | 'firmware'): string => settings.get<string>(`strdltn.${kind}Folder`, kind);
 
 /**
  * The folders a song's page may load files from: every samples and firmware folder `nearestFolder` could pick for the

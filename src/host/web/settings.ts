@@ -86,3 +86,18 @@ export class Memory {
 
 	setKeysForSync(): void {}
 }
+
+const states = new Map<string, Memory>();
+
+/** One Memory for each name, filled by the worker before the host code starts. */
+export function openState(name: string, kept: unknown): Memory {
+	const state = new Memory(name, kept);
+	states.set(name, state);
+	return state;
+}
+
+export function stateOf(name: string): Memory {
+	const state = states.get(name);
+	if (!state) throw new Error(`${name} is not open yet`);
+	return state;
+}

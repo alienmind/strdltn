@@ -1,5 +1,6 @@
 // The Faders (MixerView) made and wired, with what it needs first: MIDI learn of knobs, the master limiter and
 // automation. Its view docks in the panel or floats in a tab (Place), and its commands.
+import { actions, type Disposable, stores } from '#host';
 import * as vscode from 'vscode';
 import { Switch } from '../shared/switch';
 import { lf } from '../shared/sync';
@@ -16,11 +17,11 @@ import { transportOn } from './transport';
 
 const LIMITER_KEY = 'strdltn.masterLimiter';
 
-export function setupMixer(p: Parts): vscode.Disposable[] {
+export function setupMixer(p: Parts): Disposable[] {
 	const { context, output, sessions } = p;
 	const evaluate = (document: vscode.TextDocument) => sessions.evaluateIfPlaying(document);
 	p.knobs = new KnobLearn(p.midi, output, evaluate, (document, chain, button) => p.edits.toggleChain(document, chain, button));
-	p.limiter = new Switch(context.globalState.get<boolean>(LIMITER_KEY, false), (on) => void context.globalState.update(LIMITER_KEY, on));
+	p.limiter = new Switch(stores.user.get<boolean>(LIMITER_KEY, false), (on) => void stores.user.set(LIMITER_KEY, on));
 	p.limiter.onChange((on) => sessions.all.forEach((session) => session.setLimiter(on)));
 	p.fadersExtras = fadersExtras();
 	// Before the Mixer: its first read asks for the automation buttons of Music Controls.
@@ -88,7 +89,7 @@ function mixerControls(p: Parts): Omit<MixerActions, keyof ReturnType<typeof mix
 			if (action === 'renderMidi') return void p.midiExport.render(document, {});
 			if (session) return transportOn(session, action);
 			// No engine has the song yet: open it and do it there, as the buttons of its title would.
-			void vscode.commands.executeCommand('vscode.open', document.uri).then(() => vscode.commands.executeCommand(`strdltn.${action}`));
+			void actions.run('vscode.open', document.uri).then(() => actions.run(`strdltn.${action}`));
 		},
 		controls: (state) => p.browser.setControls(state),
 		limiter: p.limiter,
@@ -102,17 +103,17 @@ function mixerControls(p: Parts): Omit<MixerActions, keyof ReturnType<typeof mix
 	};
 }
 
-export function registerMixer(p: Parts): vscode.Disposable[] {
+export function registerMixer(p: Parts): Disposable[] {
 	return [
 		// The Mixer keeps its page too, so its strips stay unfolded behind the Terminal tab.
 		vscode.window.registerWebviewViewProvider('strdltn.mixer', p.mixerPlace, { webviewOptions: { retainContextWhenHidden: true } }),
-		vscode.commands.registerCommand('strdltn.automation.record', () => p.automation.setArmed(!p.automation.armed)),
-		vscode.commands.registerCommand('strdltn.automation.reenable', () => {
+		actions.register('strdltn.automation.record', () => p.automation.setArmed(!p.automation.armed)),
+		actions.register('strdltn.automation.reenable', () => {
 			const document = p.mixer.front();
 			if (document) return p.automation.reenable(document);
 		}),
-		vscode.commands.registerCommand('strdltn.mixer.float', () => p.mixerPlace.float()),
-		vscode.commands.registerCommand('strdltn.mixer.dock', () => p.mixerPlace.dock()),
+		actions.register('strdltn.mixer.float', () => p.mixerPlace.float()),
+		actions.register('strdltn.mixer.dock', () => p.mixerPlace.dock()),
 		...registerMixerTitle(p.mixer),
 		...registerFadersExtras(p.fadersExtras),
 	];

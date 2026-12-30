@@ -1,6 +1,7 @@
 // The MIDI menu of a clip in the Arrangement: the clip as a .mid file on the system clipboard, in a file or in a drag
 // out of the page, and a .mid file from the clipboard or a dialog put into the song. The notes come from the engine, so
 // a clip made by code gives what it plays. See "MIDI clips" in doc/ARCHITECTURE.md.
+import { type Log, notices } from '#host';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -26,7 +27,7 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
 
 export class ClipMidi {
 	constructor(
-		private readonly output: vscode.OutputChannel,
+		private readonly output: Log,
 		private readonly engine: Pick<MidiExport, 'notes'>,
 		private readonly evaluate: (document: vscode.TextDocument) => void,
 	) {}
@@ -49,8 +50,8 @@ export class ClipMidi {
 					return void (await this.import(document, part?.chain, message.start));
 			}
 		} catch (error) {
-			this.output.appendLine(`clip midi: ${message.op}: ${messageOf(error)}`);
-			void vscode.window.showErrorMessage(`strdltn: ${messageOf(error)}`);
+			this.output.line(`clip midi: ${message.op}: ${messageOf(error)}`);
+			void notices.fail(`strdltn: ${messageOf(error)}`);
 		}
 		return undefined;
 	}
@@ -124,8 +125,8 @@ export class ClipMidi {
 	}
 
 	private say(text: string): void {
-		this.output.appendLine(`clip midi: ${text}`);
-		void vscode.window.setStatusBarMessage(`strdltn: ${text}`, 8000);
+		this.output.line(`clip midi: ${text}`);
+		void notices.hint(`strdltn: ${text}`, 8000);
 	}
 }
 
@@ -141,6 +142,6 @@ async function pickInstruments(name: string, instruments: MidiInstrument[]): Pro
 	if (!instruments.length) throw new Error(`${name} has no notes`);
 	if (instruments.length === 1) return instruments;
 	const items = instruments.map((instrument) => ({ label: instrument.name, description: `${instrument.kind}, ${plural(instrument.notes.length, 'note')}, ${plural(instrument.bars, 'bar')}`, instrument }));
-	const picked = await vscode.window.showQuickPick(items, { title: `Tracks of ${name}`, placeHolder: 'One goes into the track you clicked, several get a track each', canPickMany: true });
+	const picked = await notices.pickMany(items, { title: `Tracks of ${name}`, hint: 'One goes into the track you clicked, several get a track each' });
 	return picked?.map((item) => item.instrument);
 }

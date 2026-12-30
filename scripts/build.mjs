@@ -44,7 +44,7 @@ const shared = {
 const builds = [
 	{
 		...shared,
-		entryPoints: ['src/extension/extension.ts'],
+		entryPoints: ['src/host/vscode/main.ts'],
 		outfile: 'dist/extension.cjs',
 		platform: 'node',
 		format: 'cjs',

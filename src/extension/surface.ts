@@ -1,3 +1,4 @@
+import { actions, type Disposable, Signal } from '#host';
 import * as vscode from 'vscode';
 import { tourPages } from './tourPages';
 
@@ -23,7 +24,7 @@ export function setPage(context: vscode.ExtensionContext, webview: vscode.Webvie
 
 /** A page that does not care where it is shown. `attach` gives it a webview; the returned disposable takes it away. */
 export interface Surface {
-	attach(webview: vscode.Webview): vscode.Disposable;
+	attach(webview: vscode.Webview): Disposable;
 }
 
 export interface PlaceOptions {
@@ -49,17 +50,17 @@ export interface PlaceOptions {
 export class Place implements vscode.WebviewViewProvider {
 	private panel?: vscode.WebviewPanel;
 	private view?: vscode.WebviewView;
-	private attached?: vscode.Disposable;
-	private readonly visibility = new vscode.EventEmitter<boolean>();
+	private attached?: Disposable;
+	private readonly visibility = new Signal<boolean>();
 	private wasVisible = false;
 	/** Fires with `visible` when the surface comes into sight or goes out of it, docked or floating. */
-	readonly onDidChangeVisible = this.visibility.event;
+	readonly onDidChangeVisible = this.visibility.on;
 
 	constructor(
 		private readonly surface: Surface,
 		private readonly options: PlaceOptions,
 	) {
-		void vscode.commands.executeCommand('setContext', options.contextKey, false);
+		void actions.run('setContext', options.contextKey, false);
 	}
 
 	get floating(): boolean {
@@ -105,7 +106,7 @@ export class Place implements vscode.WebviewViewProvider {
 			await this.setFloating(true);
 		}
 		this.panel.reveal();
-		if (window) await vscode.commands.executeCommand('workbench.action.moveEditorToNewWindow');
+		if (window) await actions.run('workbench.action.moveEditorToNewWindow');
 	}
 
 	/** Docks the surface, or floats it into an editor tab, in a new window for `float`. */
@@ -126,8 +127,8 @@ export class Place implements vscode.WebviewViewProvider {
 		// takes the focus was not isolated.
 		if (this.panel) return this.panel.visible ? undefined : this.panel.reveal(undefined, true);
 		if (this.view) return this.view.visible ? undefined : this.view.show(true);
-		await vscode.commands.executeCommand(`${this.options.viewId}.focus`);
-		await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
+		await actions.run(`${this.options.viewId}.focus`);
+		await actions.run('workbench.action.focusActiveEditorGroup');
 	}
 
 	/** Puts the surface back into its view. Closing the floating tab does the same. */
@@ -139,7 +140,7 @@ export class Place implements vscode.WebviewViewProvider {
 		// A view that kept its page while hidden is not resolved again: give it the surface here.
 		if (this.view) this.use(this.view.webview);
 		await this.setFloating(false);
-		await vscode.commands.executeCommand(`${this.options.viewId}.focus`);
+		await actions.run(`${this.options.viewId}.focus`);
 		this.sayVisible();
 	}
 
@@ -161,6 +162,6 @@ export class Place implements vscode.WebviewViewProvider {
 	}
 
 	private async setFloating(on: boolean): Promise<void> {
-		await vscode.commands.executeCommand('setContext', this.options.contextKey, on);
+		await actions.run('setContext', this.options.contextKey, on);
 	}
 }

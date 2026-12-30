@@ -1,6 +1,7 @@
 // Render to .mid (strdltn.renderMidi): asks the song's engine for the haps of its parts over [0, cycles), turns them
 // into a format 1 Standard MIDI File (src/shared/midiRender.ts, src/shared/smf.ts) and writes it next to the song as
 // `<song>.mid`, or `<song>.<part>.mid` for one part. See "MIDI files" in doc/ARCHITECTURE.md.
+import { actions, type Log, notices } from '#host';
 import * as vscode from 'vscode';
 import { Answers } from '../shared/answers';
 import { songBars, songSections } from '../shared/arrangement';
@@ -51,7 +52,7 @@ export class MidiExport {
 	private readonly answers = new Answers<Answer>();
 
 	constructor(
-		private readonly output: vscode.OutputChannel,
+		private readonly output: Log,
 		/** The engine of a song, opened if no tab has it yet; undefined when none gets ready. */
 		private readonly session: (document: vscode.TextDocument) => Promise<Session | undefined>,
 	) {}
@@ -66,7 +67,7 @@ export class MidiExport {
 		const length = songLength(text);
 		const order = length ? [length, ...[4, 8, 16, 32].filter((n) => n !== length)] : [DEFAULT_CYCLES, 4, 16, 32];
 		const items = order.map((cycles, i) => ({ label: `${cycles} bars`, description: i === 0 ? (length ? 'the song length' : 'default') : undefined, cycles }));
-		const pick = await vscode.window.showQuickPick(items, { title: 'strdltn: Render to .mid', placeHolder: 'How many bars from the start (one bar is one cycle)' });
+		const pick = await notices.pick(items, { title: 'strdltn: Render to .mid', hint: 'How many bars from the start (one bar is one cycle)' });
 		return pick?.cycles;
 	}
 
@@ -86,25 +87,25 @@ export class MidiExport {
 		const file = renderMidiFile(songName.replace(/\.strudel$/i, ''), answer.cps, cycles, parts.map((p) => ({ label: p.chain, haps: p.haps })));
 		const target = document.uri.with({ path: midiFileName(document.uri.path, options.part ? partName(options.part) : undefined) });
 		if (!options.overwrite && (await exists(target))) {
-			const choice = await vscode.window.showWarningMessage(`${target.path.split('/').pop()} is there already. Replace it?`, { modal: true }, 'Replace');
+			const choice = await notices.confirm({ text: `${target.path.split('/').pop()} is there already. Replace it?`, warning: true }, 'Replace');
 			if (choice !== 'Replace') return { cancelled: true };
 		}
 		await vscode.workspace.fs.writeFile(target, file.bytes);
 		const bpm = Math.round(answer.cps * 240 * 100) / 100;
 		const name = vscode.workspace.asRelativePath(target);
 		const notes = file.tracks.reduce((n, t) => n + t.notes, 0);
-		this.output.appendLine(`midi file: ${name}: ${cycles} bars at ${bpm} BPM, ${file.tracks.map((t) => `${t.name} ${t.notes}`).join(', ')}${file.skipped ? `; ${file.skipped} haps without a pitch or a drum sound left out` : ''}`);
+		this.output.line(`midi file: ${name}: ${cycles} bars at ${bpm} BPM, ${file.tracks.map((t) => `${t.name} ${t.notes}`).join(', ')}${file.skipped ? `; ${file.skipped} haps without a pitch or a drum sound left out` : ''}`);
 		if (!options.quiet) {
-			void vscode.window.showInformationMessage(`strdltn: wrote ${target.path.split('/').pop()}: ${file.tracks.length} track${file.tracks.length === 1 ? '' : 's'}, ${notes} notes, ${cycles} bars at ${bpm} BPM`, 'Reveal').then((choice) => {
-				if (choice === 'Reveal') void vscode.commands.executeCommand('revealInExplorer', target);
+			void notices.tell(`strdltn: wrote ${target.path.split('/').pop()}: ${file.tracks.length} track${file.tracks.length === 1 ? '' : 's'}, ${notes} notes, ${cycles} bars at ${bpm} BPM`, 'Reveal').then((choice) => {
+				if (choice === 'Reveal') void actions.run('revealInExplorer', target);
 			});
 		}
 		return { file: target.toString(), cycles, bpm, tracks: file.tracks, skipped: file.skipped, bytes: file.bytes.length };
 	}
 
 	private fail(options: MidiRenderOptions, error: string): MidiRenderResult {
-		this.output.appendLine(`midi file: not written: ${error}`);
-		if (!options.quiet) void vscode.window.showErrorMessage(`strdltn: no .mid written: ${error}`);
+		this.output.line(`midi file: not written: ${error}`);
+		if (!options.quiet) void notices.fail(`strdltn: no .mid written: ${error}`);
 		return { error };
 	}
 

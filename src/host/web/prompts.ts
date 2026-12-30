@@ -74,14 +74,16 @@ export enum ProgressLocation {
 	Notification = 15,
 }
 
-const running = new Map<number, () => void>();
+/** What ends each task that shows its progress. */
+export const running = new Map<number, () => void>();
 let started = 0;
+export const startTask = (): number => ++started;
 
 export async function withProgress<T>(
 	options: { location: ProgressLocation; title?: string; cancellable?: boolean },
 	task: (progress: { report(value: { message?: string; increment?: number }): void }, token: { isCancellationRequested: boolean; onCancellationRequested: EventEmitter<void>['event'] }) => Promise<T>,
 ): Promise<T> {
-	const id = ++started;
+	const id = startTask();
 	const cancelled = new EventEmitter<void>();
 	const token = { isCancellationRequested: false, onCancellationRequested: cancelled.event };
 	running.set(id, () => {

@@ -1,6 +1,6 @@
 // The Arrangement and the Session (ArrangementView) made and wired, the view modes of a song tab, and the parts of the
 // code editor that go with them: function help, MIDI mappings, part shading.
-import * as vscode from 'vscode';
+import { actions, type Disposable } from '#host';
 import { ArrangementView } from './arrangement';
 import { ClipMidi } from './clipMidi';
 import { registerFunctionHelp } from './functionHelp';
@@ -11,7 +11,7 @@ import { PartShading } from './partShading';
 import { SongSplit } from './songSplit';
 import { ViewModes } from './viewModes';
 
-export function setupArrangement(p: Parts): vscode.Disposable[] {
+export function setupArrangement(p: Parts): Disposable[] {
 	const sessions = p.sessions;
 	p.clipMidi = new ClipMidi(p.output, p.midiExport, (document) => sessions.evaluateIfPlaying(document));
 	p.arrangement = new ArrangementView(p.context, p.output, {
@@ -41,7 +41,7 @@ export function setupArrangement(p: Parts): vscode.Disposable[] {
 		automationPoints: (document, key, points) => p.automation.setPoints(document, key, points),
 		automationOn: (document, key, on) => p.automation.setOn(document, key, on),
 	});
-	p.songSplit = new SongSplit(p.context, p.output, {
+	p.songSplit = new SongSplit(p.output, {
 		engineFor: (document) => p.transport.engineFor(document),
 		front: () => sessions.front()?.document ?? sessions.last()?.document,
 		stop: (document) => p.transport.stopAll(...[...sessions.all].filter((s) => s.document === document)),
@@ -50,7 +50,7 @@ export function setupArrangement(p: Parts): vscode.Disposable[] {
 		frontPage: () => sessions.activeEditor(),
 		pageOf: (uri) => sessions.find(uri, 'editor'),
 		toggleEditor: () => p.transport.toggleMode(),
-		toggleDetail: () => void vscode.commands.executeCommand('strdltn.clip.open'),
+		toggleDetail: () => void actions.run('strdltn.clip.open'),
 	});
 	return [
 		p.automation.onDidChange((uri) => {

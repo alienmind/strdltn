@@ -1,3 +1,4 @@
+import { type Disposable, type Log, settings, Signal } from '#host';
 import { createHash } from 'node:crypto';
 import { unzipSync } from 'fflate';
 import * as vscode from 'vscode';
@@ -80,7 +81,7 @@ function info(id: string, meta: Record<string, unknown>, url: vscode.Uri, runtim
 /** Never firmware folders: packages and git's own folder. The cache is read on its own, below. */
 const EXCLUDE = STRDLTN_EXCLUDE_GLOB;
 
-const folderSetting = () => vscode.workspace.getConfiguration('strdltn').get<string>('firmwareFolder', 'firmware');
+const folderSetting = () => settings.get<string>('strdltn.firmwareFolder', 'firmware');
 
 /**
  * The firmwares the Library lists under Installed: every `firmware/` folder of the workspace (the setting
@@ -88,11 +89,11 @@ const folderSetting = () => vscode.workspace.getConfiguration('strdltn').get<str
  * read with readDirectory, not findFiles: its `.gitignore` says `*`, and a search may skip ignored files.
  * A song plays a folder firmware only from the folder nearest to it (`Session.firmwareFolder`); the Library shows all.
  */
-export class FirmwareLibrary implements vscode.Disposable {
+export class FirmwareLibrary implements Disposable {
 	private list: InstalledFirmware[] = [];
-	private readonly changed = new vscode.EventEmitter<InstalledFirmware[]>();
-	readonly onDidChange = this.changed.event;
-	private readonly disposables: vscode.Disposable[] = [];
+	private readonly changed = new Signal<InstalledFirmware[]>();
+	readonly onDidChange = this.changed.on;
+	private readonly disposables: Disposable[] = [];
 	private timer?: ReturnType<typeof setTimeout>;
 	/** Where each id's file is, for the screen preview. A folder firmware first, as in the engine. */
 	private files = new Map<string, vscode.Uri>();
@@ -110,8 +111,8 @@ export class FirmwareLibrary implements vscode.Disposable {
 		this.disposables.push(
 			cache.onDidChange(() => this.soon()),
 			vscode.workspace.onDidChangeWorkspaceFolders(() => this.soon()),
-			vscode.workspace.onDidChangeConfiguration((event) => {
-				if (event.affectsConfiguration('strdltn.firmwareFolder')) this.soon();
+			settings.onChange((touches) => {
+				if (touches('strdltn.firmwareFolder')) this.soon();
 			}),
 		);
 	}
@@ -277,11 +278,11 @@ function describe(id: string, meta: Record<string, unknown>): Omit<InstalledFirm
  */
 export class FirmwareCache {
 	private readonly running = new Map<string, Promise<void>>();
-	private readonly changed = new vscode.EventEmitter<void>();
+	private readonly changed = new Signal<void>();
 	/** Fires when a firmware finished downloading. */
-	readonly onDidChange = this.changed.event;
+	readonly onDidChange = this.changed.on;
 
-	constructor(private readonly output: vscode.OutputChannel) {}
+	constructor(private readonly output: Log) {}
 
 	/** `<workspace>/.strdltn/cache/firmware/<16 hex digits of the address' SHA-256>/`. */
 	private static folderOf(url: string, workspaceFolder: vscode.Uri): vscode.Uri {
@@ -307,7 +308,7 @@ export class FirmwareCache {
 		let run = this.running.get(key);
 		if (!run) {
 			run = this.download(url, workspaceFolder, folder)
-				.catch((error: Error) => this.output.appendLine(`[firmware] ${url}: not cached (${error.message})`))
+				.catch((error: Error) => this.output.line(`[firmware] ${url}: not cached (${error.message})`))
 				.finally(() => this.running.delete(key));
 			this.running.set(key, run);
 		}
@@ -331,7 +332,7 @@ export class FirmwareCache {
 		await fs.writeFile(vscode.Uri.joinPath(folder, firmwareFileName(url)), bytes);
 		// Written last: cached() only trusts a folder that has it. It also says where the file came from.
 		await fs.writeFile(done, new TextEncoder().encode(`${url}\n`));
-		this.output.appendLine(`[firmware] ${url}: cached, ${Math.round(bytes.length / 1024)} KB`);
+		this.output.line(`[firmware] ${url}: cached, ${Math.round(bytes.length / 1024)} KB`);
 		this.changed.fire();
 	}
 }

@@ -1,5 +1,6 @@
 // The master plugins of the open songs: what a song's comments say (src/shared/masterChain.ts) goes to the engine that
 // plays it, a plugin's state goes back into the comments, and the messages of its page go both ways.
+import { actions, type Disposable, type Log, notices } from '#host';
 import * as vscode from 'vscode';
 import { type ChainPlugin, nextSlot, readChain, removePluginEdits, setPluginEdits } from '../../shared/masterChain';
 import type { FromPlugins, InstalledPlugin, ToPlugins } from '../../shared/plugins';
@@ -21,21 +22,21 @@ export interface MasterPluginsDeps {
 	sessions: SongSessions;
 	library: PluginLibrary;
 	windows: PluginWindows;
-	output: vscode.OutputChannel;
+	output: Log;
 }
 
 const EMPTY: ToPlugins = { type: 'plugins', chain: [], open: [] };
 /** After an edit, wait until the typing stops. */
 const EDIT_MS = 300;
 
-export class MasterPlugins implements vscode.Disposable {
+export class MasterPlugins implements Disposable {
 	private readonly windows = new Map<string, OpenWindow>();
 	/** The chain each engine has, as text. */
 	private readonly sent = new WeakMap<Session, string>();
 	private readonly timers = new Map<vscode.TextDocument, ReturnType<typeof setTimeout>>();
 	/** The missing plugins the user was told of, by song and id. */
 	private readonly told = new Set<string>();
-	private readonly disposables: vscode.Disposable[] = [];
+	private readonly disposables: Disposable[] = [];
 	/** The last status of each plugin that an engine sent, by id. For the integration test. */
 	readonly status = new Map<string, Extract<FromPlugins, { type: 'pluginStatus' }>>();
 
@@ -95,7 +96,7 @@ export class MasterPlugins implements vscode.Disposable {
 			case 'pluginStatus':
 				this.status.set(message.id, message);
 				if (message.ready && open?.hello) session.post({ type: 'pluginPage', slot: open.slot, data: open.hello });
-				if (!message.ready) void vscode.window.showWarningMessage(`strdltn: the plugin ${message.id} does not work: ${message.error ?? 'no reason given'}. The song plays without it.`);
+				if (!message.ready) void notices.warn(`strdltn: the plugin ${message.id} does not work: ${message.error ?? 'no reason given'}. The song plays without it.`);
 		}
 	}
 
@@ -177,10 +178,10 @@ export class MasterPlugins implements vscode.Disposable {
 			const key = `${document.uri.toString()} ${id}`;
 			if (this.deps.library.find(id) || this.told.has(key)) continue;
 			this.told.add(key);
-			this.deps.output.appendLine(`plugins: ${name} (${id}) is on the master of ${document.uri.path.split('/').pop()} and is not installed`);
+			this.deps.output.line(`plugins: ${name} (${id}) is on the master of ${document.uri.path.split('/').pop()} and is not installed`);
 			const add = 'Add a Plugin...';
-			void vscode.window.showInformationMessage(`strdltn: this song has the master plugin "${name}" (${id}), which is not installed here. The song plays without it.`, add).then((choice) => {
-				if (choice === add) void vscode.commands.executeCommand('strdltn.plugins.add');
+			void notices.tell(`strdltn: this song has the master plugin "${name}" (${id}), which is not installed here. The song plays without it.`, add).then((choice) => {
+				if (choice === add) void actions.run('strdltn.plugins.add');
 			});
 		}
 	}
@@ -196,6 +197,6 @@ export class MasterPlugins implements vscode.Disposable {
 		if (!edits.length) return;
 		const edit = new vscode.WorkspaceEdit();
 		for (const { from, to, insert } of edits) edit.replace(document.uri, new vscode.Range(document.positionAt(from), document.positionAt(to)), insert);
-		if (!(await vscode.workspace.applyEdit(edit))) this.deps.output.appendLine('plugins: the song did not take the edit');
+		if (!(await vscode.workspace.applyEdit(edit))) this.deps.output.line('plugins: the song did not take the edit');
 	}
 }

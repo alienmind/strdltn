@@ -1,3 +1,4 @@
+import { type Log, notices } from '#host';
 import * as vscode from 'vscode';
 import type { FromScreen, ScreenFirmware, ToScreen } from '../shared/screen';
 import { setPage } from './surface';
@@ -17,7 +18,7 @@ export class FirmwareScreen {
 	constructor(
 		private readonly context: vscode.ExtensionContext,
 		private readonly source: (id: string) => Promise<{ firmware: Omit<ScreenFirmware, 'url'>; file: vscode.Uri } | undefined>,
-		private readonly output: vscode.OutputChannel,
+		private readonly output: Log,
 		private readonly insert: (id: string) => void,
 		private readonly install: (id: string) => Promise<void>,
 	) {}
@@ -27,9 +28,9 @@ export class FirmwareScreen {
 		try {
 			found = await this.source(id);
 		} catch (error) {
-			return void vscode.window.showErrorMessage(`The firmware "${id}" could not be downloaded: ${(error as Error).message}`);
+			return void notices.fail(`The firmware "${id}" could not be downloaded: ${(error as Error).message}`);
 		}
-		if (!found) return void vscode.window.showWarningMessage(`The firmware "${id}" is not there any more.`);
+		if (!found) return void notices.warn(`The firmware "${id}" is not there any more.`);
 		const { firmware: fw, file } = found;
 		if (!this.panel) {
 			// Beside the song and without the focus, so typing goes on in the editor.
@@ -88,7 +89,7 @@ export class FirmwareScreen {
 				return;
 			case 'state':
 				this.lastState = message;
-				if (message.error) this.output.appendLine(`[firmware] screen of ${message.id}: ${message.error}`);
+				if (message.error) this.output.line(`[firmware] screen of ${message.id}: ${message.error}`);
 				return;
 			case 'insert':
 				return this.insert(message.id);
@@ -98,7 +99,7 @@ export class FirmwareScreen {
 					if (this.shown?.id === message.id) await this.show(message.id);
 				});
 			case 'log':
-				this.output.appendLine(`[firmware] ${message.message}`);
+				this.output.line(`[firmware] ${message.message}`);
 				return;
 		}
 	}

@@ -14,7 +14,7 @@ import type { OwnEntry } from './fileTree';
 import { midiHeard } from './node/threads';
 import { cancelProgress, message, setStatusBarMessage } from './prompts';
 import type { FromShell } from './protocol';
-import { Memory, settings, SETTINGS_KEY } from './settings';
+import { openState, settings, SETTINGS_KEY } from './settings';
 import { answered, onShell, post } from './shell';
 import { openSong } from './songsIn';
 import { opened, Store } from './store';
@@ -65,8 +65,8 @@ function contextOf(values: Values) {
 		globalStorageUri: Uri.file(STORAGE),
 		storageUri: Uri.file(`${STORAGE}/project`),
 		asAbsolutePath: (path: string) => `${EXTENSION}/${path}`,
-		globalState: new Memory('globalState', values.get('globalState')),
-		workspaceState: new Memory('workspaceState', values.get('workspaceState')),
+		globalState: openState('globalState', values.get('globalState')),
+		workspaceState: openState('workspaceState', values.get('workspaceState')),
 	};
 }
 

@@ -1,3 +1,4 @@
+import { type Log, notices, settings } from '#host';
 import * as vscode from 'vscode';
 import { type ActivityReport, type ArrangementMode, songBars, type FromArrangement, type JumpState, type Lane, laneKey, songSections, type ToArrangement } from '../shared/arrangement';
 import type { AutomationView, Point } from '../shared/automation';
@@ -89,7 +90,7 @@ export class ArrangementView {
 
 	constructor(
 		context: vscode.ExtensionContext,
-		private readonly output: vscode.OutputChannel,
+		private readonly output: Log,
 		private readonly actions: ArrangementActions,
 	) {
 		context.subscriptions.push(
@@ -190,7 +191,7 @@ export class ArrangementView {
 	/** An engine sampled its song after an evaluation. */
 	setActivity(document: vscode.TextDocument, report: ActivityReport): void {
 		this.reports.set(document.uri.toString(), report);
-		this.output.appendLine(`arrangement: ${vscode.workspace.asRelativePath(document.uri)}: ${report.chains.length} parts, ${report.sampled.length} bars sampled in ${report.ms} ms`);
+		this.output.line(`arrangement: ${vscode.workspace.asRelativePath(document.uri)}: ${report.chains.length} parts, ${report.sampled.length} bars sampled in ${report.ms} ms`);
 		this.send(document);
 	}
 
@@ -274,7 +275,7 @@ export class ArrangementView {
 
 	private handle(message: FromArrangement): void {
 		const problem = viewMessageProblem('arrangement', message);
-		if (problem) return this.output.appendLine(`arrangement: message dropped: ${problem}`);
+		if (problem) return this.output.line(`arrangement: message dropped: ${problem}`);
 		switch (message.type) {
 			case 'ready': {
 				this.pages++;
@@ -327,7 +328,7 @@ export class ArrangementView {
 				this.lastState = message;
 				return;
 			case 'log':
-				this.output.appendLine(`arrangement: ${message.message}`);
+				this.output.line(`arrangement: ${message.message}`);
 				return;
 		}
 	}
@@ -344,7 +345,7 @@ export class ArrangementView {
 		const label = lanes[chain]?.chain;
 		if (!label || !part) return;
 		// The engine knows its parts by label: a member of a stack has none to launch alone.
-		if (part.member !== undefined) return void vscode.window.setStatusBarMessage('strdltn: a member of a stack is launched with its stack', 3000);
+		if (part.member !== undefined) return void notices.hint('strdltn: a member of a stack is launched with its stack', 3000);
 		chain = part.chain;
 		let launch: ClipLaunch = { chain: label, ...(section === undefined ? {} : { section }) };
 		if (clip !== undefined) {
@@ -355,7 +356,7 @@ export class ArrangementView {
 			if (!run && !solo) return;
 			launch = { chain: label, clip, ...(run ? { span: { start: run.start, length: run.bars } } : { solo }) };
 		}
-		if (!this.actions.launchClip(document, launch)) void vscode.window.setStatusBarMessage('strdltn: play the song to launch one clip', 3000);
+		if (!this.actions.launchClip(document, launch)) void notices.hint('strdltn: play the song to launch one clip', 3000);
 	}
 
 	/**
@@ -379,7 +380,7 @@ export class ArrangementView {
 	private clipEdit(chain: number, gesture: ClipGesture, name?: string): Promise<void> {
 		const document = this.document;
 		if (!document) return Promise.resolve();
-		this.edits = this.edits.then(() => this.writeClipEdit(document, chain, gesture, name)).catch((error: Error) => this.output.appendLine(`arrangement: ${gesture.op} on part ${chain}: ${error.message}`));
+		this.edits = this.edits.then(() => this.writeClipEdit(document, chain, gesture, name)).catch((error: Error) => this.output.line(`arrangement: ${gesture.op} on part ${chain}: ${error.message}`));
 		return this.edits;
 	}
 
@@ -389,15 +390,15 @@ export class ArrangementView {
 		const { parts, lanes } = this.partLanes(document);
 		const part = parts[chain];
 		if (!part) return;
-		if (name !== undefined && laneKey(lanes[chain]?.chain ?? '') !== laneKey(name)) return this.output.appendLine(`arrangement: ${gesture.op} dropped: part ${chain} is now ${lanes[chain]?.chain}, the page showed ${name}`);
+		if (name !== undefined && laneKey(lanes[chain]?.chain ?? '') !== laneKey(name)) return this.output.line(`arrangement: ${gesture.op} dropped: part ${chain} is now ${lanes[chain]?.chain}, the page showed ${name}`);
 		const total = songBars(songSections(parseArrangement(text).sections));
 		const ours = part.member === undefined && partForms(text)[part.chain]?.form === 'clips';
 		if (gesture.op === 'copy') return ours ? this.copy(document, text, part.chain, gesture) : undefined;
 		const span = ours ? undefined : partSpan(text, part);
-		const style = vscode.workspace.getConfiguration('strdltn').get<ArrangementStyle>('arrangementStyle', 'arrange');
+		const style = settings.get<ArrangementStyle>('strdltn.arrangementStyle', 'arrange');
 		const result = ours ? clipGesture(text, part.chain, gesture, total, this.pasted(document)) : span ? partRunGesture(text, span, gesture, total, style === 'mask' ? 'mask' : 'arrange') : { refused: 'the code does not parse right now' };
 		if (!('refused' in result) && result.code === text) return;
-		this.output.appendLine(`arrangement: ${gesture.op} on part ${chain}: ${'refused' in result ? result.refused : 'written'}`);
+		this.output.line(`arrangement: ${gesture.op} on part ${chain}: ${'refused' in result ? result.refused : 'written'}`);
 		const edits = 'refused' in result ? result : { edits: [singleEdit(text, result.code)] };
 		if (await applyEdits(document, text, edits)) this.actions.evaluate(document);
 	}
@@ -406,8 +407,8 @@ export class ArrangementView {
 		const clip = copyClip(text, chain, gesture.start, gesture.bars);
 		// A copy that failed empties the clipboard: a paste then says so, rather than putting in an older clip.
 		this.clipboard = 'refused' in clip ? undefined : { uri: document.uri.toString(), clip };
-		this.output.appendLine(`arrangement: copy on part ${chain}: ${'refused' in clip ? clip.refused : `${clip.bars} bars`}`);
-		if ('refused' in clip) void vscode.window.setStatusBarMessage(`strdltn: ${clip.refused}`, 5000);
+		this.output.line(`arrangement: copy on part ${chain}: ${'refused' in clip ? clip.refused : `${clip.bars} bars`}`);
+		if ('refused' in clip) void notices.hint(`strdltn: ${clip.refused}`, 5000);
 	}
 
 	private async clipMidi(message: ClipMidiMessage): Promise<void> {
@@ -429,11 +430,7 @@ export class ArrangementView {
 
 	/** Ctrl+R or F2 on a clip: its new name, asked in an input box. */
 	private async renameClip(chain: number, key: string): Promise<void> {
-		const name = await vscode.window.showInputBox({
-			title: `Rename clip ${key}`,
-			value: key,
-			validateInput: (value) => (CLIP_KEY.test(value) ? undefined : 'A letter, then letters and digits, no spaces'),
-		});
+		const name = await notices.line({ title: `Rename clip ${key}`, value: key, problem: (value) => (CLIP_KEY.test(value) ? undefined : 'A letter, then letters and digits, no spaces') });
 		if (name && name !== key) await this.clipEdit(chain, { op: 'rename', key, to: name });
 	}
 

@@ -1,3 +1,4 @@
+import { actions, openLog, type Disposable, notices, stores } from '#host';
 import * as vscode from 'vscode';
 import { createApi, type ApiDeps, type StrdltnApi } from './api';
 import { setupArrangement } from './arrangementSetup';
@@ -40,7 +41,7 @@ export type { StrdltnApi };
 
 export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	const p = createCore(context);
-	const subscribe = (disposables: vscode.Disposable[]) => context.subscriptions.push(...disposables);
+	const subscribe = (disposables: Disposable[]) => context.subscriptions.push(...disposables);
 	subscribe(setupPlugins(p));
 	subscribe(setupEngine(p));
 	setupBrowser(p);
@@ -63,7 +64,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		...registerKnobCommands(p),
 		...registerCacheCommands(p),
 		...registerFirmwareCommands(p),
-		vscode.commands.registerCommand('strdltn.showVersion', () => vscode.window.showInformationMessage(p.identity)),
+		actions.register('strdltn.showVersion', () => notices.tell(p.identity)),
 		registerDiagnostics(p.identity, p.output, p.midi, () => p.sessions.all, () => threadReport(p)),
 		...p.measureAudio.commands(),
 		...setupThreads(p),
@@ -75,13 +76,11 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	return createApi(apiDeps(p));
 }
 
-export function deactivate(): void {}
-
 /** The parts that need no other part, and the ones that only hold `p`. The setup steps of activate() add the rest. */
 function createCore(context: vscode.ExtensionContext): Parts {
-	const output = vscode.window.createOutputChannel('strdltn');
+	const output = openLog('strdltn');
 	const identity = identityOf(context);
-	output.appendLine(identity);
+	output.line(identity);
 	const firmwareCache = new FirmwareCache(output);
 	const midi = createMidi(context, output);
 	const sessions = new SongSessions();
@@ -99,7 +98,7 @@ function createCore(context: vscode.ExtensionContext): Parts {
 		visuals: new VisualsView(output),
 		songs: new SongList(),
 		firmwareStore: new FirmwareStore(output),
-		machine: new MachineControls(context.globalState, () => midi.cancelCapture()),
+		machine: new MachineControls(stores.user, () => midi.cancelCapture()),
 		sounds: new SoundMemory(context, output),
 		diagnostics: vscode.languages.createDiagnosticCollection('strdltn'),
 		status: new SongStatus(sessions),
@@ -111,7 +110,7 @@ function createCore(context: vscode.ExtensionContext): Parts {
 	p.measureAudio = new MeasureAudio(p);
 	p.host = createSessionHost(p);
 	context.subscriptions.push(output, p.firmwareLibrary, midi, p.songs, p.diagnostics, p.audioThread);
-	void showSideBarOnFirstOpen(context);
+	void showSideBarOnFirstOpen();
 	return p;
 }
 

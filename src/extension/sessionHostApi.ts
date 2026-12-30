@@ -1,5 +1,6 @@
 // What a session (src/extension/session.ts) needs from the extension, and what it tells it: the one SessionHost of the
 // extension is made in src/extension/sessionHost.ts.
+import type { Log } from '#host';
 import type * as vscode from 'vscode';
 import type { ActivityReport, FromArrangement } from '../shared/arrangement';
 import type { FunctionDoc } from '../shared/catalog';
@@ -18,7 +19,7 @@ import type { Session } from './session';
 
 /** What a session needs from the extension, and what it tells it. */
 export interface SessionHost {
-	output: vscode.OutputChannel;
+	output: Log;
 	packs: PackCache;
 	firmwareCache: FirmwareCache;
 	midi: MidiBridge;

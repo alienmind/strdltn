@@ -1,3 +1,4 @@
+import { type Log, notices, settings, Signal } from '#host';
 import * as vscode from 'vscode';
 import { cacheSegments, hasOwnBases, packAddress, packFileUrls, packFiles, relocateMap, remoteFolder, unsafeFile, type PackFile, type PackInfo } from '../shared/packs';
 import { ensureStrdltnDir, strdltnCacheDir } from './workspace';
@@ -39,11 +40,11 @@ export interface CacheUsage {
 export class PackCache {
 	private readonly states = new Map<string, PackState>();
 	private readonly running = new Map<string, Promise<void>>();
-	private readonly changed = new vscode.EventEmitter<'cached' | 'cleared'>();
+	private readonly changed = new Signal<'cached' | 'cleared'>();
 	/** Fires when a pack finished downloading, and when the cache was emptied. Sessions then send the new state to their webview. */
-	readonly onDidChange = this.changed.event;
+	readonly onDidChange = this.changed.on;
 
-	constructor(private readonly output: vscode.OutputChannel) {}
+	constructor(private readonly output: Log) {}
 
 	list(): { source: string; files: number; complete: boolean; note?: string }[] {
 		return [...this.states.values()].map(({ source, files, complete, note }) => ({ source, files, complete, note }));
@@ -99,7 +100,7 @@ export class PackCache {
 		return this.once(key, () =>
 			this.download(source, workspaceFolder, place).catch((error: Error) => {
 				this.states.set(key, { source, folder: place.folder, files: this.states.get(key)?.files ?? 0, complete: false, note: error.message });
-				this.output.appendLine(`[packs] ${source}: not cached (${error.message})`);
+				this.output.line(`[packs] ${source}: not cached (${error.message})`);
 			}),
 		);
 	}
@@ -115,11 +116,11 @@ export class PackCache {
 	}
 
 	private static enabled(): boolean {
-		return vscode.workspace.getConfiguration('strdltn').get('remoteSamples.cache', true);
+		return settings.get('strdltn.remoteSamples.cache', true);
 	}
 
 	private static limit(count: number): void {
-		const limit = vscode.workspace.getConfiguration('strdltn').get('remoteSamples.maxFiles', 600);
+		const limit = settings.get('strdltn.remoteSamples.maxFiles', 600);
 		if (count > limit) throw new Error(`${count} files, more than the limit of ${limit} (setting strdltn.remoteSamples.maxFiles)`);
 	}
 
@@ -155,7 +156,7 @@ export class PackCache {
 		// Written last: info() only trusts a folder that has it.
 		await fs.writeFile(place.marker, new TextEncoder().encode(`${source}\n`));
 		this.states.set(key, { source, folder: place.folder, files: files.length, complete: true });
-		this.output.appendLine(`[packs] ${source}: cached ${files.length} files`);
+		this.output.line(`[packs] ${source}: cached ${files.length} files`);
 		this.changed.fire('cached');
 	}
 
@@ -179,11 +180,11 @@ export class PackCache {
 			try {
 				PackCache.limit(files.length);
 				const failed = await this.fetchInto(workspaceFolder, folder, located, base);
-				this.output.appendLine(`[packs] ${base}: cached ${missing.length - failed} of ${missing.length} files`);
+				this.output.line(`[packs] ${base}: cached ${missing.length - failed} of ${missing.length} files`);
 				this.states.set(key, { source: base, folder, files: files.length, complete: !failed, note: failed ? `${failed} files did not download` : undefined });
 			} catch (error) {
 				this.states.set(key, { source: base, folder, files: files.length, complete: false, note: (error as Error).message });
-				this.output.appendLine(`[packs] ${base}: not cached (${(error as Error).message})`);
+				this.output.line(`[packs] ${base}: not cached (${(error as Error).message})`);
 			}
 		});
 		return undefined;
@@ -207,7 +208,7 @@ export class PackCache {
 		await ensureStrdltnDir(workspaceFolder, 'cache');
 		await fs.createDirectory(folder);
 		let failed = 0;
-		await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: `strdltn: caching ${title}` }, async (progress) => {
+		await notices.during({ title: `strdltn: caching ${title}`, quiet: true }, async (task) => {
 			let done = 0;
 			const queue = [...files];
 			const worker = async () => {
@@ -227,10 +228,10 @@ export class PackCache {
 							await fs.rename(part, target, { overwrite: true });
 						} catch (error) {
 							failed++;
-							this.output.appendLine(`[packs] ${title}: ${file} failed (${(error as Error).message})`);
+							this.output.line(`[packs] ${title}: ${file} failed (${(error as Error).message})`);
 						}
 					}
-					progress.report({ message: `${++done} of ${files.length}` });
+					task.report(`${++done} of ${files.length}`);
 				}
 			};
 			await Promise.all(Array.from({ length: 6 }, worker));

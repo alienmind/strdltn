@@ -1,5 +1,6 @@
 // Where a song plays and the commands that drive it: the Strudel editor (a custom editor), the stage of VS Code's text
 // editor (in strdltn::Visuals), and Play, Stop, Record, Render and Render to .mid for the song in front.
+import { actions, type Disposable, notices, settings } from '#host';
 import * as vscode from 'vscode';
 import { DEFAULT_RENDER_CYCLES, renderCycles } from '../shared/render';
 import type { Parts } from './parts';
@@ -13,7 +14,7 @@ export function transportOn(session: Session, action: TransportAction): void {
 	if (action === 'play') return session.play();
 	if (action === 'stop') return session.stop();
 	if (action === 'record') return session.record();
-	const fallback = vscode.workspace.getConfiguration('strdltn.render').get<number>('cycles', DEFAULT_RENDER_CYCLES);
+	const fallback = settings.get<number>('strdltn.render.cycles', DEFAULT_RENDER_CYCLES);
 	session.render(renderCycles(session.document.getText(), fallback));
 }
 
@@ -43,7 +44,7 @@ export class Transport {
 		const all = [...this.p.sessions.all];
 		let session = all.find((s) => s.document === document && s.ready) ?? all.find((s) => s.document === document);
 		if (!session) {
-			await vscode.commands.executeCommand('vscode.openWith', document.uri, EDITOR_VIEW_TYPE);
+			await actions.run('vscode.openWith', document.uri, EDITOR_VIEW_TYPE);
 			session = [...this.p.sessions.all].find((s) => s.document.uri.toString() === document.uri.toString());
 		}
 		for (let i = 0; session && !session.ready && i < 300; i++) await pause(100);
@@ -93,7 +94,7 @@ export class Transport {
 	/** The song in its Strudel editor: VS Code's text editor of it in front is switched in place, else the song opens. */
 	async showStrudel(document: vscode.TextDocument): Promise<void> {
 		if (vscode.window.activeTextEditor?.document === document) return this.toggleMode();
-		await vscode.commands.executeCommand('vscode.openWith', document.uri, EDITOR_VIEW_TYPE);
+		await actions.run('vscode.openWith', document.uri, EDITOR_VIEW_TYPE);
 	}
 
 	/** The song in front from the Strudel editor to VS Code's text editor, or back. */
@@ -114,7 +115,7 @@ export class Transport {
 		} else {
 			return;
 		}
-		await vscode.commands.executeCommand('vscode.openWith', uri, target, column);
+		await actions.run('vscode.openWith', uri, target, column);
 		// openWith swaps the tab in place (measured in 1.130). If a build leaves the old
 		// tab open, close it so the file is never shown twice.
 		for (const group of vscode.window.tabGroups.all) {
@@ -135,7 +136,7 @@ export class Transport {
 	 */
 	private openEditor(document: vscode.TextDocument, panel: vscode.WebviewPanel): void {
 		const stage = this.p.sessions.find(document.uri, 'stage');
-		if (stage?.started) this.p.output.appendLine(`[engines] ${vscode.workspace.asRelativePath(document.uri)}: opened in the Strudel editor, the stage stops`);
+		if (stage?.started) this.p.output.line(`[engines] ${vscode.workspace.asRelativePath(document.uri)}: opened in the Strudel editor, the stage stops`);
 		stage?.panel.dispose();
 		this.p.sessions.all.add(new Session(this.p.context, document, panel, 'editor', this.p.host));
 		this.p.status.update();
@@ -146,14 +147,14 @@ export class Transport {
 		clearTimeout(this.tabsTimer);
 		this.tabsTimer = setTimeout(() => {
 			for (const stage of this.p.sessions.stagesWithoutTab()) {
-				this.p.output.appendLine(`[engines] ${vscode.workspace.asRelativePath(stage.document.uri)}: its last tab closed, the stage stops`);
+				this.p.output.line(`[engines] ${vscode.workspace.asRelativePath(stage.document.uri)}: its last tab closed, the stage stops`);
 				stage.panel.dispose();
 			}
 		}, TABS_SETTLE_MS);
 	}
 
 	/** The Strudel editor of a `.strudel` file: a page with its own engine. */
-	registerEditor(): vscode.Disposable {
+	registerEditor(): Disposable {
 		return vscode.window.registerCustomEditorProvider(
 			EDITOR_VIEW_TYPE,
 			{
@@ -165,36 +166,36 @@ export class Transport {
 		);
 	}
 
-	commands(): vscode.Disposable[] {
+	commands(): Disposable[] {
 		const sessions = this.p.sessions;
 		return [
-			vscode.commands.registerCommand('strdltn.record', async () => {
+			actions.register('strdltn.record', async () => {
 				const session = await this.readySession();
 				if (session) transportOn(session, 'record');
 			}),
-			vscode.commands.registerCommand('strdltn.render', async () => {
+			actions.register('strdltn.render', async () => {
 				const session = await this.readySession();
 				if (session) transportOn(session, 'render');
 			}),
 			// The Command Palette, the Faders view's title and the song tab's title in Arrangement or Session: the whole song in front.
-			vscode.commands.registerCommand('strdltn.renderMidi', async (arg?: { uri?: vscode.Uri | string; part?: string; cycles?: number }) => {
+			actions.register('strdltn.renderMidi', async (arg?: { uri?: vscode.Uri | string; part?: string; cycles?: number }) => {
 				const document = await this.songForMidi(arg?.uri);
-				if (!document) return void vscode.window.showInformationMessage('strdltn: open a .strudel song to render it to .mid.');
+				if (!document) return void notices.tell('strdltn: open a .strudel song to render it to .mid.');
 				return this.p.midiExport.render(document, { part: arg?.part, cycles: arg?.cycles });
 			}),
-			vscode.commands.registerCommand('strdltn.play', async () => (await this.commandSession())?.play()),
+			actions.register('strdltn.play', async () => (await this.commandSession())?.play()),
 			// Stop is for the song in front, in every engine it plays in. With nothing playing there, it is for the song
 			// that plays in another tab, so the key always ends a sound you hear.
-			vscode.commands.registerCommand('strdltn.stop', () => this.stopAll(...sessions.stopTargets())),
-			vscode.commands.registerCommand('strdltn.stopAll', () => this.stopAll(...sessions.all)),
+			actions.register('strdltn.stop', () => this.stopAll(...sessions.stopTargets())),
+			actions.register('strdltn.stopAll', () => this.stopAll(...sessions.all)),
 			// The click on the status bar item.
-			vscode.commands.registerCommand('strdltn.togglePlay', () => {
+			actions.register('strdltn.togglePlay', () => {
 				const session = sessions.front() ?? (isStrudel(vscode.window.activeTextEditor) ? undefined : sessions.playingElsewhere());
 				if (session?.started) return this.stopAll(...sessions.stopTargets());
-				return vscode.commands.executeCommand('strdltn.play');
+				return actions.run('strdltn.play');
 			}),
-			vscode.commands.registerCommand('strdltn.openStage', () => this.stageForActiveTextEditor()),
-			vscode.commands.registerCommand('strdltn.toggleMode', () => this.toggleMode()),
+			actions.register('strdltn.openStage', () => this.stageForActiveTextEditor()),
+			actions.register('strdltn.toggleMode', () => this.toggleMode()),
 			vscode.window.tabGroups.onDidChangeTabs(() => this.closeStagesSoon()),
 			{ dispose: () => clearTimeout(this.tabsTimer) },
 		];

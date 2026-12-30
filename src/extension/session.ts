@@ -1,3 +1,4 @@
+import { type Disposable, notices, settings } from '#host';
 import * as vscode from 'vscode';
 import { DocumentWrites, lf, SyncHost, type SyncUpdate } from '../shared/sync';
 import { songErrorDiagnostic } from './songError';
@@ -42,7 +43,7 @@ export class Session {
 	private stopping = false;
 	/** What the page is asked to stream: activity, meters, spectrum. */
 	private readonly wants = new EngineWants((message) => this.post(message), () => this.ready);
-	private readonly disposables: vscode.Disposable[] = [];
+	private readonly disposables: Disposable[] = [];
 	/** The samples, firmwares and packs the page loads. */
 	private readonly resources: PageResources;
 	/** False until the webview has its content. */
@@ -94,8 +95,8 @@ export class Session {
 			// network, and nothing is downloaded again until the song is opened or edited.
 			host.packs.onDidChange((what) => void this.resources.sendPacks(what === 'cached')),
 			host.firmwareCache.onDidChange(() => void this.resources.sendFirmwareCache()),
-			vscode.workspace.onDidChangeConfiguration((event) => {
-				if (!event.affectsConfiguration('strdltn.editor') && !event.affectsConfiguration('strdltn.visuals') && !event.affectsConfiguration('strdltn.engine.latency') && !event.affectsConfiguration('strdltn.experimental.samplePrefetch') && !event.affectsConfiguration('editor.fontFamily') && !event.affectsConfiguration('editor.fontSize')) return;
+			settings.onChange((touches) => {
+				if (!touches('strdltn.editor') && !touches('strdltn.visuals') && !touches('strdltn.engine.latency') && !touches('strdltn.experimental.samplePrefetch') && !touches('editor.fontFamily') && !touches('editor.fontSize')) return;
 				this.post({ type: 'settings', settings: editorSettings(host.engineSilent()) });
 			}),
 			panel.onDidChangeViewState(() => {
@@ -164,7 +165,7 @@ export class Session {
 
 	/** A key of VS Code reached our command: CodeMirror runs the action. Logged for the keybinding check. */
 	editorAction(action: EditorAction): void {
-		this.host.output.appendLine(`[keys] ${action}: the key reached VS Code, sent to the Strudel editor`);
+		this.host.output.line(`[keys] ${action}: the key reached VS Code, sent to the Strudel editor`);
 		this.post({ type: 'editorAction', action });
 	}
 
@@ -275,7 +276,7 @@ export class Session {
 		this.stopping = false;
 		if (this.ready) return this.post(at === 'now' ? { type: 'play', at } : { type: 'play' });
 		// A page that never loads takes every Play here and stays silent: the line is the trace of that.
-		this.host.output.appendLine(`[${this.mode}] play waits for the page to load`);
+		this.host.output.line(`[${this.mode}] play waits for the page to load`);
 		this.playWhenReady = true;
 	}
 
@@ -311,19 +312,16 @@ export class Session {
 		this.post({ type: 'render', cycles });
 		this.host.onState(this);
 		const name = this.document.uri.path.split('/').pop();
-		void vscode.window.withProgress(
-			{ location: vscode.ProgressLocation.Notification, title: `strdltn: rendering ${name}. It plays once from the start, with the sound off, and takes as long as the song`, cancellable: true },
-			(_progress, token) =>
-				new Promise<void>((resolve) => {
-					this.renderDone = resolve;
-					token.onCancellationRequested(() => this.stop());
-				}),
-		);
+		void notices.during({ title: `strdltn: rendering ${name}. It plays once from the start, with the sound off, and takes as long as the song`, cancellable: true }, (task) =>
+			new Promise<void>((resolve) => {
+				this.renderDone = resolve;
+				task.onCancel(() => this.stop());
+			}));
 	}
 
 	private logLine(line: string): void {
 		this.logs.push(line);
-		this.host.output.appendLine(line);
+		this.host.output.line(line);
 	}
 
 	post(message: ToWebview): void {
@@ -390,7 +388,7 @@ export class Session {
 				// In the log too: the notification alone left no trace for the Output channel or the test.
 				this.logLine(`[${this.mode}] error: ${message.kind} failed: ${message.message}`);
 				this.takeEnded(message.kind);
-				void vscode.window.showErrorMessage(`strdltn: ${message.kind === 'render' ? 'the render' : 'the recording'} failed: ${message.message}`);
+				void notices.fail(`strdltn: ${message.kind === 'render' ? 'the render' : 'the recording'} failed: ${message.message}`);
 				break;
 			case 'log':
 				this.logLine(`[${this.mode}] ${message.level}: ${message.message}`);
@@ -597,7 +595,7 @@ export class Session {
 	private resync(): void {
 		this.sync = new SyncHost(lf(this.document.getText()), this.sync.version + 1);
 		this.writes = new DocumentWrites(this.sync.text);
-		this.host.output.appendLine(`[${this.mode}] text sync started over at version ${this.sync.version}`);
+		this.host.output.line(`[${this.mode}] text sync started over at version ${this.sync.version}`);
 		this.post({ type: 'reset', text: this.sync.text, version: this.sync.version });
 	}
 }

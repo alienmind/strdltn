@@ -1,3 +1,4 @@
+import { notices } from '#host';
 import * as vscode from 'vscode';
 import type { Edits } from '../shared/chains';
 import { lineColumn } from '../shared/sync';
@@ -8,7 +9,7 @@ import { lineColumn } from '../shared/sync';
  */
 export async function applyEdits(document: vscode.TextDocument, text: string, result: Edits): Promise<boolean> {
 	if ('refused' in result) {
-		vscode.window.setStatusBarMessage(`strdltn: ${result.refused}`, 5000);
+		notices.hint(`strdltn: ${result.refused}`, 5000);
 		return false;
 	}
 	if (!result.edits.length) return false;

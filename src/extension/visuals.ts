@@ -1,3 +1,4 @@
+import { actions, type Log, type On, Signal } from '#host';
 import * as vscode from 'vscode';
 
 /** What a Session needs of the place its page lives: an editor tab, or the Visuals view of the panel. */
@@ -7,8 +8,8 @@ export interface SessionSurface {
 	readonly active: boolean;
 	readonly visible: boolean;
 	readonly viewColumn?: vscode.ViewColumn;
-	readonly onDidChangeViewState: vscode.Event<unknown>;
-	readonly onDidDispose: vscode.Event<void>;
+	readonly onDidChangeViewState: On<unknown>;
+	readonly onDidDispose: On<void>;
 	reveal(viewColumn?: vscode.ViewColumn, preserveFocus?: boolean): void;
 	dispose(): void;
 }
@@ -36,7 +37,7 @@ export class VisualsView implements vscode.WebviewViewProvider {
 	/** When the page was last emptied: a clock already on its way from the old page is not a page that plays. */
 	private silencedAt = 0;
 
-	constructor(private readonly output: vscode.OutputChannel) {}
+	constructor(private readonly output: Log) {}
 
 	resolveWebviewView(view: vscode.WebviewView): void {
 		this.view = view;
@@ -65,7 +66,7 @@ export class VisualsView implements vscode.WebviewViewProvider {
 		}
 		// The safety net: a page that plays with no stage to own it could never be stopped.
 		if (this.current || !(this.heard.started || message.type === 'clock')) return;
-		this.output.appendLine('[engines] strdltn::Visuals played with no stage to own it: its page is emptied');
+		this.output.line('[engines] strdltn::Visuals played with no stage to own it: its page is emptied');
 		this.silence();
 	}
 
@@ -83,7 +84,7 @@ export class VisualsView implements vscode.WebviewViewProvider {
 		if (!view) {
 			const resolved = new Promise<vscode.WebviewView>((resolve) => this.waiting.push(resolve));
 			// A view that was never shown is only made by showing it.
-			await vscode.commands.executeCommand(`${VISUALS_VIEW}.focus`);
+			await actions.run(`${VISUALS_VIEW}.focus`);
 			view = await resolved;
 		}
 		view.show(true);
@@ -99,10 +100,10 @@ export class VisualsView implements vscode.WebviewViewProvider {
 
 /** One stage's lease of the Visuals view. Disposing it ends the stage, not the view. */
 class VisualsSurface implements SessionSurface {
-	private readonly disposed = new vscode.EventEmitter<void>();
+	private readonly disposed = new Signal<void>();
 	private released = false;
-	readonly onDidDispose = this.disposed.event;
-	readonly onDidChangeViewState: vscode.Event<unknown>;
+	readonly onDidDispose = this.disposed.on;
+	readonly onDidChangeViewState: On<unknown>;
 	private readonly view: vscode.WebviewView;
 	private readonly onRelease: (viewAlive: boolean) => void;
 

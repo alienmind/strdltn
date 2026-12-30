@@ -1,11 +1,12 @@
 // The Devices view and its Rack (RackHost) made and wired. The Devices view keeps no page while hidden.
+import type { Disposable } from '#host';
 import * as vscode from 'vscode';
 import { DevicesView } from './devices';
 import type { Parts } from './parts';
 import { RackHost } from './rack';
 import { registerDeviceAnimations } from './deviceAnimations';
 
-export function setupRack(p: Parts): vscode.Disposable[] {
+export function setupRack(p: Parts): Disposable[] {
 	const sessions = p.sessions;
 	const animations = registerDeviceAnimations();
 	p.devices = new DevicesView(p.context, p.output, (document) => sessions.evaluateIfPlaying(document));

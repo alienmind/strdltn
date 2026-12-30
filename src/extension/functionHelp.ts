@@ -1,3 +1,4 @@
+import { type Disposable, together } from '#host';
 import * as vscode from 'vscode';
 import type { FunctionDoc } from '../shared/catalog';
 import { findFunction, helpMarkdown, signature } from '../shared/functionHelp';
@@ -11,8 +12,8 @@ const STRUDEL: vscode.DocumentSelector = { language: 'strudel' };
  * the call being typed, and the function names to complete. The Strudel editor has the same three
  * (src/webview/functionHover.ts, src/webview/signatureHelp.ts, and upstream's own completion).
  */
-export function registerFunctionHelp(docs: () => readonly FunctionDoc[]): vscode.Disposable {
-	return vscode.Disposable.from(
+export function registerFunctionHelp(docs: () => readonly FunctionDoc[]): Disposable {
+	return together(
 		registerFunctionHover(docs),
 		vscode.languages.registerSignatureHelpProvider(STRUDEL, { provideSignatureHelp: (document, position) => signatureHelp(docs(), document, position) }, { triggerCharacters: ['(', ','], retriggerCharacters: [','] }),
 		vscode.languages.registerCompletionItemProvider(STRUDEL, { provideCompletionItems: (document, position) => completions(docs(), document, position) }, '.'),

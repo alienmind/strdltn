@@ -1,3 +1,4 @@
+import { type Disposable, type Log, Signal } from '#host';
 import * as vscode from 'vscode';
 import { type AutoLane, autoWriteEdits, readAutoLanes, reduceForCode } from '../shared/autoCode';
 import { replacedSliders } from '../shared/marks';
@@ -79,14 +80,14 @@ export interface AutomationActions {
  * off (Live's override): the slider goes back, the curve waits in a comment, Re-enable writes it again. See "Automation"
  * in doc/ARCHITECTURE.md.
  */
-export class Automation implements vscode.Disposable {
+export class Automation implements Disposable {
 	armed = false;
 	private readonly songs = new Map<string, Song>();
 	private readonly reads = new Map<string, Read>();
 	private timer?: ReturnType<typeof setInterval>;
-	private readonly changed = new vscode.EventEmitter<vscode.Uri | undefined>();
+	private readonly changed = new Signal<vscode.Uri | undefined>();
 	/** A lane, the arming, or a take changed: Music Controls and the Arrangement view draw again. */
-	readonly onDidChange = this.changed.event;
+	readonly onDidChange = this.changed.on;
 	private writing: Promise<unknown> = Promise.resolve();
 	/** What the views draw of each song's lanes, as last announced: an edit that leaves them as they were announces nothing. */
 	private readonly announced = new Map<string, string>();
@@ -98,7 +99,7 @@ export class Automation implements vscode.Disposable {
 
 	constructor(
 		context: vscode.ExtensionContext,
-		private readonly output: vscode.OutputChannel,
+		private readonly output: Log,
 		private readonly actions: AutomationActions,
 	) {
 		context.subscriptions.push(
@@ -175,7 +176,7 @@ export class Automation implements vscode.Disposable {
 			this.changed.fire(document.uri);
 			return ok;
 		});
-		this.writing = next.catch((error: unknown) => this.output.appendLine(`automation: write failed: ${(error as Error).message}`));
+		this.writing = next.catch((error: unknown) => this.output.line(`automation: write failed: ${(error as Error).message}`));
 		return next;
 	}
 
@@ -185,7 +186,7 @@ export class Automation implements vscode.Disposable {
 		for (const lane of lanes) {
 			const result = autoWriteEdits(read.text, lane.key, lane.points, { on: lane.on, length: read.length });
 			if ('refused' in result) {
-				this.output.appendLine(`automation: ${lane.key}: ${result.refused}`);
+				this.output.line(`automation: ${lane.key}: ${result.refused}`);
 				continue;
 			}
 			all.push(...result.edits);
@@ -227,7 +228,7 @@ export class Automation implements vscode.Disposable {
 		if (lane?.on && !song.turning.has(key)) {
 			song.turning.add(key);
 			if (!song.take) this.overrides++;
-			this.output.appendLine(`automation: ${key} was moved by hand; its curve is off until re-enabled`);
+			this.output.line(`automation: ${key} was moved by hand; its curve is off until re-enabled`);
 			void this.write(document, (now) => this.lanesEdits(now, [{ key, points: now.lanes.find((l) => l.key === key)?.points ?? lane.points, on: false }])).finally(() => song.turning.delete(key));
 		}
 		const take = song.take;
@@ -262,7 +263,7 @@ export class Automation implements vscode.Disposable {
 				else song.take = undefined;
 			}
 		}
-		this.output.appendLine(`automation: record ${on ? 'armed' : 'off'}`);
+		this.output.line(`automation: record ${on ? 'armed' : 'off'}`);
 		this.schedule();
 		this.changed.fire(undefined);
 	}
@@ -305,7 +306,7 @@ export class Automation implements vscode.Disposable {
 		});
 		if (written.length) {
 			this.takes++;
-			this.output.appendLine(`automation: ${vscode.workspace.asRelativePath(document.uri)}: recorded ${written.join(', ')}`);
+			this.output.line(`automation: ${vscode.workspace.asRelativePath(document.uri)}: recorded ${written.join(', ')}`);
 		}
 	}
 

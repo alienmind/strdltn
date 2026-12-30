@@ -1,5 +1,6 @@
 // The raised threads of a playing song, the performance check and, on Linux, its helper: what activate() sets up for
 // them, and the blocks they add to `strdltn: Diagnostics`.
+import { desk, type Disposable, type Log } from '#host';
 import { existsSync } from 'node:fs';
 import * as vscode from 'vscode';
 import { sandboxOf } from '../shared/linuxFacts';
@@ -17,17 +18,17 @@ function linuxSandboxed(): boolean {
 	return process.platform === 'linux' && !!sandboxOf(process.env, existsSync('/.flatpak-info'));
 }
 
-export function createAudioThread(context: vscode.ExtensionContext, output: vscode.OutputChannel, sessions: () => Iterable<Session>, elsewhere: () => boolean): AudioThread {
+export function createAudioThread(context: vscode.ExtensionContext, output: Log, sessions: () => Iterable<Session>, elsewhere: () => boolean): AudioThread {
 	const helper = process.platform === 'win32' ? bundledBinary(context.asAbsolutePath('dist'), PRIORITY_HELPER, output) : undefined;
 	return new AudioThread(threadSource(helper, linuxSandboxed()), output, sessions, elsewhere);
 }
 
 /** The performance check everywhere, and its Linux helper on Linux in a local window. */
-export function setupThreads(p: Parts): vscode.Disposable[] {
+export function setupThreads(p: Parts): Disposable[] {
 	p.check = new PerformanceCheck(p);
 	const commands = p.check.commands();
-	if (process.platform !== 'linux' || vscode.env.remoteName) return commands;
-	p.linux = new LinuxPerformance(p.context, p.output, p.audioThread, p.check);
+	if (process.platform !== 'linux' || desk.about.remote) return commands;
+	p.linux = new LinuxPerformance(p.output, p.audioThread, p.check);
 	p.linux.start();
 	return [...commands, p.linux];
 }

@@ -1,3 +1,4 @@
+import { notices, settings } from '#host';
 import { Mp3Encoder } from '@breezystack/lamejs';
 import * as vscode from 'vscode';
 import { audioStem, MP3_BITRATES } from '../shared/render';
@@ -14,15 +15,12 @@ export async function saveAudio(song: vscode.Uri, kind: 'record' | 'render', wav
 	await vscode.workspace.fs.writeFile(wavFile, wav);
 	const bitrate = mp3Bitrate();
 	const mp3File = vscode.Uri.joinPath(folder, `${stem}.mp3`);
-	await vscode.window.withProgress(
-		{ location: vscode.ProgressLocation.Notification, title: `strdltn: encoding ${stem}.mp3 at ${bitrate} kbit/s` },
-		async () => vscode.workspace.fs.writeFile(mp3File, await encodeMp3(wav, bitrate)),
-	);
+	await notices.during({ title: `strdltn: encoding ${stem}.mp3 at ${bitrate} kbit/s` }, async () => vscode.workspace.fs.writeFile(mp3File, await encodeMp3(wav, bitrate)));
 	return [wavFile, mp3File];
 }
 
 export function mp3Bitrate(): number {
-	const value = vscode.workspace.getConfiguration('strdltn.render').get<number>('mp3Bitrate', 320);
+	const value = settings.get<number>('strdltn.render.mp3Bitrate', 320);
 	return (MP3_BITRATES as readonly number[]).includes(value) ? value : 320;
 }
 

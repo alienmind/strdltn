@@ -1,3 +1,4 @@
+import { actions as commands, type Disposable, notices } from '#host';
 import * as vscode from 'vscode';
 import type { ToArrangement } from '../shared/arrangement';
 import { parseArrangement } from '../shared/controls';
@@ -29,9 +30,9 @@ export interface ViewModeActions {
  * Arrangement or the Session, switched by the buttons of its title bar, Live's keys, and Back and Forward. The context
  * key `strdltn.viewMode` picks the lit button. See "Central viewport" in doc/ARCHITECTURE.md.
  */
-export class ViewModes implements vscode.Disposable {
+export class ViewModes implements Disposable {
 	private history: History = emptyHistory();
-	private readonly disposables: vscode.Disposable[] = [];
+	private readonly disposables: Disposable[] = [];
 	/** While Back or Forward shows a place, the place is not visited again. */
 	private walking = false;
 
@@ -39,21 +40,21 @@ export class ViewModes implements vscode.Disposable {
 		this.disposables.push(
 			vscode.window.tabGroups.onDidChangeTabs(() => this.follow()),
 			vscode.window.onDidChangeActiveTextEditor(() => this.follow()),
-			vscode.commands.registerCommand('strdltn.view.back', () => this.walk(-1)),
-			vscode.commands.registerCommand('strdltn.view.forward', () => this.walk(1)),
-			vscode.commands.registerCommand('strdltn.view.toggleArrangementSession', () => this.show(otherSongView(this.mode() ?? 'strudel'))),
-			vscode.commands.registerCommand('strdltn.view.toggleDetail', () => this.actions.toggleDetail()),
-			vscode.commands.registerCommand('strdltn.view.sections', () => this.pickSection()),
+			commands.register('strdltn.view.back', () => this.walk(-1)),
+			commands.register('strdltn.view.forward', () => this.walk(1)),
+			commands.register('strdltn.view.toggleArrangementSession', () => this.show(otherSongView(this.mode() ?? 'strudel'))),
+			commands.register('strdltn.view.toggleDetail', () => this.actions.toggleDetail()),
+			commands.register('strdltn.view.sections', () => this.pickSection()),
 			// One button for the code: back to it from the Arrangement or the Session. Which code editor, the Strudel editor or
 			// VS Code's, is VS Code's own editor picker; the button does not choose.
-			vscode.commands.registerCommand('strdltn.view.code', () => this.show('strudel')),
-			vscode.commands.registerCommand('strdltn.view.codeOn', () => undefined),
+			commands.register('strdltn.view.code', () => this.show('strudel')),
+			commands.register('strdltn.view.codeOn', () => undefined),
 		);
 		for (const mode of ['strudel', 'text', 'arrangement', 'session'] as const) {
 			this.disposables.push(
-				vscode.commands.registerCommand(`strdltn.view.${mode}`, () => this.show(mode)),
+				commands.register(`strdltn.view.${mode}`, () => this.show(mode)),
 				// The lit button of the mode in front: a click on it does nothing but say where you are.
-				vscode.commands.registerCommand(`strdltn.view.${mode}On`, () => this.show(mode)),
+				commands.register(`strdltn.view.${mode}On`, () => this.show(mode)),
 			);
 		}
 		this.follow();
@@ -80,7 +81,7 @@ export class ViewModes implements vscode.Disposable {
 	/** The front tab changed, or its mode: the lit button follows, and the place goes into the history. */
 	follow(): void {
 		const mode = this.mode();
-		void vscode.commands.executeCommand('setContext', 'strdltn.viewMode', mode ?? '');
+		void commands.run('setContext', 'strdltn.viewMode', mode ?? '');
 		const uri = this.songUri();
 		if (mode && uri && !this.walking) this.history = visit(this.history, { uri: uri.toString(), mode, ...this.line(mode) });
 	}
@@ -113,9 +114,9 @@ export class ViewModes implements vscode.Disposable {
 		const document = this.actions.frontPage()?.document ?? (native?.languageId === 'strudel' ? native : undefined);
 		if (!document) return;
 		const { sections } = parseArrangement(lf(document.getText()));
-		if (!sections.length) return void vscode.window.showInformationMessage('strdltn: this song has no sections: arrange(...), or clips with the section names in a comment.');
+		if (!sections.length) return void notices.tell('strdltn: this song has no sections: arrange(...), or clips with the section names in a comment.');
 		const items = sections.map((s) => ({ label: s.label, description: `bars ${s.start + 1}-${s.start + s.cycles}`, bar: s.start }));
-		const picked = await vscode.window.showQuickPick(items, { placeHolder: 'Show a section in the Arrangement' });
+		const picked = await notices.pick(items, { hint: 'Show a section in the Arrangement' });
 		if (!picked) return;
 		await this.show('arrangement');
 		this.actions.pageOf(document.uri)?.arrangement({ type: 'showBar', bar: picked.bar });
@@ -135,7 +136,7 @@ export class ViewModes implements vscode.Disposable {
 	jumped(document: vscode.TextDocument, offset: number): void {
 		const line = lineColumn(lf(document.getText()), offset).line;
 		this.history = visit(this.history, { uri: document.uri.toString(), mode: 'strudel', line });
-		void vscode.commands.executeCommand('setContext', 'strdltn.viewMode', this.mode() ?? '');
+		void commands.run('setContext', 'strdltn.viewMode', this.mode() ?? '');
 	}
 
 	private async walk(by: -1 | 1): Promise<void> {
@@ -147,7 +148,7 @@ export class ViewModes implements vscode.Disposable {
 			await this.go(place);
 		} finally {
 			this.walking = false;
-			void vscode.commands.executeCommand('setContext', 'strdltn.viewMode', this.mode() ?? '');
+			void commands.run('setContext', 'strdltn.viewMode', this.mode() ?? '');
 		}
 	}
 
@@ -155,7 +156,7 @@ export class ViewModes implements vscode.Disposable {
 		const uri = vscode.Uri.parse(place.uri);
 		if (this.songUri()?.toString() !== place.uri) {
 			const open = this.actions.pageOf(uri) ? 'strdltn.editor' : 'default';
-			await vscode.commands.executeCommand('vscode.openWith', uri, open);
+			await commands.run('vscode.openWith', uri, open);
 		}
 		await this.show(place.mode);
 		if (place.line === undefined) return;

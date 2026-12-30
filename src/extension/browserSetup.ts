@@ -1,5 +1,6 @@
 // The Browser made and wired: what its rows do (insert, preview, play, the firmware buttons), its view in the side bar,
 // the MIDI ports it lists, and its commands.
+import { actions, desk, type Disposable } from '#host';
 import * as vscode from 'vscode';
 import { isMachineControl } from '../shared/controls';
 import { BrowserView } from './browser';
@@ -70,22 +71,22 @@ function pluginActions(p: Parts) {
 }
 
 /** The Browser's view, the MIDI ports it lists, and its commands. */
-export function registerBrowser(p: Parts): vscode.Disposable[] {
+export function registerBrowser(p: Parts): Disposable[] {
 	const browser = p.browser;
 	// The MIDI category of the Browser: the ports of this machine, kept current by the worker (it reads them every 2 s).
 	// Only where the extension host runs on the user's machine: in a Codespace it would list the cloud machine's.
 	const ports = p.midi.onPorts((list) => browser.setMidiPorts(list));
-	if (!vscode.env.remoteName) void p.midi.listPorts();
+	if (!desk.about.remote) void p.midi.listPorts();
 	return [
 		ports,
 		// The Browser keeps its page while hidden, so its filters and open headings survive a
 		// switch to another side bar.
 		vscode.window.registerWebviewViewProvider('strdltn.browser', browser.provider('library'), { webviewOptions: { retainContextWhenHidden: true } }),
-		vscode.commands.registerCommand('strdltn.focusSearch', () => browser.focusSearch()),
-		vscode.commands.registerCommand('strdltn.refreshBrowser', () =>
+		actions.register('strdltn.focusSearch', () => browser.focusSearch()),
+		actions.register('strdltn.refreshBrowser', () =>
 			Promise.all([browser.refresh(), ...[...p.sessions.all].flatMap((s) => [s.refreshSamples(), s.refreshFirmware()])]),
 		),
 		vscode.workspace.onDidChangeWorkspaceFolders(() => browser.refresh()),
-		vscode.commands.registerCommand('strdltn.newTrack', (arg?: { group?: string }) => browser.newTrack(typeof arg?.group === 'string' ? arg.group : undefined)),
+		actions.register('strdltn.newTrack', (arg?: { group?: string }) => browser.newTrack(typeof arg?.group === 'string' ? arg.group : undefined)),
 	];
 }

@@ -1,3 +1,4 @@
+import { actions, desk, disposable, type Disposable, type Log, notices } from '#host';
 import * as vscode from 'vscode';
 import { readChains } from '../shared/chains';
 import type { DeviceInfo, FromDevices, ToDevices, ViewDevice } from '../shared/devices';
@@ -13,7 +14,7 @@ interface Page {
 	webview: vscode.Webview;
 	only?: string;
 	panel?: vscode.WebviewPanel;
-	listener?: vscode.Disposable;
+	listener?: Disposable;
 }
 
 /**
@@ -60,7 +61,7 @@ export class DevicesView implements Surface {
 
 	constructor(
 		private readonly context: vscode.ExtensionContext,
-		private readonly output: vscode.OutputChannel,
+		private readonly output: Log,
 		/** Evaluates a song again where it plays: an inserted slider is heard at once. */
 		private readonly evaluate?: (document: vscode.TextDocument) => void,
 	) {
@@ -68,8 +69,8 @@ export class DevicesView implements Surface {
 		// renamed or recolored while its firmware plays sends no new list, so the header kept the old
 		// name: the list goes again a moment after the song's text changes.
 		context.subscriptions.push(
-			vscode.commands.registerCommand('strdltn.devices.float', () => this.place.float(false)),
-			vscode.commands.registerCommand('strdltn.devices.dock', () => this.place.dock()),
+			actions.register('strdltn.devices.float', () => this.place.float(false)),
+			actions.register('strdltn.devices.dock', () => this.place.dock()),
 			vscode.workspace.onDidChangeTextDocument((event) => {
 				if (!event.contentChanges.length || ![...this.songs].some((session) => session.document === event.document)) return;
 				clearTimeout(this.textTimer);
@@ -86,9 +87,9 @@ export class DevicesView implements Surface {
 	}
 
 	/** Gives the view a page, docked or floating (see `Place`). The page asks for everything again on `ready`. */
-	attach(webview: vscode.Webview): vscode.Disposable {
+	attach(webview: vscode.Webview): Disposable {
 		const page = this.open(webview);
-		return new vscode.Disposable(() => this.close(page));
+		return disposable(() => this.close(page));
 	}
 
 	/** An engine reported its copies. */
@@ -228,12 +229,12 @@ export class DevicesView implements Surface {
 			case 'takeOut':
 				return this.takeOut(message.engine, message.key);
 			case 'copyText':
-				void vscode.env.clipboard.writeText(message.text);
-				void vscode.window.setStatusBarMessage(`strdltn: copied ${message.text}`, 2500);
+				void desk.copy(message.text);
+				void notices.hint(`strdltn: copied ${message.text}`, 2500);
 				return;
 			case 'insertSlider':
 				void this.insertSlider(message.engine, message.key, message.index, message.value).then((result) => {
-					if ('error' in result) void vscode.window.showInformationMessage(`strdltn: Insert slider: ${result.error}.`);
+					if ('error' in result) void notices.tell(`strdltn: Insert slider: ${result.error}.`);
 				});
 				return;
 			case 'state':
@@ -243,7 +244,7 @@ export class DevicesView implements Surface {
 				}
 				return;
 			case 'log':
-				this.output.appendLine(`devices: ${message.message}`);
+				this.output.line(`devices: ${message.message}`);
 				return;
 		}
 	}

@@ -1,3 +1,4 @@
+import type { Disposable, Log } from '#host';
 import * as vscode from 'vscode';
 import type { CatalogItem, UserIndex } from '../shared/catalog';
 import type { FromGallery, GalleryTab, ToGallery } from '../shared/gallery';
@@ -30,13 +31,13 @@ export interface GalleryHost {
  * Reuses the Browser's catalog items, audio preview engine, and firmware actions without
  * interrupting playback or the sidebar Browser when closed.
  */
-export class SynthsGallery implements vscode.Disposable {
+export class SynthsGallery implements Disposable {
 	private panel?: vscode.WebviewPanel;
 	private initialTab: GalleryTab = 'all';
 
 	constructor(
 		private readonly context: vscode.ExtensionContext,
-		private readonly output: vscode.OutputChannel,
+		private readonly output: Log,
 		private readonly host: GalleryHost,
 	) {}
 
@@ -144,7 +145,7 @@ export class SynthsGallery implements vscode.Disposable {
 			case 'flashHardware':
 				return this.host.flashHardware(message.id);
 			case 'log':
-				this.output.appendLine(`gallery: ${message.message}`);
+				this.output.line(`gallery: ${message.message}`);
 				return;
 		}
 	}

@@ -1,5 +1,6 @@
 // `strdltn: Diagnostics`: one block in the strdltn output channel, also on the clipboard, that a tester pastes into an
 // issue. The editor's facts come from here, each song's page answers for itself (src/webview/diagnose.ts).
+import { actions, desk, type Disposable, type Log, notices } from '#host';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
@@ -24,11 +25,11 @@ function hostFacts(identity: string, midi: MidiBridge): HostFacts {
 	const inputs = midi.knownInputs();
 	return {
 		identity,
-		vscode: vscode.version,
-		appName: vscode.env.appName,
-		appHost: vscode.env.appHost,
-		uiKind: vscode.UIKind[vscode.env.uiKind],
-		remote: vscode.env.remoteName,
+		vscode: desk.about.version,
+		appName: desk.about.app,
+		appHost: desk.about.host,
+		uiKind: desk.about.ui,
+		remote: desk.about.remote,
 		electron: versions.electron,
 		chrome: versions.chrome,
 		node: versions.node,
@@ -64,13 +65,13 @@ export async function songFacts(sessions: readonly Session[]): Promise<SongFacts
 }
 
 /** The command: writes the report, shows the channel, copies the report and returns it. */
-export function registerDiagnostics(identity: string, output: vscode.OutputChannel, midi: MidiBridge, sessions: () => Iterable<Session>, threads: () => Promise<string[]>): vscode.Disposable {
-	return vscode.commands.registerCommand('strdltn.diagnostics', async () => {
+export function registerDiagnostics(identity: string, output: Log, midi: MidiBridge, sessions: () => Iterable<Session>, threads: () => Promise<string[]>): Disposable {
+	return actions.register('strdltn.diagnostics', async () => {
 		const report = diagnosticsReport(hostFacts(identity, midi), await songFacts([...sessions()]), await threads());
-		for (const line of report) output.appendLine(line);
-		output.show(true);
-		await vscode.env.clipboard.writeText(report.join('\n'));
-		void vscode.window.showInformationMessage('strdltn: diagnostics copied to the clipboard and written to Output > strdltn.');
+		for (const line of report) output.line(line);
+		output.show();
+		await desk.copy(report.join('\n'));
+		void notices.tell('strdltn: diagnostics copied to the clipboard and written to Output > strdltn.');
 		return report.join('\n');
 	});
 }

@@ -1,3 +1,4 @@
+import { type Log, notices } from '#host';
 import * as vscode from 'vscode';
 import type { CatalogItem } from '../shared/catalog';
 import { currentItem, swapCandidates, swapEdits, swapLabel, swapTexts, swapTokenAt, type SwapToken } from '../shared/hotSwap';
@@ -50,7 +51,7 @@ export class HotSwap {
 	private queue: Promise<unknown> = Promise.resolve();
 
 	constructor(
-		private readonly output: vscode.OutputChannel,
+		private readonly output: Log,
 		private readonly actions: HotSwapActions,
 	) {}
 
@@ -64,13 +65,13 @@ export class HotSwap {
 		const code = lf(document.getText());
 		const token = swapTokenAt(code, offset);
 		if (!token) {
-			void vscode.window.showInformationMessage('strdltn: put the cursor on a sound of s("...") or on .bank("...") to hot-swap it.');
+			void notices.tell('strdltn: put the cursor on a sound of s("...") or on .bank("...") to hot-swap it.');
 			return false;
 		}
 		const items = this.actions.items();
 		const candidates = swapCandidates(items, token);
 		if (!candidates.length) {
-			void vscode.window.showInformationMessage(`strdltn: the Browser has no sounds of the same kind as "${swapLabel(token)}" yet. Play the song once so the engine lists its sounds.`);
+			void notices.tell(`strdltn: the Browser has no sounds of the same kind as "${swapLabel(token)}" yet. Play the song once so the engine lists its sounds.`);
 			return false;
 		}
 		const current = currentItem(items, token);
@@ -83,7 +84,7 @@ export class HotSwap {
 			steps: 0,
 		};
 		this.actions.undoGroup(document, true);
-		this.output.appendLine(`hot-swap: ${swapLabel(token)} (${token.kind}), ${candidates.length} sounds`);
+		this.output.line(`hot-swap: ${swapLabel(token)} (${token.kind}), ${candidates.length} sounds`);
 		this.publish();
 		return true;
 	}
@@ -119,7 +120,7 @@ export class HotSwap {
 			this.actions.undoGroup(lock.document, false);
 			this.lock = undefined;
 			this.last = { document: lock.document, at: lock.token.word?.from ?? lock.token.bank?.from ?? 0 };
-			this.output.appendLine(`hot-swap: ${keep ? 'kept' : 'reverted to'} ${swapLabel(lock.token)}`);
+			this.output.line(`hot-swap: ${keep ? 'kept' : 'reverted to'} ${swapLabel(lock.token)}`);
 			this.actions.show(undefined);
 		});
 	}
@@ -164,7 +165,7 @@ export class HotSwap {
 
 	private serial(run: () => Promise<void>): Promise<void> {
 		const next = this.queue.then(run, run);
-		this.queue = next.catch((error: Error) => this.output.appendLine(`hot-swap: ${error.message}`));
+		this.queue = next.catch((error: Error) => this.output.line(`hot-swap: ${error.message}`));
 		return next;
 	}
 
@@ -182,7 +183,7 @@ export class HotSwap {
 		const code = lf(lock.document.getText());
 		const still = (span?: { from: number; to: number; text: string }) => !span || code.slice(span.from, span.to) === span.text;
 		if (!still(lock.token.word) || !still(lock.token.bank)) {
-			void vscode.window.showInformationMessage('strdltn: the sound was changed by hand, so the hot-swap stopped there.');
+			void notices.tell('strdltn: the sound was changed by hand, so the hot-swap stopped there.');
 			this.lock = undefined;
 			this.actions.undoGroup(lock.document, false);
 			this.actions.show(undefined);

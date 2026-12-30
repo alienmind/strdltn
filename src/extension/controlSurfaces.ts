@@ -1,6 +1,7 @@
 // Control surfaces on the song in front: pads launch and stop through the same calls as a click in the Session, faders
 // move the gains as a drag in the Faders view does. On with `strdltn.experimental.controlSurfaces`. What a device's
 // messages mean and what its lights show is in src/shared/controlSurface/.
+import { desk, type Disposable, notices, settings } from '#host';
 import * as vscode from 'vscode';
 import type { SurfaceHost } from '../shared/controlSurface/controller';
 import type { Level } from '../shared/controlSurface/levels';
@@ -32,7 +33,7 @@ export interface SurfaceApi {
 	surfaceState(): { names: string[]; rings: RingView[]; levels: (Level | undefined)[]; session?: { playing: boolean; scene: number; launched: number[] } };
 }
 
-export class ControlSurfaces implements SurfaceHost, vscode.Disposable {
+export class ControlSurfaces implements SurfaceHost, Disposable {
 	private surfaces?: Surfaces;
 	private simulated?: { midi: SimulatedMidi; device: SimulatedSurface; surfaces: Surfaces };
 	private read?: { document: vscode.TextDocument; version: number; levels: SongLevels };
@@ -40,18 +41,18 @@ export class ControlSurfaces implements SurfaceHost, vscode.Disposable {
 	/** Parts whose slider is being written, with the last value their fader sent meanwhile. */
 	private readonly creating = new Map<number, number>();
 	private readonly evaluations = new Set<(document: vscode.TextDocument) => void>();
-	private readonly listening: vscode.Disposable;
+	private readonly listening: Disposable;
 
 	constructor(private readonly p: Pick<Parts, 'arrangement' | 'mixer' | 'midi' | 'output' | 'sessions'>) {
-		this.listening = vscode.workspace.onDidChangeConfiguration((event) => {
-			if (event.affectsConfiguration(`strdltn.${SETTING}`)) this.follow();
+		this.listening = settings.onChange((touches) => {
+			if (touches(`strdltn.${SETTING}`)) this.follow();
 		});
 		this.follow();
 	}
 
 	/** Connects or lets go as the setting says. In a remote window the devices are at another computer. */
 	private follow(): void {
-		const on = vscode.workspace.getConfiguration('strdltn').get<boolean>(SETTING, false) && !vscode.env.remoteName;
+		const on = settings.get<boolean>(`strdltn.${SETTING}`, false) && !desk.about.remote;
 		if (on === !!this.surfaces) return;
 		this.surfaces?.dispose();
 		this.surfaces = on ? this.connect(new BridgeSurfaceMidi(this.p.midi)) : undefined;
@@ -59,7 +60,7 @@ export class ControlSurfaces implements SurfaceHost, vscode.Disposable {
 	}
 
 	private connect(midi: SurfaceMidi): Surfaces {
-		return new Surfaces({ midi, host: this, log: (message) => this.p.output.appendLine(`control surface: ${message}`) });
+		return new Surfaces({ midi, host: this, log: (message) => this.p.output.line(`control surface: ${message}`) });
 	}
 
 	private rings(): RingView[] {
@@ -125,7 +126,7 @@ export class ControlSurfaces implements SurfaceHost, vscode.Disposable {
 		const last = this.creating.get(column)!;
 		this.creating.delete(column);
 		if (this.p.mixer.front() === document && this.part(column)?.slider) this.setLevel(column, last);
-		else this.p.output.appendLine(`control surface: part ${column + 1} got no slider in its gain`);
+		else this.p.output.line(`control surface: part ${column + 1} got no slider in its gain`);
 	}
 
 	private evaluation(document: vscode.TextDocument): Promise<void> {
@@ -159,7 +160,7 @@ export class ControlSurfaces implements SurfaceHost, vscode.Disposable {
 	}
 
 	say(text: string): void {
-		void vscode.window.setStatusBarMessage(`strdltn: ${text}`, 5000);
+		void notices.hint(`strdltn: ${text}`, 5000);
 	}
 
 	ringMoved(): void {

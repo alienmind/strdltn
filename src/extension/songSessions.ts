@@ -1,5 +1,6 @@
 // The engines of the open songs, one per Strudel editor tab or stage, and the questions every part asks about them:
 // which one is in front, which one plays, which one has a song.
+import { actions } from '#host';
 import * as vscode from 'vscode';
 import { type EngineSeat, rivalsOf, stagesWithoutTab, stopTargets } from '../shared/oneEngine';
 import { evalTiming } from '../shared/quantize';
@@ -109,6 +110,6 @@ export class SongSessions {
 	play(document: vscode.TextDocument): void {
 		const session = this.ready(document);
 		if (session) return session.play();
-		void vscode.commands.executeCommand('vscode.open', document.uri).then(() => vscode.commands.executeCommand('strdltn.play'));
+		void actions.run('vscode.open', document.uri).then(() => actions.run('strdltn.play'));
 	}
 }

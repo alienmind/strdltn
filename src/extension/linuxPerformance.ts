@@ -3,7 +3,7 @@
 // one notification per window after the first song played. Commands that need root are only shown and copied: the user
 // runs them. The power profile and PipeWire's buffer change the whole desktop, so they run only on a click, are logged,
 // and are offered for undo, also in a later window, until the user keeps them.
-import * as vscode from 'vscode';
+import { desk, type Disposable, type Log, notices, settings, Signal, stores } from '#host';
 import { latencyLabel, latencyOf, LATENCY_SETTING } from '../shared/latency';
 import { type LinuxAction, type LinuxAdvice, type LinuxFacts, linuxAdvice } from '../shared/linuxAdvice';
 import { copyText } from '../shared/linuxSetup';
@@ -29,29 +29,28 @@ interface Applied {
 	undo: [string, string[]];
 }
 
-export class LinuxPerformance implements vscode.Disposable {
+export class LinuxPerformance implements Disposable {
 	private readonly threads = new LinuxThreads();
 	private last: { facts: LinuxFacts; advice: LinuxAdvice } | undefined;
 	private asked = false;
-	private readonly listeners: vscode.Disposable[];
-	private readonly changed = new vscode.EventEmitter<void>();
+	private readonly listeners: Disposable[];
+	private readonly changed = new Signal<void>();
 	/** A new report: the Welcome tab shows its state again. */
-	readonly onChanged = this.changed.event;
+	readonly onChanged = this.changed.on;
 
 	constructor(
-		private readonly context: vscode.ExtensionContext,
-		private readonly output: vscode.OutputChannel,
+		private readonly output: Log,
 		private readonly audioThread: AudioThread,
 		private readonly check: CheckDialog,
 	) {
-		this.listeners = [audioThread.onLooked(() => void this.afterPlay().catch((error: unknown) => this.output.appendLine(`linux: the report failed (${String(error)})`)))];
+		this.listeners = [audioThread.onLooked(() => void this.afterPlay().catch((error: unknown) => this.output.line(`linux: the report failed (${String(error)})`)))];
 	}
 
 	/** At activation: the first report for the Welcome tab, and the reminder of a change still in effect. */
 	start(): void {
 		void this.gather()
 			.then(() => this.remindApplied())
-			.catch((error: unknown) => this.output.appendLine(`linux: the report failed (${String(error)})`));
+			.catch((error: unknown) => this.output.line(`linux: the report failed (${String(error)})`));
 	}
 
 	/** For the Welcome tab: the state and one sentence, or undefined before the first report. */
@@ -66,11 +65,10 @@ export class LinuxPerformance implements vscode.Disposable {
 
 	/** The facts of the machine now, with their advice. */
 	async gather(): Promise<{ facts: LinuxFacts; advice: LinuxAdvice }> {
-		const config = vscode.workspace.getConfiguration();
 		const raised = this.audioThread.state();
 		const facts = await gatherLinuxFacts(this.threads, {
-			enabled: config.get<boolean>(HIGH_PRIORITY_SETTING, true),
-			latency: latencyLabel(latencyOf(config.get(LATENCY_SETTING))),
+			enabled: settings.get<boolean>(HIGH_PRIORITY_SETTING, true),
+			latency: latencyLabel(latencyOf(settings.get(LATENCY_SETTING))),
 			missed: this.audioThread.notFound(),
 			...(raised.length ? { raised: { audio: raised.filter((t) => t.kind === 'audio').length, main: raised.filter((t) => t.kind === 'main').length } } : {}),
 		});
@@ -92,8 +90,8 @@ export class LinuxPerformance implements vscode.Disposable {
 	/** Runs the button the user chose in the check's dialog; nothing for a button that is not one of these. */
 	async choose(advice: LinuxAdvice, chosen: string | undefined): Promise<void> {
 		if (chosen === 'Copy commands') {
-			await vscode.env.clipboard.writeText(copyText(advice.root));
-			void vscode.window.showInformationMessage('strdltn: the commands are in the clipboard. Paste them into a terminal; each one asks for your password.');
+			await desk.copy(copyText(advice.root));
+			void notices.tell('strdltn: the commands are in the clipboard. Paste them into a terminal; each one asks for your password.');
 		}
 		const action = this.pending(advice).find((a) => a.label === chosen);
 		if (action) await this.apply(action);
@@ -113,31 +111,31 @@ export class LinuxPerformance implements vscode.Disposable {
 
 	/** After the first song of this window played: one notification when something would help. */
 	private async afterPlay(): Promise<void> {
-		if (this.asked || this.context.globalState.get<boolean>(DONT_ASK_KEY)) return;
+		if (this.asked || stores.user.get<boolean>(DONT_ASK_KEY)) return;
 		this.asked = true;
 		const { advice } = await this.gather();
-		this.output.appendLine(`linux: ${advice.state}; ${advice.summary}`);
+		this.output.line(`linux: ${advice.state}; ${advice.summary}`);
 		if (!advice.notify) return;
-		const chosen = await vscode.window.showInformationMessage(advice.summary, 'Show details', 'Copy', "Don't ask again");
+		const chosen = await notices.tell(advice.summary, 'Show details', 'Copy', "Don't ask again");
 		if (chosen === 'Show details') await this.check.show();
 		if (chosen === 'Copy') await this.check.copy();
-		if (chosen === "Don't ask again") await this.context.globalState.update(DONT_ASK_KEY, true);
+		if (chosen === "Don't ask again") await stores.user.set(DONT_ASK_KEY, true);
 	}
 
 	private async apply(action: LinuxAction): Promise<void> {
 		if (action.id === 'latency') {
-			await vscode.workspace.getConfiguration().update(LATENCY_SETTING, action.value, vscode.ConfigurationTarget.Global);
-			void vscode.window.showInformationMessage('strdltn: strdltn.engine.latency is playback. It applies to song tabs opened from now on.');
+			await settings.set(LATENCY_SETTING, action.value);
+			void notices.tell('strdltn: strdltn.engine.latency is playback. It applies to song tabs opened from now on.');
 			return;
 		}
 		if (!(await this.runLogged(action.run))) return;
-		await this.context.globalState.update(APPLIED_KEY, [...this.applied().filter((a) => a.id !== action.id), { id: action.id, label: action.label, undo: action.undo }]);
-		const chosen = await vscode.window.showInformationMessage(`strdltn: done, ${action.label}. It stays until you undo it${action.id === 'quantum' ? ' or PipeWire restarts' : ''}.`, 'Undo');
+		await stores.user.set(APPLIED_KEY, [...this.applied().filter((a) => a.id !== action.id), { id: action.id, label: action.label, undo: action.undo }]);
+		const chosen = await notices.tell(`strdltn: done, ${action.label}. It stays until you undo it${action.id === 'quantum' ? ' or PipeWire restarts' : ''}.`, 'Undo');
 		if (chosen === 'Undo') await this.undo({ id: action.id, label: action.label, undo: action.undo });
 	}
 
 	private async undo(entry: Applied): Promise<void> {
-		if (await this.runLogged(entry.undo)) void vscode.window.showInformationMessage(`strdltn: undone, ${entry.label}.`);
+		if (await this.runLogged(entry.undo)) void notices.tell(`strdltn: undone, ${entry.label}.`);
 		await this.forget(entry.id);
 	}
 
@@ -146,11 +144,11 @@ export class LinuxPerformance implements vscode.Disposable {
 		const line = [tool, ...args].join(' ');
 		try {
 			await run((await which(tool)) ?? tool, args);
-			this.output.appendLine(`linux: ran ${line}`);
+			this.output.line(`linux: ran ${line}`);
 			return true;
 		} catch (error) {
-			this.output.appendLine(`linux: ${line} failed: ${(error as Error).message}`);
-			void vscode.window.showErrorMessage(`strdltn: ${line} failed: ${(error as Error).message}`);
+			this.output.line(`linux: ${line} failed: ${(error as Error).message}`);
+			void notices.fail(`strdltn: ${line} failed: ${(error as Error).message}`);
 			return false;
 		}
 	}
@@ -159,7 +157,7 @@ export class LinuxPerformance implements vscode.Disposable {
 	private async remindApplied(): Promise<void> {
 		await Promise.all(
 			this.applied().map(async (entry) => {
-				const chosen = await vscode.window.showInformationMessage(`strdltn changed this on a click earlier and it may still be in effect: ${entry.label}.`, 'Undo', 'Keep');
+				const chosen = await notices.tell(`strdltn changed this on a click earlier and it may still be in effect: ${entry.label}.`, 'Undo', 'Keep');
 				if (chosen === 'Undo') await this.undo(entry);
 				if (chosen === 'Keep') await this.forget(entry.id);
 			}),
@@ -167,12 +165,12 @@ export class LinuxPerformance implements vscode.Disposable {
 	}
 
 	private applied(): Applied[] {
-		const value = this.context.globalState.get<unknown>(APPLIED_KEY);
+		const value = stores.user.get<unknown>(APPLIED_KEY);
 		return Array.isArray(value) ? value.filter(isApplied) : [];
 	}
 
 	private async forget(id: Applied['id']): Promise<void> {
-		await this.context.globalState.update(APPLIED_KEY, this.applied().filter((a) => a.id !== id));
+		await stores.user.set(APPLIED_KEY, this.applied().filter((a) => a.id !== id));
 	}
 }
 

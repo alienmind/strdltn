@@ -1,6 +1,7 @@
 // The sound list between starts. The list lives in an engine, which exists only while a .strudel file is open, so
 // the last list is kept in a file and shown at the next start. The workspace keeps the whole list; a second copy
 // without the sounds of one workspace (its own samples, the packs of its songs) is for a workspace with no list yet.
+import type { Log } from '#host';
 import * as vscode from 'vscode';
 import type { SoundInfo } from '../shared/protocol';
 
@@ -11,7 +12,7 @@ export class SoundMemory {
 
 	constructor(
 		private readonly context: vscode.ExtensionContext,
-		private readonly output: vscode.OutputChannel,
+		private readonly output: Log,
 	) {}
 
 	private files() {
@@ -33,7 +34,7 @@ export class SoundMemory {
 			const files = this.files();
 			const shared = list.filter((sound) => sound.tag !== 'local' && !/^(github:|https:)/.test(sound.tag ?? ''));
 			this.remembering = Promise.all([write(files.workspace, list), write(files.global, shared)]).catch((error: Error) =>
-				this.output.appendLine(`sound list not kept: ${error.message}`),
+				this.output.line(`sound list not kept: ${error.message}`),
 			);
 		}, 2000);
 	}

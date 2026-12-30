@@ -1,3 +1,4 @@
+import { disposable, type Disposable, type Log } from '#host';
 import * as vscode from 'vscode';
 import { type Edits, gainEdit, labelEdit, memberToggleEdits, type MixerChain, type MixerModel, readChains, scopeEdit } from '../shared/chains';
 import { controlEdits, isSongControl, type SongControl, songControlsView } from '../shared/controlEdits';
@@ -111,7 +112,7 @@ export class MixerView implements Surface {
 
 	constructor(
 		private readonly context: vscode.ExtensionContext,
-		private readonly output: vscode.OutputChannel,
+		private readonly output: Log,
 		private readonly actions: MixerActions,
 	) {
 		actions.limiter?.onChange((on) => this.post({ type: 'limiter', on }));
@@ -141,11 +142,11 @@ export class MixerView implements Surface {
 	}
 
 	/** Gives the Mixer a page, docked or floating (see `Place`). It sends the model at once and again on `ready`. */
-	attach(webview: vscode.Webview): vscode.Disposable {
+	attach(webview: vscode.Webview): Disposable {
 		this.webview = webview;
 		setPage(this.context, webview, 'mixer');
 		const listener = webview.onDidReceiveMessage((message: FromMixer) => this.receive(message));
-		return new vscode.Disposable(() => {
+		return disposable(() => {
 			listener.dispose();
 			if (this.webview === webview) this.webview = undefined;
 		});
@@ -183,7 +184,7 @@ export class MixerView implements Surface {
 	 */
 	control(message: Exclude<FromControls, MachineControl>): void {
 		const problem = viewMessageProblem('controls', message);
-		if (problem) return this.output.appendLine(`controls: message dropped: ${problem}`);
+		if (problem) return this.output.line(`controls: message dropped: ${problem}`);
 		if (isSongControl(message)) return void this.editSong(message);
 		if (message.type === 'automation') return this.actions.automation?.(this.document, message.action);
 		if (!isTransportAction(message.action)) return;
@@ -281,7 +282,7 @@ export class MixerView implements Surface {
 	/** A message of the Mixer's page, or as the page would send it (the integration test). */
 	receive(message: FromMixer): void {
 		const problem = viewMessageProblem('mixer', message);
-		if (problem) return this.output.appendLine(`mixer: message dropped: ${problem}`);
+		if (problem) return this.output.line(`mixer: message dropped: ${problem}`);
 		switch (message.type) {
 			case 'ready':
 				return this.ready();
@@ -331,7 +332,7 @@ export class MixerView implements Surface {
 				if (message.strips.length) this.unfolded = message.strips.filter((strip) => strip.unfolded).map((strip) => strip.name);
 				return;
 			case 'log':
-				this.output.appendLine(`mixer: ${message.message}`);
+				this.output.line(`mixer: ${message.message}`);
 				return;
 			case 'title':
 				return setMixerTitle(message);
@@ -478,7 +479,7 @@ export class MixerView implements Surface {
 		if (document !== this.document) return;
 		const line = this.scopes.add(scopes, Date.now());
 		this.post({ type: 'scopes', scopes });
-		if (line) this.output.appendLine(line);
+		if (line) this.output.line(line);
 	}
 
 	/** Says whether a song plays. The Play and Stop buttons show it when it is the song in front. */

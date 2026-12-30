@@ -3,9 +3,9 @@
 // (midi-worker.ts). The worker starts with the first MIDI message of a song, so a song
 // without MIDI never loads the native module. The module comes with the extension for the
 // platforms in native.json (midiNative.ts); on another the worker does not start.
+import { actions, desk, type Disposable, type Log, notices, settings, Signal } from '#host';
 import * as path from 'node:path';
 import { Worker } from 'node:worker_threads';
-import * as vscode from 'vscode';
 import { describeMidi, epochNow, type MidiOut, type MidiPorts } from '../shared/midi';
 import { ANY_INPUT } from '../shared/midiIn';
 import { MIDI_BINARY_ENV } from '../shared/nativeBinaries';
@@ -24,57 +24,56 @@ interface Client {
 	listens: Set<string>;
 }
 
-export class MidiBridge implements vscode.Disposable {
+export class MidiBridge implements Disposable {
 	private worker: Worker | undefined;
 	private readonly clients = new Map<string, Client>();
 	private ports: MidiPorts | undefined;
-	private readonly portsChanged = new vscode.EventEmitter<MidiPorts>();
+	private readonly portsChanged = new Signal<MidiPorts>();
 	/** For the Browser: the ports, whenever they change. */
-	readonly onPorts = this.portsChanged.event;
-	private readonly inputHeard = new vscode.EventEmitter<{ port: string; bytes: number[]; at: number }>();
+	readonly onPorts = this.portsChanged.on;
+	private readonly inputHeard = new Signal<{ port: string; bytes: number[]; at: number }>();
 	/** Every message of an open input, whether a song listens or not: the clip editors record from it. */
-	readonly onInput = this.inputHeard.event;
-	private readonly outSent = new vscode.EventEmitter<MidiOut[]>();
+	readonly onInput = this.inputHeard.on;
+	private readonly outSent = new Signal<MidiOut[]>();
 	/** Every event a song sends, before the worker picks its port: the note LEDs of the Faders view's MIDI strips. */
-	readonly onOut = this.outSent.event;
+	readonly onOut = this.outSent.on;
 	/** The views were told once that MIDI is not available here. */
 	private missingSaid = false;
 	/** The open control surfaces, by input. */
 	private readonly surfaces = new Map<string, { output: string; receive(bytes: number[]): boolean; farewell(): number[][]; opened(error?: string): void }>();
-	private readonly surfacesLost = new vscode.EventEmitter<void>();
+	private readonly surfacesLost = new Signal<void>();
 	/** The worker ended with the ports of the control surfaces. The next list of ports is the time to open them again. */
-	readonly onSurfacesLost = this.surfacesLost.event;
+	readonly onSurfacesLost = this.surfacesLost.on;
 	private statsWaiting: ((stats: Extract<FromMidiWorker, { type: 'stats' }>) => void)[] = [];
 
 	/** The setting strdltn.midi.debug: every message in and out goes to the Output as text. */
 	private debug = false;
 	/** The priority the extension host had before strdltn.midi.highPriority raised it. */
 	private priorityBefore: number | undefined;
-	private readonly disposables: vscode.Disposable[] = [];
+	private readonly disposables: Disposable[] = [];
 
 	constructor(
 		private readonly dist: string,
-		private readonly output: vscode.OutputChannel,
+		private readonly output: Log,
 		/** node-midi's binary for this machine; undefined where there is none, and in a remote window. */
 		private readonly binary: string | undefined,
 	) {
 		this.readDebug();
 		this.disposables.push(
-			vscode.workspace.onDidChangeConfiguration((e) => {
-				if (e.affectsConfiguration('strdltn.midi.debug')) this.readDebug();
-				if (e.affectsConfiguration('strdltn.midi.highPriority')) this.applyPriority();
+			settings.onChange((touches) => {
+				if (touches('strdltn.midi.debug')) this.readDebug();
+				if (touches('strdltn.midi.highPriority')) this.applyPriority();
 			}),
-			vscode.commands.registerCommand('strdltn.midi.toggleDebug', () => this.toggleDebug()),
+			actions.register('strdltn.midi.toggleDebug', () => this.toggleDebug()),
 		);
 	}
 
 	/** The command: every message in and out as text in Output > strdltn, or no longer. */
 	private async toggleDebug(): Promise<void> {
-		const config = vscode.workspace.getConfiguration('strdltn.midi');
-		const on = !config.get<boolean>('debug', false);
-		await config.update('debug', on, vscode.ConfigurationTarget.Global);
-		if (on) this.output.show(true);
-		void vscode.window.showInformationMessage(on ? 'MIDI messages now show in Output > strdltn.' : 'MIDI messages no longer show in the Output.');
+		const on = !settings.get<boolean>('strdltn.midi.debug', false);
+		await settings.set('strdltn.midi.debug', on);
+		if (on) this.output.show();
+		void notices.tell(on ? 'MIDI messages now show in Output > strdltn.' : 'MIDI messages no longer show in the Output.');
 	}
 
 	/**
@@ -84,25 +83,25 @@ export class MidiBridge implements vscode.Disposable {
 	 * That is why it sits behind a setting.
 	 */
 	private applyPriority(): void {
-		const want = !!this.worker && vscode.workspace.getConfiguration('strdltn.midi').get<boolean>('highPriority', false);
+		const want = !!this.worker && settings.get<boolean>('strdltn.midi.highPriority', false);
 		try {
 			if (want && this.priorityBefore === undefined) {
 				this.priorityBefore = changePriority(undefined, PRIORITY_HIGH);
-				this.output.appendLine('[midi] the extension host runs at high priority');
+				this.output.line('[midi] the extension host runs at high priority');
 			} else if (!want && this.priorityBefore !== undefined) {
 				changePriority(undefined, this.priorityBefore);
 				this.priorityBefore = undefined;
-				this.output.appendLine('[midi] the extension host is back to its own priority');
+				this.output.line('[midi] the extension host is back to its own priority');
 			}
 		} catch (error) {
-			this.output.appendLine(`[midi] priority not changed: ${(error as Error).message}`);
+			this.output.line(`[midi] priority not changed: ${(error as Error).message}`);
 		}
 	}
 
 	private readDebug(): void {
-		this.debug = vscode.workspace.getConfiguration('strdltn.midi').get<boolean>('debug', false);
+		this.debug = settings.get<boolean>('strdltn.midi.debug', false);
 		if (!this.debug) return;
-		this.output.appendLine('[midi] debug on: every MIDI message in and out is written here. Every input is opened, so a controller shows even when no song listens to it.');
+		this.output.line('[midi] debug on: every MIDI message in and out is written here. Every input is opened, so a controller shows even when no song listens to it.');
 		this.listenAll();
 	}
 
@@ -127,7 +126,7 @@ export class MidiBridge implements vscode.Disposable {
 				if (this.start() && this.ports) post({ type: 'midiPorts', ports: this.ports });
 				break;
 			case 'midiOut':
-				if (this.debug) for (const e of message.events) this.output.appendLine(`[midi] out -> ${e.port ?? '(first output)'}: ${describeMidi(e.bytes)}`);
+				if (this.debug) for (const e of message.events) this.output.line(`[midi] out -> ${e.port ?? '(first output)'}: ${describeMidi(e.bytes)}`);
 				this.send({ type: 'send', source: id, events: message.events });
 				this.outSent.fire(message.events);
 				break;
@@ -203,7 +202,7 @@ export class MidiBridge implements vscode.Disposable {
 	/** Every port of the machine, starting the worker if it is not running. Undefined when MIDI does not load here. */
 	async listPorts(): Promise<MidiPorts | undefined> {
 		if (!this.start()) {
-			if (!vscode.env.remoteName && !this.missingSaid) this.portsChanged.fire({ outputs: [], inputs: [], missing: true });
+			if (!desk.about.remote && !this.missingSaid) this.portsChanged.fire({ outputs: [], inputs: [], missing: true });
 			this.missingSaid = true;
 			return undefined;
 		}
@@ -307,7 +306,7 @@ export class MidiBridge implements vscode.Disposable {
 		await worker.terminate().catch(() => undefined);
 		this.applyPriority();
 		await new Promise((r) => setTimeout(r, 120));
-		this.output.appendLine('[midi] bridge suspended for hardware firmware flashing');
+		this.output.line('[midi] bridge suspended for hardware firmware flashing');
 	}
 
 	/**
@@ -348,7 +347,7 @@ export class MidiBridge implements vscode.Disposable {
 
 	/** Restarts the MIDI worker after hardware flashing completes. */
 	resume(): void {
-		if (!vscode.env.remoteName) void this.listPorts();
+		if (!desk.about.remote) void this.listPorts();
 	}
 
 	dispose(): void {
@@ -379,7 +378,7 @@ export class MidiBridge implements vscode.Disposable {
 		try {
 			const worker = new Worker(path.join(this.dist, 'midi-worker.cjs'), { env });
 			worker.on('message', (message: FromMidiWorker) => this.fromWorker(message));
-			worker.on('error', (error) => this.output.appendLine(`[midi] error: ${error.message}`));
+			worker.on('error', (error) => this.output.line(`[midi] error: ${error.message}`));
 			worker.on('exit', (code) => {
 				if (this.worker === worker) {
 					this.worker = undefined;
@@ -387,14 +386,14 @@ export class MidiBridge implements vscode.Disposable {
 					this.surfacesLost.fire();
 				}
 				this.applyPriority();
-				this.output.appendLine(`[midi] the worker ended (${code})`);
+				this.output.line(`[midi] the worker ended (${code})`);
 			});
 			this.worker = worker;
-			this.output.appendLine('[midi] bridge started');
+			this.output.line('[midi] bridge started');
 			this.applyPriority();
 			return true;
 		} catch (error) {
-			this.output.appendLine(`[midi] does not start: ${(error as Error).message}`);
+			this.output.line(`[midi] does not start: ${(error as Error).message}`);
 			return false;
 		}
 	}
@@ -404,7 +403,7 @@ export class MidiBridge implements vscode.Disposable {
 		const surface = this.surfaces.get(port);
 		if (!surface) return false;
 		const taken = surface.receive(bytes);
-		if (taken && this.debug) this.output.appendLine(`[midi] in <- ${port}: ${describeMidi(bytes)}   (control surface)`);
+		if (taken && this.debug) this.output.line(`[midi] in <- ${port}: ${describeMidi(bytes)}   (control surface)`);
 		return taken;
 	}
 
@@ -416,7 +415,7 @@ export class MidiBridge implements vscode.Disposable {
 		switch (message.type) {
 			case 'ports':
 				this.ports = message.ports;
-				this.output.appendLine(`[midi] outputs: ${message.ports.outputs.join(', ') || 'none'}; inputs: ${message.ports.inputs.join(', ') || 'none'}`);
+				this.output.line(`[midi] outputs: ${message.ports.outputs.join(', ') || 'none'}; inputs: ${message.ports.inputs.join(', ') || 'none'}`);
 				for (const client of this.clients.values()) client.post({ type: 'midiPorts', ports: message.ports });
 				this.portsChanged.fire(message.ports);
 				this.listenAll();
@@ -429,7 +428,7 @@ export class MidiBridge implements vscode.Disposable {
 				this.captured(message.port, message.bytes);
 				if (this.debug) {
 					const heard = [...this.clients.values()].some((client) => client.listens.has(message.port));
-					this.output.appendLine(`[midi] in <- ${message.port}: ${describeMidi(message.bytes)}${heard ? '' : '   (no song listens to this device)'}`);
+					this.output.line(`[midi] in <- ${message.port}: ${describeMidi(message.bytes)}${heard ? '' : '   (no song listens to this device)'}`);
 				}
 				for (const client of this.clients.values()) if (client.listens.has(message.port) || client.listens.has(ANY_INPUT)) client.post({ type: 'midiIn', port: message.port, bytes: message.bytes, at: message.at });
 				this.inputHeard.fire({ port: message.port, bytes: message.bytes, at: message.at });
@@ -438,7 +437,7 @@ export class MidiBridge implements vscode.Disposable {
 				for (const resolve of this.statsWaiting.splice(0)) resolve(message);
 				break;
 			case 'log':
-				this.output.appendLine(`[midi] ${message.level}: ${message.message}`);
+				this.output.line(`[midi] ${message.level}: ${message.message}`);
 				break;
 		}
 	}

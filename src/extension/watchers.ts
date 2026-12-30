@@ -1,4 +1,5 @@
 // New samples, snippets, firmwares and songs show up without a reload.
+import { type Disposable, settings } from '#host';
 import * as vscode from 'vscode';
 import { INDEX_FILE } from './browser';
 import type { Parts } from './parts';
@@ -13,11 +14,11 @@ function debounced(ms: number, run: () => void): () => void {
 	};
 }
 
-export function watchFolders(p: Parts): vscode.Disposable[] {
+export function watchFolders(p: Parts): Disposable[] {
 	return [...watchSongs(p), ...watchSettingFolders(p)];
 }
 
-function watchSongs(p: Parts): vscode.Disposable[] {
+function watchSongs(p: Parts): Disposable[] {
 	// The Songs of the Browser are every .strudel file of the workspace, so it follows all
 	// of them. Not changes: it shows names, and a save does not change a name.
 	const songFiles = vscode.workspace.createFileSystemWatcher('**/*.strudel', false, true, false);
@@ -41,16 +42,15 @@ function watchSongs(p: Parts): vscode.Disposable[] {
 }
 
 /** The samples, snippet and firmware folders, which settings name: watched again when a setting changes. */
-function watchSettingFolders(p: Parts): vscode.Disposable[] {
-	let watchers: vscode.Disposable[] = [];
+function watchSettingFolders(p: Parts): Disposable[] {
+	let watchers: Disposable[] = [];
 	const samplesChanged = debounced(500, () => p.sessions.all.forEach((s) => void s.refreshSamples()));
 	const firmwareChanged = debounced(500, () => p.sessions.all.forEach((s) => void s.refreshFirmware()));
 	const create = () => {
 		watchers.forEach((w) => w.dispose());
-		const configuration = vscode.workspace.getConfiguration('strdltn');
-		const samplesWatcher = vscode.workspace.createFileSystemWatcher(`**/${configuration.get('samplesFolder', 'samples')}/**`);
+		const samplesWatcher = vscode.workspace.createFileSystemWatcher(`**/${settings.get('strdltn.samplesFolder', 'samples')}/**`);
 		const libWatcher = vscode.workspace.createFileSystemWatcher(`**/${SnippetLibrary.folderName()}/**/*.strudel`);
-		const firmwareWatcher = vscode.workspace.createFileSystemWatcher(`**/${configuration.get('firmwareFolder', 'firmware')}/**`);
+		const firmwareWatcher = vscode.workspace.createFileSystemWatcher(`**/${settings.get('strdltn.firmwareFolder', 'firmware')}/**`);
 		watchers = [
 			samplesWatcher,
 			libWatcher,
@@ -69,8 +69,8 @@ function watchSettingFolders(p: Parts): vscode.Disposable[] {
 	create();
 	return [
 		{ dispose: () => watchers.forEach((w) => w.dispose()) },
-		vscode.workspace.onDidChangeConfiguration((event) => {
-			if (!event.affectsConfiguration('strdltn')) return;
+		settings.onChange((touches) => {
+			if (!touches('strdltn')) return;
 			create();
 			samplesChanged();
 			void p.snippets.refresh();

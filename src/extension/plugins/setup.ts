@@ -1,5 +1,6 @@
 // The master plugins made and wired, and their commands: add one from a file, from the workspace's plugins/ folder or from
 // an address; put it on the song and open its window; take it off.
+import { actions, type Choice, desk, type Disposable, notices } from '#host';
 import * as vscode from 'vscode';
 import { readChain } from '../../shared/masterChain';
 import { accessOf, type InstalledPlugin } from '../../shared/plugins';
@@ -9,11 +10,11 @@ import { MasterPlugins } from './host';
 import { PluginLibrary } from './library';
 import { PluginWindows } from './windows';
 
-type Choice = vscode.QuickPickItem & { run?: () => Promise<unknown> };
+type Entry = Choice & { run?: () => Promise<unknown> };
 
-const heading = (label: string): Choice => ({ label, kind: vscode.QuickPickItemKind.Separator });
+const heading = (label: string): Entry => ({ label, heading: true });
 
-export function setupPlugins(p: Parts): vscode.Disposable[] {
+export function setupPlugins(p: Parts): Disposable[] {
 	const library = new PluginLibrary(p.context, p.output);
 	const windows = new PluginWindows(p.context, library, p.output);
 	p.plugins = new MasterPlugins({ sessions: p.sessions, library, windows, output: p.output });
@@ -26,8 +27,8 @@ export function setupPlugins(p: Parts): vscode.Disposable[] {
 		library,
 		windows,
 		p.plugins,
-		vscode.commands.registerCommand('strdltn.plugins.show', () => commands.show()),
-		vscode.commands.registerCommand('strdltn.plugins.add', () => commands.add()),
+		actions.register('strdltn.plugins.show', () => commands.show()),
+		actions.register('strdltn.plugins.add', () => commands.add()),
 	];
 }
 
@@ -43,15 +44,15 @@ export class PluginCommands {
 		const document = this.song();
 		const chain = document ? readChain(document.getText()) : [];
 		const on = (plugin: InstalledPlugin) => chain.some((entry) => entry.id === plugin.id);
-		const row = (plugin: InstalledPlugin): Choice => ({ label: plugin.name, description: `${plugin.version}  ${plugin.vendor}`, detail: on(plugin) ? 'On this song: open its window' : 'Put it on the master of this song and open its window', run: () => this.use(plugin) });
+		const row = (plugin: InstalledPlugin): Entry => ({ label: plugin.name, description: `${plugin.version}  ${plugin.vendor}`, detail: on(plugin) ? 'On this song: open its window' : 'Put it on the master of this song and open its window', run: () => this.use(plugin) });
 		const installed = this.library.all();
 		await pick('Master plugins', [
 			...(chain.length ? [heading('On this song'), ...installed.filter(on).map(row)] : []),
 			...(installed.some((plugin) => !on(plugin)) ? [heading('Installed'), ...installed.filter((plugin) => !on(plugin)).map(row)] : []),
 			heading('More'),
 			{ label: '$(add) Add a plugin...', detail: 'A WebCLAP plugin (.wasm) from a file or an address', run: () => this.add() },
-			...chain.map((entry): Choice => ({ label: `$(remove) Take ${entry.name} off this song`, run: async () => document && this.p.plugins.remove(document, entry) })),
-			...installed.map((plugin): Choice => ({ label: `$(trash) Uninstall ${plugin.name}`, run: () => this.library.remove(plugin.id) })),
+			...chain.map((entry): Entry => ({ label: `$(remove) Take ${entry.name} off this song`, run: async () => document && this.p.plugins.remove(document, entry) })),
+			...installed.map((plugin): Entry => ({ label: `$(trash) Uninstall ${plugin.name}`, run: () => this.library.remove(plugin.id) })),
 		]);
 	}
 
@@ -62,7 +63,7 @@ export class PluginCommands {
 			{ label: '$(folder-opened) From a file...', detail: 'A .wasm file on this computer', run: () => this.addFromDialog() },
 			{ label: '$(globe) From an address...', detail: 'https://..., or http://127.0.0.1 for a plugin served on this computer', run: () => this.addFromAddress() },
 			...(found.length ? [heading('In this workspace')] : []),
-			...found.map((file): Choice => ({ label: vscode.workspace.asRelativePath(file), run: () => this.install(() => this.library.addFile(file)) })),
+			...found.map((file): Entry => ({ label: vscode.workspace.asRelativePath(file), run: () => this.install(() => this.library.addFile(file)) })),
 		]);
 	}
 
@@ -77,7 +78,7 @@ export class PluginCommands {
 	}
 
 	private async addFromAddress(): Promise<void> {
-		const address = await vscode.window.showInputBox({ title: 'Add a WebCLAP plugin', prompt: 'The address of its .wasm file', placeHolder: 'https://example.com/plugin.wasm', validateInput: (value) => (value && !allowedAddress(value) ? 'https://..., or http://127.0.0.1:<port>/... on this computer' : undefined) });
+		const address = await notices.line({ title: 'Add a WebCLAP plugin', prompt: 'The address of its .wasm file', hint: 'https://example.com/plugin.wasm', problem: (value) => (value && !allowedAddress(value) ? 'https://..., or http://127.0.0.1:<port>/... on this computer' : undefined) });
 		if (address && allowedAddress(address)) await this.install(() => this.library.addAddress(address));
 	}
 
@@ -85,20 +86,20 @@ export class PluginCommands {
 	async install(get: () => Promise<InstalledPlugin>): Promise<void> {
 		let plugin: InstalledPlugin;
 		try {
-			plugin = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'strdltn: adding the plugin...' }, get);
+			plugin = await notices.during({ title: 'strdltn: adding the plugin...' }, get);
 		} catch (error) {
-			void vscode.window.showErrorMessage(`strdltn: the plugin was not added: ${(error as Error).message}`);
+			void notices.fail(`strdltn: the plugin was not added: ${(error as Error).message}`);
 			return;
 		}
 		const use = 'Put on This Song';
-		const choice = await vscode.window.showInformationMessage(`strdltn: ${plugin.name} ${plugin.version} is installed.`, ...(this.song() ? [use] : []));
+		const choice = await notices.tell(`strdltn: ${plugin.name} ${plugin.version} is installed.`, ...(this.song() ? [use] : []));
 		if (choice === use) await this.use(plugin);
 	}
 
 	/** Puts it on the song in front and opens its window. */
 	async use(plugin: InstalledPlugin): Promise<void> {
 		const document = this.song();
-		if (!document) return void vscode.window.showInformationMessage('strdltn: open a song first. A master plugin belongs to a song.');
+		if (!document) return void notices.tell('strdltn: open a song first. A master plugin belongs to a song.');
 		if (plugin.hasPage && !(await this.allowed(plugin))) return;
 		await this.p.transport.engineFor(document);
 		const slot = await this.p.plugins.insert(document, plugin);
@@ -109,14 +110,14 @@ export class PluginCommands {
 	private async allowed(plugin: InstalledPlugin): Promise<boolean> {
 		const access = accessOf(plugin.features);
 		if (!access.length) return true;
-		if (vscode.env.remoteName || vscode.env.uiKind === vscode.UIKind.Web) {
-			void vscode.window.showWarningMessage(`strdltn: ${plugin.name} uses ${accessText(access)}. That works only in VS Code on your own computer, not in a remote or web window.`);
+		if (desk.about.remote || desk.about.ui === 'Web') {
+			void notices.warn(`strdltn: ${plugin.name} uses ${accessText(access)}. That works only in VS Code on your own computer, not in a remote or web window.`);
 			return false;
 		}
 		if (plugin.trusted) return true;
 		const open = 'Open in the Browser';
 		const detail = `Its window opens in your browser, because VS Code has neither for an extension. It needs Chrome or Edge. The browser asks you before it turns anything on.\n\nIt came from ${plugin.from}. Go on only if you trust it.`;
-		if ((await vscode.window.showWarningMessage(`${plugin.name} wants to use ${accessText(access)}`, { modal: true, detail }, open)) !== open) return false;
+		if ((await notices.confirm({ text: `${plugin.name} wants to use ${accessText(access)}`, detail, warning: true }, open)) !== open) return false;
 		await this.library.trust(plugin.id);
 		return true;
 	}
@@ -130,6 +131,6 @@ function allowedAddress(value: string): boolean {
 	return protocol === 'https:' || (protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(hostname));
 }
 
-async function pick(title: string, choices: Choice[]): Promise<void> {
-	await (await vscode.window.showQuickPick(choices, { title, matchOnDescription: true }))?.run?.();
+async function pick(title: string, choices: Entry[]): Promise<void> {
+	await (await notices.pick(choices, { title, searchDescription: true }))?.run?.();
 }

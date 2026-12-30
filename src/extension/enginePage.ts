@@ -4,6 +4,7 @@
 // Each window has its own server, port and token, so two windows never drive one page. The port and the token are kept
 // in the workspace's state: after a window reload VS Code restores the browser tab at its old address, and the page
 // finds the new server there and goes on (its event stream retries every second).
+import { actions, desk, disposable, type Disposable, type Log, notices, settings, Signal, stores } from '#host';
 import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
 import { type EngineCommandBody, type EngineSounds, type PageQuestion, type PageReport, type PlayResult, readPlayResult } from '../shared/engineControl';
@@ -28,7 +29,7 @@ const LOST_GRACE_MS = 2500;
 
 export interface EnginePageDeps {
 	context: vscode.ExtensionContext;
-	output: vscode.OutputChannel;
+	output: Log;
 	packs: PackCache;
 	firmwareCache: FirmwareCache;
 	firmwareStore: FirmwareStore;
@@ -41,7 +42,7 @@ const EMU_WASM = 'fm1_web.wasm';
 /** An installed master plugin, named by its hash (src/extension/plugins/library.ts). */
 const PLUGIN_FILE = /^[0-9a-f]{64}\.wasm$/;
 
-export class EnginePage implements vscode.Disposable {
+export class EnginePage implements Disposable {
 	private server: EngineServer | undefined;
 	private starting: Promise<EngineServer> | undefined;
 	private opening: Promise<boolean> | undefined;
@@ -61,14 +62,14 @@ export class EnginePage implements vscode.Disposable {
 	private emuWasmPath: string | undefined;
 	private readonly external = externalEngine(process.env);
 	private readonly lostListeners = new Set<() => void>();
-	private readonly reported = new vscode.EventEmitter<PageReport>();
+	private readonly reported = new Signal<PageReport>();
 	/** Every report of the page: its answers, its state, its clock. */
-	readonly onReport = this.reported.event;
-	private readonly changed = new vscode.EventEmitter<EngineHostSetting>();
-	readonly onDidChangeHost = this.changed.event;
-	private readonly connectedEmitter = new vscode.EventEmitter<void>();
+	readonly onReport = this.reported.on;
+	private readonly changed = new Signal<EngineHostSetting>();
+	readonly onDidChangeHost = this.changed.on;
+	private readonly connectedEmitter = new Signal<void>();
 	/** A page connected: it knows nothing of what the host showed the one before. */
-	readonly onConnected = this.connectedEmitter.event;
+	readonly onConnected = this.connectedEmitter.on;
 
 	/** The look for the browser's command, which a first play waits for. */
 	private readonly checked: Promise<void>;
@@ -82,17 +83,17 @@ export class EnginePage implements vscode.Disposable {
 	get browser(): boolean {
 		if (this.external) return true;
 		const choice = engineHost({
-			setting: vscode.workspace.getConfiguration().get(ENGINE_HOST_SETTING),
+			setting: settings.get(ENGINE_HOST_SETTING),
 			hasBrowser: this.hasBrowser,
-			web: vscode.env.uiKind === vscode.UIKind.Web,
-			remote: !!vscode.env.remoteName,
+			web: desk.about.ui === 'Web',
+			remote: !!desk.about.remote,
 			...(this.failed ? { failed: this.failed } : {}),
 		});
-		if (choice.why && choice.why !== this.saidWhy) this.deps.output.appendLine(`engine: the songs play in their webviews: ${choice.why}`);
+		if (choice.why && choice.why !== this.saidWhy) this.deps.output.line(`engine: the songs play in their webviews: ${choice.why}`);
 		this.saidWhy = choice.why;
 		if (choice.reason && !this.noticeShown) {
 			this.noticeShown = true;
-			void showNoBrowser(noBrowserNotice(choice.reason, vscode.version, vscode.env.appName, this.failed));
+			void showNoBrowser(noBrowserNotice(choice.reason, desk.about.version, desk.about.app, this.failed));
 		}
 		return choice.host === 'browser';
 	}
@@ -113,9 +114,9 @@ export class EnginePage implements vscode.Disposable {
 	}
 
 	/** Called when the page went away for good (its tab closed) while it was connected. */
-	onLost(listener: () => void): vscode.Disposable {
+	onLost(listener: () => void): Disposable {
 		this.lostListeners.add(listener);
-		return new vscode.Disposable(() => this.lostListeners.delete(listener));
+		return disposable(() => this.lostListeners.delete(listener));
 	}
 
 	get connected(): boolean {
@@ -130,10 +131,10 @@ export class EnginePage implements vscode.Disposable {
 		await this.checked;
 		if (!this.browser) throw new Error('the songs play in their webviews in this window');
 		const server = await this.ensureServer();
-		if (!(await this.ensureOpen(server, refocus))) this.deps.output.appendLine('engine page: not booted in time, playing anyway');
+		if (!(await this.ensureOpen(server, refocus))) this.deps.output.line('engine page: not booted in time, playing anyway');
 		await this.sendSounds(server, document);
 		const result = readPlayResult(await (command.type === 'play' ? server.play(command.code, command.at) : server.send(command, 60_000)));
-		if (!result.ok) this.deps.output.appendLine(`engine page: ${command.type}: ${result.error ?? 'failed'}`);
+		if (!result.ok) this.deps.output.line(`engine page: ${command.type}: ${result.error ?? 'failed'}`);
 		return result;
 	}
 
@@ -191,7 +192,7 @@ export class EnginePage implements vscode.Disposable {
 	}
 
 	private async checkBrowser(): Promise<void> {
-		const commands = await vscode.commands.getCommands(false);
+		const commands = await actions.names();
 		const has = commands.includes(BROWSER_OPEN_COMMAND);
 		if (has === this.hasBrowser) return;
 		this.hasBrowser = has;
@@ -208,7 +209,7 @@ export class EnginePage implements vscode.Disposable {
 
 	private async startServer(): Promise<EngineServer> {
 		const { context, output } = this.deps;
-		const kept = context.workspaceState.get<{ port?: unknown; token?: unknown }>(STATE_KEY);
+		const kept = stores.project.get<{ port?: unknown; token?: unknown }>(STATE_KEY);
 		const keptPort = typeof kept?.port === 'number' ? kept.port : 0;
 		const token = this.external?.token ?? (typeof kept?.token === 'string' && kept.token.length >= 32 ? kept.token : randomBytes(24).toString('base64url'));
 		const server = new EngineServer({
@@ -218,15 +219,15 @@ export class EnginePage implements vscode.Disposable {
 			roots: () => this.roots(),
 			ask: (question) => this.answer(question),
 			extra: (name) => (name === EMU_WASM ? this.emuWasmPath : PLUGIN_FILE.test(name) ? vscode.Uri.joinPath(pluginsFolder(context), name).fsPath : undefined),
-			log: (line) => output.appendLine(`engine server: ${line}`),
+			log: (line) => output.line(`engine server: ${line}`),
 		});
 		await server.listen();
-		if (!this.external) await context.workspaceState.update(STATE_KEY, { port: server.port, token });
+		if (!this.external) await stores.project.set(STATE_KEY, { port: server.port, token });
 		// A tab restored at an address this window could not take again is a dead page.
 		if (keptPort && server.port !== keptPort) await closeEngineTabs();
 		server.channel.onConnection((connected) => this.connectionChanged(connected));
 		server.channel.onReport((report) => this.reported.fire(report));
-		output.appendLine(`engine page: served on 127.0.0.1:${server.port}`);
+		output.line(`engine page: served on 127.0.0.1:${server.port}`);
 		this.server = server;
 		return server;
 	}
@@ -244,14 +245,14 @@ export class EnginePage implements vscode.Disposable {
 	 * and lock the new group. The command has no option to open without focus, so the song takes it back.
 	 */
 	private async open(server: EngineServer, refocus: () => Thenable<unknown>): Promise<boolean> {
-		this.deps.output.appendLine('engine page: opening in the integrated browser');
+		this.deps.output.line('engine page: opening in the integrated browser');
 		try {
-			await vscode.commands.executeCommand(BROWSER_OPEN_COMMAND, server.url + pageQuery(process.env.STRDLTN_ENGINE_QUERY, latencyParam(latencyOf(vscode.workspace.getConfiguration().get(LATENCY_SETTING)))));
+			await actions.run(BROWSER_OPEN_COMMAND, server.url + pageQuery(process.env.STRDLTN_ENGINE_QUERY, latencyParam(latencyOf(settings.get(LATENCY_SETTING)))));
 		} catch (error) {
 			return this.openFailed(`the command failed: ${(error as Error)?.message ?? String(error)}`);
 		}
 		// A preview tab would be replaced by the next file opened with a single click, and the page would close.
-		await vscode.commands.executeCommand('workbench.action.keepEditor');
+		await actions.run('workbench.action.keepEditor');
 		await refocus();
 		const booted = await server.channel.waitForBoot(BOOT_MS);
 		// The command is there but no page came (a build with the browser turned off, a page that cannot reach 127.0.0.1).
@@ -261,7 +262,7 @@ export class EnginePage implements vscode.Disposable {
 
 	/** The browser cannot be used in this window after all: the songs go back to their webviews, with the notification. */
 	private openFailed(why: string): never {
-		this.deps.output.appendLine(`engine page: ${why}`);
+		this.deps.output.line(`engine page: ${why}`);
 		this.failed = why;
 		this.settingChanged();
 		throw new Error(`the integrated browser did not open the engine page (${why})`);
@@ -339,7 +340,7 @@ export class EnginePage implements vscode.Disposable {
 /** Not modal: a song still plays, in its editor. */
 async function showNoBrowser(text: string): Promise<void> {
 	const open = 'Open Settings';
-	if ((await vscode.window.showInformationMessage(text, open)) === open) await vscode.commands.executeCommand('workbench.action.openSettings', ENGINE_HOST_SETTING);
+	if ((await notices.tell(text, open)) === open) await actions.run('workbench.action.openSettings', ENGINE_HOST_SETTING);
 }
 
 /** The engine pages of this window, found by their tab's label: the browser tab has no input type of its own. */

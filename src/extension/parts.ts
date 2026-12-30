@@ -2,6 +2,7 @@
 // hand each other callbacks that read this bag when the user acts, after activate() has filled it, so a part may name
 // one made after it: the views and the engines call each other both ways (the Browser inserts into a song, a song's
 // engine reports to the Browser).
+import type { Log } from '#host';
 import type * as vscode from 'vscode';
 import type { Answers } from '../shared/answers';
 import type { ClipHap, FromWebview } from '../shared/protocol';
@@ -61,7 +62,7 @@ import type { WelcomeScreen } from './welcome';
 
 export interface Parts {
 	context: vscode.ExtensionContext;
-	output: vscode.OutputChannel;
+	output: Log;
 	/** Version, build and mode, for the log and for Show Version. */
 	identity: string;
 	sessions: SongSessions;

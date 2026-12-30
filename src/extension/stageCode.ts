@@ -2,6 +2,7 @@
 // stageCode.ts). The active song's text, its cursor and selection (from the Strudel editor's `caret`, or the native
 // editor's selection), the editor's look, whether the page plays that song, and its error. Sent whole, at most every
 // 50 ms: a song is a few KB, and the page diffs it against what it shows so that the marks of its notes move with the text.
+import { type Disposable, settings } from '#host';
 import * as vscode from 'vscode';
 import { SHOW_CODE_SETTING, type StageCodeView } from '../shared/stageCode';
 import { lf, offsetAt } from '../shared/sync';
@@ -21,8 +22,8 @@ export interface StageCodeDeps {
 	send(view: StageCodeView): void;
 }
 
-export class StageCodeHost implements vscode.Disposable {
-	private readonly disposables: vscode.Disposable[] = [];
+export class StageCodeHost implements Disposable {
+	private readonly disposables: Disposable[] = [];
 	/** The last selection of each song, as offsets of its `\n` text. */
 	private readonly selections = new WeakMap<vscode.TextDocument, { anchor: number; head: number }>();
 	private timer: ReturnType<typeof setTimeout> | undefined;
@@ -30,8 +31,8 @@ export class StageCodeHost implements vscode.Disposable {
 
 	constructor(private readonly deps: StageCodeDeps) {
 		this.disposables.push(
-			vscode.workspace.onDidChangeConfiguration((event) => {
-				if (event.affectsConfiguration(`strdltn.${SHOW_CODE_SETTING}`) || event.affectsConfiguration('strdltn.editor') || event.affectsConfiguration('editor.fontSize') || event.affectsConfiguration('editor.fontFamily')) this.follow();
+			settings.onChange((touches) => {
+				if (touches(`strdltn.${SHOW_CODE_SETTING}`) || touches('strdltn.editor') || touches('editor.fontSize') || touches('editor.fontFamily')) this.follow();
 			}),
 			vscode.workspace.onDidChangeTextDocument((event) => {
 				if (event.document === this.document()) this.follow();
@@ -77,7 +78,7 @@ export class StageCodeHost implements vscode.Disposable {
 
 	private send(): void {
 		if (!this.deps.connected()) return;
-		const show = vscode.workspace.getConfiguration('strdltn').get<boolean>(SHOW_CODE_SETTING, false);
+		const show = settings.get<boolean>(`strdltn.${SHOW_CODE_SETTING}`, false);
 		const document = this.document();
 		const { theme, fontFamily, fontSize } = editorSettings();
 		const look = { theme, fontFamily, fontSize };

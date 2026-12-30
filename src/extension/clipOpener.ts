@@ -2,6 +2,7 @@
 // Session, the clip button of the Strudel editor's gutter, `strdltn.clip.open` and `strdltn.clip.openLine`. Each one
 // shows the song in its Strudel editor first (the popup lives in that page), selects the part's Rack in the Devices
 // view, and opens the clip that the cursor of either editor points at. See "Clip editors" in doc/ARCHITECTURE.md.
+import { actions, type Disposable, notices } from '#host';
 import * as vscode from 'vscode';
 import { lf } from '../shared/sync';
 import type { ClipEditors } from './clips';
@@ -44,7 +45,7 @@ export class ClipOpener {
 		const cursor = options.cursor ?? (await this.cursorOf(document));
 		const page = await this.strudelPage(document);
 		if (!page) {
-			void vscode.window.showInformationMessage('strdltn: the song did not open in the Strudel editor, so its clip editor cannot show.');
+			void notices.tell('strdltn: the song did not open in the Strudel editor, so its clip editor cannot show.');
 			return false;
 		}
 		this.actions.selectRack(document, chain);
@@ -59,7 +60,7 @@ export class ClipOpener {
 		const cursor = document && (await this.cursorOf(document));
 		const chain = document && cursor !== undefined ? this.clips.chainAt(document, cursor) : undefined;
 		if (document && chain !== undefined) return void (await this.open(document, chain, { cursor }));
-		void vscode.window.showInformationMessage('strdltn: put the cursor on a part of a song to open its clip.');
+		void notices.tell('strdltn: put the cursor on a part of a song to open its clip.');
 	}
 
 	/** `strdltn.clip.openLine`: "Open Clip Editor of this part" in the line-number menu of VS Code's text editor. */
@@ -69,14 +70,14 @@ export class ClipOpener {
 		const line = document.lineAt(arg.lineNumber - 1);
 		const offset = lf(document.getText(new vscode.Range(new vscode.Position(0, 0), new vscode.Position(line.lineNumber, line.firstNonWhitespaceCharacterIndex)))).length;
 		const chain = this.clips.chainAt(document, offset);
-		if (chain === undefined) return void vscode.window.showInformationMessage('strdltn: this line is not part of a melody or drum part.');
+		if (chain === undefined) return void notices.tell('strdltn: this line is not part of a melody or drum part.');
 		await this.open(document, chain, { cursor: offset });
 	}
 
-	commands(): vscode.Disposable[] {
+	commands(): Disposable[] {
 		return [
-			vscode.commands.registerCommand('strdltn.clip.open', () => this.atCursor()),
-			vscode.commands.registerCommand('strdltn.clip.openLine', (arg?: { lineNumber: number; uri: vscode.Uri }) => this.atLine(arg)),
+			actions.register('strdltn.clip.open', () => this.atCursor()),
+			actions.register('strdltn.clip.openLine', (arg?: { lineNumber: number; uri: vscode.Uri }) => this.atLine(arg)),
 		];
 	}
 

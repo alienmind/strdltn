@@ -1,12 +1,13 @@
 // The buttons of a part in VS Code's text editor, as a CodeLens above the part's first line: Mute, Solo and its clip
 // editor, the same as the Strudel editor's margin. The text editor cannot put a clickable button in its margin; its M,
 // S and C badges (src/extension/knobs.ts) act only from their hover.
+import type { Disposable } from '#host';
 import * as vscode from 'vscode';
 import { lineActionMap, partButtons } from '../shared/lineActions';
 import { lf } from '../shared/sync';
 
-export class PartLenses implements vscode.CodeLensProvider, vscode.Disposable {
-	private readonly registration: vscode.Disposable;
+export class PartLenses implements vscode.CodeLensProvider, Disposable {
+	private readonly registration: Disposable;
 
 	constructor() {
 		this.registration = vscode.languages.registerCodeLensProvider({ language: 'strudel' }, this);

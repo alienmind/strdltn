@@ -1,6 +1,6 @@
 // The clip editors (piano roll and step sequencer) made and wired, with Render to .mid, which asks the same engines
 // what a part plays, and the clip popup over a song's viewport.
-import type * as vscode from 'vscode';
+import type { Disposable } from '#host';
 import { Answers } from '../shared/answers';
 import type { ClipHap } from '../shared/protocol';
 import { ClipOpener } from './clipOpener';
@@ -9,7 +9,7 @@ import { ClipSlot } from './clipSlot';
 import { MidiExport } from './midiExport';
 import type { Parts } from './parts';
 
-export function setupClips(p: Parts): vscode.Disposable[] {
+export function setupClips(p: Parts): Disposable[] {
 	const sessions = p.sessions;
 	p.clipAnswers = new Answers<ClipHap[]>();
 	p.clipSlot = new ClipSlot();

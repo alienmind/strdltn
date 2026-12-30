@@ -1,6 +1,7 @@
 // Every page the guided tour can draw in, and every message those pages send. The views' own hosts keep their own
 // listeners; this one only listens and posts the tour's message, so a view needs one line to take part: `setPage`
 // (surface.ts) for the views, and the Strudel editor's page when it is ready (extension.ts).
+import { disposable, type Disposable } from '#host';
 import * as vscode from 'vscode';
 import type { ToTourPage, TourView } from '../shared/tour';
 
@@ -32,9 +33,9 @@ export class TourPages {
 	}
 
 	/** Every message of every page, the page's own `ready` included. */
-	onMessage(listener: Listener): vscode.Disposable {
+	onMessage(listener: Listener): Disposable {
 		this.listeners.add(listener);
-		return new vscode.Disposable(() => this.listeners.delete(listener));
+		return disposable(() => this.listeners.delete(listener));
 	}
 
 	/** A message as a page of `view` (of the song `uri`, for the editor) sends it: for the API. False when no such page is open. */

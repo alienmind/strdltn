@@ -1,6 +1,7 @@
 // Line actions (M = Mute, S = Solo, C = MIDI Capture) for the native VS Code text editor,
 // plus host-side MIDI learn shared across both editors, the Mixer, and Ctrl+Alt+K.
 // Uses the same `lineActionMap` and badge visuals as the Strudel editor so both views stay 1:1.
+import { type Disposable, type Log, notices, Signal } from '#host';
 import * as vscode from 'vscode';
 import { knobEdits, removeKnobEdits, sliderAt, unmapKnobEdits } from '../shared/knob';
 import { type LineAction, lineActionMap, lineActionStateKey, lineActionSvg } from '../shared/lineActions';
@@ -39,23 +40,23 @@ function actionHover(uri: vscode.Uri, action: LineAction, learning: boolean): vs
 	return md;
 }
 
-export class KnobLearn implements vscode.Disposable {
-	private message?: vscode.Disposable;
-	private readonly disposables: vscode.Disposable[] = [];
+export class KnobLearn implements Disposable {
+	private message?: Disposable;
+	private readonly disposables: Disposable[] = [];
 	/** Cached M / S / C badge decoration types keyed by `lineActionStateKey`. */
 	private readonly badgeTypes = new Map<string, vscode.TextEditorDecorationType>();
 	/** The slider waiting for a CC, as its document and where its number starts. */
 	private learning?: { document: vscode.TextDocument; from: number };
-	private readonly learningChanged = new vscode.EventEmitter<{ document: vscode.TextDocument; from?: number }>();
+	private readonly learningChanged = new Signal<{ document: vscode.TextDocument; from?: number }>();
 	/**
 	 * Which slider waits for a CC, and when it stops waiting (`from` undefined): its C badge
 	 * turns red meanwhile, in both editors and the Mixer.
 	 */
-	readonly onLearning = this.learningChanged.event;
+	readonly onLearning = this.learningChanged.on;
 
 	constructor(
 		private readonly midi: MidiBridge,
-		private readonly output: vscode.OutputChannel,
+		private readonly output: Log,
 		/** Evaluates the song again where it plays, so the new knob works at once. */
 		private readonly evaluate: (document: vscode.TextDocument) => void,
 		/** Toggles mute or solo on a chain label, shared with the Strudel editor. */
@@ -138,7 +139,7 @@ export class KnobLearn implements vscode.Disposable {
 		const line = selection.start.line;
 		const action = lineActionMap(lf(editor.document.getText())).get(line);
 		if (action?.sliderFrom === undefined) return;
-		this.output.appendLine(`[knobs] native editor: line ${line + 1} selected whole by the mouse, taken as MIDI Capture (C)`);
+		this.output.line(`[knobs] native editor: line ${line + 1} selected whole by the mouse, taken as MIDI Capture (C)`);
 		void this.learn(editor.document, action.sliderFrom, true);
 	}
 
@@ -227,9 +228,9 @@ export class KnobLearn implements vscode.Disposable {
 	}
 
 	private say(icon: string, text: string, ms = 5000): void {
-		this.output.appendLine(`[knobs] ${text}`);
+		this.output.line(`[knobs] ${text}`);
 		this.message?.dispose();
-		this.message = vscode.window.setStatusBarMessage(`$(${icon}) strdltn: ${text}`, ms);
+		this.message = notices.hint(`$(${icon}) strdltn: ${text}`, ms);
 	}
 
 	dispose(): void {

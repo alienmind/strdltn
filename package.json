@@ -1263,7 +1263,7 @@
 		"build:web": "node scripts/build-web.mjs",
 		"test:web": "node scripts/test-web.mjs",
 		"watch": "node scripts/build.mjs --watch",
-		"typecheck": "tsc --noEmit",
+		"typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.web.json",
 		"lint": "oxlint -c .oxlintrc.json src",
 		"test:vscode": "node scripts/test-vscode.mjs",
 		"test:quick": "node scripts/test-vscode.mjs --quick",

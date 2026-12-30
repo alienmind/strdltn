@@ -2,6 +2,7 @@
 // dropped notes, audio thread underruns, main thread stalls), and writes the report to the output channel, the
 // clipboard and a JSON file. `strdltn: Copy the audio probe for the browser` gives the same probe for upstream's page,
 // so the two compare. The measuring is in the page: src/webview/audioProbe.ts.
+import { actions, desk, type Disposable, notices, settings } from '#host';
 import * as os from 'node:os';
 import * as vscode from 'vscode';
 import { Answers } from '../shared/answers';
@@ -25,10 +26,10 @@ export class MeasureAudio {
 
 	constructor(private readonly p: Parts) {}
 
-	commands(): vscode.Disposable[] {
+	commands(): Disposable[] {
 		return [
-			vscode.commands.registerCommand('strdltn.measureAudio', (options?: { bars?: number }) => this.run(options?.bars)),
-			vscode.commands.registerCommand('strdltn.copyAudioProbe', () => this.copyProbe()),
+			actions.register('strdltn.measureAudio', (options?: { bars?: number }) => this.run(options?.bars)),
+			actions.register('strdltn.copyAudioProbe', () => this.copyProbe()),
 		];
 	}
 
@@ -43,15 +44,15 @@ export class MeasureAudio {
 		if (!count) return undefined;
 		const session = await this.playingSession();
 		if (!session) {
-			void vscode.window.showWarningMessage('strdltn: Measure audio needs a song that plays. Open a .strudel file and press Play, then run it again.');
+			void notices.warn('strdltn: Measure audio needs a song that plays. Open a .strudel file and press Play, then run it again.');
 			return undefined;
 		}
 		const answer = await this.measure(session, count);
 		const measurement = checkMeasurement(answer?.measurement);
 		if (!measurement) {
 			const why = answer?.error ?? (answer ? 'the page sent no measurement' : 'the page did not answer');
-			this.p.output.appendLine(`audio measurement failed: ${why}`);
-			void vscode.window.showErrorMessage(`strdltn: the audio measurement failed: ${why}`);
+			this.p.output.line(`audio measurement failed: ${why}`);
+			void notices.fail(`strdltn: the audio measurement failed: ${why}`);
 			return undefined;
 		}
 		const report: AudioReport = { host: this.hostFacts(session), measurement };
@@ -79,29 +80,25 @@ export class MeasureAudio {
 		// The song sounds in the engine page: the page measures, with the same probe.
 		if (this.p.remoteEngine.owns(session)) return this.p.remoteEngine.measure(bars).then((measurement) => ({ type: 'audioMeasured', id: 0, measurement }));
 		return Promise.resolve(
-			vscode.window.withProgress(
-				{ location: vscode.ProgressLocation.Notification, title: `strdltn: measuring ${bars} bars of ${name}. Keep the views as they are while it plays`, cancellable: true },
-				(_progress, token) => {
-					// Cancel ends the measurement with the bars so far; the page answers with them.
-					token.onCancellationRequested(() => session.post({ type: 'measureAudioStop' }));
-					return this.answers.ask((id) => {
-						if (!session.ready) return false;
-						session.post({ type: 'measureAudio', id, bars });
-						return true;
-					}, ((bars + 2) * SLOWEST_BAR_S + 15) * 1000);
-				},
-			),
+			notices.during({ title: `strdltn: measuring ${bars} bars of ${name}. Keep the views as they are while it plays`, cancellable: true }, (task) => {
+				// Cancel ends the measurement with the bars so far; the page answers with them.
+				task.onCancel(() => session.post({ type: 'measureAudioStop' }));
+				return this.answers.ask((id) => {
+					if (!session.ready) return false;
+					session.post({ type: 'measureAudio', id, bars });
+					return true;
+				}, ((bars + 2) * SLOWEST_BAR_S + 15) * 1000);
+			}),
 		);
 	}
 
 	private hostFacts(session: Session): HostAudioFacts {
 		const versions = process.versions as NodeJS.ProcessVersions & { electron?: string; chrome?: string };
 		const cpus = os.cpus();
-		const config = vscode.workspace.getConfiguration('strdltn');
 		return {
 			at: new Date().toISOString(),
 			identity: this.p.identity,
-			vscode: vscode.version,
+			vscode: desk.about.version,
 			electron: versions.electron,
 			chrome: versions.chrome,
 			platform: `${process.platform} ${process.arch} ${os.release()}`,
@@ -109,34 +106,32 @@ export class MeasureAudio {
 			cpuModel: cpus[0]?.model.trim() ?? '?',
 			song: `${session.document.uri.path.split('/').pop()} (${session.mode})`,
 			views: viewsInSight(this.p),
-			settings: { highPriority: config.get('engine.highPriority'), frameRate: config.get('visuals.frameRate'), visualsInEditor: config.get('visuals.inEditor'), engineHost: this.p.remoteEngine.active ? 'browser' : 'webview', latency: latencyLabel(latencyOf(config.get('engine.latency'))) },
+			settings: { highPriority: settings.get('strdltn.engine.highPriority'), frameRate: settings.get('strdltn.visuals.frameRate'), visualsInEditor: settings.get('strdltn.visuals.inEditor'), engineHost: this.p.remoteEngine.active ? 'browser' : 'webview', latency: latencyLabel(latencyOf(settings.get('strdltn.engine.latency'))) },
 		};
 	}
 
 	/** The table to the output channel, the JSON to the clipboard and to a file. */
 	private async write(session: Session, report: AudioReport): Promise<void> {
 		const json = JSON.stringify(report, null, 2);
-		for (const line of audioReportLines(report)) this.p.output.appendLine(line);
-		this.p.output.show(true);
-		await vscode.env.clipboard.writeText(json);
+		for (const line of audioReportLines(report)) this.p.output.line(line);
+		this.p.output.show();
+		await desk.copy(json);
 		const file = await reportFile(session.document.uri, report.host?.at ?? new Date().toISOString());
 		try {
 			await vscode.workspace.fs.writeFile(file, new TextEncoder().encode(json));
-			this.p.output.appendLine(`audio measurement saved to ${vscode.workspace.asRelativePath(file)}`);
+			this.p.output.line(`audio measurement saved to ${vscode.workspace.asRelativePath(file)}`);
 		} catch (error) {
-			this.p.output.appendLine(`audio measurement not saved to ${file.fsPath}: ${(error as Error).message}`);
+			this.p.output.line(`audio measurement not saved to ${file.fsPath}: ${(error as Error).message}`);
 		}
 		const { glitchBars, bars } = report.measurement.summary;
-		void vscode.window.showInformationMessage(`strdltn: ${glitchBars} of ${bars} bars glitched. The report is in Output > strdltn and on the clipboard.`);
+		void notices.tell(`strdltn: ${glitchBars} of ${bars} bars glitched. The report is in Output > strdltn and on the clipboard.`);
 	}
 
 	private async copyProbe(): Promise<void> {
 		const file = vscode.Uri.joinPath(this.p.context.extensionUri, 'dist', 'strdltn-audio-probe.js');
 		const code = new TextDecoder().decode(await vscode.workspace.fs.readFile(file));
-		await vscode.env.clipboard.writeText(code);
-		void vscode.window.showInformationMessage(
-			'strdltn: the audio probe is on the clipboard. In upstream Strudel open DevTools (F12) > Console, paste it, play the song, then type strdltnAudio.start(32).',
-		);
+		await desk.copy(code);
+		void notices.tell('strdltn: the audio probe is on the clipboard. In upstream Strudel open DevTools (F12) > Console, paste it, play the song, then type strdltnAudio.start(32).');
 	}
 }
 
@@ -153,7 +148,7 @@ export function viewsInSight(p: Parts): string[] {
 
 async function askBars(): Promise<number | undefined> {
 	const choices = [DEFAULT_BARS, 8, 64].map((bars) => ({ label: `${bars} bars`, bars }));
-	const picked = await vscode.window.showQuickPick(choices, { title: 'strdltn: Measure audio', placeHolder: 'How many bars to measure, after one warm-up bar' });
+	const picked = await notices.pick(choices, { title: 'strdltn: Measure audio', hint: 'How many bars to measure, after one warm-up bar' });
 	return picked?.bars;
 }
 

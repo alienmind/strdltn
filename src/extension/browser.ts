@@ -1,3 +1,4 @@
+import { actions, desk, type Disposable, type Log, notices, settings, stores } from '#host';
 import * as vscode from 'vscode';
 import type { MidiPorts } from '../shared/midi';
 import type { BrowserFilterState, BrowserPage, FromBrowser, HotSwapState, ToBrowser } from '../shared/browser';
@@ -102,11 +103,11 @@ export class BrowserView {
 		private readonly context: vscode.ExtensionContext,
 		private readonly snippets: SnippetLibrary,
 		private readonly songs: SongList,
-		private readonly output: vscode.OutputChannel,
+		private readonly output: Log,
 		private readonly actions: BrowserActions,
 	) {
-		this.preview = context.globalState.get(PREVIEW_KEY, true);
-		const kept = { ...NO_FILTER, ...context.workspaceState.get<Partial<BrowserFilterState>>(FILTER_KEY) };
+		this.preview = stores.user.get(PREVIEW_KEY, true);
+		const kept = { ...NO_FILTER, ...stores.project.get<Partial<BrowserFilterState>>(FILTER_KEY) };
 		this.filter = { ...kept, category: knownCategory(kept.category) };
 		snippets.onDidChange(() => this.rebuild());
 		songs.onDidChange(() => this.rebuild());
@@ -122,7 +123,7 @@ export class BrowserView {
 			const file = vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'functions.json');
 			this.functions = JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(file)));
 		} catch (error) {
-			this.output.appendLine(`browser: the function list is missing (${(error as Error).message})`);
+			this.output.line(`browser: the function list is missing (${(error as Error).message})`);
 		}
 		await this.loadUser();
 		this.rebuild();
@@ -187,7 +188,7 @@ export class BrowserView {
 
 	/** Puts the cursor in the search field, opening the side bar first. */
 	async focusSearch(): Promise<void> {
-		await vscode.commands.executeCommand('strdltn.browser.focus');
+		await actions.run('strdltn.browser.focus');
 		this.post({ type: 'focusSearch' }, 'library');
 	}
 
@@ -216,13 +217,13 @@ export class BrowserView {
 	}
 
 	/** Subscribes to catalog item rebuilds (used by the Full-Screen Synths Gallery tab). */
-	onDidChangeItems(listener: () => void): vscode.Disposable {
+	onDidChangeItems(listener: () => void): Disposable {
 		this.itemsListeners.add(listener);
 		return { dispose: () => this.itemsListeners.delete(listener) };
 	}
 
 	/** Subscribes to user index updates (colors, tags, saved searches). */
-	onDidChangeUser(listener: (user: UserIndex) => void): vscode.Disposable {
+	onDidChangeUser(listener: (user: UserIndex) => void): Disposable {
 		this.userListeners.add(listener);
 		return { dispose: () => this.userListeners.delete(listener) };
 	}
@@ -253,8 +254,8 @@ export class BrowserView {
 			const fwId = item.id.slice('firmware:'.length);
 			const profile = HARDWARE_FM1_PROFILES.find((p) => p.id === fwId);
 			const sent = await this.actions.previewMidi(profile?.defaultPort ?? 'FM-1', Math.round(duration * 1000));
-			if (sent) this.output.appendLine(`browser: preview ${item.label} -> MIDI ${sent}`);
-			else void vscode.window.setStatusBarMessage(`strdltn: connect ${profile?.defaultPort ?? 'M-VAVE FM-1'} over MIDI to preview ${item.label}`, 4000);
+			if (sent) this.output.line(`browser: preview ${item.label} -> MIDI ${sent}`);
+			else void notices.hint(`strdltn: connect ${profile?.defaultPort ?? 'M-VAVE FM-1'} over MIDI to preview ${item.label}`, 4000);
 			return undefined;
 		}
 		if (this.actions.playing()) {
@@ -362,7 +363,7 @@ export class BrowserView {
 	private setFilter(filter: BrowserFilterState, from?: BrowserPage, show = false): void {
 		this.filter = filter;
 		if (filter.category === 'plugins' || parentOf(filter.category) === 'plugins') this.actions.wantFirmware();
-		void this.context.workspaceState.update(FILTER_KEY, filter);
+		void stores.project.set(FILTER_KEY, filter);
 		for (const [page, view] of this.views) if (page !== from) void view.webview.postMessage({ type: 'filter', filter, show } satisfies ToBrowser);
 	}
 
@@ -422,7 +423,7 @@ export class BrowserView {
 		// Pre-load the FM-1 catalog and lightweight (~2-7 KB) screen thumbnails right away so
 		// previews are ready even before firmwares are downloaded.
 		this.actions.wantFirmware();
-		const flashEnabled = vscode.workspace.getConfiguration('strdltn').get<boolean>('experimental.fm1Flash', false);
+		const flashEnabled = settings.get<boolean>('strdltn.experimental.fm1Flash', false);
 		this.post({ type: 'init', page, items: this.items, user: this.user, preview: this.preview, filter: this.filter, flashEnabled }, page);
 		if (page === 'library' && this.controls) this.post({ type: 'controls', state: this.controls }, page);
 		if (page === 'library') this.toggles.send();
@@ -457,7 +458,7 @@ export class BrowserView {
 				return this.saveUser();
 			case 'setPreview':
 				this.preview = message.on;
-				await this.context.globalState.update(PREVIEW_KEY, message.on);
+				await stores.user.set(PREVIEW_KEY, message.on);
 				return this.post({ type: 'preview', on: message.on });
 			case 'state':
 				this.lastState = message;
@@ -495,7 +496,7 @@ export class BrowserView {
 	private async handleView(message: FromBrowser): Promise<void> {
 		switch (message.type) {
 			case 'openManual':
-				return void vscode.env.openExternal(vscode.Uri.parse(MANUAL_URL));
+				return void desk.browse(MANUAL_URL);
 			case 'openGallery':
 				return this.actions.openGallery?.(message.tab);
 			case 'hotSwap':
@@ -507,23 +508,23 @@ export class BrowserView {
 				return void (await this.newTrack(message.group));
 			case 'rename': {
 				const result = await this.renameFile(message.id, message.name);
-				if ('error' in result) void vscode.window.showErrorMessage(`strdltn: ${result.error}`);
+				if ('error' in result) void notices.fail(`strdltn: ${result.error}`);
 				return;
 			}
 			case 'delete':
 				return void (await this.deleteFile(message.id, true));
 			case 'reveal': {
 				const uri = this.fileOf(message.id);
-				if (uri) await vscode.commands.executeCommand(message.os ? 'revealFileInOS' : 'revealInExplorer', uri);
+				if (uri) await actions.run(message.os ? 'revealFileInOS' : 'revealInExplorer', uri);
 				return;
 			}
 			case 'copyPath': {
 				const uri = this.fileOf(message.id);
-				if (uri) await vscode.env.clipboard.writeText(uri.scheme === 'file' ? uri.fsPath : uri.toString());
+				if (uri) await desk.copy(uri.scheme === 'file' ? uri.fsPath : uri.toString());
 				return;
 			}
 			case 'log':
-				this.output.appendLine(`browser: ${message.message}`);
+				this.output.line(`browser: ${message.message}`);
 				if (message.message.startsWith('preview:')) this.previews.push(message.message);
 				return;
 		}
@@ -531,7 +532,7 @@ export class BrowserView {
 
 	/** The hot-swap is locked or ended: Contents shows its list, and the Browser comes to the front with the keys in it. */
 	async setHotSwap(swap: HotSwapState | undefined): Promise<void> {
-		if (swap && !this.hotSwapShown) await vscode.commands.executeCommand('strdltn.browser.focus').then(undefined, () => undefined);
+		if (swap && !this.hotSwapShown) await actions.run('strdltn.browser.focus').then(undefined, () => undefined);
 		this.hotSwapShown = !!swap;
 		this.post({ type: 'hotSwap', swap }, 'library');
 	}
@@ -555,7 +556,7 @@ export class BrowserView {
 		const picked = group ?? (this.filter.category === 'songs' ? this.filter.group : undefined);
 		const folder = this.songs.folderOf(picked);
 		if (!folder) {
-			void vscode.window.showInformationMessage('strdltn: open a folder first: a new track is a file in it.');
+			void notices.tell('strdltn: open a folder first: a new track is a file in it.');
 			return undefined;
 		}
 		let taken: string[] = [];
@@ -571,17 +572,17 @@ export class BrowserView {
 		this.rebuild();
 		const path = this.songs.pathOf(uri);
 		const id = path && `song:${path}`;
-		await vscode.commands.executeCommand('vscode.openWith', uri, 'strdltn.editor');
+		await actions.run('vscode.openWith', uri, 'strdltn.editor');
 		if (path) {
 			const cut = path.lastIndexOf('/');
 			this.show({ category: 'songs', group: cut >= 0 ? path.slice(0, cut) : '.', query: '', chips: [] });
 			if (rename && id) {
-				await vscode.commands.executeCommand('strdltn.browser.focus').then(undefined, () => undefined);
+				await actions.run('strdltn.browser.focus').then(undefined, () => undefined);
 				// After the items reach the page (they go 150 ms after a rebuild), or the row is not there yet.
 				setTimeout(() => this.post({ type: 'rename', id }, 'library'), 400);
 			}
 		}
-		this.output.appendLine(`browser: new track ${vscode.workspace.asRelativePath(uri)}`);
+		this.output.line(`browser: new track ${vscode.workspace.asRelativePath(uri)}`);
 		return { uri, path, id };
 	}
 
@@ -608,7 +609,7 @@ export class BrowserView {
 		if (!(await vscode.workspace.applyEdit(edit))) return { error: `VS Code did not rename ${uri.path.split('/').pop()}.` };
 		await Promise.all([this.songs.refresh(), this.snippets.refresh()]);
 		this.rebuild();
-		this.output.appendLine(`browser: renamed ${vscode.workspace.asRelativePath(uri)} to ${result.name}`);
+		this.output.line(`browser: renamed ${vscode.workspace.asRelativePath(uri)} to ${result.name}`);
 		return { uri: target, path: this.songs.pathOf(target) };
 	}
 
@@ -622,7 +623,7 @@ export class BrowserView {
 		if (!uri) return false;
 		const name = uri.path.split('/').pop();
 		if (ask) {
-			const answer = await vscode.window.showWarningMessage(`Delete ${name}?`, { modal: true, detail: 'It moves to the trash. A song that plays stops first.' }, 'Move to Trash');
+			const answer = await notices.confirm({ text: `Delete ${name}?`, detail: 'It moves to the trash. A song that plays stops first.', warning: true }, 'Move to Trash');
 			if (answer !== 'Move to Trash') return false;
 		}
 		this.actions.stopSong?.(uri);
@@ -634,14 +635,14 @@ export class BrowserView {
 			await vscode.workspace.fs.delete(uri, { useTrash: true });
 		} catch (error) {
 			if (ask) {
-				const answer = await vscode.window.showWarningMessage(`${name} could not go to the trash (${(error as Error).message}). Delete it for good?`, { modal: true }, 'Delete');
+				const answer = await notices.confirm({ text: `${name} could not go to the trash (${(error as Error).message}). Delete it for good?`, warning: true }, 'Delete');
 				if (answer !== 'Delete') return false;
 			}
 			await vscode.workspace.fs.delete(uri, { useTrash: false });
 		}
 		await Promise.all([this.songs.refresh(), this.snippets.refresh()]);
 		this.rebuild();
-		this.output.appendLine(`browser: deleted ${vscode.workspace.asRelativePath(uri)}`);
+		this.output.line(`browser: deleted ${vscode.workspace.asRelativePath(uri)}`);
 		return true;
 	}
 
@@ -651,13 +652,13 @@ export class BrowserView {
 		// is never the default). The header of a snippet shows in the Strudel editor too, so its tags can be edited there.
 		if (item.kind === 'render') {
 			const uri = item.path && this.songs.uri(item.path);
-			if (uri) await vscode.commands.executeCommand('vscode.open', uri);
+			if (uri) await actions.run('vscode.open', uri);
 			return;
 		}
 		if (item.kind === 'tutorial') return this.actions.openTutorial?.(item.id.slice('tutorial:'.length));
 		const uri =
 			item.kind === 'song' ? item.path && this.songs.uri(item.path) : item.kind === 'snippet' ? this.snippets.find(item.id.slice('snippet:'.length))?.uri : undefined;
-		if (uri) await vscode.commands.executeCommand('vscode.openWith', uri, 'strdltn.editor');
+		if (uri) await actions.run('vscode.openWith', uri, 'strdltn.editor');
 	}
 
 	/**
@@ -700,11 +701,11 @@ export class BrowserView {
 	private async loadUser(): Promise<void> {
 		const uri = this.indexUri();
 		try {
-			const json = uri ? JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(uri))) : this.context.workspaceState.get(INDEX_FILE);
+			const json = uri ? JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(uri))) : stores.project.get(INDEX_FILE);
 			this.user = readUserIndex(json);
 		} catch (error) {
 			// No file yet is normal. A broken file is said once, and left as it is until the next save.
-			if (!(error instanceof vscode.FileSystemError)) this.output.appendLine(`browser: ${INDEX_FILE} could not be read: ${(error as Error).message}`);
+			if (!(error instanceof vscode.FileSystemError)) this.output.line(`browser: ${INDEX_FILE} could not be read: ${(error as Error).message}`);
 			this.user = readUserIndex(undefined);
 		}
 		this.post({ type: 'user', user: this.user });
@@ -715,7 +716,7 @@ export class BrowserView {
 		this.post({ type: 'user', user: this.user });
 		for (const listener of this.userListeners) listener(this.user);
 		const uri = this.indexUri();
-		if (!uri) return void (await this.context.workspaceState.update(INDEX_FILE, JSON.parse(writeUserIndex(this.user))));
+		if (!uri) return void (await stores.project.set(INDEX_FILE, JSON.parse(writeUserIndex(this.user))));
 		await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(writeUserIndex(this.user)));
 	}
 }

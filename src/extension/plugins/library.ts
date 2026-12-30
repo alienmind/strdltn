@@ -1,6 +1,7 @@
 // The master plugins installed on this computer, for every workspace: their files in global storage, named by their
 // hash, and plugins.json, which says what they are. A song names a plugin by its id only, so what it loads was put here
 // by the user.
+import { type Disposable, type Log, Signal } from '#host';
 import { createHash } from 'node:crypto';
 import * as vscode from 'vscode';
 import { isPluginId } from '../../shared/masterChain';
@@ -17,15 +18,15 @@ function isInstalled(value: unknown): value is InstalledPlugin {
 	return !!plugin && typeof plugin === 'object' && typeof plugin.id === 'string' && isPluginId(plugin.id) && typeof plugin.name === 'string' && /^[0-9a-f]{64}$/.test(plugin.file ?? '') && Array.isArray(plugin.features);
 }
 
-export class PluginLibrary implements vscode.Disposable {
+export class PluginLibrary implements Disposable {
 	private plugins: InstalledPlugin[] = [];
 	private readonly folder: vscode.Uri;
-	private readonly changed = new vscode.EventEmitter<void>();
-	readonly onDidChange = this.changed.event;
+	private readonly changed = new Signal<void>();
+	readonly onDidChange = this.changed.on;
 
 	constructor(
 		private readonly context: vscode.ExtensionContext,
-		private readonly output: vscode.OutputChannel,
+		private readonly output: Log,
 	) {
 		this.folder = pluginsFolder(context);
 	}
@@ -53,7 +54,7 @@ export class PluginLibrary implements vscode.Disposable {
 			list = JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(this.index)));
 		} catch (error) {
 			// No file before the first plugin; a file that does not read is worth a line.
-			if ((error as vscode.FileSystemError).code !== 'FileNotFound') this.output.appendLine(`plugins: the list did not read: ${String(error)}`);
+			if ((error as vscode.FileSystemError).code !== 'FileNotFound') this.output.line(`plugins: the list did not read: ${String(error)}`);
 		}
 		const next = Array.isArray(list) ? list.filter(isInstalled) : [];
 		if (JSON.stringify(next) === JSON.stringify(this.plugins)) return;
@@ -112,7 +113,7 @@ export class PluginLibrary implements vscode.Disposable {
 		if (page) await vscode.workspace.fs.writeFile(this.page(plugin), page);
 		await this.write([...this.plugins.filter((other) => other.id !== plugin.id), plugin]);
 		if (old && old.file !== file) await this.deleteFiles(old);
-		this.output.appendLine(`plugins: ${plugin.name} ${plugin.version} (${plugin.id}) installed, ${Math.round(bytes.length / 1024)} KB`);
+		this.output.line(`plugins: ${plugin.name} ${plugin.version} (${plugin.id}) installed, ${Math.round(bytes.length / 1024)} KB`);
 		return plugin;
 	}
 
@@ -124,7 +125,7 @@ export class PluginLibrary implements vscode.Disposable {
 
 	private async deleteFiles(plugin: InstalledPlugin): Promise<void> {
 		for (const file of [this.wasm(plugin), ...(plugin.hasPage ? [this.page(plugin)] : [])]) {
-			await vscode.workspace.fs.delete(file).then(undefined, (error: unknown) => this.output.appendLine(`plugins: ${file.fsPath} was not deleted: ${String(error)}`));
+			await vscode.workspace.fs.delete(file).then(undefined, (error: unknown) => this.output.line(`plugins: ${file.fsPath} was not deleted: ${String(error)}`));
 		}
 	}
 }

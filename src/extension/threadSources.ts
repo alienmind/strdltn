@@ -1,7 +1,7 @@
 // The ThreadHost of this machine for src/extension/audioThread.ts: Windows through the priority helper in dist/native/,
 // Linux through `/proc`, `os.setPriority` and `chrt`. macOS has none: no process may raise a thread of another
 // without its task port.
-import * as vscode from 'vscode';
+import { desk } from '#host';
 import type { NamedThread, ThreadLift } from '../shared/audioThread';
 import { priorityName } from '../shared/engineThreads';
 import type { RaiseResult, ThreadHost, ThreadSource } from './audioThread';
@@ -48,7 +48,7 @@ function windowsSource(binary: string | undefined): ThreadSource {
 function linuxSource(sandboxed: boolean): ThreadSource {
 	let host: LinuxThreads | undefined;
 	return {
-		available: !vscode.env.remoteName && !sandboxed,
+		available: !desk.about.remote && !sandboxed,
 		load: () => (host ??= new LinuxThreads()),
 		missing: () => (sandboxed ? 'engine threads: not listed, VS Code runs in a Flatpak or Snap (see "Linux performance")' : 'engine threads: not listed'),
 	};

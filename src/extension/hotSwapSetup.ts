@@ -1,11 +1,12 @@
 // The hot-swap made and wired: it steps through the Browser's items at the cursor of a song (src/extension/hotSwap.ts).
+import { actions, type Disposable, notices } from '#host';
 import * as vscode from 'vscode';
 import { lf } from '../shared/sync';
 import { HotSwap } from './hotSwap';
 import type { Parts } from './parts';
 import { isStrudel } from './songSessions';
 
-export function setupHotSwap(p: Parts): vscode.Disposable[] {
+export function setupHotSwap(p: Parts): Disposable[] {
 	p.hotSwap = new HotSwap(p.output, {
 		items: () => p.browser.all(),
 		evaluate: (document) => p.sessions.evaluateIfPlaying(document),
@@ -13,7 +14,7 @@ export function setupHotSwap(p: Parts): vscode.Disposable[] {
 		undoDepth: (document) => p.mixer.undoDepth(document),
 		show: (view) => void p.browser.setHotSwap(view),
 	});
-	return [vscode.commands.registerCommand('strdltn.hotSwap', () => hotSwapAtCursor(p))];
+	return [actions.register('strdltn.hotSwap', () => hotSwapAtCursor(p))];
 }
 
 /** Locks the hot-swap at the cursor of the song the user works in, picked as an insert picks it. */
@@ -26,6 +27,6 @@ export async function hotSwapAtCursor(p: Parts): Promise<boolean> {
 	}
 	const editor = isStrudel(native) ? native : vscode.window.visibleTextEditors.find(isStrudel);
 	if (editor) return p.hotSwap.start(editor.document, lf(editor.document.getText(new vscode.Range(new vscode.Position(0, 0), editor.selection.active))).length);
-	void vscode.window.showInformationMessage('strdltn: open a .strudel song and put the cursor on a sound to hot-swap it.');
+	void notices.tell('strdltn: open a .strudel song and put the cursor on a sound to hot-swap it.');
 	return false;
 }

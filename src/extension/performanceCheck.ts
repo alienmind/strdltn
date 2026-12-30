@@ -2,8 +2,8 @@
 // decides whether a song plays without breaking up and shows it as rows with a mark (src/shared/performanceCheck.ts),
 // in a modal with Copy and, on Linux, the action buttons of src/extension/linuxPerformance.ts. The same rows are the
 // "performance check" block of Diagnostics.
+import { actions, desk, type Disposable, notices, settings } from '#host';
 import * as os from 'node:os';
-import * as vscode from 'vscode';
 import { pagePerf } from '../shared/diagnostics';
 import { enginePerf, type EngineState } from '../shared/engineControl';
 import { latencyLabel, latencyOf, LATENCY_SETTING } from '../shared/latency';
@@ -32,9 +32,9 @@ export class PerformanceCheck {
 	constructor(private readonly p: Parts) {}
 
 	/** `{ show: false }` returns the report without the dialog. */
-	commands(): vscode.Disposable[] {
+	commands(): Disposable[] {
 		const command = (options?: { show?: boolean }) => (options?.show === false ? this.report() : this.show());
-		return [vscode.commands.registerCommand('strdltn.performanceCheck', command), vscode.commands.registerCommand('strdltn.linuxPerformance', command)];
+		return [actions.register('strdltn.performanceCheck', command), actions.register('strdltn.linuxPerformance', command)];
 	}
 
 	async report(): Promise<CheckReport> {
@@ -46,11 +46,11 @@ export class PerformanceCheck {
 	async show(): Promise<void> {
 		const { facts, rows, advice } = await this.check();
 		const lines = checkLines(rows);
-		for (const line of lines) this.p.output.appendLine(line);
+		for (const line of lines) this.p.output.line(line);
 		const linux = advice && this.p.linux;
 		const notes = linux ? linux.buttonLines(advice) : [];
 		const detail = [...lines, ...(notes.length ? ['', ...notes] : [])].join('\n');
-		const chosen = await vscode.window.showInformationMessage(checkSummary(rows), { modal: true, detail }, 'Copy', ...(linux ? linux.buttons(advice) : []));
+		const chosen = await notices.confirm({ text: checkSummary(rows), detail }, 'Copy', ...(linux ? linux.buttons(advice) : []));
 		if (chosen === 'Copy') return this.copyText(await this.text(facts, rows));
 		if (linux) await linux.choose(advice, chosen);
 	}
@@ -79,8 +79,8 @@ export class PerformanceCheck {
 	}
 
 	private async copyText(text: string): Promise<void> {
-		await vscode.env.clipboard.writeText(text);
-		void vscode.window.showInformationMessage('strdltn: the performance check is on the clipboard.');
+		await desk.copy(text);
+		void notices.tell('strdltn: the performance check is on the clipboard.');
 	}
 
 	private async facts(linux: LinuxFacts | undefined): Promise<CheckFacts> {
@@ -92,8 +92,8 @@ export class PerformanceCheck {
 		return {
 			identity: this.p.identity,
 			at: new Date().toISOString(),
-			app: vscode.env.appName,
-			vscode: vscode.version,
+			app: desk.about.app,
+			vscode: desk.about.version,
 			electron: versions.electron,
 			chrome: versions.chrome,
 			platform: process.platform,
@@ -105,7 +105,7 @@ export class PerformanceCheck {
 			threads: this.p.audioThread.status(),
 			...(linux ? { linux } : {}),
 			exe: process.execPath,
-			engine: { host: browser ? 'browser' : 'webview', latency: latencyLabel(latencyOf(vscode.workspace.getConfiguration().get(LATENCY_SETTING))), ...(page ? { page } : {}), ...(pageThread ? { pageThread } : {}) },
+			engine: { host: browser ? 'browser' : 'webview', latency: latencyLabel(latencyOf(settings.get(LATENCY_SETTING))), ...(page ? { page } : {}), ...(pageThread ? { pageThread } : {}) },
 			views: viewsInSight(this.p),
 		};
 	}
@@ -131,7 +131,7 @@ export class PerformanceCheck {
 			const profile = parseActiveScheme(await run('powercfg', ['/getactivescheme']));
 			return profile ? { profile, source: 'powercfg' } : undefined;
 		} catch (error) {
-			this.p.output.appendLine(`performance check: powercfg failed (${String(error)})`);
+			this.p.output.line(`performance check: powercfg failed (${String(error)})`);
 			return undefined;
 		}
 	}

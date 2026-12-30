@@ -1,5 +1,6 @@
 // The windows of the master plugins: an editor tab, or a tab of the user's browser for a plugin that uses the camera or
 // the screen, which VS Code gives to no webview. One window per plugin; it belongs to the song it was opened from.
+import { desk, type Disposable, type Log, notices } from '#host';
 import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
 import { accessOf, type InstalledPlugin } from '../../shared/plugins';
@@ -23,13 +24,13 @@ export interface PluginWindowEvents {
 
 const ADDRESS_KEY = 'strdltn.plugins.address';
 
-export class PluginWindows implements vscode.Disposable {
+export class PluginWindows implements Disposable {
 	private server: Promise<PluginPageServer> | undefined;
 
 	constructor(
 		private readonly context: vscode.ExtensionContext,
 		private readonly library: PluginLibrary,
-		private readonly output: vscode.OutputChannel,
+		private readonly output: Log,
 	) {}
 
 	async open(plugin: InstalledPlugin, events: PluginWindowEvents): Promise<PluginWindow> {
@@ -82,8 +83,8 @@ export class PluginWindows implements vscode.Disposable {
 			plugin,
 			send: (messages) => messages.forEach((message) => server.send(plugin.id, message)),
 			show: async () => {
-				if (server.connected(plugin.id)) return void vscode.window.showInformationMessage(`strdltn: ${plugin.name} is open in a tab of your browser.`);
-				await vscode.env.openExternal(vscode.Uri.parse(address, true));
+				if (server.connected(plugin.id)) return void notices.tell(`strdltn: ${plugin.name} is open in a tab of your browser.`);
+				await desk.browse(address);
 			},
 			close: () => server.drop(plugin.id),
 		};
@@ -102,12 +103,12 @@ export class PluginWindows implements vscode.Disposable {
 			ports: [kept?.port, own].filter((port) => port !== undefined),
 			token,
 			dist: vscode.Uri.joinPath(this.context.extensionUri, 'dist').fsPath,
-			log: (line) => this.output.appendLine(line),
+			log: (line) => this.output.line(line),
 		});
 		const port = await server.listen();
 		if (!kept) await globalState.update(ADDRESS_KEY, { port, token });
 		else if (port !== kept.port) await workspaceState.update(ADDRESS_KEY, port);
-		this.output.appendLine(`plugins: pages for the browser on 127.0.0.1:${port}`);
+		this.output.line(`plugins: pages for the browser on 127.0.0.1:${port}`);
 		return server;
 	}
 }

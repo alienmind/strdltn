@@ -1,3 +1,4 @@
+import { type Disposable, stores } from '#host';
 import * as vscode from 'vscode';
 import { type FromWelcome, shouldAutoShowWelcome, type ToWelcome, type WelcomeAction, WELCOME_CARDS } from '../shared/welcome';
 import { setPage } from './surface';
@@ -17,7 +18,7 @@ export interface WelcomeHost {
  * dismissed or inside an automated test host) and can be reopened anytime via `strdltn: Open Welcome Screen`. On Linux
  * it also shows what the performance helper found.
  */
-export class WelcomeScreen implements vscode.Disposable {
+export class WelcomeScreen implements Disposable {
 	private panel?: vscode.WebviewPanel;
 	/** The tab opened by itself in this start already. */
 	private started = false;
@@ -28,7 +29,7 @@ export class WelcomeScreen implements vscode.Disposable {
 	) {}
 
 	get dismissed(): boolean {
-		return this.context.globalState.get<boolean>(WELCOME_DISMISSED_KEY, false);
+		return stores.user.get<boolean>(WELCOME_DISMISSED_KEY, false);
 	}
 
 	/** Whether the tab already opened by itself in this start. */
@@ -115,7 +116,7 @@ export class WelcomeScreen implements vscode.Disposable {
 				this.sendInit();
 				return;
 			case 'setDismissed':
-				await this.context.globalState.update(WELCOME_DISMISSED_KEY, message.dismissed);
+				await stores.user.set(WELCOME_DISMISSED_KEY, message.dismissed);
 				return;
 			case 'action':
 				await this.host.runAction(message.action);

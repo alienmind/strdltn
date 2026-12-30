@@ -1,3 +1,4 @@
+import { actions as commands, type Disposable, settings } from '#host';
 import * as vscode from 'vscode';
 import { partBlocks } from '../shared/partBlocks';
 import { lf } from '../shared/sync';
@@ -15,9 +16,9 @@ export interface PartShadingActions {
  * the song's title bar fold every part, in either editor. View state only. The Strudel editor's side is
  * src/webview/partFold.ts.
  */
-export class PartShading implements vscode.Disposable {
+export class PartShading implements Disposable {
 	private readonly types = new Map<string, vscode.TextEditorDecorationType>();
-	private readonly disposables: vscode.Disposable[] = [];
+	private readonly disposables: Disposable[] = [];
 
 	constructor(private readonly actions: PartShadingActions) {
 		this.disposables.push(
@@ -26,11 +27,11 @@ export class PartShading implements vscode.Disposable {
 			vscode.workspace.onDidChangeTextDocument((event) => {
 				for (const editor of vscode.window.visibleTextEditors) if (editor.document === event.document) this.decorate(editor);
 			}),
-			vscode.workspace.onDidChangeConfiguration((event) => {
-				if (event.affectsConfiguration('strdltn.editor.partShading')) vscode.window.visibleTextEditors.forEach((e) => this.decorate(e));
+			settings.onChange((touches) => {
+				if (touches('strdltn.editor.partShading')) vscode.window.visibleTextEditors.forEach((e) => this.decorate(e));
 			}),
-			vscode.commands.registerCommand('strdltn.parts.collapse', () => this.fold(true)),
-			vscode.commands.registerCommand('strdltn.parts.expand', () => this.fold(false)),
+			commands.register('strdltn.parts.collapse', () => this.fold(true)),
+			commands.register('strdltn.parts.expand', () => this.fold(false)),
 		);
 		vscode.window.visibleTextEditors.forEach((e) => this.decorate(e));
 	}
@@ -51,7 +52,7 @@ export class PartShading implements vscode.Disposable {
 		const editor = vscode.window.activeTextEditor;
 		if (editor?.document.languageId !== 'strudel') return;
 		const lines = this.ranges(editor.document).map((range) => range.start);
-		await vscode.commands.executeCommand(on ? 'editor.fold' : 'editor.unfold', { levels: 1, selectionLines: lines });
+		await commands.run(on ? 'editor.fold' : 'editor.unfold', { levels: 1, selectionLines: lines });
 	}
 
 	private type(color: string, shading: Shading): vscode.TextEditorDecorationType {
@@ -69,7 +70,7 @@ export class PartShading implements vscode.Disposable {
 
 	private decorate(editor: vscode.TextEditor): void {
 		if (editor.document.languageId !== 'strudel') return;
-		const shading = vscode.workspace.getConfiguration('strdltn.editor').get<Shading>('partShading', 'tint');
+		const shading = settings.get<Shading>('strdltn.editor.partShading', 'tint');
 		const ranges = new Map<vscode.TextEditorDecorationType, vscode.Range[]>();
 		if (shading !== 'off') {
 			for (const block of partBlocks(lf(editor.document.getText()))) {

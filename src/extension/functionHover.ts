@@ -1,3 +1,4 @@
+import type { Disposable } from '#host';
 import * as vscode from 'vscode';
 import type { FunctionDoc } from '../shared/catalog';
 import { findFunction, helpMarkdown, inStringOrComment, wordAt } from '../shared/functionHelp';
@@ -7,7 +8,7 @@ import { findFunction, helpMarkdown, inStringOrComment, wordAt } from '../shared
  * example, from upstream's reference. The Strudel editor asks for the same doc through its session
  * (src/webview/functionHover.ts).
  */
-export function registerFunctionHover(docs: () => readonly FunctionDoc[]): vscode.Disposable {
+export function registerFunctionHover(docs: () => readonly FunctionDoc[]): Disposable {
 	return vscode.languages.registerHoverProvider(
 		{ language: 'strudel' },
 		{

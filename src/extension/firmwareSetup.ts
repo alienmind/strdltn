@@ -1,6 +1,6 @@
 // The firmware parts made and wired: the hub (FirmwareMarket), fm1-live (NativeFm1Host), the FM-1 flasher, the Synths
 // Gallery tab and the screen popup, and their commands.
-import * as vscode from 'vscode';
+import { actions, type Disposable, notices, settings } from '#host';
 import { Fm1Flasher } from './fm1Flasher';
 import { SynthsGallery } from './gallery';
 import { FirmwareMarket } from './market';
@@ -9,15 +9,15 @@ import { PluginMarket } from './plugins/market';
 import type { Parts } from './parts';
 import { FirmwareScreen } from './screen';
 
-const flashEnabled = () => vscode.workspace.getConfiguration('strdltn').get<boolean>('experimental.fm1Flash', false);
+const flashEnabled = () => settings.get<boolean>('strdltn.experimental.fm1Flash', false);
 
-export function setupFirmware(p: Parts): vscode.Disposable[] {
+export function setupFirmware(p: Parts): Disposable[] {
 	const { context, output, browser, firmwareLibrary } = p;
 	p.market = new FirmwareMarket(context, firmwareLibrary, browser, output);
 	// The plugins' pictures are kept with the firmwares'.
 	p.pluginMarket = new PluginMarket({ context, output, browser, library: p.pluginLibrary, previews: p.market.previews });
 	p.nativeFm1 = new NativeFm1Host(context, firmwareLibrary, p.market, output);
-	p.fm1Flasher = new Fm1Flasher(context, context.asAbsolutePath('dist'), firmwareLibrary, p.market, p.midi, output);
+	p.fm1Flasher = new Fm1Flasher(context.asAbsolutePath('dist'), firmwareLibrary, p.market, p.midi, output);
 	let nativeRunningIds: string[] = [];
 	p.gallery = new SynthsGallery(context, output, {
 		itemsFor: (webview) => browser.itemsFor(webview),
@@ -60,16 +60,16 @@ export function setupFirmware(p: Parts): vscode.Disposable[] {
 	];
 }
 
-export function registerFirmwareCommands(p: Parts): vscode.Disposable[] {
+export function registerFirmwareCommands(p: Parts): Disposable[] {
 	return [
-		vscode.commands.registerCommand('strdltn.runNativeFm1', (id?: string) => runNativeFm1(p, id)),
-		vscode.commands.registerCommand('strdltn.stopNativeFm1', () => p.nativeFm1.stopAll()),
-		vscode.commands.registerCommand('strdltn.manageFirmwareRepos', () => p.market.manageRepos()),
-		vscode.commands.registerCommand('strdltn.installAllFirmwares', () => p.market.installAll()),
-		vscode.commands.registerCommand('strdltn.flashFm1Hardware', (id?: string) => p.fm1Flasher.flash(typeof id === 'string' ? id : undefined)),
-		vscode.commands.registerCommand('strdltn.openSynthsGallery', () => p.gallery.open('all')),
-		vscode.workspace.onDidChangeConfiguration((event) => {
-			if (event.affectsConfiguration('strdltn.experimental.fm1Flash')) {
+		actions.register('strdltn.runNativeFm1', (id?: string) => runNativeFm1(p, id)),
+		actions.register('strdltn.stopNativeFm1', () => p.nativeFm1.stopAll()),
+		actions.register('strdltn.manageFirmwareRepos', () => p.market.manageRepos()),
+		actions.register('strdltn.installAllFirmwares', () => p.market.installAll()),
+		actions.register('strdltn.flashFm1Hardware', (id?: string) => p.fm1Flasher.flash(typeof id === 'string' ? id : undefined)),
+		actions.register('strdltn.openSynthsGallery', () => p.gallery.open('all')),
+		settings.onChange((touches) => {
+			if (touches('strdltn.experimental.fm1Flash')) {
 				const on = flashEnabled();
 				p.browser.setFlashEnabled(on);
 				p.gallery.setFlashEnabled(on);
@@ -91,6 +91,6 @@ async function runNativeFm1(p: Parts, id?: string): Promise<void> {
 			.filter((fw) => fw.runtime === 'fwsc')
 			.map((fw) => ({ label: fw.name, id: fw.id, description: `Installed .fwsc (${fw.path})` })),
 	];
-	const chosen = await vscode.window.showQuickPick(picks, { placeHolder: 'Choose an FM-1 .fwsc firmware to run natively in fm1-live' });
+	const chosen = await notices.pick(picks, { hint: 'Choose an FM-1 .fwsc firmware to run natively in fm1-live' });
 	if (chosen) await p.nativeFm1.toggle(chosen.id);
 }

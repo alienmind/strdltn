@@ -1,4 +1,4 @@
-import { notices, placeOf, project } from '#host';
+import { notices, project, type Song, songs, tabs, texts } from '#host';
 import * as vscode from 'vscode';
 import { type Edits, labelEdit, type MixerModel, readChains } from '../shared/chains';
 import type { FromDevices, RackPageState, RackView, ToDevices } from '../shared/devices';
@@ -21,7 +21,6 @@ import { chainsInSight, spectrumLabels } from '../shared/rack/sight';
 import { chainsInRanges, chosenChains } from '../shared/selection';
 import type { CatalogItem } from '../shared/catalog';
 import type { Switch } from '../shared/switch';
-import { lf, lineColumn } from '../shared/sync';
 import { viewMessageProblem } from '../shared/viewMessages';
 import { onStrudelSelection } from './editorSelection';
 import type { MachineControls } from './machine';
@@ -32,20 +31,20 @@ import type { Session } from './session';
 
 export interface RackActions {
 	/** The song the Faders view shows: the Rack shows a part of the same song. */
-	front(): vscode.TextDocument | undefined;
+	front(): Song | undefined;
 	/** A slider moved live, through the path of a fader: the engine changes the sound, the code follows. */
-	moveSlider(document: vscode.TextDocument, index: number, value: string): void;
+	moveSlider(document: Song, index: number, value: string): void;
 	/** Evaluates the song again where it plays. */
-	evaluate(document: vscode.TextDocument): void;
-	isPlaying(document: vscode.TextDocument): boolean;
+	evaluate(document: Song): void;
+	isPlaying(document: Song): boolean;
 	/** The engines of `document` send the spectrum of the parts tagged `labels`; every other engine stops. */
-	spectrum(document: vscode.TextDocument | undefined, labels: string[]): void;
+	spectrum(document: Song | undefined, labels: string[]): void;
 	/** Puts the cursor at an offset of the song. */
-	reveal(document: vscode.TextDocument, offset: number): void;
+	reveal(document: Song, offset: number): void;
 	/** To the Devices view's page (not to a device taken out into a tab). */
 	post(message: ToDevices): void;
 	/** The piano roll or step sequencer of a part, over the Devices view. */
-	openClip(document: vscode.TextDocument, chain: number): void;
+	openClip(document: Song, chain: number): void;
 	/** Plays a sound once, by its name in the sound list (`RolandTR909_bd`, `bd`). */
 	preview(name: string): void;
 	/** The sound list: the drum machines that have a part's sounds, and the pads of a drum machine. */
@@ -55,16 +54,16 @@ export interface RackActions {
 	/** The next CC (a knob) or note on (a pad) of MIDI input, for map mode: undefined after the wait, 'noMidi' where MIDI does not load, 'cancelled' when map mode ended or another learn started. */
 	midi: Pick<MidiBridge, 'captureCC' | 'captureNote'>;
 	/** A of a part: arms its recording with no editor open, or ends the take. */
-	armPart(document: vscode.TextDocument, chain: number): void;
+	armPart(document: Song, chain: number): void;
 	/**
 	 * Upstream's reference of every function (`dist/functions.json`): the Rack gives a call it has no component for a
 	 * card with a control per declared argument. Every read and write takes the same list, so a card id means one card.
 	 */
 	signatures(): readonly FunctionDoc[];
 	/** The clip of a part in clip form that plays now (or the first): what its Sequence card shows. */
-	playingClip(document: vscode.TextDocument, chain: number): string | undefined;
+	playingClip(document: Song, chain: number): string | undefined;
 	/** The page of the song's editor, when it is ready: it evaluates the song and says what the calls of a part did. */
-	session(document: vscode.TextDocument): Session | undefined;
+	session(document: Song): Session | undefined;
 	/** `strdltn.devices.animations`. */
 	animations: Pick<Switch, 'value' | 'onChange'>;
 	/** The Devices view can be seen. Hidden, it has no page (not retained), and a page that comes says `ready`. */
@@ -100,7 +99,7 @@ const POLL_MS = 1000;
 export class RackHost {
 	/** The parts chosen, by song and name: a name, so a part added above does not change which one it is. */
 	private selections: { uri: string; name: string; chain: number }[] = [];
-	private document?: vscode.TextDocument;
+	private document?: Song;
 	private model?: MixerModel;
 	/** The Racks shown, in the order of the song; the first is the one the API and the test read. */
 	private racks: Rack[] = [];
@@ -158,12 +157,12 @@ export class RackHost {
 		}, POLL_MS);
 		context.subscriptions.push({ dispose: () => clearInterval(poll) });
 		context.subscriptions.push(
-			vscode.workspace.onDidChangeTextDocument((event) => {
-				if (event.document !== this.actions.front() || !event.contentChanges.length) return;
+			songs.onChange((event) => {
+				if (event.song !== this.actions.front() || !event.edits.length) return;
 				this.schedule(PAUSE);
 			}),
-			vscode.window.onDidChangeActiveTextEditor(() => this.schedule(150)),
-			vscode.window.tabGroups.onDidChangeTabs(() => this.schedule(150)),
+			texts.onFront(() => this.schedule(150)),
+			tabs.onChange(() => this.schedule(150)),
 			// The native editor's cursor. The Strudel editor's comes as `caret` from its page.
 			onStrudelSelection((document, ranges) => this.selectRanges(document, ranges)),
 		);
@@ -187,21 +186,21 @@ export class RackHost {
 	}
 
 	/** The part under `offset` of a song (a click on a strip's name) becomes the Rack's part. */
-	selectOffset(document: vscode.TextDocument, offset: number): void {
+	selectOffset(document: Song, offset: number): void {
 		this.selectRanges(document, [{ from: offset, to: offset }]);
 	}
 
 	/** The parts that cursors or selections (offsets in the LF text) touch get a Rack each. None touched: no change. */
-	selectRanges(document: vscode.TextDocument, ranges: { from: number; to: number }[]): void {
-		const model = readChains(lf(document.getText()));
+	selectRanges(document: Song, ranges: { from: number; to: number }[]): void {
+		const model = readChains(document.text);
 		if ('error' in model) return;
 		const chains = chainsInRanges(model.chains, ranges);
 		if (chains.length) this.choose(document, model, chains);
 	}
 
 	/** Part `chain` (an index, or a name as the strip says it) of a song becomes the Rack's part. */
-	select(document: vscode.TextDocument, chain: number | string): boolean {
-		const model = readChains(lf(document.getText()));
+	select(document: Song, chain: number | string): boolean {
+		const model = readChains(document.text);
 		if ('error' in model) return false;
 		const index = typeof chain === 'number' ? chain : model.chains.findIndex((c) => c.name === chain || c.label === chain);
 		if (!model.chains[index]) return false;
@@ -209,8 +208,8 @@ export class RackHost {
 		return true;
 	}
 
-	private choose(document: vscode.TextDocument, model: MixerModel, chains: number[]): void {
-		const uri = document.uri.toString();
+	private choose(document: Song, model: MixerModel, chains: number[]): void {
+		const uri = document.key;
 		const next = chains.flatMap((chain) => {
 			const part = model.chains[chain];
 			return part ? [{ uri, name: part.name, chain }] : [];
@@ -238,7 +237,7 @@ export class RackHost {
 			return;
 		}
 		this.readVersion = document.version;
-		const text = lf(document.getText());
+		const text = document.text;
 		const model = readChains(text);
 		if ('error' in model) {
 			// Half typed code: the cards stay as they were, marked as old.
@@ -248,8 +247,8 @@ export class RackHost {
 		}
 		this.stale = false;
 		this.model = model;
-		const chains = chosenChains(this.selections.filter((s) => s.uri === document.uri.toString()), model.chains);
-		this.selections = chains.map((chain) => ({ uri: document.uri.toString(), name: model.chains[chain]?.name ?? '', chain }));
+		const chains = chosenChains(this.selections.filter((s) => s.uri === document.key), model.chains);
+		this.selections = chains.map((chain) => ({ uri: document.key, name: model.chains[chain]?.name ?? '', chain }));
 		// Each card with its help from the reference, for the hover over its title.
 		this.racks = chains.flatMap((chain) => {
 			const rack = readRack(text, chain, this.actions.signatures());
@@ -273,8 +272,8 @@ export class RackHost {
 	}
 
 	/** The song was evaluated: what its calls do can be asked now. */
-	songEvaluated(document: vscode.TextDocument): void {
-		if (document === this.document && this.actions.visible() && !this.stale) void this.lens.show(lf(document.getText()), this.racks, this.lensFrom);
+	songEvaluated(document: Song): void {
+		if (document === this.document && this.actions.visible() && !this.stale) void this.lens.show(document.text, this.racks, this.lensFrom);
 	}
 
 	private viewOf(rack: Rack | undefined): RackView | undefined {
@@ -287,23 +286,23 @@ export class RackHost {
 		const marks = { ...(part?.muted ? { muted: true } : {}), ...(part?.solo ? { solo: true } : {}), ...this.partState(document, rack.chain) };
 		const sample = sampleOfPart(rack, this.actions.catalog());
 		const peers = orbitPeers(this.model?.chains ?? [], rack.chain);
-		return { ...rack, ...marks, song: document.uri.path.split('/').pop() ?? '', playing: this.actions.isPlaying(document), cps: rackCps(this.model?.tempo, this.clockCps), midi, ...(this.stale ? { stale: true } : {}), ...(generator ? { generator } : {}), ...(drums ? { drums } : {}), ...(sample ? { sample } : {}), ...(peers.length ? { orbitPeers: peers } : {}) };
+		return { ...rack, ...marks, song: document.name, playing: this.actions.isPlaying(document), cps: rackCps(this.model?.tempo, this.clockCps), midi, ...(this.stale ? { stale: true } : {}), ...(generator ? { generator } : {}), ...(drums ? { drums } : {}), ...(sample ? { sample } : {}), ...(peers.length ? { orbitPeers: peers } : {}) };
 	}
 
 	/** The part's take when it is the one armed, its pads' notes, and the CC of each knob mapped (`.knob(cc)`), for map mode. */
-	private partState(document: vscode.TextDocument, chain: number): Pick<RackView, 'armed' | 'pads' | 'ccs'> {
+	private partState(document: Song, chain: number): Pick<RackView, 'armed' | 'pads' | 'ccs'> {
 		const armed = this.actions.machine.armedPart();
 		const ccs = Object.fromEntries((this.model?.sliders ?? []).flatMap((s) => (s.knob === undefined ? [] : [[s.index, s.knob] as const])));
-		const pads = this.drums.has(chain) ? readPads(lf(document.getText()), chain) : {};
-		return { ...(armed?.uri === document.uri.toString() && armed.chain === chain ? { armed: armed.phase } : {}), ...(Object.keys(pads).length ? { pads } : {}), ...(Object.keys(ccs).length ? { ccs } : {}) };
+		const pads = this.drums.has(chain) ? readPads(document.text, chain) : {};
+		return { ...(armed?.uri === document.key && armed.chain === chain ? { armed: armed.phase } : {}), ...(Object.keys(pads).length ? { pads } : {}), ...(Object.keys(ccs).length ? { ccs } : {}) };
 	}
 
-	private clipKey(document: vscode.TextDocument, part: string): string {
-		return `${document.uri.toString()}#${part}`;
+	private clipKey(document: Song, part: string): string {
+		return `${document.key}#${part}`;
 	}
 
 	/** The song's clock: at each new bar a Sequence in clip form that follows the song reads the clip playing again. */
-	clockTick(document: vscode.TextDocument, cycle: number, cps: number): void {
+	clockTick(document: Song, cycle: number, cps: number): void {
 		const before = rackCps(this.model?.tempo, this.clockCps);
 		if (document === this.document) this.clockCps = cps;
 		if (rackCps(this.model?.tempo, this.clockCps) !== before) this.send();
@@ -316,7 +315,7 @@ export class RackHost {
 	}
 
 	/** The page's pictures run at the song's place, and those of the pattern functions show the cycles around it. */
-	private followClock(document: vscode.TextDocument, cycle: number, cps: number): void {
+	private followClock(document: Song, cycle: number, cps: number): void {
 		if (!this.actions.visible() || !this.racks.length) return;
 		this.actions.post({ type: 'clock', cycle, cps });
 		const from = Math.max(0, Math.floor(cycle / LENS_CYCLES) * LENS_CYCLES);
@@ -358,19 +357,19 @@ export class RackHost {
 	}
 
 	/** The song in front started or stopped: the page says whether its knobs are heard at once. */
-	playingChanged(document: vscode.TextDocument): void {
+	playingChanged(document: Song): void {
 		if (document === this.document) this.send();
 	}
 
 	/** A slider moved live: the Rack's knob on it follows. */
-	sliderLive(document: vscode.TextDocument, from: number, value: number): void {
+	sliderLive(document: Song, from: number, value: number): void {
 		if (document !== this.document) return;
 		const slider = this.model?.sliders.find((s) => s.from === from);
 		if (slider) this.actions.post({ type: 'rackLive', slider: slider.index, value });
 	}
 
 	/** The engine sent the spectrum and wave of a part, or its notes: passed on when it is a Rack's part of the Rack's song. */
-	partLive(document: vscode.TextDocument, message: Extract<FromWebview, { type: 'spectrum' | 'hits' }>): void {
+	partLive(document: Song, message: Extract<FromWebview, { type: 'spectrum' | 'hits' }>): void {
 		const index = this.spectrumLabels.indexOf(message.chain);
 		const rack = this.racks[index];
 		if (!this.spectrumOn || document !== this.document || !rack) return;
@@ -427,9 +426,9 @@ export class RackHost {
 	}
 
 	/** A message about a part shown: an edit of its line, or what its pads, clip and MIDI button ask for. */
-	private async partMessage(document: vscode.TextDocument, target: Rack, message: FromDevices): Promise<RackWrite | undefined> {
+	private async partMessage(document: Song, target: Rack, message: FromDevices): Promise<RackWrite | undefined> {
 		const chain = target.chain;
-		const text = lf(document.getText());
+		const text = document.text;
 		// The Racks are read a moment after an edit: a part added above meanwhile gives this index to another part.
 		const now = readChains(text);
 		if ('error' in now) return this.refuse(message.type, 'The code does not parse right now');
@@ -480,7 +479,7 @@ export class RackHost {
 	}
 
 	/** The MIDI button of a Rack (an out port and channel, or an input), its L and A, and map mode on a knob or a pad. */
-	private async midiMessage(document: vscode.TextDocument, text: string, chain: number, message: Extract<FromDevices, { type: 'rackMidiOut' | 'rackMidiIn' | 'rackMap' | 'rackLive' | 'rackArm' | 'rackPadMap' }>): Promise<RackWrite | undefined> {
+	private async midiMessage(document: Song, text: string, chain: number, message: Extract<FromDevices, { type: 'rackMidiOut' | 'rackMidiIn' | 'rackMap' | 'rackLive' | 'rackArm' | 'rackPadMap' }>): Promise<RackWrite | undefined> {
 		if (message.type === 'rackMap') return this.ask.map(document, chain, message.card, message.param);
 		if (message.type === 'rackPadMap') return this.ask.mapPad(document, chain, message.sound);
 		if (message.type === 'rackArm') return void this.actions.armPart(document, chain);
@@ -492,7 +491,7 @@ export class RackHost {
 	}
 
 	/** A message of a drum part's Sequence or Drum Rack card. */
-	private async drumMessage(document: vscode.TextDocument, text: string, target: Rack, message: Extract<FromDevices, { type: 'rackPad' | 'rackStep' | 'rackClip' | 'rackBank' }>): Promise<RackWrite | undefined> {
+	private async drumMessage(document: Song, text: string, target: Rack, message: Extract<FromDevices, { type: 'rackPad' | 'rackStep' | 'rackClip' | 'rackBank' }>): Promise<RackWrite | undefined> {
 		const chain = target.chain;
 		switch (message.type) {
 			case 'rackPad': {
@@ -521,7 +520,7 @@ export class RackHost {
 	 * Knobs turned. A slider moves live on each step, through the path of a fader. A plain number waits for the hand
 	 * to let go, then all the knobs of the gesture are one edit (the filter curve's node moves cutoff and Q at once).
 	 */
-	private async knob(document: vscode.TextDocument, text: string, chain: number, changes: RackChange[], phase: 'move' | 'end'): Promise<RackWrite | undefined> {
+	private async knob(document: Song, text: string, chain: number, changes: RackChange[], phase: 'move' | 'end'): Promise<RackWrite | undefined> {
 		const rack = readRack(text, chain, this.actions.signatures());
 		if (!rack) return undefined;
 		const written: RackChange[] = [];
@@ -534,17 +533,11 @@ export class RackHost {
 		return this.write(document, text, `set ${written.map((c) => `${c.card}.${c.param}`).join(',')}`, rackValueEdits(text, chain, written, this.actions.signatures()));
 	}
 
-	/** One WorkspaceEdit, one undo step; then the song plays the change where it plays. */
-	private async write(document: vscode.TextDocument, text: string, action: string, result: Edits): Promise<RackWrite> {
+	/** One edit, one undo step; then the song plays the change where it plays. */
+	private async write(document: Song, text: string, action: string, result: Edits): Promise<RackWrite> {
 		if ('refused' in result) return this.refuse(action, result.refused);
 		if (result.edits.length) {
-			const edit = new vscode.WorkspaceEdit();
-			for (const change of result.edits) {
-				const from = lineColumn(text, change.from);
-				const to = lineColumn(text, change.to);
-				edit.replace(document.uri, new vscode.Range(from.line, from.character, to.line, to.character), change.insert);
-			}
-			if (!(await vscode.workspace.applyEdit(edit))) return (this.lastWrite = { action, refused: 'VS Code did not take the edit' });
+			if (!(await document.edit(result.edits))) return (this.lastWrite = { action, refused: 'VS Code did not take the edit' });
 			this.actions.evaluate(document);
 			this.refresh();
 		}
@@ -557,8 +550,8 @@ export class RackHost {
 	}
 
 	/** The Rack's part as the code has it now. */
-	private partText(document: vscode.TextDocument): string | undefined {
-		const text = lf(document.getText());
+	private partText(document: Song): string | undefined {
+		const text = document.text;
 		const model = readChains(text);
 		const first = this.selections[0];
 		if ('error' in model || !first) return undefined;
@@ -586,7 +579,7 @@ export class RackHost {
 	} {
 		this.fresh();
 		return {
-			song: this.document && project.label(placeOf(this.document.uri)),
+			song: this.document && project.label(this.document.place),
 			part: this.rack?.name,
 			rack: this.view(),
 			page: this.page,

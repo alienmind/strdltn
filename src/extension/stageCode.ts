@@ -2,21 +2,19 @@
 // stageCode.ts). The active song's text, its cursor and selection (from the Strudel editor's `caret`, or the native
 // editor's selection), the editor's look, whether the page plays that song, and its error. Sent whole, at most every
 // 50 ms: a song is a few KB, and the page diffs it against what it shows so that the marks of its notes move with the text.
-import { type Disposable, settings } from '#host';
-import * as vscode from 'vscode';
+import { type Disposable, settings, type Song, songs, texts } from '#host';
 import { SHOW_CODE_SETTING, type StageCodeView } from '../shared/stageCode';
-import { lf, offsetAt } from '../shared/sync';
 import { editorSettings } from './editorSettings';
 
 const SEND_MS = 50;
 
 export interface StageCodeDeps {
 	/** The song in front: the one the Faders and the Rack follow. */
-	front(): vscode.TextDocument | undefined;
+	front(): Song | undefined;
 	/** The song the engine page plays. */
-	playing(): vscode.TextDocument | undefined;
+	playing(): Song | undefined;
 	/** The error of the song's last evaluation. */
-	error(document: vscode.TextDocument): string | undefined;
+	error(document: Song): string | undefined;
 	/** True while the songs sound in the engine page and a page is connected. */
 	connected(): boolean;
 	send(view: StageCodeView): void;
@@ -25,7 +23,7 @@ export interface StageCodeDeps {
 export class StageCodeHost implements Disposable {
 	private readonly disposables: Disposable[] = [];
 	/** The last selection of each song, as offsets of its `\n` text. */
-	private readonly selections = new WeakMap<vscode.TextDocument, { anchor: number; head: number }>();
+	private readonly selections = new WeakMap<Song, { anchor: number; head: number }>();
 	private timer: ReturnType<typeof setTimeout> | undefined;
 	private shownOff = false;
 
@@ -34,21 +32,15 @@ export class StageCodeHost implements Disposable {
 			settings.onChange((touches) => {
 				if (touches(`strdltn.${SHOW_CODE_SETTING}`) || touches('strdltn.editor') || touches('editor.fontSize') || touches('editor.fontFamily')) this.follow();
 			}),
-			vscode.workspace.onDidChangeTextDocument((event) => {
-				if (event.document === this.document()) this.follow();
+			songs.onChange((event) => {
+				if (event.song === this.document()) this.follow();
 			}),
-			vscode.window.onDidChangeTextEditorSelection((event) => {
-				const document = event.textEditor.document;
-				const main = event.selections[0];
-				if (!main || document.languageId !== 'strudel') return;
-				const text = lf(document.getText());
-				this.caret(document, offsetAt(text, main.active.line, main.active.character), offsetAt(text, main.anchor.line, main.anchor.character));
-			}),
+			texts.onSelect(({ song, selections: [main] }) => main && this.caret(song, main.head, main.anchor)),
 		);
 	}
 
 	/** The cursor of the Strudel editor of `document` moved (its `caret`, offsets of the `\n` text). */
-	caret(document: vscode.TextDocument, head: number, anchor: number): void {
+	caret(document: Song, head: number, anchor: number): void {
 		this.selections.set(document, { anchor, head });
 		if (document === this.document()) this.follow();
 	}
@@ -72,7 +64,7 @@ export class StageCodeHost implements Disposable {
 		this.disposables.forEach((d) => d.dispose());
 	}
 
-	private document(): vscode.TextDocument | undefined {
+	private document(): Song | undefined {
 		return this.deps.front() ?? this.deps.playing();
 	}
 
@@ -91,6 +83,6 @@ export class StageCodeHost implements Disposable {
 		this.shownOff = false;
 		const selection = this.selections.get(document) ?? { anchor: 0, head: 0 };
 		const error = this.deps.error(document);
-		this.deps.send({ show, text: lf(document.getText()), ...selection, playing: document === this.deps.playing(), ...look, ...(error ? { error } : {}) });
+		this.deps.send({ show, text: document.text, ...selection, playing: document === this.deps.playing(), ...look, ...(error ? { error } : {}) });
 	}
 }

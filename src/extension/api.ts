@@ -1,6 +1,6 @@
 // The test API of the extension: what `activate()` returns, for the integration test (src/test/m0.ts) and the probes.
 // It reads the parts of the extension and drives them as a hand would. Nothing in the extension calls it.
-import { actions, disk, Place, stores, uriOf } from '#host';
+import { actions, disk, Place, type Song, songs, stores } from '#host';
 import * as vscode from 'vscode';
 import { BROWSER_VIEW, type BrowserFilterState, type FromBrowser } from '../shared/browser';
 import { CATEGORIES } from '../shared/catalog';
@@ -36,7 +36,6 @@ import type { MixerView } from './mixer';
 import type { FadersSight } from './fadersSight';
 import type { RackHost, RackWrite } from './rack';
 import type { Mount } from './surface';
-import { lf } from '../shared/sync';
 import type { PackCache, CacheUsage } from './packs';
 import type { Session } from './session';
 import type { SnippetLibrary } from './snippets';
@@ -316,7 +315,8 @@ export interface ApiDeps extends TutorialApiDeps {
 	visuals: VisualsView;
 	snippets: SnippetLibrary;
 	songs: SongList;
-	status: vscode.StatusBarItem;
+	/** What the status line says. Read when called. */
+	shown(): { text: string; tooltip: string } | undefined;
 	welcome: WelcomeScreen;
 	identity: string;
 	context: vscode.ExtensionContext;
@@ -324,20 +324,18 @@ export interface ApiDeps extends TutorialApiDeps {
 	frontEditor: () => Session | undefined;
 	hotSwapAtCursor: () => Promise<boolean>;
 	readSounds: () => Promise<SoundInfo[]>;
-	revealOffset: (document: vscode.TextDocument, offset: number) => Promise<void>;
+	revealOffset: (document: Song, offset: number) => Promise<void>;
 	workspaceUris: () => Place[];
 	/** Read when called: it changes after activation. */
 	panelsShown(): boolean;
-	/** Read when called: it changes after activation. */
-	statusVisible(): boolean;
 	/** Read when called: it changes after activation. */
 	remembering(): Promise<unknown>;
 }
 
 /** A song by uri string (file:///..., vscode-remote://...), plain path or Uri, open or opened now. */
-async function songDocument(song: string | Place): Promise<vscode.TextDocument> {
+async function songDocument(song: string | Place): Promise<Song> {
 	const uri = typeof song === 'string' ? (/^[a-z][\w+.-]+:/i.test(song) && !/^[a-z]:[\\/]/i.test(song) ? Place.read(song) : Place.onDisk(song)) : song;
-	return vscode.workspace.textDocuments.find((doc) => doc.uri.toString() === uri.key) ?? (await vscode.workspace.openTextDocument(uriOf(uri)));
+	return songs.find(uri) ?? (await songs.read(uri));
 }
 
 export function createApi(d: ApiDeps): StrdltnApi {
@@ -363,9 +361,9 @@ export function createApi(d: ApiDeps): StrdltnApi {
 function sessionApi(d: ApiDeps): Pick<StrdltnApi, 'sessions' | 'audioThreads' | 'status' | 'packCache' | 'rememberedSounds' | 'sounds' | 'snippets' | 'files' | 'identity' | 'snippetDetails' | 'editorMessage' | 'controls' | 'welcome' | 'welcomeStartup' | 'panelsShown' | 'revealText' | 'packs' | 'previewSounds'> {
 	return {
 	sessions: () =>
-		[...d.sessions].map((s) => ({ mode: s.mode, uri: s.document.uri.toString(), started: s.started, error: s.error, logs: [...s.logs] })),
+		[...d.sessions].map((s) => ({ mode: s.mode, uri: s.document.key, started: s.started, error: s.error, logs: [...s.logs] })),
 	audioThreads: () => d.audioThread.state(),
-	status: () => (d.statusVisible() ? { text: d.status.text, tooltip: String(d.status.tooltip ?? '') } : undefined),
+	status: () => d.shown(),
 	packCache: () => d.packs.usage(d.workspaceUris()),
 	rememberedSounds: async () => {
 		await d.remembering();
@@ -378,7 +376,7 @@ function sessionApi(d: ApiDeps): Pick<StrdltnApi, 'sessions' | 'audioThreads' | 
 	snippetDetails: () =>
 		d.snippets.all().map((s) => ({ name: s.name, folder: s.folder, title: s.title, category: s.category, fields: s.fields.length, codeStartsWith: s.code.slice(0, 40) })),
 	editorMessage: async (uri, message) => {
-		const session = [...d.sessions].find((s) => s.mode === 'editor' && s.document.uri.toString() === uri.key);
+		const session = [...d.sessions].find((s) => s.mode === 'editor' && s.document.key === uri.key);
 		if (!session) return false;
 		await session.receive(message);
 		return true;
@@ -390,7 +388,7 @@ function sessionApi(d: ApiDeps): Pick<StrdltnApi, 'sessions' | 'audioThreads' | 
 	revealText: async (text) => {
 		const session = d.frontEditor() ?? [...d.sessions].find((s) => s.panel.visible);
 		if (!session) return false;
-		const offset = lf(session.document.getText()).indexOf(text);
+		const offset = session.document.text.indexOf(text);
 		if (offset < 0) return false;
 		await d.revealOffset(session.document, offset);
 		return true;
@@ -403,7 +401,7 @@ function sessionApi(d: ApiDeps): Pick<StrdltnApi, 'sessions' | 'audioThreads' | 
 function midiApi(d: ApiDeps): Pick<StrdltnApi, 'midi' | 'midiRender' | 'midiInject' | 'midiSend'> {
 	return {
 	midi: async () => ({ ports: await d.midi.listPorts(), stats: await d.midi.stats() }),
-	midiRender: async (uri, part, cycles) => d.midiExport.render(await vscode.workspace.openTextDocument(uriOf(uri)), { part, cycles, overwrite: true, quiet: true }),
+	midiRender: async (uri, part, cycles) => d.midiExport.render(await songs.read(uri), { part, cycles, overwrite: true, quiet: true }),
 	midiInject: (port, bytes) => d.midi.inject(port, bytes),
 	midiSend: (port, bytes) => d.midi.sendNow(port, bytes),
 	};
@@ -437,7 +435,7 @@ function browserApi(d: ApiDeps): Pick<StrdltnApi, 'browserCounts' | 'browserFind
 	},
 	browserPreviews: () => [...d.browser.previews],
 	hotSwap: async (uri, offset) => {
-		if (uri && offset !== undefined) await d.hotSwap.start(await vscode.workspace.openTextDocument(uriOf(uri)), offset);
+		if (uri && offset !== undefined) await d.hotSwap.start(await songs.read(uri), offset);
 		else await d.hotSwapAtCursor();
 		return d.hotSwap.state();
 	},
@@ -517,11 +515,11 @@ function arrangementApi(d: ApiDeps): Pick<StrdltnApi, 'arrangement' | 'arrangeme
 	arrangement: () => d.arrangement.current(),
 	arrangementShow: (mode) => d.arrangement.show(mode),
 	arrangementMessage: (message) => d.arrangement.receive(message),
-	splitSong: async (uri) => d.songSplit.split(await vscode.workspace.openTextDocument(uriOf(uri))),
-	clipFile: async (uri, part, start, bars) => d.clipMidi.handle(await vscode.workspace.openTextDocument(uriOf(uri)), part, { type: 'clipMidi', op: 'drag', chain: part.chain, start, bars }),
+	splitSong: async (uri) => d.songSplit.split(await songs.read(uri)),
+	clipFile: async (uri, part, start, bars) => d.clipMidi.handle(await songs.read(uri), part, { type: 'clipMidi', op: 'drag', chain: part.chain, start, bars }),
 	automationRecord: (on) => d.automation.setArmed(on ?? !d.automation.armed),
 	automation: async (uri) => {
-		const document = await vscode.workspace.openTextDocument(uriOf(uri));
+		const document = await songs.read(uri);
 		await d.automation.settled();
 		return d.automation.current(document);
 	},
@@ -531,8 +529,8 @@ function arrangementApi(d: ApiDeps): Pick<StrdltnApi, 'arrangement' | 'arrangeme
 function clipApi(d: ApiDeps): Pick<StrdltnApi, 'clipOpen' | 'clipShow' | 'clips' | 'clipMessage' | 'clipCloseAll'> {
 	return {
 	clipOpen: async (uri, label, from) => {
-		const document = await vscode.workspace.openTextDocument(uriOf(uri));
-		const model = readChains(lf(document.getText()));
+		const document = await songs.read(uri);
+		const model = readChains(document.text);
 		if ('error' in model) return undefined;
 		const chain = model.chains.findIndex((c) => c.label === label);
 		if (chain < 0 || !(await d.clipOpener.open(document, chain, { from }))) return undefined;

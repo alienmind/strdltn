@@ -94,7 +94,6 @@ export interface Parts {
 	transport: Transport;
 	status: SongStatus;
 	sounds: SoundMemory;
-	diagnostics: vscode.DiagnosticCollection;
 	/** What every engine reports to, the same for all. */
 	host: SessionHost;
 	browser: BrowserView;

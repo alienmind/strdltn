@@ -1,7 +1,11 @@
 // The open text files. A document saves itself a moment after an edit: there is no unsaved state for the user to think of.
+import { lf, lineColumn, type TextEdit as SongEdit } from '../../shared/sync';
+import type { Song, SongChange, Songs } from '../model/song';
+import { Signal } from '../model/signal';
 import { EventEmitter, Position, Range } from './basics';
 import { files, ROOT } from './files';
 import { applyEdits, Lines, type TextEdit } from './lines';
+import { placeOf, uriOf } from './project';
 import { post } from './shell';
 import { Uri } from './uri';
 
@@ -19,20 +23,22 @@ export enum TextDocumentChangeReason {
 
 export interface ChangeEvent {
 	document: TextDocument;
-	contentChanges: { range: Range; rangeOffset: number; rangeLength: number; text: string }[];
+	contentChanges: { range: Range; rangeOffset: number; rangeLength: number; text: string; from: number; to: number }[];
 	reason?: TextDocumentChangeReason;
 }
 
 const languageOf = (path: string) => (path.endsWith('.strudel') ? 'strudel' : path.endsWith('.md') ? 'markdown' : path.endsWith('.json') ? 'json' : 'plaintext');
 const at = ({ line, character }: { line: number; character: number }) => new Position(line, character);
 
-export class TextDocument {
+export class TextDocument implements Song {
 	private lines: Lines;
 	private timer: ReturnType<typeof setTimeout> | undefined;
 	version = 1;
 	isDirty = false;
 	isClosed = false;
 	readonly isUntitled = false;
+	readonly place;
+	readonly key: string;
 
 	constructor(
 		readonly uri: Uri,
@@ -40,6 +46,29 @@ export class TextDocument {
 		private readonly owner: Documents,
 	) {
 		this.lines = new Lines(text);
+		this.place = placeOf(uri);
+		this.key = this.place.key;
+	}
+
+	get name(): string {
+		return this.place.name;
+	}
+	/** The kept text has the line endings of the file. */
+	get text(): string {
+		return lf(this.lines.text);
+	}
+	get strudel(): boolean {
+		return this.languageId === 'strudel';
+	}
+	get closed(): boolean {
+		return this.isClosed;
+	}
+
+	async edit(edits: readonly SongEdit[]): Promise<boolean> {
+		const { text } = this;
+		const ending = this.eol === EndOfLine.CRLF ? '\r\n' : '\n';
+		const kept = (offset: number) => (ending === '\n' ? offset : this.lines.offsetAt(lineColumn(text, offset)));
+		return this.change(edits.map(({ from, to, insert }) => ({ from: kept(from), to: kept(to), text: lf(insert).replace(/\n/g, ending) })));
 	}
 
 	get languageId(): string {
@@ -84,9 +113,11 @@ export class TextDocument {
 		if (text === undefined) return false;
 		if (text === this.lines.text) return true;
 		// VS Code lists the changes from the end of the text to its start.
+		const { lines } = this;
+		const plain = (offset: number) => (lines.text.includes('\r') ? lf(lines.text.slice(0, offset)).length : offset);
 		const contentChanges = [...edits]
 			.sort((a, b) => b.from - a.from)
-			.map((edit) => ({ range: new Range(this.positionAt(edit.from), this.positionAt(edit.to)), rangeOffset: edit.from, rangeLength: edit.to - edit.from, text: edit.text }));
+			.map((edit) => ({ range: new Range(this.positionAt(edit.from), this.positionAt(edit.to)), rangeOffset: edit.from, rangeLength: edit.to - edit.from, text: edit.text, from: plain(edit.from), to: plain(edit.to) }));
 		this.lines = new Lines(text);
 		this.version++;
 		this.isDirty = true;
@@ -238,3 +269,32 @@ async function fileStep(step: Extract<Step, { file: string }>): Promise<void> {
 	} else if (step.file === 'create') await files.writeFile(step.uri, new Uint8Array());
 	else await files.delete(step.uri);
 }
+
+const changed = new Signal<SongChange>();
+documents.changed.event(({ document, contentChanges, reason }) => {
+	// The page reports each change once, with offsets in the text before it.
+	const edits = contentChanges.map(({ from, to, text }) => ({ from, to, insert: lf(text) }));
+	changed.fire({ song: document, edits, ...(reason ? { by: reason === TextDocumentChangeReason.Undo ? 'undo' : 'redo' } : {}) });
+});
+const closed = new Signal<Song>();
+documents.closed.event((document) => closed.fire(document));
+
+/** Every document of the page is a song. */
+export const songOf = (document: unknown): Song => document as TextDocument;
+export const documentOf = (song: Song): TextDocument => song as TextDocument;
+
+export const songs: Songs = {
+	get open() {
+		return [...documents.all.values()];
+	},
+	find: (place) => [...documents.all.values()].find(({ key }) => key === (typeof place === 'string' ? place : place.key)),
+	read: (place) => documents.open(uriOf(place)),
+	create: (content) => documents.open({ language: 'strudel', content }),
+	rename: async (from, to) => {
+		const edit = new WorkspaceEdit();
+		edit.renameFile(uriOf(from), uriOf(to));
+		return applyEdit(edit);
+	},
+	onChange: changed.on,
+	onClose: closed.on,
+};

@@ -1,8 +1,7 @@
 // Control surfaces on the song in front: pads launch and stop through the same calls as a click in the Session, faders
 // move the gains as a drag in the Faders view does. On with `strdltn.experimental.controlSurfaces`. What a device's
 // messages mean and what its lights show is in src/shared/controlSurface/.
-import { desk, type Disposable, notices, settings } from '#host';
-import * as vscode from 'vscode';
+import { desk, type Disposable, notices, settings, type Song } from '#host';
 import type { SurfaceHost } from '../shared/controlSurface/controller';
 import type { Level } from '../shared/controlSurface/levels';
 import type { SurfaceMidi } from '../shared/controlSurface/midiPort';
@@ -13,7 +12,6 @@ import { type PartLevel, type SongLevels, songLevels } from '../shared/controlSu
 import { Surfaces } from '../shared/controlSurface/surfaces';
 import { sliderText } from '../shared/macros';
 import type { CellPress } from '../shared/sessionGrid';
-import { lf } from '../shared/sync';
 import type { Parts } from './parts';
 import { BridgeSurfaceMidi } from './surfaceMidi';
 
@@ -36,11 +34,11 @@ export interface SurfaceApi {
 export class ControlSurfaces implements SurfaceHost, Disposable {
 	private surfaces?: Surfaces;
 	private simulated?: { midi: SimulatedMidi; device: SimulatedSurface; surfaces: Surfaces };
-	private read?: { document: vscode.TextDocument; version: number; levels: SongLevels };
+	private read?: { document: Song; version: number; levels: SongLevels };
 	private readonly recent = new Map<number, { value: number; at: number }>();
 	/** Parts whose slider is being written, with the last value their fader sent meanwhile. */
 	private readonly creating = new Map<number, number>();
-	private readonly evaluations = new Set<(document: vscode.TextDocument) => void>();
+	private readonly evaluations = new Set<(document: Song) => void>();
 	private readonly listening: Disposable;
 
 	constructor(private readonly p: Pick<Parts, 'arrangement' | 'mixer' | 'midi' | 'output' | 'sessions'>) {
@@ -87,7 +85,7 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 		const document = this.p.mixer.front();
 		if (!document) return undefined;
 		if (this.read?.document !== document) this.recent.clear();
-		if (this.read?.document !== document || this.read.version !== document.version) this.read = { document, version: document.version, levels: songLevels(lf(document.getText())) };
+		if (this.read?.document !== document || this.read.version !== document.version) this.read = { document, version: document.version, levels: songLevels(document.text) };
 		return this.read.levels;
 	}
 
@@ -129,25 +127,25 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 		else this.p.output.line(`control surface: part ${column + 1} got no slider in its gain`);
 	}
 
-	private evaluation(document: vscode.TextDocument): Promise<void> {
+	private evaluation(document: Song): Promise<void> {
 		return new Promise((resolve) => {
 			const done = () => {
 				this.evaluations.delete(heard);
 				clearTimeout(late);
 				resolve();
 			};
-			const heard = (evaluated: vscode.TextDocument) => evaluated === document && done();
+			const heard = (evaluated: Song) => evaluated === document && done();
 			const late = setTimeout(done, EVALUATE_MS);
 			this.evaluations.add(heard);
 		});
 	}
 
-	evaluated(document: vscode.TextDocument): void {
+	evaluated(document: Song): void {
 		this.evaluations.forEach((heard) => heard(document));
 	}
 
 	/** A slider moved, whoever moved it: a fader that is elsewhere has to pick it up again. */
-	sliderLive(document: vscode.TextDocument, from: number, value: number): void {
+	sliderLive(document: Song, from: number, value: number): void {
 		if (!this.rings().length || document !== this.p.mixer.front()) return;
 		const index = this.levels()?.sliderAt(from);
 		if (index !== undefined) this.recent.set(index, { value, at: Date.now() });

@@ -1,14 +1,12 @@
 // Render to .mid (strdltn.renderMidi): asks the song's engine for the haps of its parts over [0, cycles), turns them
 // into a format 1 Standard MIDI File (src/shared/midiRender.ts, src/shared/smf.ts) and writes it next to the song as
 // `<song>.mid`, or `<song>.<part>.mid` for one part. See "MIDI files" in doc/ARCHITECTURE.md.
-import { actions, disk, type Log, notices, placeOf, project } from '#host';
-import * as vscode from 'vscode';
+import { actions, disk, type Log, notices, Place, project, type Song } from '#host';
 import { Answers } from '../shared/answers';
 import { songBars, songSections } from '../shared/arrangement';
 import { parseArrangement } from '../shared/controls';
 import { audibleParts, midiFileName, partName, renderMidiFile } from '../shared/midiRender';
 import type { FromWebview } from '../shared/protocol';
-import { lf } from '../shared/sync';
 import type { Session } from './session';
 
 type Answer = Extract<FromWebview, { type: 'midiHaps' }>;
@@ -54,7 +52,7 @@ export class MidiExport {
 	constructor(
 		private readonly output: Log,
 		/** The engine of a song, opened if no tab has it yet; undefined when none gets ready. */
-		private readonly session: (document: vscode.TextDocument) => Promise<Session | undefined>,
+		private readonly session: (document: Song) => Promise<Session | undefined>,
 	) {}
 
 	/** An engine answered `midiQuery`. */
@@ -71,8 +69,8 @@ export class MidiExport {
 		return pick?.cycles;
 	}
 
-	async render(document: vscode.TextDocument, options: MidiRenderOptions = {}): Promise<MidiRenderResult> {
-		const text = lf(document.getText());
+	async render(document: Song, options: MidiRenderOptions = {}): Promise<MidiRenderResult> {
+		const text = document.text;
 		const cycles = options.cycles ?? (await this.askCycles(text));
 		if (!cycles) return { cancelled: true };
 		const answer = await this.notes(document, options.part ? [options.part] : undefined, cycles);
@@ -83,24 +81,24 @@ export class MidiExport {
 			parts = parts.filter((p) => keep.has(p.chain));
 		}
 		if (!parts.length) return this.fail(options, options.part ? `the engine has no part ${options.part}: play the song once` : 'no part plays');
-		const songName = document.uri.path.split('/').pop() ?? 'song.strudel';
+		const songName = document.name;
 		const file = renderMidiFile(songName.replace(/\.strudel$/i, ''), answer.cps, cycles, parts.map((p) => ({ label: p.chain, haps: p.haps })));
-		const target = document.uri.with({ path: midiFileName(document.uri.path, options.part ? partName(options.part) : undefined) });
-		if (!options.overwrite && (await disk.facts(placeOf(target)))) {
-			const choice = await notices.confirm({ text: `${target.path.split('/').pop()} is there already. Replace it?`, warning: true }, 'Replace');
+		const target = Place.in(document.place.realm, midiFileName(document.place.path, options.part ? partName(options.part) : undefined));
+		if (!options.overwrite && (await disk.facts(target))) {
+			const choice = await notices.confirm({ text: `${target.name} is there already. Replace it?`, warning: true }, 'Replace');
 			if (choice !== 'Replace') return { cancelled: true };
 		}
-		await disk.write(placeOf(target), file.bytes);
+		await disk.write(target, file.bytes);
 		const bpm = Math.round(answer.cps * 240 * 100) / 100;
-		const name = project.label(placeOf(target));
+		const name = project.label(target);
 		const notes = file.tracks.reduce((n, t) => n + t.notes, 0);
 		this.output.line(`midi file: ${name}: ${cycles} bars at ${bpm} BPM, ${file.tracks.map((t) => `${t.name} ${t.notes}`).join(', ')}${file.skipped ? `; ${file.skipped} haps without a pitch or a drum sound left out` : ''}`);
 		if (!options.quiet) {
-			void notices.tell(`strdltn: wrote ${target.path.split('/').pop()}: ${file.tracks.length} track${file.tracks.length === 1 ? '' : 's'}, ${notes} notes, ${cycles} bars at ${bpm} BPM`, 'Reveal').then((choice) => {
+			void notices.tell(`strdltn: wrote ${target.name}: ${file.tracks.length} track${file.tracks.length === 1 ? '' : 's'}, ${notes} notes, ${cycles} bars at ${bpm} BPM`, 'Reveal').then((choice) => {
 				if (choice === 'Reveal') void actions.run('revealInExplorer', target);
 			});
 		}
-		return { file: target.toString(), cycles, bpm, tracks: file.tracks, skipped: file.skipped, bytes: file.bytes.length };
+		return { file: target.key, cycles, bpm, tracks: file.tracks, skipped: file.skipped, bytes: file.bytes.length };
 	}
 
 	private fail(options: MidiRenderOptions, error: string): MidiRenderResult {
@@ -110,7 +108,7 @@ export class MidiExport {
 	}
 
 	/** The notes of the parts `chains` (all when undefined) over [0, cycles), from the song's engine. */
-	async notes(document: vscode.TextDocument, chains: string[] | undefined, cycles: number): Promise<Answer | { error: string; parts?: undefined }> {
+	async notes(document: Song, chains: string[] | undefined, cycles: number): Promise<Answer | { error: string; parts?: undefined }> {
 		const session = await this.session(document);
 		if (!session) return { error: 'the song has no engine: open it in the Strudel editor first' };
 		const answer = await this.answers.ask((id) => {

@@ -1,23 +1,22 @@
-import type * as vscode from 'vscode';
+import type { Song } from '#host';
 import { sliderKeys } from '../shared/automation';
 import { type Edits, type MixerModel, readChains } from '../shared/chains';
 import { macroMapEdits, macroMappingEdits, macroRenameEdits, macroSliderValue, readPerformanceCode, snapshotEdits } from '../shared/macroCode';
 import { emptyPerformance, morphValues, sameValues, type SliderRange, type SongPerformance, sliderText } from '../shared/macros';
 import { replacedSliders } from '../shared/marks';
 import type { ToMixer } from '../shared/mixer';
-import { lf } from '../shared/sync';
 
 /** A live value of a slider is trusted over the number in the code this long: the code is written 150 ms after a move. */
 const LIVE_FOR = 3000;
 
 export interface PerformanceDeps {
-	document(): vscode.TextDocument | undefined;
+	document(): Song | undefined;
 	/** Moves a slider as a fader does: the sound at once, the number in the code shortly after. */
 	moveSlider(index: number, value: string): void;
 	/** The last live value of a slider and when it came, newer than the code for a moment. */
 	live(index: number): { value: number; at: number } | undefined;
 	/** Writes edits made on `text` as one undo step and evaluates the song where it plays. */
-	write(document: vscode.TextDocument, text: string, edits: Edits): Promise<void>;
+	write(document: Song, text: string, edits: Edits): Promise<void>;
 	post(message: ToMixer): void;
 }
 
@@ -38,15 +37,15 @@ export class Performance {
 	refresh(model: MixerModel | undefined, songChanged = false): void {
 		const document = this.deps.document();
 		if (songChanged) this.morphState = undefined;
-		this.current = document ? readPerformanceCode(lf(document.getText()), model) : emptyPerformance();
+		this.current = document ? readPerformanceCode(document.text, model) : emptyPerformance();
 		const morph = this.morphState && { slot: this.morphState.slot, amount: this.morphState.amount };
-		this.deps.post({ type: 'performance', performance: this.current, keys: model && document ? sliderKeys(model, replacedSliders(lf(document.getText()))) : [], morph });
+		this.deps.post({ type: 'performance', performance: this.current, keys: model && document ? sliderKeys(model, replacedSliders(document.text)) : [], morph });
 	}
 
-	private read(): { document: vscode.TextDocument; text: string; model: MixerModel } | undefined {
+	private read(): { document: Song; text: string; model: MixerModel } | undefined {
 		const document = this.deps.document();
 		if (!document) return undefined;
-		const text = lf(document.getText());
+		const text = document.text;
 		const model = readChains(text);
 		return 'error' in model ? undefined : { document, text, model };
 	}
@@ -148,7 +147,7 @@ export class Performance {
 	/** For the integration test: the song's macros and snapshots, the slider values by name, and the lines that hold them. */
 	state(): { macros: SongPerformance['macros']; snapshots: SongPerformance['snapshots']; values: Record<string, number>; keys: string[]; code: string[] } {
 		const document = this.deps.document();
-		const lines = document ? lf(document.getText()).split('\n') : [];
+		const lines = document ? document.text.split('\n') : [];
 		return {
 			macros: this.current.macros,
 			snapshots: this.current.snapshots,

@@ -33,4 +33,20 @@ export const notices: Notices = {
 				onCancel: (listener) => token.onCancellationRequested(() => listener()),
 			}),
 		),
+	status: (action) => {
+		// On the right, beside the language of the file: it is about the file in front.
+		const item = vscode.window.createStatusBarItem('strdltn.status', vscode.StatusBarAlignment.Right, 101);
+		item.name = 'strdltn';
+		item.command = action;
+		return {
+			show: ({ text, hint, bad }) => {
+				item.text = text;
+				item.tooltip = hint;
+				item.backgroundColor = bad ? new vscode.ThemeColor('statusBarItem.errorBackground') : undefined;
+				item.show();
+			},
+			hide: () => item.hide(),
+			dispose: () => item.dispose(),
+		};
+	},
 };

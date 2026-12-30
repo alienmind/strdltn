@@ -1,6 +1,6 @@
 // What every engine (a Session: a Strudel editor tab or a stage) reports to, and where each report goes: the views that
 // follow the clock, the clip editors, the Arrangement, the tutorial, the Devices view.
-import { actions, notices, placeOf, project } from '#host';
+import { actions, notices, project } from '#host';
 import { findFunction } from '../shared/functionHelp';
 import { removeMapping } from './mappings';
 import { metersWanted } from './meterFollow';
@@ -15,7 +15,6 @@ export function createSessionHost(p: Parts): SessionHost {
 		packs: p.packs,
 		firmwareCache: p.firmwareCache,
 		midi: p.midi,
-		diagnostics: p.diagnostics,
 		engineSilent: () => p.remoteEngine.active,
 		onDispose: (session) => {
 			p.sessions.all.delete(session);
@@ -25,7 +24,7 @@ export function createSessionHost(p: Parts): SessionHost {
 			p.plugins.follow(session);
 			p.devices.forget(session);
 			p.clipSlot.pageGone(session);
-			if (session.viewMode !== 'strudel') p.arrangement.setPage(session.document.uri.toString(), undefined);
+			if (session.viewMode !== 'strudel') p.arrangement.setPage(session.document.key, undefined);
 			p.status.update();
 		},
 		onSounds: (list) => {
@@ -99,7 +98,7 @@ function pageReports(p: Parts): Partial<SessionHost> {
 		onClipEditor: (session, message) => p.clipSlot.fromPage(session, message),
 		onFront: () => p.viewModes?.follow(),
 		onViewMode: (session, mode) => {
-			p.arrangement.setPage(session.document.uri.toString(), mode === 'strudel' ? undefined : (message) => session.arrangement(message));
+			p.arrangement.setPage(session.document.key, mode === 'strudel' ? undefined : (message) => session.arrangement(message));
 			p.viewModes.follow();
 			p.tour.viewMode(session.document, mode);
 		},
@@ -109,7 +108,7 @@ function pageReports(p: Parts): Partial<SessionHost> {
 		onReady: (session) => {
 			p.plugins.ready(session);
 			if (session.mode === 'editor') p.tutorial.pageReady(session.document);
-			if (session.mode === 'editor') tourPages.attach('editor', session.panel.webview, placeOf(session.document.uri));
+			if (session.mode === 'editor') tourPages.attach('editor', session.panel.webview, session.document.place);
 			p.clipSlot.pageReady(session);
 		},
 		onDrop: (document, offset, info) => p.edits.dropOntoDocument(document, offset, info),
@@ -135,8 +134,8 @@ function tutorialReports(p: Parts): Partial<SessionHost> {
 function deviceReports(p: Parts): Partial<SessionHost> {
 	return {
 		onWantEmuWasm: () => p.market.emuWasmFile().catch(() => undefined),
-		onFirmwareStoreRead: (session, firmware) => p.firmwareStore.read(placeOf(session.document.uri), firmware),
-		onFirmwareStore: (session, firmware, name, data) => void p.firmwareStore.write(placeOf(session.document.uri), firmware, name, data),
+		onFirmwareStoreRead: (session, firmware) => p.firmwareStore.read(session.document.place, firmware),
+		onFirmwareStore: (session, firmware, name, data) => void p.firmwareStore.write(session.document.place, firmware, name, data),
 		onDevices: (session, list) => p.devices.setDevices(session, list),
 		onFrame: (session, key, px, values) => p.devices.frame(session, key, px, values),
 		onPartLive: (session, message) => p.rack.partLive(session.document, message),
@@ -147,7 +146,7 @@ function deviceReports(p: Parts): Partial<SessionHost> {
 function stopRivals(p: Parts, session: Session): void {
 	if (!session.started) return;
 	for (const rival of p.sessions.rivals(session)) {
-		p.output.line(`[engines] ${project.label(placeOf(session.document.uri))}: plays in the ${session.mode} now, so it stops in the ${rival.mode}`);
+		p.output.line(`[engines] ${project.label(session.document.place)}: plays in the ${session.mode} now, so it stops in the ${rival.mode}`);
 		rival.stop();
 	}
 }
@@ -172,7 +171,7 @@ function stateChanged(p: Parts, session: Session): void {
 /** A recording or a render came back: written next to the song as .wav and .mp3, and said so. */
 async function audioCameBack(p: Parts, session: Session, kind: 'record' | 'render', wav: Uint8Array, info: { seconds: number; peak?: number }): Promise<void> {
 	try {
-		const files = await saveAudio(placeOf(session.document.uri), kind, wav);
+		const files = await saveAudio(session.document.place, kind, wav);
 		const clipped = info.peak !== undefined && info.peak > 1 ? `, clipped: it peaked at ${info.peak.toFixed(2)} of full scale` : '';
 		p.output.line(`${kind}: ${files.map((f) => project.label(f)).join(', ')} (${info.seconds.toFixed(1)} s${clipped})`);
 		void p.songs.refresh();

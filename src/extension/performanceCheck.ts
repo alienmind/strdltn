@@ -116,7 +116,7 @@ export class PerformanceCheck {
 		if (remote.active) {
 			const playing = remote.playing;
 			const state = playing && ((await remote.page.state()) as EngineState | undefined);
-			return state ? { song: playing.uri.path.split('/').pop() ?? '?', ...enginePerf(state.audio) } : undefined;
+			return state ? { song: playing.name, ...enginePerf(state.audio) } : undefined;
 		}
 		const session = this.p.sessions.playingElsewhere();
 		if (!session?.ready) return undefined;

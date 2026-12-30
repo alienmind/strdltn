@@ -1,11 +1,9 @@
 // The master plugins made and wired, and their commands: add one from a file, from the workspace's plugins/ folder or from
 // an address; put it on the song and open its window; take it off.
-import { actions, type Choice, desk, disk, type Disposable, notices, project } from '#host';
-import * as vscode from 'vscode';
+import { actions, type Choice, desk, disk, type Disposable, notices, project, type Song, texts } from '#host';
 import { readChain } from '../../shared/masterChain';
 import { accessOf, type InstalledPlugin } from '../../shared/plugins';
 import type { Parts } from '../parts';
-import { isStrudel } from '../songSessions';
 import { MasterPlugins } from './host';
 import { PluginLibrary } from './library';
 import { PluginWindows } from './windows';
@@ -42,7 +40,7 @@ export class PluginCommands {
 	async show(): Promise<void> {
 		await this.library.refresh();
 		const document = this.song();
-		const chain = document ? readChain(document.getText()) : [];
+		const chain = document ? readChain(document.text) : [];
 		const on = (plugin: InstalledPlugin) => chain.some((entry) => entry.id === plugin.id);
 		const row = (plugin: InstalledPlugin): Entry => ({ label: plugin.name, description: `${plugin.version}  ${plugin.vendor}`, detail: on(plugin) ? 'On this song: open its window' : 'Put it on the master of this song and open its window', run: () => this.use(plugin) });
 		const installed = this.library.all();
@@ -67,9 +65,8 @@ export class PluginCommands {
 		]);
 	}
 
-	private song(): vscode.TextDocument | undefined {
-		const native = vscode.window.activeTextEditor;
-		return this.p.sessions.front()?.document ?? (isStrudel(native) ? native.document : undefined) ?? this.p.sessions.last('editor')?.document;
+	private song(): Song | undefined {
+		return this.p.sessions.front()?.document ?? texts.front?.song ?? this.p.sessions.last('editor')?.document;
 	}
 
 	private async addFromDialog(): Promise<void> {

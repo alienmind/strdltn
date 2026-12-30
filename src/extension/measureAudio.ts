@@ -2,9 +2,8 @@
 // dropped notes, audio thread underruns, main thread stalls), and writes the report to the output channel, the
 // clipboard and a JSON file. `strdltn: Copy the audio probe for the browser` gives the same probe for upstream's page,
 // so the two compare. The measuring is in the page: src/webview/audioProbe.ts.
-import { actions, desk, disk, type Disposable, home, notices, type Place, placeOf, project, settings } from '#host';
+import { actions, desk, disk, type Disposable, home, notices, type Place, project, settings, texts } from '#host';
 import * as os from 'node:os';
-import * as vscode from 'vscode';
 import { Answers } from '../shared/answers';
 import { type AudioReport, audioReportLines, checkMeasurement, type HostAudioFacts } from '../shared/audioReport';
 import { latencyLabel, latencyOf } from '../shared/latency';
@@ -64,16 +63,16 @@ export class MeasureAudio {
 	private async playingSession(): Promise<Session | undefined> {
 		const playing = this.p.sessions.playingElsewhere();
 		if (playing) return playing;
-		const native = vscode.window.activeTextEditor?.document;
-		const session = this.p.sessions.frontEditor() ?? (native?.languageId === 'strudel' ? this.p.sessions.ready(native) : undefined);
+		const native = texts.front?.song;
+		const session = this.p.sessions.frontEditor() ?? (native ? this.p.sessions.ready(native) : undefined);
 		if (session) session.play();
-		else if (native?.languageId === 'strudel') this.p.sessions.play(native);
+		else if (native) this.p.sessions.play(native);
 		else return undefined;
 		return poll(() => this.p.sessions.playingElsewhere(), START_MS);
 	}
 
 	private async measure(session: Session, bars: number): Promise<Answer | undefined> {
-		const name = session.document.uri.path.split('/').pop();
+		const name = session.document.name;
 		// After a Play from a stopped song the webview's scheduler starts before the page takes the song over. That
 		// webview is silent in browser mode, its context never runs, so measured there the bars never end.
 		if (this.p.remoteEngine.active) await poll(() => (this.p.remoteEngine.owns(session) ? true : undefined), START_MS);
@@ -104,7 +103,7 @@ export class MeasureAudio {
 			platform: `${process.platform} ${process.arch} ${os.release()}`,
 			cpus: cpus.length,
 			cpuModel: cpus[0]?.model.trim() ?? '?',
-			song: `${session.document.uri.path.split('/').pop()} (${session.mode})`,
+			song: `${session.document.name} (${session.mode})`,
 			views: viewsInSight(this.p),
 			settings: { highPriority: settings.get('strdltn.engine.highPriority'), frameRate: settings.get('strdltn.visuals.frameRate'), visualsInEditor: settings.get('strdltn.visuals.inEditor'), engineHost: this.p.remoteEngine.active ? 'browser' : 'webview', latency: latencyLabel(latencyOf(settings.get('strdltn.engine.latency'))) },
 		};
@@ -116,7 +115,7 @@ export class MeasureAudio {
 		for (const line of audioReportLines(report)) this.p.output.line(line);
 		this.p.output.show();
 		await desk.copy(json);
-		const file = await reportFile(placeOf(session.document.uri), report.host?.at ?? new Date().toISOString());
+		const file = await reportFile(session.document.place, report.host?.at ?? new Date().toISOString());
 		try {
 			await disk.write(file, json);
 			this.p.output.line(`audio measurement saved to ${project.label(file)}`);

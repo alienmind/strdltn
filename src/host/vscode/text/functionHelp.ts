@@ -1,8 +1,8 @@
-import { type Disposable, together } from '#host';
+import { type Disposable, together } from '../../model/signal';
 import * as vscode from 'vscode';
-import type { FunctionDoc } from '../shared/catalog';
-import { findFunction, helpMarkdown, signature } from '../shared/functionHelp';
-import { activeParam, callAt, completeFunctions, completionAt, signatureParts } from '../shared/signatureHelp';
+import type { FunctionDoc } from '../../../shared/catalog';
+import { findFunction, helpMarkdown, signature } from '../../../shared/functionHelp';
+import { activeParam, callAt, completeFunctions, completionAt, signatureParts } from '../../../shared/signatureHelp';
 import { registerFunctionHover } from './functionHover';
 
 const STRUDEL: vscode.DocumentSelector = { language: 'strudel' };

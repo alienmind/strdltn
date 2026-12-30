@@ -1,18 +1,16 @@
 // The MIDI menu of a clip in the Arrangement: the clip as a .mid file on the system clipboard, in a file or in a drag
 // out of the page, and a .mid file from the clipboard or a dialog put into the song. The notes come from the engine, so
 // a clip made by code gives what it plays. See "MIDI clips" in doc/ARCHITECTURE.md.
-import { disk, type Log, notices, Place, placeOf } from '#host';
+import { disk, type Log, notices, Place, type Song } from '#host';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import * as vscode from 'vscode';
 import { songBars, songSections } from '../shared/arrangement';
 import { singleEdit } from '../shared/clipEdit';
 import { parseArrangement } from '../shared/controls';
 import { clipFile, clipFileName, clipNotes, type MidiInstrument, midiInstruments } from '../shared/midiClip';
 import { pasteInstrument } from '../shared/midiPaste';
 import { partName } from '../shared/midiRender';
-import { lf } from '../shared/sync';
 import type { ClipFileMessage, ClipMidiMessage } from './arrangement';
 import { copiedFiles, copyFile, noFileClipboard } from './fileClipboard';
 import type { MidiExport } from './midiExport';
@@ -29,11 +27,11 @@ export class ClipMidi {
 	constructor(
 		private readonly output: Log,
 		private readonly engine: Pick<MidiExport, 'notes'>,
-		private readonly evaluate: (document: vscode.TextDocument) => void,
+		private readonly evaluate: (document: Song) => void,
 	) {}
 
 	/** Does what the menu asked; the answer to a `drag` goes back to the page. */
-	async handle(document: vscode.TextDocument, part: Part, message: ClipMidiMessage): Promise<ClipFileMessage | undefined> {
+	async handle(document: Song, part: Part, message: ClipMidiMessage): Promise<ClipFileMessage | undefined> {
 		try {
 			switch (message.op) {
 				case 'copy':
@@ -57,7 +55,7 @@ export class ClipMidi {
 	}
 
 	/** The clip as the bytes of a .mid file. Throws with the reason when there is none. */
-	private async file(document: vscode.TextDocument, part: Part, { start, bars }: OutMessage): Promise<{ name: string; bytes: Uint8Array; notes: number }> {
+	private async file(document: Song, part: Part, { start, bars }: OutMessage): Promise<{ name: string; bytes: Uint8Array; notes: number }> {
 		if (!part) throw new Error('a member of a stack has no notes of its own to copy: split the song into tracks first');
 		const answer = await this.engine.notes(document, [part.label], start + bars);
 		if ('error' in answer && answer.error) throw new Error(answer.error);
@@ -65,10 +63,10 @@ export class ClipMidi {
 		if (!haps || !('cps' in answer)) throw new Error(`the engine has no part ${part.label}: play the song once`);
 		const notes = clipNotes(haps, start, bars);
 		if (!notes.length) throw new Error('the clip has no notes and no drum sounds a MIDI file can hold');
-		return { name: clipFileName(basename(document.uri.path), part.label, start), bytes: clipFile(partName(part.label), answer.cps, bars, notes), notes: notes.length };
+		return { name: clipFileName(basename(document.place.path), part.label, start), bytes: clipFile(partName(part.label), answer.cps, bars, notes), notes: notes.length };
 	}
 
-	private async copy(document: vscode.TextDocument, part: Part, message: OutMessage): Promise<void> {
+	private async copy(document: Song, part: Part, message: OutMessage): Promise<void> {
 		const none = noFileClipboard();
 		if (none) throw new Error(`the clip cannot be copied as a file: ${none}. Use Export as .mid`);
 		const { name, bytes, notes } = await this.file(document, part, message);
@@ -81,15 +79,15 @@ export class ClipMidi {
 		this.say(`copied ${name} (${plural(notes, 'note')}): paste it in a file browser`);
 	}
 
-	private async export(document: vscode.TextDocument, part: Part, message: OutMessage): Promise<void> {
+	private async export(document: Song, part: Part, message: OutMessage): Promise<void> {
 		const { name, bytes, notes } = await this.file(document, part, message);
-		const target = await disk.askWhere(placeOf(document.uri).at('..', name), FILTERS);
+		const target = await disk.askWhere(document.place.at('..', name), FILTERS);
 		if (!target) return;
 		await disk.write(target, bytes);
 		this.say(`wrote ${basename(target.path)} (${plural(notes, 'note')})`);
 	}
 
-	private async paste(document: vscode.TextDocument, chain: number | undefined, start: number): Promise<void> {
+	private async paste(document: Song, chain: number | undefined, start: number): Promise<void> {
 		const none = noFileClipboard();
 		if (none) throw new Error(`a file cannot be pasted: ${none}. Use Import .mid`);
 		const path = (await copiedFiles()).find((file) => /\.midi?$/i.test(file));
@@ -97,16 +95,16 @@ export class ClipMidi {
 		await this.put(document, chain, start, Place.onDisk(path));
 	}
 
-	private async import(document: vscode.TextDocument, chain: number | undefined, start: number): Promise<void> {
-		const [picked] = await disk.ask({ endings: FILTERS, button: 'Import', from: placeOf(document.uri).folder });
+	private async import(document: Song, chain: number | undefined, start: number): Promise<void> {
+		const [picked] = await disk.ask({ endings: FILTERS, button: 'Import', from: document.place.folder });
 		if (picked) await this.put(document, chain, start, picked);
 	}
 
 	/** The instruments of a file into the song as one edit: one goes into the part clicked, several get a part each. */
-	private async put(document: vscode.TextDocument, chain: number | undefined, start: number, uri: Place): Promise<void> {
+	private async put(document: Song, chain: number | undefined, start: number, uri: Place): Promise<void> {
 		const instruments = await pickInstruments(basename(uri.path), readInstruments(basename(uri.path), await disk.read(uri)));
 		if (!instruments?.length) return;
-		const text = lf(document.getText());
+		const text = document.text;
 		const total = songBars(songSections(parseArrangement(text).sections));
 		let code = text;
 		let cut = 0;
@@ -118,7 +116,7 @@ export class ClipMidi {
 			cut = Math.max(cut, pasted.cut);
 			if (pasted.part) parts.push(`$${pasted.part}`);
 		}
-		if (!(await applyEdits(document, text, { edits: [singleEdit(text, code)] }))) return;
+		if (!(await applyEdits(document, { edits: [singleEdit(text, code)] }))) return;
 		this.evaluate(document);
 		const where = parts.length ? `new ${parts.length === 1 ? 'track' : 'tracks'} ${parts.join(', ')}` : 'a new clip';
 		this.say(`${basename(uri.path)}: ${where} at bar ${start + 1}${cut ? `, ${plural(cut, 'bar')} cut at the end of the song` : ''}`);

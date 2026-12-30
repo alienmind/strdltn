@@ -5,7 +5,7 @@ import { Place } from '../model/place';
 import { disposable, Signal } from '../model/signal';
 import { executeCommand, commandNames, registerCommand } from './commands';
 import { placeOf, uriOf } from './project';
-import { running, startTask } from './prompts';
+import { running, startTask, StatusBarItem } from './prompts';
 import { settings as kept, stateOf } from './settings';
 import { ask, post } from './shell';
 import { Uri } from './uri';
@@ -13,6 +13,10 @@ import { Uri } from './uri';
 export * from '../model/model';
 export * from '../model/place';
 export * from '../model/signal';
+export * from '../model/song';
+export * from '../model/tabs';
+export { documentOf, songOf, songs } from './documents';
+export { problems, tabs, texts } from './tabs';
 export { disk, home, placeOf, project, uriOf } from './project';
 
 export const settings: Settings = {
@@ -64,6 +68,20 @@ export const notices: Notices = {
 			if (!wrong) return answer;
 			shown = answer;
 		}
+	},
+	status: (action) => {
+		const line = new StatusBarItem('strdltn.status');
+		line.command = action;
+		return {
+			show: ({ text, hint, bad }) => {
+				line.text = text;
+				line.tooltip = hint;
+				line.backgroundColor = bad;
+				line.show();
+			},
+			hide: () => line.hide(),
+			dispose: () => line.hide(),
+		};
 	},
 	during: async ({ title, cancellable = false, quiet = false }, run) => {
 		const cancel = new Signal<void>();

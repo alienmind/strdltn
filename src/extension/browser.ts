@@ -1,4 +1,4 @@
-import { actions, desk, disk, type Disposable, home, type Log, notices, type Place, project, settings, stores, uriOf } from '#host';
+import { actions, desk, disk, type Disposable, home, type Log, notices, type Place, project, settings, songs, stores, tabs, uriOf } from '#host';
 import * as vscode from 'vscode';
 import type { MidiPorts } from '../shared/midi';
 import type { BrowserFilterState, BrowserPage, FromBrowser, HotSwapState, ToBrowser } from '../shared/browser';
@@ -566,7 +566,7 @@ export class BrowserView {
 		this.rebuild();
 		const path = this.songs.pathOf(uri);
 		const id = path && `song:${path}`;
-		await actions.run('vscode.openWith', uri, 'strdltn.editor');
+		await tabs.show(uri, 'song');
 		if (path) {
 			const cut = path.lastIndexOf('/');
 			this.show({ category: 'songs', group: cut >= 0 ? path.slice(0, cut) : '.', query: '', chips: [] });
@@ -595,9 +595,7 @@ export class BrowserView {
 		const caseOnly = target.path.toLowerCase() === uri.path.toLowerCase();
 		const exists = !!(await disk.facts(target));
 		if (!caseOnly && exists) return { error: `${result.name} is there already.` };
-		const edit = new vscode.WorkspaceEdit();
-		edit.renameFile(uriOf(uri), uriOf(target), { overwrite: false });
-		if (!(await vscode.workspace.applyEdit(edit))) return { error: `VS Code did not rename ${uri.path.split('/').pop()}.` };
+		if (!(await songs.rename(uri, target))) return { error: `VS Code did not rename ${uri.path.split('/').pop()}.` };
 		await Promise.all([this.songs.refresh(), this.snippets.refresh()]);
 		this.rebuild();
 		this.output.line(`browser: renamed ${project.label(uri)} to ${result.name}`);
@@ -618,10 +616,7 @@ export class BrowserView {
 			if (answer !== 'Move to Trash') return false;
 		}
 		this.actions.stopSong?.(uri);
-		const tabs = vscode.window.tabGroups.all
-			.flatMap((group) => group.tabs)
-			.filter((tab) => (tab.input as { uri?: vscode.Uri } | undefined)?.uri?.toString() === uri.key && !tab.isDirty);
-		if (tabs.length) await vscode.window.tabGroups.close(tabs, true);
+		await Promise.all(tabs.all.filter((tab) => tab.place?.same(uri) && !tab.unsaved).map((tab) => tab.close()));
 		try {
 			await disk.remove(uri, { trash: true });
 		} catch (error) {
@@ -639,17 +634,16 @@ export class BrowserView {
 
 	private async open(item: CatalogItem): Promise<void> {
 		// A render opens in VS Code's own media preview, which plays .wav and .mp3. A song or a snippet opens in the
-		// Strudel editor by name, not by `vscode.open`, which follows `workbench.editorAssociations` (the native editor
-		// is never the default). The header of a snippet shows in the Strudel editor too, so its tags can be edited there.
+		// Strudel editor by name, not in the one VS Code would choose, which follows `workbench.editorAssociations`. The header of a snippet shows in the Strudel editor too, so its tags can be edited there.
 		if (item.kind === 'render') {
 			const uri = item.path && this.songs.uri(item.path);
-			if (uri) await actions.run('vscode.open', uri);
+			if (uri) await tabs.show(uri);
 			return;
 		}
 		if (item.kind === 'tutorial') return this.actions.openTutorial?.(item.id.slice('tutorial:'.length));
 		const uri =
 			item.kind === 'song' ? item.path && this.songs.uri(item.path) : item.kind === 'snippet' ? this.snippets.find(item.id.slice('snippet:'.length))?.uri : undefined;
-		if (uri) await actions.run('vscode.openWith', uri, 'strdltn.editor');
+		if (uri) await tabs.show(uri, 'song');
 	}
 
 	/**
@@ -658,17 +652,17 @@ export class BrowserView {
 	 * set on a snippet this way; the others stay in the project file too.
 	 */
 	private async setTags(ids: string[], add: string[], remove: string[]): Promise<void> {
-		const edit = new vscode.WorkspaceEdit();
 		let editsFiles = false;
 		for (const id of ids) {
 			const item = this.item(id);
 			const snippet = item?.kind === 'snippet' ? this.snippets.find(id.slice('snippet:'.length)) : undefined;
 			if (snippet && item) {
-				const document = await vscode.workspace.openTextDocument(uriOf(snippet.uri));
-				const before = document.getText();
-				const after = setSnippetTags(before, snippetWords(item.tags, add, remove));
-				if (after !== before) {
-					edit.replace(uriOf(snippet.uri), new vscode.Range(document.positionAt(0), document.positionAt(before.length)), after);
+				const file = await songs.read(snippet.uri);
+				const { text } = file;
+				const tagged = setSnippetTags(text, snippetWords(item.tags, add, remove));
+				if (tagged !== text) {
+					await file.edit([{ from: 0, to: text.length, insert: tagged }]);
+					await file.save();
 					editsFiles = true;
 				}
 			}
@@ -676,8 +670,6 @@ export class BrowserView {
 			entry.tags = indexTags(entry.tags, add, remove, !!snippet);
 		}
 		if (editsFiles) {
-			await vscode.workspace.applyEdit(edit);
-			await Promise.all([...edit.entries()].map(([uri]) => vscode.workspace.openTextDocument(uri).then((document) => document.save())));
 			await this.snippets.refresh();
 		}
 		await this.saveUser();

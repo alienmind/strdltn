@@ -1,7 +1,7 @@
 // What the page of a song loads from the workspace: the samples and firmware folders nearest to the song, the remote
 // packs it names with their cached copies, and the cached firmwares. The page reaches a file by an address the host
 // gives it; `PageAddresses` makes that address, so a page served outside a webview (a browser page) can get its own.
-import { disk, type Place, placeOf, project, settings } from '#host';
+import { disk, type Place, project, settings, type Song } from '#host';
 import * as vscode from 'vscode';
 import { findFirmwareUrls, type FirmwareCacheMap } from '../shared/firmware';
 import { findPackSources, type PackInfo } from '../shared/packs';
@@ -15,7 +15,7 @@ import { scanSamples } from './samples';
 export type PageAddresses = Pick<vscode.Webview, 'asWebviewUri'>;
 
 export interface PageResourcesDeps {
-	document: vscode.TextDocument;
+	document: Song;
 	addresses: PageAddresses;
 	packs: PackCache;
 	firmwareCache: FirmwareCache;
@@ -82,16 +82,16 @@ export class PageResources {
 	 * once, so their sounds are in the Sounds view before the song has played.
 	 */
 	async sendPacks(download = true): Promise<void> {
-		if (!this.deps.ready() || !project.folderOf(placeOf(this.deps.document.uri))) return;
+		if (!this.deps.ready() || !project.folderOf(this.deps.document.place)) return;
 		this.deps.post({ type: 'packs', packs: await this.packInfos(download) });
 	}
 
 	/** The remote packs the song loads, with the cached copy of the ones we have; starts the download of the others. */
 	async packInfos(download = true): Promise<PackInfo[]> {
 		const { document, packs: cache, addresses } = this.deps;
-		const folder = project.folderOf(placeOf(document.uri));
+		const folder = project.folderOf(document.place);
 		if (!folder) return [];
-		const sources = findPackSources(document.getText());
+		const sources = findPackSources(document.text);
 		const packs = await Promise.all(sources.map((source) => cache.info(source, folder, addresses)));
 		if (download) for (const pack of packs) if (!pack.cached) void cache.ensure(pack.source, folder);
 		return packs;
@@ -102,17 +102,17 @@ export class PageResources {
 	 * download of the others. The webview loads a cached one from the copy and the rest from the network.
 	 */
 	async sendFirmwareCache(): Promise<void> {
-		if (!this.deps.ready() || !project.folderOf(placeOf(this.deps.document.uri))) return;
+		if (!this.deps.ready() || !project.folderOf(this.deps.document.place)) return;
 		this.deps.post({ type: 'firmwareCache', map: await this.firmwareCacheMap() });
 	}
 
 	/** The firmware addresses of the song that are cached, with the address of each copy; starts the download of the others. */
 	async firmwareCacheMap(): Promise<FirmwareCacheMap> {
 		const { document, firmwareCache, addresses } = this.deps;
-		const folder = project.folderOf(placeOf(document.uri));
+		const folder = project.folderOf(document.place);
 		const map: FirmwareCacheMap = {};
 		if (!folder) return map;
-		for (const url of findFirmwareUrls(document.getText())) {
+		for (const url of findFirmwareUrls(document.text)) {
 			const cached = await firmwareCache.cached(url, folder, addresses);
 			if (cached) map[url] = cached;
 			else void firmwareCache.ensure(url, folder);
@@ -135,7 +135,7 @@ export class PageResources {
 	}
 
 	private async nearestFolder(name: string): Promise<Place> {
-		const song = placeOf(this.deps.document.uri);
+		const song = this.deps.document.place;
 		const candidates = foldersUp(song, project.folderOf(song)).map((folder) => folder.at(name));
 		// One that does not open counts as not there: look one folder up.
 		for (const candidate of candidates) if ((await disk.facts(candidate).catch(() => undefined))?.folder) return candidate;

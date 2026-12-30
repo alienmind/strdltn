@@ -1,10 +1,9 @@
-import { type Log, notices, type Place, placeOf, project, settings } from '#host';
+import { type Log, notices, type Place, project, settings, type Song, songs, tabs, texts } from '#host';
 import * as vscode from 'vscode';
 import { type ActivityReport, type ArrangementMode, songBars, type FromArrangement, type JumpState, type Lane, laneKey, songSections, type ToArrangement } from '../shared/arrangement';
 import type { AutomationView, Point } from '../shared/automation';
 import { memberToggleEdits, readChains } from '../shared/chains';
 import { type ClockSnapshot, parseArrangement } from '../shared/controls';
-import { lf } from '../shared/sync';
 import type { ClipLaunch, ClipLaunchView } from '../shared/clipLaunch';
 import { type ClipGesture, type CopiedClip, clipGesture, copyClip, singleEdit, soloClipCode } from '../shared/clipEdit';
 import { CLIP_KEY, partForm, partForms } from '../shared/partClips';
@@ -26,31 +25,31 @@ export interface ArrangementActions {
 	/** The song in front shows `mode` in its tab's viewport. */
 	show(mode: ArrangementMode): Promise<void>;
 	/** Plays the song from cycle `cycle` at once (the existing seek of Music Controls). */
-	seek(document: vscode.TextDocument, cycle: number): void;
+	seek(document: Song, cycle: number): void;
 	/** Jumps to a section at the next bar line. False when no engine plays the song. */
-	launch(document: vscode.TextDocument, section: number): boolean;
+	launch(document: Song, section: number): boolean;
 	/** A part (its engine label) loops a section or a clip from the next bar line, or stops there. False when the song does not play. */
-	launchClip(document: vscode.TextDocument, launch: ClipLaunch): boolean;
+	launchClip(document: Song, launch: ClipLaunch): boolean;
 	/** M or S of a chain, the same edit as the gutter's and the Faders view's. */
-	toggleChain(document: vscode.TextDocument, chain: number, button: 'mute' | 'solo'): Promise<void>;
-	isPlaying(document: vscode.TextDocument): boolean;
+	toggleChain(document: Song, chain: number, button: 'mute' | 'solo'): Promise<void>;
+	isPlaying(document: Song): boolean;
 	/** A double click on a clip: its part's clip editor, from the clip's first bar, on clip `clip` of a part in clip form. */
-	openClip(document: vscode.TextDocument, chain: number, bar: number, clip?: string): void;
+	openClip(document: Song, chain: number, bar: number, clip?: string): void;
 	/** Shows the code at `offset` in the song's editor: a double click on a clip of a part made by code. */
-	reveal(document: vscode.TextDocument, offset: number): void;
+	reveal(document: Song, offset: number): void;
 	/** Evaluates the song again if it plays, so an edit of its clips is heard. */
-	evaluate(document: vscode.TextDocument): void;
+	evaluate(document: Song): void;
 	/** The MIDI menu of a clip (src/extension/clipMidi.ts). `part`: its engine label and its index among the parts; none for a member of a stack. The answer to `drag` goes to the page. */
-	clipMidi(document: vscode.TextDocument, part: { label: string; chain: number } | undefined, message: ClipMidiMessage): Promise<ClipFileMessage | undefined>;
+	clipMidi(document: Song, part: { label: string; chain: number } | undefined, message: ClipMidiMessage): Promise<ClipFileMessage | undefined>;
 	/** A song came to the front. */
-	fronted(document: vscode.TextDocument): void;
+	fronted(document: Song): void;
 	/** Starts the song, as Play in Music Controls does. */
-	play(document: vscode.TextDocument): void;
+	play(document: Song): void;
 	/** The song's automation lanes, as the view draws them. */
-	automation(document: vscode.TextDocument): AutomationView;
+	automation(document: Song): AutomationView;
 	/** An edit of a lane, or its LED. */
-	automationPoints(document: vscode.TextDocument, key: string, points: Point[]): Promise<void>;
-	automationOn(document: vscode.TextDocument, key: string, on: boolean): Promise<void>;
+	automationPoints(document: Song, key: string, points: Point[]): Promise<void>;
+	automationOn(document: Song, key: string, on: boolean): Promise<void>;
 }
 
 /** A pause after typing before the chains are read again, as the Faders view waits. */
@@ -64,7 +63,7 @@ const PAUSE = 300;
  * evaluation. See "Arrangement view" in doc/ARCHITECTURE.md.
  */
 export class ArrangementView {
-	private document?: vscode.TextDocument;
+	private document?: Song;
 	private timer?: ReturnType<typeof setTimeout>;
 	/** The last sampling of each song, by URI, so a song brought back to the front shows its clips at once. */
 	private readonly reports = new Map<string, ActivityReport>();
@@ -94,17 +93,16 @@ export class ArrangementView {
 		private readonly actions: ArrangementActions,
 	) {
 		context.subscriptions.push(
-			vscode.window.tabGroups.onDidChangeTabs(() => this.follow()),
-			vscode.window.tabGroups.onDidChangeTabGroups(() => this.follow()),
-			vscode.window.onDidChangeActiveTextEditor(() => this.follow()),
-			vscode.workspace.onDidChangeTextDocument((event) => {
-				if (event.document !== this.document) return;
+			tabs.onChange(() => this.follow()),
+			texts.onFront(() => this.follow()),
+			songs.onChange((event) => {
+				if (event.song !== this.document) return;
 				clearTimeout(this.timer);
 				this.timer = setTimeout(() => this.send(), PAUSE);
 			}),
-			vscode.workspace.onDidCloseTextDocument((document) => {
-				this.reports.delete(document.uri.toString());
-				this.clocks.delete(document.uri.toString());
+			songs.onClose((document) => {
+				this.reports.delete(document.key);
+				this.clocks.delete(document.key);
 				if (document !== this.document) return;
 				this.document = undefined;
 			}),
@@ -133,10 +131,10 @@ export class ArrangementView {
 	 * A message of the page of `document`. With two songs side by side a gesture can arrive before VS Code says that its
 	 * tab came to the front: it is for the song of its own page.
 	 */
-	fromPage(document: vscode.TextDocument, message: FromArrangement): void {
+	fromPage(document: Song, message: FromArrangement): void {
 		if (document !== this.document) {
 			if (message.type === 'state' || message.type === 'log') return;
-			if (message.type === 'ready') return this.sendTo(document.uri.toString());
+			if (message.type === 'ready') return this.sendTo(document.key);
 			this.use(document);
 		}
 		this.handle(message);
@@ -144,7 +142,7 @@ export class ArrangementView {
 
 	/** The model of a song that is not in front, for its own page. */
 	private sendTo(uri: string): void {
-		const document = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri);
+		const document = songs.find(uri);
 		if (document) this.send(document);
 	}
 
@@ -162,7 +160,7 @@ export class ArrangementView {
 	}
 
 	/** The parts, rows and cells of the Session: read again only for another text or another sampling. */
-	private songSession?: { document: vscode.TextDocument; version: number; report?: ActivityReport; session: SongSession };
+	private songSession?: { document: Song; version: number; report?: ActivityReport; session: SongSession };
 
 	/** The Session of the song in front as it is now, for a control surface. */
 	session(): SurfaceSession | undefined {
@@ -173,15 +171,15 @@ export class ArrangementView {
 		if (!read || read.document !== document || read.version !== document.version || read.report !== report) {
 			const { tracks, lanes } = this.partLanes();
 			// Half typed code: the pads keep what they had.
-			if (tracks.length || read?.document !== document) this.songSession = { document, version: document.version, report, session: surfaceSession(document.uri.toString(), tracks, lanes, this.sections()) };
+			if (tracks.length || read?.document !== document) this.songSession = { document, version: document.version, report, session: surfaceSession(document.key, tracks, lanes, this.sections()) };
 		}
 		const playing = this.actions.isPlaying(document);
-		const clock = playing ? this.clocks.get(document.uri.toString()) : undefined;
+		const clock = playing ? this.clocks.get(document.key) : undefined;
 		return withTime(this.songSession!.session, { playing, ...(clock ? { clock } : {}), launches: this.launches, launchRows: this.launchRows, ...(this.queued ? { queued: this.queued } : {}) });
 	}
 
 	/** The engine reported the parts launched by hand. */
-	setClipLaunches(document: vscode.TextDocument, launches: ClipLaunchView[]): void {
+	setClipLaunches(document: Song, launches: ClipLaunchView[]): void {
 		if (document !== this.document) return;
 		this.launches = launches;
 		if (!launches.length) this.launchRows.clear();
@@ -189,19 +187,19 @@ export class ArrangementView {
 	}
 
 	/** An engine sampled its song after an evaluation. */
-	setActivity(document: vscode.TextDocument, report: ActivityReport): void {
-		this.reports.set(document.uri.toString(), report);
-		this.output.line(`arrangement: ${project.label(placeOf(document.uri))}: ${report.chains.length} parts, ${report.sampled.length} bars sampled in ${report.ms} ms`);
+	setActivity(document: Song, report: ActivityReport): void {
+		this.reports.set(document.key, report);
+		this.output.line(`arrangement: ${project.label(document.place)}: ${report.chains.length} parts, ${report.sampled.length} bars sampled in ${report.ms} ms`);
 		this.send(document);
 	}
 
-	setClock(document: vscode.TextDocument, clock: ClockSnapshot): void {
-		this.clocks.set(document.uri.toString(), clock);
+	setClock(document: Song, clock: ClockSnapshot): void {
+		this.clocks.set(document.key, clock);
 		if (document === this.document) this.post({ type: 'clock', ...clock });
 	}
 
-	setPlaying(document: vscode.TextDocument, on: boolean): void {
-		const uri = document.uri.toString();
+	setPlaying(document: Song, on: boolean): void {
+		const uri = document.key;
 		if (!on) {
 			this.clocks.delete(uri);
 			if (document === this.document) this.queued = undefined;
@@ -216,7 +214,7 @@ export class ArrangementView {
 		if (document === this.document) this.post({ type: 'playing', on });
 	}
 
-	setJump(document: vscode.TextDocument, jump: JumpState): void {
+	setJump(document: Song, jump: JumpState): void {
 		if (document !== this.document) return;
 		this.jumps.push(jump);
 		if (this.jumps.length > 20) this.jumps.shift();
@@ -228,7 +226,7 @@ export class ArrangementView {
 
 	/** The automation of a song changed: the view draws its lanes again. */
 	automationChanged(uri: Place | undefined): void {
-		if (!this.visible || !this.document || (uri && uri.key !== this.document.uri.toString())) return;
+		if (!this.visible || !this.document || (uri && uri.key !== this.document.key)) return;
 		this.post({ type: 'automation', automation: this.actions.automation(this.document) });
 	}
 
@@ -238,7 +236,7 @@ export class ArrangementView {
 		const lanes = this.lanes();
 		const automation = this.document ? this.actions.automation(this.document) : undefined;
 		return {
-			song: this.document && project.label(placeOf(this.document.uri)),
+			song: this.document && project.label(this.document.place),
 			launches: [...this.launches],
 			sections: this.sections().map((s) => `${s.label}@${s.start}+${s.cycles}`),
 			tracks: this.partLanes().tracks.map((t) => t.label),
@@ -285,7 +283,7 @@ export class ArrangementView {
 				if (document) {
 					const playing = this.actions.isPlaying(document);
 					this.post({ type: 'playing', on: playing });
-					const clock = this.clocks.get(document.uri.toString());
+					const clock = this.clocks.get(document.key);
 					if (playing && clock) this.post({ type: 'clock', ...clock });
 				}
 				return;
@@ -297,7 +295,7 @@ export class ArrangementView {
 				const document = this.document;
 				if (!document) return;
 				if (this.actions.isPlaying(document) && this.actions.launch(document, message.section)) return;
-				this.startAt = { uri: document.uri.toString(), section: message.section };
+				this.startAt = { uri: document.key, section: message.section };
 				this.actions.play(document);
 				return;
 			}
@@ -349,7 +347,7 @@ export class ArrangementView {
 		chain = part.chain;
 		let launch: ClipLaunch = { chain: label, ...(section === undefined ? {} : { section }) };
 		if (clip !== undefined) {
-			const text = lf(document.getText());
+			const text = document.text;
 			const form = partForm(text, chain);
 			const run = form.form === 'clips' ? form.clips.runs.find((r) => r.key === clip) : undefined;
 			const solo = run ? undefined : soloClipCode(text, chain, clip);
@@ -366,7 +364,7 @@ export class ArrangementView {
 	private openClip(chain: number, bar: number, clip: string | undefined): void {
 		const document = this.document;
 		if (!document) return;
-		const text = lf(document.getText());
+		const text = document.text;
 		const part = this.partLanes().parts[chain];
 		if (!part) return;
 		if (part.member === undefined && partForms(text)[part.chain]?.form !== 'other') return this.actions.openClip(document, part.chain, bar, clip);
@@ -385,8 +383,8 @@ export class ArrangementView {
 	}
 
 	/** The new song of a gesture as one edit (one undo step), then heard if it plays. `name`: the part the page showed there. */
-	private async writeClipEdit(document: vscode.TextDocument, chain: number, gesture: ClipGesture, name: string | undefined): Promise<void> {
-		const text = lf(document.getText());
+	private async writeClipEdit(document: Song, chain: number, gesture: ClipGesture, name: string | undefined): Promise<void> {
+		const text = document.text;
 		const { parts, lanes } = this.partLanes(document);
 		const part = parts[chain];
 		if (!part) return;
@@ -400,13 +398,13 @@ export class ArrangementView {
 		if (!('refused' in result) && result.code === text) return;
 		this.output.line(`arrangement: ${gesture.op} on part ${chain}: ${'refused' in result ? result.refused : 'written'}`);
 		const edits = 'refused' in result ? result : { edits: [singleEdit(text, result.code)] };
-		if (await applyEdits(document, text, edits)) this.actions.evaluate(document);
+		if (await applyEdits(document, edits)) this.actions.evaluate(document);
 	}
 
-	private copy(document: vscode.TextDocument, text: string, chain: number, gesture: Extract<ClipGesture, { op: 'copy' }>): void {
+	private copy(document: Song, text: string, chain: number, gesture: Extract<ClipGesture, { op: 'copy' }>): void {
 		const clip = copyClip(text, chain, gesture.start, gesture.bars);
 		// A copy that failed empties the clipboard: a paste then says so, rather than putting in an older clip.
-		this.clipboard = 'refused' in clip ? undefined : { uri: document.uri.toString(), clip };
+		this.clipboard = 'refused' in clip ? undefined : { uri: document.key, clip };
 		this.output.line(`arrangement: copy on part ${chain}: ${'refused' in clip ? clip.refused : `${clip.bars} bars`}`);
 		if ('refused' in clip) void notices.hint(`strdltn: ${clip.refused}`, 5000);
 	}
@@ -421,9 +419,9 @@ export class ArrangementView {
 	}
 
 	/** The clipboard for a paste into `document`: from another song it is only text, its part and key mean nothing here. */
-	private pasted(document: vscode.TextDocument): CopiedClip | undefined {
+	private pasted(document: Song): CopiedClip | undefined {
 		const board = this.clipboard;
-		if (!board || board.uri === document.uri.toString()) return board?.clip;
+		if (!board || board.uri === document.key) return board?.clip;
 		const { chain: _chain, key: _key, ...text } = board.clip;
 		return text;
 	}
@@ -440,12 +438,12 @@ export class ArrangementView {
 		const part = this.partLanes().parts[lane];
 		if (!document || !part) return;
 		if (part.member === undefined) return this.actions.toggleChain(document, part.chain, button);
-		const text = lf(document.getText());
-		await applyEdits(document, text, memberToggleEdits(text, part.member, button));
+		const text = document.text;
+		await applyEdits(document, memberToggleEdits(text, part.member, button));
 	}
 
 	private report(document = this.document): ActivityReport | undefined {
-		return document && this.reports.get(document.uri.toString());
+		return document && this.reports.get(document.key);
 	}
 
 	/**
@@ -453,12 +451,12 @@ export class ArrangementView {
 	 * still draw the old bars, and a clip dragged there would be cut off by the edit.
 	 */
 	private sections(document = this.document) {
-		return songSections(document ? parseArrangement(lf(document.getText())).sections : undefined);
+		return songSections(document ? parseArrangement(document.text).sections : undefined);
 	}
 
 	/** The parts of the song and their tracks and lanes (src/shared/partLanes.ts). */
 	private partLanes(document = this.document): PartLanes {
-		const text = document ? lf(document.getText()) : '';
+		const text = document ? document.text : '';
 		const model = readChains(text);
 		if ('error' in model) return { parts: [], tracks: [], lanes: [] };
 		return partLanes(text, model, this.sections(document), this.report(document));
@@ -469,19 +467,18 @@ export class ArrangementView {
 	}
 
 	private follow(): void {
-		const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
-		const uri = input instanceof vscode.TabInputText || input instanceof vscode.TabInputCustom ? input.uri : undefined;
-		if (!uri || !uri.path.endsWith('.strudel')) return;
-		if (this.document?.uri.toString() === uri.toString()) return;
-		const document = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString());
+		const place = tabs.front?.place;
+		if (!place?.path.endsWith('.strudel')) return;
+		if (this.document?.key === place.key) return;
+		const document = songs.find(place);
 		if (document) return this.use(document);
-		void vscode.workspace.openTextDocument(uri).then(
+		void songs.read(place).then(
 			(opened) => this.use(opened),
 			() => undefined,
 		);
 	}
 
-	private use(document: vscode.TextDocument): void {
+	private use(document: Song): void {
 		// The control surfaces play the song in front, so the page of the one before loses their frames.
 		if (this.rings.length) this.post({ type: 'rings', rings: [] });
 		this.document = document;
@@ -490,20 +487,20 @@ export class ArrangementView {
 		this.send();
 		const playing = this.actions.isPlaying(document);
 		this.post({ type: 'playing', on: playing });
-		const clock = this.clocks.get(document.uri.toString());
+		const clock = this.clocks.get(document.key);
 		if (playing && clock) this.post({ type: 'clock', ...clock });
 	}
 
 	/** The model of a song for its own page. Nothing is built while that page does not show the view: lanes and sections cost a parse each. */
 	private send(document = this.document): void {
-		if (!document || !this.pageSurfaces.has(document.uri.toString())) return;
+		if (!document || !this.pageSurfaces.has(document.key)) return;
 		const report = this.report(document);
 		const { tracks, lanes } = this.partLanes(document);
-		const text = lf(document.getText());
+		const text = document.text;
 		this.post(
 			{
 				type: 'model',
-				song: document.uri.path.split('/').pop(),
+				song: document.name,
 				tracks,
 				sections: this.sections(document),
 				lanes,
@@ -520,6 +517,6 @@ export class ArrangementView {
 
 	/** To the page of `document` alone: another song's page would draw this song's parts. */
 	private post(message: ToArrangement, document = this.document): void {
-		if (document) this.pageSurfaces.get(document.uri.toString())?.(message);
+		if (document) this.pageSurfaces.get(document.key)?.(message);
 	}
 }

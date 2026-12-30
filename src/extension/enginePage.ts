@@ -4,7 +4,7 @@
 // Each window has its own server, port and token, so two windows never drive one page. The port and the token are kept
 // in the workspace's state: after a window reload VS Code restores the browser tab at its old address, and the page
 // finds the new server there and goes on (its event stream retries every second).
-import { actions, desk, type Disposable, disposable, home, type Log, notices, Place, placeOf, project, settings, Signal, stores, uriOf } from '#host';
+import { actions, desk, type Disposable, disposable, home, type Log, notices, Place, placeOf, project, settings, Signal, type Song, stores, uriOf } from '#host';
 import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
 import { type EngineCommandBody, type EngineSounds, type PageQuestion, type PageReport, type PlayResult, readPlayResult } from '../shared/engineControl';
@@ -54,7 +54,7 @@ export class EnginePage implements Disposable {
 	private noticeShown = false;
 	private lostTimer: ReturnType<typeof setTimeout> | undefined;
 	/** The song whose sounds the page has, and those sounds as sent. */
-	private document: vscode.TextDocument | undefined;
+	private document: Song | undefined;
 	private soundsSent = '';
 	/** Files the page was given that are outside every workspace folder, the first few. */
 	private readonly unmapped: string[] = [];
@@ -127,7 +127,7 @@ export class EnginePage implements Disposable {
 	 * Plays `document` in the page, or renders it, opening the page first if it is not open. `refocus` gives the song
 	 * back its place.
 	 */
-	async play(command: Extract<EngineCommandBody, { type: 'play' | 'render' }>, document: vscode.TextDocument, refocus: () => Thenable<unknown>): Promise<PlayResult> {
+	async play(command: Extract<EngineCommandBody, { type: 'play' | 'render' }>, document: Song, refocus: () => Thenable<unknown>): Promise<PlayResult> {
 		await this.checked;
 		if (!this.browser) throw new Error('the songs play in their webviews in this window');
 		const server = await this.ensureServer();
@@ -291,13 +291,13 @@ export class EnginePage implements Disposable {
 			}
 			case 'firmwareStore': {
 				const document = this.document;
-				return { files: document ? await this.deps.firmwareStore.read(placeOf(document.uri), question.firmware) : {} };
+				return { files: document ? await this.deps.firmwareStore.read(document.place, question.firmware) : {} };
 			}
 		}
 	}
 
 	/** The song's samples folder, its packs and its firmwares, sent again when they differ from what the page has. */
-	private async sendSounds(server: EngineServer, document: vscode.TextDocument): Promise<void> {
+	private async sendSounds(server: EngineServer, document: Song): Promise<void> {
 		const resources = new PageResources({ document, addresses: this.addresses(server), packs: this.deps.packs, firmwareCache: this.deps.firmwareCache, post: () => undefined, ready: () => true });
 		const sounds: EngineSounds = { samples: await resources.samples(), packs: await resources.packInfos(), firmware: await resources.firmware(), firmwareCache: await resources.firmwareCacheMap() };
 		const text = JSON.stringify(sounds);
@@ -330,7 +330,7 @@ export class EnginePage implements Disposable {
 
 	/** The page's `samples(map, 'https://...')`: the cached folder's address when the host has every file. */
 	private async cachedFolder(base: string, files: string[]): Promise<string | undefined> {
-		const folder = this.document && project.folderOf(placeOf(this.document.uri));
+		const folder = this.document && project.folderOf(this.document.place);
 		const server = this.server;
 		if (!folder || !server) return undefined;
 		const cached = await this.deps.packs.files(base, files, folder);

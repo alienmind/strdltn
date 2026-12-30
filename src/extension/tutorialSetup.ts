@@ -1,11 +1,10 @@
 // The tutorial game and the guided tour made and wired together: the game asks the tour which chapters are open, the
 // tour opens the views its steps need, and their commands. Kept out of activate(), which only calls this.
-import { actions, type Disposable, type Log, notices } from '#host';
+import { actions, type Disposable, type Log, notices, type Song, texts } from '#host';
 import * as vscode from 'vscode';
 import { Answers } from '../shared/answers';
 import { STAGES } from '../shared/levels';
 import type { FromWebview } from '../shared/protocol';
-import { lf } from '../shared/sync';
 import type { TourOpen } from '../shared/tour';
 import type { SongProbe } from '../shared/tutorial';
 import type { BrowserView } from './browser';
@@ -23,7 +22,7 @@ export interface TutorialDeps {
 	output: Log;
 	sessions: Set<Session>;
 	/** The engine of a song, opened in the Strudel editor when no tab has it. */
-	engineFor(document: vscode.TextDocument): Promise<Session | undefined>;
+	engineFor(document: Song): Promise<Session | undefined>;
 	/** The Strudel editor in front. */
 	frontEditor(): Session | undefined;
 	browser: BrowserView;
@@ -43,12 +42,12 @@ export interface Tutorials {
 export function setupTutorials(d: TutorialDeps): Tutorials {
 	const answers = new Answers<Extract<FromWebview, { type: 'tutorialHaps' }>>();
 	const rows = () => d.browser.setTutorial([tour.item(), ...tutorial.items()]);
-	const probe = async (document: vscode.TextDocument, cycles: number): Promise<SongProbe | undefined> => {
+	const probe = async (document: Song, cycles: number): Promise<SongProbe | undefined> => {
 		const session = await d.engineFor(document);
 		// A first evaluation loads the default sound packs first; 20 s is the wait of a slow network.
 		const answer = await answers.ask((id) => !!session?.tutorialQuery(id, cycles), 20000);
 		if (!answer) return undefined;
-		return { code: lf(document.getText()), cycles, cps: answer.cps, parts: answer.parts ?? [], ...(answer.error ? { error: answer.error } : {}), ...(answer.errorFrom !== undefined ? { errorFrom: answer.errorFrom } : {}) };
+		return { code: document.text, cycles, cps: answer.cps, parts: answer.parts ?? [], ...(answer.error ? { error: answer.error } : {}), ...(answer.errorFrom !== undefined ? { errorFrom: answer.errorFrom } : {}) };
 	};
 	const tutorial: TutorialGame = new TutorialGame(d.output, {
 		probe,
@@ -56,7 +55,7 @@ export function setupTutorials(d: TutorialDeps): Tutorials {
 			for (const session of d.sessions) if (session.document === document && session.mode === 'editor') session.tutorialHud(hud);
 		},
 		itemsChanged: rows,
-		hasPage: (uri) => [...d.sessions].some((s) => s.mode === 'editor' && s.document.uri.toString() === uri.key),
+		hasPage: (uri) => [...d.sessions].some((s) => s.mode === 'editor' && s.document.key === uri.key),
 		lockOf: (chapter) => (tour.unlocked(chapter) ? undefined : tour.sectionFor(chapter)),
 	});
 	const tour: GuidedTour = new GuidedTour(d.output, tourPages, {
@@ -116,8 +115,8 @@ function registerCommands(d: TutorialDeps, tutorial: TutorialGame, tour: GuidedT
 		actions.register('strdltn.tutorial.verify', async () => {
 			const front = d.frontEditor();
 			if (front && tutorial.stageOf(front.document)) return front.tutorialVerify();
-			const native = vscode.window.activeTextEditor;
-			if (native && tutorial.stageOf(native.document)) return void (await tutorial.verify(native.document));
+			const native = texts.front?.song;
+			if (native && tutorial.stageOf(native)) return void (await tutorial.verify(native));
 			void notices.tell('strdltn: Verify works in a tutorial stage. Run "strdltn: Play a tutorial stage" to start one.');
 		}),
 		actions.register('strdltn.tour.start', () => tour.start()),

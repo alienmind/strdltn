@@ -100,7 +100,6 @@ function createCore(context: vscode.ExtensionContext): Parts {
 		firmwareStore: new FirmwareStore(output),
 		machine: new MachineControls(stores.user, () => midi.cancelCapture()),
 		sounds: new SoundMemory(output),
-		diagnostics: vscode.languages.createDiagnosticCollection('strdltn'),
 		status: new SongStatus(sessions),
 		// In the engine page the audio thread is real-time already: the helper has nothing to do there.
 		audioThread: createAudioThread(context, output, () => sessions.all, () => !!p.remoteEngine?.active),
@@ -109,7 +108,7 @@ function createCore(context: vscode.ExtensionContext): Parts {
 	p.transport = new Transport(p);
 	p.measureAudio = new MeasureAudio(p);
 	p.host = createSessionHost(p);
-	context.subscriptions.push(output, p.firmwareLibrary, midi, p.songs, p.diagnostics, p.audioThread);
+	context.subscriptions.push(output, p.firmwareLibrary, midi, p.songs, p.audioThread);
 	void showSideBarOnFirstOpen();
 	return p;
 }
@@ -144,7 +143,6 @@ function apiDeps(p: Parts): ApiDeps {
 	return {
 		...p,
 		sessions: p.sessions.all,
-		status: p.status.item,
 		clearFirmwareCache: (ask) => clearFirmwareCache(p, ask),
 		frontEditor: () => p.sessions.frontEditor(),
 		hotSwapAtCursor: () => hotSwapAtCursor(p),
@@ -152,7 +150,7 @@ function apiDeps(p: Parts): ApiDeps {
 		revealOffset: (document, offset) => p.edits.revealOffset(document, offset),
 		workspaceUris,
 		panelsShown: () => p.status.panelsShown,
-		statusVisible: () => p.status.visible,
+		shown: () => p.status.shown,
 		remembering: () => p.sounds.remembering,
 	};
 }

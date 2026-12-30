@@ -1,5 +1,5 @@
 // What the host of the clip editors (clips.ts) keeps for the open editor and for a recording into it.
-import type * as vscode from 'vscode';
+import type { Song } from '#host';
 import type { FromClip, RecordView, ToClip } from '../shared/clipView';
 import type { ClockSnapshot } from '../shared/controls';
 import type { Take } from '../shared/midiRecord';
@@ -44,7 +44,7 @@ export interface Recording {
 /** The open editor: a part of a song. */
 export interface ClipTab {
 	surface: ClipSurface;
-	document: vscode.TextDocument;
+	document: Song;
 	/** The part's label when the tab opened; found again without its mute and solo marks (`laneKey`). */
 	label: string;
 	/** A part in clip form (src/shared/partClips.ts): the clip the tab edits. */

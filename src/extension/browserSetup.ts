@@ -29,7 +29,7 @@ function songActions(p: Parts): Omit<BrowserActions, keyof ReturnType<typeof fir
 			return p.hotSwap.end(message.keep);
 		},
 		stopSong: (uri) => {
-			for (const session of p.sessions.all) if (session.document.uri.toString() === uri.key && session.started) session.stop();
+			for (const session of p.sessions.all) if (session.document.key === uri.key && session.started) session.stop();
 		},
 		openTutorial: async (id) => void (await (id === 'tour' ? p.tour.start() : p.tutorial.open(id))),
 	};

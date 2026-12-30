@@ -1,14 +1,17 @@
-import { actions as commands, type Disposable, settings } from '#host';
 import * as vscode from 'vscode';
-import { partBlocks } from '../shared/partBlocks';
-import { lf } from '../shared/sync';
+import { partBlocks } from '../../../shared/partBlocks';
+import type { Disposable } from '../../model/signal';
+import { settings } from '../settings';
+import { songOf, songs } from '../songs';
+import { editorsOf, isSong } from '../texts';
 
 type Shading = 'tint' | 'box' | 'off';
 
-export interface PartShadingActions {
-	/** Collapse or Expand in the Strudel editor in front; false when the front tab is not one. */
-	foldInPage(fold: boolean): boolean;
-}
+/** The parts as folds: from the `$name:` line to the last line. */
+export const partFolds = (text: string): vscode.FoldingRange[] =>
+	partBlocks(text)
+		.filter((block) => block.toLine > block.headLine)
+		.map((block) => new vscode.FoldingRange(block.headLine, block.toLine, vscode.FoldingRangeKind.Region));
 
 /**
  * Parts as blocks in VS Code's text editor: a fold per part from its `$name:` line to its last line, and its lines
@@ -20,18 +23,14 @@ export class PartShading implements Disposable {
 	private readonly types = new Map<string, vscode.TextEditorDecorationType>();
 	private readonly disposables: Disposable[] = [];
 
-	constructor(private readonly actions: PartShadingActions) {
+	constructor() {
 		this.disposables.push(
-			vscode.languages.registerFoldingRangeProvider({ language: 'strudel' }, { provideFoldingRanges: (document) => this.ranges(document) }),
+			vscode.languages.registerFoldingRangeProvider({ language: 'strudel' }, { provideFoldingRanges: (document) => partFolds(songOf(document).text) }),
 			vscode.window.onDidChangeVisibleTextEditors((editors) => editors.forEach((e) => this.decorate(e))),
-			vscode.workspace.onDidChangeTextDocument((event) => {
-				for (const editor of vscode.window.visibleTextEditors) if (editor.document === event.document) this.decorate(editor);
-			}),
+			songs.onChange(({ song }) => editorsOf(song).forEach((editor) => this.decorate(editor))),
 			settings.onChange((touches) => {
 				if (touches('strdltn.editor.partShading')) vscode.window.visibleTextEditors.forEach((e) => this.decorate(e));
 			}),
-			commands.register('strdltn.parts.collapse', () => this.fold(true)),
-			commands.register('strdltn.parts.expand', () => this.fold(false)),
 		);
 		vscode.window.visibleTextEditors.forEach((e) => this.decorate(e));
 	}
@@ -39,20 +38,6 @@ export class PartShading implements Disposable {
 	dispose(): void {
 		for (const d of this.disposables) d.dispose();
 		for (const type of this.types.values()) type.dispose();
-	}
-
-	private ranges(document: vscode.TextDocument): vscode.FoldingRange[] {
-		return partBlocks(lf(document.getText()))
-			.filter((block) => block.toLine > block.headLine)
-			.map((block) => new vscode.FoldingRange(block.headLine, block.toLine, vscode.FoldingRangeKind.Region));
-	}
-
-	private async fold(on: boolean): Promise<void> {
-		if (this.actions.foldInPage(on)) return;
-		const editor = vscode.window.activeTextEditor;
-		if (editor?.document.languageId !== 'strudel') return;
-		const lines = this.ranges(editor.document).map((range) => range.start);
-		await commands.run(on ? 'editor.fold' : 'editor.unfold', { levels: 1, selectionLines: lines });
 	}
 
 	private type(color: string, shading: Shading): vscode.TextEditorDecorationType {
@@ -69,11 +54,11 @@ export class PartShading implements Disposable {
 	}
 
 	private decorate(editor: vscode.TextEditor): void {
-		if (editor.document.languageId !== 'strudel') return;
+		if (!isSong(editor)) return;
 		const shading = settings.get<Shading>('strdltn.editor.partShading', 'tint');
 		const ranges = new Map<vscode.TextEditorDecorationType, vscode.Range[]>();
 		if (shading !== 'off') {
-			for (const block of partBlocks(lf(editor.document.getText()))) {
+			for (const block of partBlocks(songOf(editor.document).text)) {
 				if (!block.color || !/^#[0-9a-f]{6}$/i.test(block.color)) continue;
 				const type = this.type(block.color, shading);
 				ranges.set(type, [...(ranges.get(type) ?? []), new vscode.Range(block.fromLine, 0, block.toLine, 0)]);

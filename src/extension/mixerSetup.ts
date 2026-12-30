@@ -1,9 +1,8 @@
 // The Faders (MixerView) made and wired, with what it needs first: MIDI learn of knobs, the master limiter and
 // automation. Its view docks in the panel or floats in a tab (Mount), and its commands.
-import { actions, type Disposable, stores } from '#host';
+import { actions, type Disposable, type Song, stores, tabs } from '#host';
 import * as vscode from 'vscode';
 import { Switch } from '../shared/switch';
-import { lf } from '../shared/sync';
 import { Automation } from './automation';
 import { KnobLearn } from './knobs';
 import { fadersExtras, registerFadersExtras } from './fadersExtras';
@@ -19,7 +18,7 @@ const LIMITER_KEY = 'strdltn.masterLimiter';
 
 export function setupMixer(p: Parts): Disposable[] {
 	const { context, output, sessions } = p;
-	const evaluate = (document: vscode.TextDocument) => sessions.evaluateIfPlaying(document);
+	const evaluate = (document: Song) => sessions.evaluateIfPlaying(document);
 	p.knobs = new KnobLearn(p.midi, output, evaluate, (document, chain, button) => p.edits.toggleChain(document, chain, button));
 	p.limiter = new Switch(stores.user.get<boolean>(LIMITER_KEY, false), (on) => void stores.user.set(LIMITER_KEY, on));
 	p.limiter.onChange((on) => sessions.all.forEach((session) => session.setLimiter(on)));
@@ -61,8 +60,8 @@ function mixerSongs(p: Parts): Pick<MixerActions, 'reveal' | 'moveSlider' | 'eva
 			return { recording: of.some((s) => s.recording), rendering: of.some((s) => s.rendering) };
 		},
 		hasError: (document) => [...sessions.all].some((s) => s.document === document && !!s.error),
-		dropItem: (document, info) => p.edits.dropOntoDocument(document, lf(document.getText()).length, info),
-		pointerEntered: (document) => p.browser.pointerEntered(() => void p.edits.dropOntoDocument(document, lf(document.getText()).length, {})),
+		dropItem: (document, info) => p.edits.dropOntoDocument(document, document.text.length, info),
+		pointerEntered: (document) => p.browser.pointerEntered(() => void p.edits.dropOntoDocument(document, document.text.length, {})),
 		armPart: (document, chain) => p.clips.armPart(document, chain),
 		visible: () => p.mixerPlace?.visible ?? false,
 		// Before the Mount exists, the first song is read with no engine to tell.
@@ -89,7 +88,7 @@ function mixerControls(p: Parts): Omit<MixerActions, keyof ReturnType<typeof mix
 			if (action === 'renderMidi') return void p.midiExport.render(document, {});
 			if (session) return transportOn(session, action);
 			// No engine has the song yet: open it and do it there, as the buttons of its title would.
-			void actions.run('vscode.open', document.uri).then(() => actions.run(`strdltn.${action}`));
+			void tabs.show(document.place).then(() => actions.run(`strdltn.${action}`));
 		},
 		controls: (state) => p.browser.setControls(state),
 		limiter: p.limiter,

@@ -1,11 +1,10 @@
 // Where a song plays and the commands that drive it: the Strudel editor (a custom editor), the stage of VS Code's text
 // editor (in strdltn::Visuals), and Play, Stop, Record, Render and Render to .mid for the song in front.
-import { actions, type Disposable, notices, Place, placeOf, project, settings, uriOf } from '#host';
+import { actions, type Disposable, notices, Place, project, settings, type Song, songOf, songs, tabs, texts, type TextView } from '#host';
 import * as vscode from 'vscode';
 import { DEFAULT_RENDER_CYCLES, renderCycles } from '../shared/render';
 import type { Parts } from './parts';
 import { Session } from './session';
-import { EDITOR_VIEW_TYPE, isStrudel } from './songSessions';
 
 export type TransportAction = 'play' | 'stop' | 'record' | 'render';
 
@@ -15,7 +14,7 @@ export function transportOn(session: Session, action: TransportAction): void {
 	if (action === 'stop') return session.stop();
 	if (action === 'record') return session.record();
 	const fallback = settings.get<number>('strdltn.render.cycles', DEFAULT_RENDER_CYCLES);
-	session.render(renderCycles(session.document.getText(), fallback));
+	session.render(renderCycles(session.document.text, fallback));
 }
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -40,12 +39,12 @@ export class Transport {
 	}
 
 	/** The engine of a song for Render to .mid: a tab that has it, else the song opened in the Strudel editor. */
-	async engineFor(document: vscode.TextDocument): Promise<Session | undefined> {
+	async engineFor(document: Song): Promise<Session | undefined> {
 		const all = [...this.p.sessions.all];
 		let session = all.find((s) => s.document === document && s.ready) ?? all.find((s) => s.document === document);
 		if (!session) {
-			await actions.run('vscode.openWith', document.uri, EDITOR_VIEW_TYPE);
-			session = [...this.p.sessions.all].find((s) => s.document.uri.toString() === document.uri.toString());
+			await tabs.show(document.place, 'song');
+			session = [...this.p.sessions.all].find((s) => s.document.key === document.key);
 		}
 		for (let i = 0; session && !session.ready && i < 300; i++) await pause(100);
 		return session?.ready ? session : undefined;
@@ -64,79 +63,52 @@ export class Transport {
 	}
 
 	/** The song a Render to .mid is for: the one named, else the song in front, else the song the user was in last. */
-	private async songForMidi(uri?: Place | string): Promise<vscode.TextDocument | undefined> {
-		if (uri) return vscode.workspace.openTextDocument(uriOf(typeof uri === 'string' ? Place.read(uri) : uri));
-		const native = vscode.window.activeTextEditor;
-		return this.p.sessions.front()?.document ?? (native?.document.languageId === 'strudel' ? native.document : undefined) ?? this.p.sessions.last()?.document;
+	private async songForMidi(uri?: Place | string): Promise<Song | undefined> {
+		if (uri) return songs.read(typeof uri === 'string' ? Place.read(uri) : uri);
+		return this.p.sessions.front()?.document ?? texts.front?.song ?? this.p.sessions.last()?.document;
 	}
 
 	async stageForActiveTextEditor(): Promise<Session | undefined> {
-		const editor = vscode.window.activeTextEditor;
-		if (!editor || editor.document.languageId !== 'strudel') return undefined;
-		const existing = this.p.sessions.find(placeOf(editor.document.uri), 'stage');
+		const view = texts.front;
+		if (!view) return undefined;
+		const existing = this.p.sessions.find(view.song.place, 'stage');
 		if (existing) return existing;
-		return (this.openingStage ??= this.openStage(editor).finally(() => (this.openingStage = undefined)));
+		return (this.openingStage ??= this.openStage(view).finally(() => (this.openingStage = undefined)));
 	}
 
 	/**
 	 * Opens the stage of a file in strdltn::Visuals, the view in the panel next to the Mixer.
 	 * The stage of another file that had the view stops. The focus goes back to the code.
 	 */
-	private async openStage(editor: vscode.TextEditor): Promise<Session> {
+	private async openStage(view: TextView): Promise<Session> {
 		const surface = await this.p.visuals.take();
-		const session = new Session(this.p.context, editor.document, surface, 'stage', this.p.host);
+		const session = new Session(this.p.context, view.song, surface, 'stage', this.p.host);
 		this.p.sessions.all.add(session);
 		this.p.status.update();
-		await vscode.window.showTextDocument(editor.document, { viewColumn: editor.viewColumn, preserveFocus: false });
+		await view.focus();
 		return session;
 	}
 
 	/** The song in its Strudel editor: VS Code's text editor of it in front is switched in place, else the song opens. */
-	async showStrudel(document: vscode.TextDocument): Promise<void> {
-		if (vscode.window.activeTextEditor?.document === document) return this.toggleMode();
-		await actions.run('vscode.openWith', document.uri, EDITOR_VIEW_TYPE);
+	async showStrudel(document: Song): Promise<void> {
+		if (texts.front?.song === document) return this.toggleMode();
+		await tabs.show(document.place, 'song');
 	}
 
 	/** The song in front from the Strudel editor to VS Code's text editor, or back. */
 	async toggleMode(): Promise<void> {
 		const strudel = this.p.sessions.activeEditor();
-		const native = vscode.window.activeTextEditor;
-		let uri: Place;
-		let target: string;
-		let column: vscode.ViewColumn | undefined;
-		if (strudel) {
-			uri = placeOf(strudel.document.uri);
-			target = 'default';
-			column = strudel.panel.viewColumn;
-		} else if (native?.document.languageId === 'strudel') {
-			uri = placeOf(native.document.uri);
-			target = EDITOR_VIEW_TYPE;
-			column = native.viewColumn;
-		} else {
-			return;
-		}
-		await actions.run('vscode.openWith', uri, target, column);
-		// openWith swaps the tab in place (measured in 1.130). If a build leaves the old
-		// tab open, close it so the file is never shown twice.
-		for (const group of vscode.window.tabGroups.all) {
-			for (const tab of group.tabs) {
-				const input = tab.input;
-				const stale =
-					target === 'default'
-						? input instanceof vscode.TabInputCustom && input.viewType === EDITOR_VIEW_TYPE && input.uri.toString() === uri.key
-						: input instanceof vscode.TabInputText && input.uri.toString() === uri.key;
-				if (stale) await vscode.window.tabGroups.close(tab, true);
-			}
-		}
+		if (strudel) await tabs.swap(strudel.document.place, 'text');
+		else if (texts.front) await tabs.swap(texts.front.song.place, 'song');
 	}
 
 	/**
 	 * The Strudel editor of a song takes over from the stage of the same song: two engines on one song would play it
 	 * twice. The stage ends and its page is emptied, so a song that played there stops; the new tab plays on Ctrl+Enter.
 	 */
-	private openEditor(document: vscode.TextDocument, panel: vscode.WebviewPanel): void {
-		const stage = this.p.sessions.find(placeOf(document.uri), 'stage');
-		if (stage?.started) this.p.output.line(`[engines] ${project.label(placeOf(document.uri))}: opened in the Strudel editor, the stage stops`);
+	private openEditor(document: Song, panel: vscode.WebviewPanel): void {
+		const stage = this.p.sessions.find(document.place, 'stage');
+		if (stage?.started) this.p.output.line(`[engines] ${project.label(document.place)}: opened in the Strudel editor, the stage stops`);
 		stage?.panel.dispose();
 		this.p.sessions.all.add(new Session(this.p.context, document, panel, 'editor', this.p.host));
 		this.p.status.update();
@@ -147,7 +119,7 @@ export class Transport {
 		clearTimeout(this.tabsTimer);
 		this.tabsTimer = setTimeout(() => {
 			for (const stage of this.p.sessions.stagesWithoutTab()) {
-				this.p.output.line(`[engines] ${project.label(placeOf(stage.document.uri))}: its last tab closed, the stage stops`);
+				this.p.output.line(`[engines] ${project.label(stage.document.place)}: its last tab closed, the stage stops`);
 				stage.panel.dispose();
 			}
 		}, TABS_SETTLE_MS);
@@ -156,9 +128,9 @@ export class Transport {
 	/** The Strudel editor of a `.strudel` file: a page with its own engine. */
 	registerEditor(): Disposable {
 		return vscode.window.registerCustomEditorProvider(
-			EDITOR_VIEW_TYPE,
+			'strdltn.editor',
 			{
-				resolveCustomTextEditor: (document, panel) => this.openEditor(document, panel),
+				resolveCustomTextEditor: (document, panel) => this.openEditor(songOf(document), panel),
 			},
 			// Without retainContextWhenHidden the webview is destroyed when its tab is
 			// hidden, and the sound stops with it.
@@ -190,13 +162,13 @@ export class Transport {
 			actions.register('strdltn.stopAll', () => this.stopAll(...sessions.all)),
 			// The click on the status bar item.
 			actions.register('strdltn.togglePlay', () => {
-				const session = sessions.front() ?? (isStrudel(vscode.window.activeTextEditor) ? undefined : sessions.playingElsewhere());
+				const session = sessions.front() ?? (texts.front ? undefined : sessions.playingElsewhere());
 				if (session?.started) return this.stopAll(...sessions.stopTargets());
 				return actions.run('strdltn.play');
 			}),
 			actions.register('strdltn.openStage', () => this.stageForActiveTextEditor()),
 			actions.register('strdltn.toggleMode', () => this.toggleMode()),
-			vscode.window.tabGroups.onDidChangeTabs(() => this.closeStagesSoon()),
+			tabs.onChange(() => this.closeStagesSoon()),
 			{ dispose: () => clearTimeout(this.tabsTimer) },
 		];
 	}

@@ -1,7 +1,7 @@
-import type { Disposable } from '#host';
+import type { Disposable } from '../../model/signal';
 import * as vscode from 'vscode';
-import type { FunctionDoc } from '../shared/catalog';
-import { findFunction, helpMarkdown, inStringOrComment, wordAt } from '../shared/functionHelp';
+import type { FunctionDoc } from '../../../shared/catalog';
+import { findFunction, helpMarkdown, inStringOrComment, wordAt } from '../../../shared/functionHelp';
 
 /**
  * Help on the Strudel function under the pointer in VS Code's text editor: its call, what it does, its parameters and an

@@ -1,9 +1,8 @@
-import { actions, desk, type Disposable, disposable, home, type Log, notices, project, uriOf } from '#host';
+import { actions, desk, type Disposable, disposable, home, type Log, notices, project, type Song, songs, uriOf } from '#host';
 import * as vscode from 'vscode';
 import { readChains } from '../shared/chains';
 import type { DeviceInfo, FromDevices, ToDevices, ViewDevice } from '../shared/devices';
 import { type IdleFirmware, idleFirmware } from '../shared/idleFirmware';
-import { lf, lineColumn } from '../shared/sync';
 import { deviceChain, vpSliderEdits } from '../shared/vp';
 import type { RackHost } from './rack';
 import type { Session } from './session';
@@ -63,7 +62,7 @@ export class DevicesView implements Surface {
 		private readonly context: vscode.ExtensionContext,
 		private readonly output: Log,
 		/** Evaluates a song again where it plays: an inserted slider is heard at once. */
-		private readonly evaluate?: (document: vscode.TextDocument) => void,
+		private readonly evaluate?: (document: Song) => void,
 	) {
 		// The owning chain (its name and color in the header) is matched when the list is sent. A chain
 		// renamed or recolored while its firmware plays sends no new list, so the header kept the old
@@ -71,8 +70,8 @@ export class DevicesView implements Surface {
 		context.subscriptions.push(
 			actions.register('strdltn.devices.float', () => this.place.float(false)),
 			actions.register('strdltn.devices.dock', () => this.place.dock()),
-			vscode.workspace.onDidChangeTextDocument((event) => {
-				if (!event.contentChanges.length || ![...this.songs].some((session) => session.document === event.document)) return;
+			songs.onChange((event) => {
+				if (!event.edits.length || ![...this.songs].some((session) => session.document === event.song)) return;
 				clearTimeout(this.textTimer);
 				this.textTimer = setTimeout(() => this.send(), 300);
 			}),
@@ -139,22 +138,15 @@ export class DevicesView implements Surface {
 		const param = device?.params.find((p) => p.index === index);
 		if (!session || !device || !param) return (this.lastSlider = { error: 'no such device or parameter' });
 		const document = session.document;
-		const text = lf(document.getText());
+		const text = document.text;
 		const parsed = readChains(text);
 		if ('error' in parsed) return (this.lastSlider = { error: `the song does not parse: ${parsed.error}` });
 		const chain = deviceChain(text, parsed.chains, device);
 		const result = chain >= 0 ? vpSliderEdits(text, chain, param, value) : undefined;
 		if (!result) return (this.lastSlider = { error: `no part plays ${device.id} on orbit ${device.orbit}` });
-		const edit = new vscode.WorkspaceEdit();
-		const eol = document.eol === vscode.EndOfLine.CRLF ? '\r\n' : '\n';
-		for (const e of result.edits) {
-			const from = lineColumn(text, e.from);
-			const to = lineColumn(text, e.to);
-			edit.replace(document.uri, new vscode.Range(from.line, from.character, to.line, to.character), e.insert.replace(/\n/g, eol));
-		}
-		if (!(await vscode.workspace.applyEdit(edit))) return (this.lastSlider = { error: 'VS Code did not take the edit' });
+		if (!(await document.edit(result.edits))) return (this.lastSlider = { error: 'VS Code did not take the edit' });
 		this.evaluate?.(document);
-		const after = lf(document.getText()).split('\n');
+		const after = document.text.split('\n');
 		const line = after.find((l) => l.includes(`.vp("${param.id}", ${result.name})`)) ?? '';
 		return (this.lastSlider = { name: result.name, line });
 	}
@@ -262,8 +254,8 @@ export class DevicesView implements Surface {
 	private all(): ViewDevice[] {
 		return [...this.lists].flatMap(([session, list]) => {
 			const engine = this.engineId(session);
-			const song = session.document.uri.path.split('/').pop() ?? '';
-			const text = lf(session.document.getText());
+			const song = session.document.name;
+			const text = session.document.text;
 			const parsed = readChains(text);
 			const chains = 'error' in parsed ? [] : parsed.chains;
 			return list.map((device) => {
@@ -293,7 +285,7 @@ export class DevicesView implements Surface {
 	private idleOf(session: Session, devices: ViewDevice[]): IdleFirmware[] {
 		const engine = this.engineId(session);
 		const running = devices.flatMap((d) => (d.engine === engine && d.chain !== undefined ? [d.chain] : []));
-		return idleFirmware(lf(session.document.getText()), session.document.uri.path.split('/').pop() ?? '', running);
+		return idleFirmware(session.document.text, session.document.name, running);
 	}
 
 	private sendPages(): void {

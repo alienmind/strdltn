@@ -1,6 +1,5 @@
 // What the integration test does with the master plugins: what the commands do, without their dialogs.
-import { Place, uriOf } from '#host';
-import * as vscode from 'vscode';
+import { Place, songs } from '#host';
 import type { InstalledPlugin } from '../../shared/plugins';
 import type { MasterPlugins } from './host';
 import type { PluginLibrary } from './library';
@@ -30,9 +29,9 @@ export function pluginApi(d: { plugins: MasterPlugins; pluginLibrary: PluginLibr
 	return {
 		pluginAdd: (from) => (/^http:/.test(from) ? d.pluginLibrary.addAddress(from) : d.pluginLibrary.addFile(Place.onDisk(from))),
 		pluginInstall: (id) => d.pluginMarket.install(id),
-		pluginInsert: async (uri, id) => d.plugins.insert(await vscode.workspace.openTextDocument(uriOf(uri)), installed(id)),
+		pluginInsert: async (uri, id) => d.plugins.insert(await songs.read(uri), installed(id)),
 		pluginOpen: async (uri, id) => {
-			const document = await vscode.workspace.openTextDocument(uriOf(uri));
+			const document = await songs.read(uri);
 			await d.plugins.open(document, installed(id), await d.plugins.insert(document, installed(id)));
 			return d.pluginWindows.address;
 		},

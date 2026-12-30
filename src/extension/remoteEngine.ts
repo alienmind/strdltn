@@ -1,6 +1,7 @@
 // What the engine page plays (`strdltn.experimental.engineHost` = `browser`, src/extension/enginePage.ts). The songs' webviews still
 // evaluate (highlight, widgets, the clocks of the views) with their sound off (`silent` in the editor settings); this
 // class passes what they evaluate and their stops on to the page.
+import { type Song, texts } from '#host';
 import type { Disposable, Log } from '#host';
 import * as vscode from 'vscode';
 import { type EngineCommandBody, readPlayResult } from '../shared/engineControl';
@@ -24,7 +25,7 @@ export interface RemoteEngineDeps {
 	 * Another view of `document` than `gone` plays it now (the Strudel editor, or the stage of VS Code's text editor
 	 * after a mode switch); false when the song is in no view any more.
 	 */
-	resume(document: vscode.TextDocument, gone: Session): boolean;
+	resume(document: Song, gone: Session): boolean;
 }
 
 /** How long a song that lost its last view keeps playing in the page while another view of it comes up, ms. */
@@ -74,7 +75,7 @@ export class RemoteEngine implements Disposable {
 	}
 
 	/** A slider of `document` moved live (its id in the evaluated code). */
-	slider(document: vscode.TextDocument, id: string, value: number): void {
+	slider(document: Song, id: string, value: number): void {
 		if (this.active) this.relay.slider(document, id, value);
 	}
 
@@ -84,7 +85,7 @@ export class RemoteEngine implements Disposable {
 	}
 
 	/** The song the page plays. */
-	get playing(): vscode.TextDocument | undefined {
+	get playing(): Song | undefined {
 		return this.owner?.document;
 	}
 
@@ -145,7 +146,7 @@ export class RemoteEngine implements Disposable {
 		this.greeted.add(session);
 		const owner = this.owner;
 		if (session.state.started || !owner || owner === session || owner.document !== session.document || !this.page.connected) return false;
-		this.output.line(`engine page: ${session.document.uri.path.split('/').pop()} opened in the ${session.mode}; it takes the page over from the ${owner.mode}`);
+		this.output.line(`engine page: ${session.document.name} opened in the ${session.mode}; it takes the page over from the ${owner.mode}`);
 		session.play();
 		return true;
 	}
@@ -160,7 +161,7 @@ export class RemoteEngine implements Disposable {
 		if (this.owner !== session || this.handover) return;
 		const handover = { until: Date.now() + HANDOVER_MS, resumed: false, timer: setInterval(() => this.lookForView(session), HANDOVER_LOOK_MS) };
 		this.handover = handover;
-		this.output.line(`engine page: the view of ${session.document.uri.path.split('/').pop()} closed; the song plays on while another view of it comes up`);
+		this.output.line(`engine page: the view of ${session.document.name} closed; the song plays on while another view of it comes up`);
 	}
 
 	private lookForView(gone: Session): void {
@@ -238,5 +239,5 @@ export class RemoteEngine implements Disposable {
 function refocus(session: Session): Thenable<unknown> {
 	const panel = session.panel;
 	if (session.mode === 'editor' && 'reveal' in panel && typeof panel.reveal === 'function') return Promise.resolve((panel as vscode.WebviewPanel).reveal(panel.viewColumn, false));
-	return vscode.window.showTextDocument(session.document, { preserveFocus: false });
+	return texts.open(session.document);
 }

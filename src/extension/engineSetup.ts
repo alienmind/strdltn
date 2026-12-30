@@ -1,8 +1,7 @@
 // Where the songs sound (`strdltn.experimental.engineHost`): the engine page and what follows a change of it. A change stops every
 // song, because a song's webview keeps its scheduler on another clock when it is silent (src/webview/main.ts, getTime),
 // and tells every webview whether it is silent now.
-import { type Disposable, type Place, settings } from '#host';
-import * as vscode from 'vscode';
+import { type Disposable, type Place, settings, type Song, texts } from '#host';
 import { editorSettings } from './editorSettings';
 import { ENGINE_HOST_SETTING, EnginePage } from './enginePage';
 import type { Parts } from './parts';
@@ -23,13 +22,13 @@ function emuWasm(p: Parts): Promise<Place | undefined> {
  * The song of the engine page lost its view: another view of it plays it on (its silent webview evaluates and takes the
  * page over from its cycle). Another tab of the song, or VS Code's text editor of it, whose stage the play makes.
  */
-function resumeElsewhere(p: Parts, document: vscode.TextDocument, gone: Session): boolean {
+function resumeElsewhere(p: Parts, document: Song, gone: Session): boolean {
 	const next = [...p.sessions.all].find((session) => session !== gone && session.document === document && session.ready);
 	if (next) {
 		next.play();
 		return true;
 	}
-	if (!vscode.window.visibleTextEditors.some((editor) => editor.document === document)) return false;
+	if (!texts.shown.some(({ song }) => song === document)) return false;
 	p.sessions.play(document);
 	return true;
 }

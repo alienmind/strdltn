@@ -50,7 +50,7 @@ export async function songFacts(sessions: readonly Session[]): Promise<SongFacts
 	});
 	if (asked.some(Boolean)) await new Promise((resolve) => setTimeout(resolve, PAGE_WAIT_MS));
 	return sessions.map((session, i) => ({
-		file: path.basename(session.document.uri.path),
+		file: path.basename(session.document.place.path),
 		mode: session.mode,
 		ready: session.ready,
 		started: session.started,

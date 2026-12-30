@@ -8,7 +8,6 @@ import { drumRowFor, mergeNotes, midiToDegree, quantizeTakes, recordDrums, recor
 import { readPads } from '../shared/padMap';
 import { readMelody, readScale, type RollNote } from '../shared/pianoroll';
 import type { Drums } from '../shared/steps';
-import { lf } from '../shared/sync';
 import type { ClipActions } from './clips';
 import { type ClipTab, RECORD_LATENCY, type Recording } from './clipTab';
 
@@ -130,7 +129,7 @@ export class ClipRecorder {
 
 	/** The cycles a recording takes: the clip's length, one cycle for drums. */
 	private recordCycles(tab: ClipTab): number {
-		const found = this.host.find(tab, lf(tab.document.getText()));
+		const found = this.host.find(tab, tab.document.text);
 		return found ? this.host.cyclesOf(tab, found.source) : 1;
 	}
 
@@ -153,7 +152,7 @@ export class ClipRecorder {
 	/** The recorded notes on the clip's grid, in the rows of the piano roll (degrees under a scale). */
 	private recordedNotes(tab: ClipTab, end: number): RollNote[] | { error: string } {
 		const rec = tab.recording;
-		const found = this.host.find(tab, lf(tab.document.getText()));
+		const found = this.host.find(tab, tab.document.text);
 		if (!rec || !found || rec.start === undefined) return [];
 		const cycles = this.host.cyclesOf(tab, found.source);
 		const notes = quantizeTakes(rec.takes, { from: tab.from, cycles, snap: rec.snap, start: rec.start, end: Math.max(rec.start, end) });
@@ -177,12 +176,12 @@ export class ClipRecorder {
 		view.end = rec.end;
 		if (rec.phase !== 'recording') view.beats = Math.max(1, Math.ceil((rec.start - now) * 4 - 1e-9));
 		else view.progress = Math.max(0, Math.min(1, (now - rec.start) / (rec.end - rec.start)));
-		const found = this.host.find(tab, lf(tab.document.getText()));
+		const found = this.host.find(tab, tab.document.text);
 		if (found?.source.kind === 'drums') {
 			const drums = this.host.drums(tab);
 			const sounds = drums?.rows.map((r) => r.sound) ?? [];
 			const steps = drums?.steps ?? 16;
-			const pads = readPads(lf(tab.document.getText()), found.chain);
+			const pads = readPads(tab.document.text, found.chain);
 			for (const take of rec.takes) {
 				const row = drumRowFor(take.pitch, sounds, pads);
 				if (row === undefined || take.on < rec.start - 0.5 / steps) continue;
@@ -218,14 +217,14 @@ export class ClipRecorder {
 		this.stopRecording(tab);
 		const now = this.heard(tab, Date.now()) ?? rec.end ?? 0;
 		const end = Math.min(rec.end ?? 0, now);
-		const found = this.host.find(tab, lf(tab.document.getText()));
+		const found = this.host.find(tab, tab.document.text);
 		let message: Extract<FromClip, { type: 'notes' | 'drums' }> | undefined;
 		let result = 'nothing heard';
 		if (rec.start === undefined || end <= rec.start - 0.5 / rec.snap) result = 'stopped before the recording started';
 		else if (found?.source.kind === 'drums') {
 			const drums = this.host.drums(tab);
 			if (drums) {
-				const pads = readPads(lf(tab.document.getText()), found.chain);
+				const pads = readPads(tab.document.text, found.chain);
 				const next = recordDrums(drums, rec.takes, { from: tab.from, start: rec.start, end }, rec.overdub, pads);
 				const hits = rec.takes.filter((t) => drumRowFor(t.pitch, drums.rows.map((r) => r.sound), pads) !== undefined).length;
 				if (next !== drums) {
@@ -266,8 +265,8 @@ export class ClipRecorder {
 	private showArmed(): void {
 		const tab = [...this.host.tabs()].find((t) => t.recording);
 		const phase = tab?.recording?.phase;
-		const found = tab && phase ? this.host.find(tab, lf(tab.document.getText())) : undefined;
-		const part = tab && phase && phase !== 'off' && found ? { uri: tab.document.uri.toString(), chain: found.chain, phase } : undefined;
+		const found = tab && phase ? this.host.find(tab, tab.document.text) : undefined;
+		const part = tab && phase && phase !== 'off' && found ? { uri: tab.document.key, chain: found.chain, phase } : undefined;
 		this.host.actions.machine.setArmed(tab && phase ? `${tab.label}: ${PHASES[phase]}` : undefined, part);
 		this.host.armed(tab);
 	}

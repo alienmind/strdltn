@@ -1,7 +1,6 @@
-import { type Disposable, home, notices, placeOf, project, settings, uriOf } from '#host';
+import { type Disposable, home, notices, problems, project, settings, type Song, type SongChange, songs, uriOf } from '#host';
 import * as vscode from 'vscode';
-import { DocumentWrites, lf, SyncHost, type SyncUpdate } from '../shared/sync';
-import { songErrorDiagnostic } from './songError';
+import { DocumentWrites, SyncHost, type SyncUpdate } from '../shared/sync';
 import type { EditorAction, EngineState, FromWebview, Mode, ToWebview } from '../shared/protocol';
 import type { TutorialHud } from '../shared/tutorial';
 import type { EvalTiming } from '../shared/quantize';
@@ -67,29 +66,29 @@ export class Session {
 
 	constructor(
 		context: vscode.ExtensionContext,
-		readonly document: vscode.TextDocument,
+		readonly document: Song,
 		readonly panel: SessionSurface,
 		readonly mode: Mode,
 		private readonly host: SessionHost,
 	) {
-		this.sync = new SyncHost(lf(document.getText()));
+		this.sync = new SyncHost(document.text);
 		this.writes = new DocumentWrites(this.sync.text);
 		panel.webview.options = {
 			enableScripts: true,
-			localResourceRoots: [uriOf(home.tool.at('dist')), uriOf(home.kept.at('firmware')), uriOf(pluginsFolder()), ...songRoots(placeOf(document.uri)).map(uriOf)],
+			localResourceRoots: [uriOf(home.tool.at('dist')), uriOf(home.kept.at('firmware')), uriOf(pluginsFolder()), ...songRoots(document.place).map(uriOf)],
 		};
 		panel.webview.html = editorPageHtml(panel.webview, home.tool);
 		this.resources = new PageResources({ document, addresses: panel.webview, packs: host.packs, firmwareCache: host.firmwareCache, post: (message) => this.post(message), ready: () => this.ready });
 
 		this.disposables.push(
 			panel.webview.onDidReceiveMessage((message: FromWebview) => this.receive(message)),
-			vscode.workspace.onDidChangeTextDocument((event) => {
-				if (event.document !== document) return;
+			songs.onChange((event) => {
+				if (event.song !== document) return;
 				this.documentChanged(event);
 			}),
-			vscode.workspace.onDidChangeTextDocument((event) => {
+			songs.onChange((event) => {
 				// The squiggle marks a place of the text evaluated; after an edit it would mark something else.
-				if (event.document === document && event.contentChanges.length) host.diagnostics.delete(document.uri);
+				if (event.song === document) problems.show(document, undefined);
 			}),
 			// A pack downloaded: the webview plays it from the cache. The cache emptied: the webview goes back to the
 			// network, and nothing is downloaded again until the song is opened or edited.
@@ -108,7 +107,7 @@ export class Session {
 		panel.onDidDispose(() => {
 			this.disposables.forEach((d) => d.dispose());
 			this.resources.dispose();
-			host.diagnostics.delete(document.uri);
+			problems.show(document, undefined);
 			host.midi.forget(this.midiId);
 			host.onDispose(this);
 		});
@@ -311,7 +310,7 @@ export class Session {
 		this.rendering = true;
 		this.post({ type: 'render', cycles });
 		this.host.onState(this);
-		const name = this.document.uri.path.split('/').pop();
+		const name = this.document.name;
 		void notices.during({ title: `strdltn: rendering ${name}. It plays once from the start, with the sound off, and takes as long as the song`, cancellable: true }, (task) =>
 			new Promise<void>((resolve) => {
 				this.renderDone = resolve;
@@ -367,7 +366,7 @@ export class Session {
 				);
 				break;
 			case 'cacheFiles': {
-				const folder = project.folderOf(placeOf(this.document.uri));
+				const folder = project.folderOf(this.document.place);
 				const cached = folder && (await this.host.packs.files(message.base, message.files, folder));
 				this.post({ type: 'cachedFiles', id: message.id, base: cached && `${this.panel.webview.asWebviewUri(uriOf(cached)).toString()}/` });
 				break;
@@ -409,7 +408,7 @@ export class Session {
 	private async pageReady(): Promise<void> {
 		const samples = await this.resources.samples();
 		const firmware = await this.resources.firmware();
-		this.sync = new SyncHost(lf(this.document.getText()), this.sync.version + 1);
+		this.sync = new SyncHost(this.document.text, this.sync.version + 1);
 		this.writes = new DocumentWrites(this.sync.text);
 		this.post({ type: 'init', text: this.sync.text, version: this.sync.version, mode: this.mode, samples, firmware, settings: editorSettings(this.host.engineSilent()) });
 		if (this.host.limiterEnabled?.()) this.post({ type: 'limiter', on: true });
@@ -541,8 +540,7 @@ export class Session {
 	/** The error of an evaluation as a problem of the document, or the old one taken away after a good evaluation. */
 	private showError(error?: { message: string; from?: number; to?: number }): void {
 		this.error = error?.message;
-		if (!error) this.host.diagnostics.delete(this.document.uri);
-		else this.host.diagnostics.set(this.document.uri, [songErrorDiagnostic(this.document, error)]);
+		problems.show(this.document, error);
 		this.host.onState(this);
 	}
 
@@ -566,10 +564,8 @@ export class Session {
 		if (this.writing) return;
 		const edits = this.writes.take();
 		if (!edits) return;
-		const edit = new vscode.WorkspaceEdit();
-		for (const e of edits) edit.replace(this.document.uri, new vscode.Range(e.start.line, e.start.character, e.end.line, e.end.character), e.text);
 		this.writing = true;
-		const landed = await vscode.workspace.applyEdit(edit);
+		const landed = await this.document.edit(edits);
 		this.writing = false;
 		if (landed) return this.write();
 		this.writes.failed();
@@ -579,11 +575,10 @@ export class Session {
 	}
 
 	/** A change of the document. Our own writes come back here too, and are recognized. */
-	private documentChanged(event: vscode.TextDocumentChangeEvent): void {
-		const text = lf(this.document.getText());
+	private documentChanged(event: SongChange): void {
+		const text = this.document.text;
 		if (text === this.writes.document) return;
-		const edits = event.contentChanges.map((c) => ({ start: c.range.start, end: c.range.end, text: c.text }));
-		const outside = this.writes.changed(text, edits);
+		const outside = this.writes.changed(text, event.edits);
 		if (outside) {
 			this.post({ type: 'changes', updates: [this.sync.change(outside)] });
 			this.resources.sendSoon();
@@ -593,7 +588,7 @@ export class Session {
 
 	/** The two sides could not be kept in step: the webview takes the document as it is. */
 	private resync(): void {
-		this.sync = new SyncHost(lf(this.document.getText()), this.sync.version + 1);
+		this.sync = new SyncHost(this.document.text, this.sync.version + 1);
 		this.writes = new DocumentWrites(this.sync.text);
 		this.host.output.line(`[${this.mode}] text sync started over at version ${this.sync.version}`);
 		this.post({ type: 'reset', text: this.sync.text, version: this.sync.version });

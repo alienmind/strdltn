@@ -1,7 +1,6 @@
 // The master plugins of the open songs: what a song's comments say (src/shared/masterChain.ts) goes to the engine that
 // plays it, a plugin's state goes back into the comments, and the messages of its page go both ways.
-import { actions, type Disposable, type Log, notices, uriOf } from '#host';
-import * as vscode from 'vscode';
+import { actions, type Disposable, type Log, notices, type Song, songs, uriOf } from '#host';
 import { type ChainPlugin, nextSlot, readChain, removePluginEdits, setPluginEdits } from '../../shared/masterChain';
 import type { FromPlugins, InstalledPlugin, ToPlugins } from '../../shared/plugins';
 import type { TextEdit } from '../../shared/songHeader';
@@ -12,7 +11,7 @@ import type { PluginWindow, PluginWindows } from './windows';
 
 interface OpenWindow {
 	window: PluginWindow;
-	document: vscode.TextDocument;
+	document: Song;
 	slot: number;
 	/** The page's first message, which asks the plugin for all it has to show: said again to a plugin that starts later. */
 	hello?: Uint8Array;
@@ -33,7 +32,7 @@ export class MasterPlugins implements Disposable {
 	private readonly windows = new Map<string, OpenWindow>();
 	/** The chain each engine has, as text. */
 	private readonly sent = new WeakMap<Session, string>();
-	private readonly timers = new Map<vscode.TextDocument, ReturnType<typeof setTimeout>>();
+	private readonly timers = new Map<Song, ReturnType<typeof setTimeout>>();
 	/** The missing plugins the user was told of, by song and id. */
 	private readonly told = new Set<string>();
 	private readonly disposables: Disposable[] = [];
@@ -43,8 +42,8 @@ export class MasterPlugins implements Disposable {
 	constructor(private readonly deps: MasterPluginsDeps) {
 		this.disposables.push(
 			deps.library.onDidChange(() => this.syncAll()),
-			vscode.workspace.onDidChangeTextDocument(({ document, contentChanges }) => {
-				if (contentChanges.length && this.sessionsOf(document).length) this.syncSoon(document);
+			songs.onChange(({ song }) => {
+				if (this.sessionsOf(song).length) this.syncSoon(song);
 			}),
 		);
 	}
@@ -74,7 +73,7 @@ export class MasterPlugins implements Disposable {
 	messageFor(session: Session): ToPlugins {
 		const { document, panel } = session;
 		if (this.engineOf(document) !== session) return EMPTY;
-		const chain = readChain(document.getText()).flatMap((entry) => {
+		const chain = readChain(document.text).flatMap((entry) => {
 			const plugin = this.deps.library.find(entry.id);
 			if (!plugin) return [];
 			const { slot, id, state, off } = entry;
@@ -101,25 +100,25 @@ export class MasterPlugins implements Disposable {
 	}
 
 	/** Puts `plugin` at the end of the song's chain, or finds it there; its slot. */
-	async insert(document: vscode.TextDocument, plugin: InstalledPlugin): Promise<number> {
-		const chain = readChain(document.getText());
+	async insert(document: Song, plugin: InstalledPlugin): Promise<number> {
+		const chain = readChain(document.text);
 		const there = chain.find((entry) => entry.id === plugin.id);
 		if (there) return there.slot;
 		const slot = nextSlot(chain);
-		await this.edit(document, setPluginEdits(document.getText(), { slot, name: plugin.name, id: plugin.id }));
+		await this.edit(document, setPluginEdits(document.text, { slot, name: plugin.name, id: plugin.id }));
 		this.sync(document);
 		return slot;
 	}
 
-	async remove(document: vscode.TextDocument, { slot, id }: ChainPlugin): Promise<void> {
+	async remove(document: Song, { slot, id }: ChainPlugin): Promise<void> {
 		if (this.windows.get(id)?.document === document) this.windows.get(id)?.window.close();
 		this.windows.delete(id);
-		await this.edit(document, removePluginEdits(document.getText(), slot));
+		await this.edit(document, removePluginEdits(document.text, slot));
 		this.sync(document);
 	}
 
 	/** Opens the plugin's window for a song that has it, without bringing it to the front. */
-	async open(document: vscode.TextDocument, plugin: InstalledPlugin, slot: number): Promise<PluginWindow> {
+	async open(document: Song, plugin: InstalledPlugin, slot: number): Promise<PluginWindow> {
 		const known = this.windows.get(plugin.id);
 		if (known?.document === document && known.slot === slot && known.window.plugin.file === plugin.file) return known.window;
 		known?.window.close();
@@ -143,15 +142,15 @@ export class MasterPlugins implements Disposable {
 		return window;
 	}
 
-	private sessionsOf(document: vscode.TextDocument): Session[] {
+	private sessionsOf(document: Song): Session[] {
 		return [...this.deps.sessions.all].filter((session) => session.document === document && session.ready);
 	}
 
-	private engineOf(document: vscode.TextDocument): Session | undefined {
+	private engineOf(document: Song): Session | undefined {
 		return this.sessionsOf(document).sort((a, b) => Number(b.started) - Number(a.started) || b.lastActiveAt - a.lastActiveAt)[0];
 	}
 
-	private syncSoon(document: vscode.TextDocument): void {
+	private syncSoon(document: Song): void {
 		clearTimeout(this.timers.get(document));
 		this.timers.set(
 			document,
@@ -162,7 +161,7 @@ export class MasterPlugins implements Disposable {
 		);
 	}
 
-	private sync(document: vscode.TextDocument): void {
+	private sync(document: Song): void {
 		for (const session of this.sessionsOf(document)) {
 			const message = this.messageFor(session);
 			const text = JSON.stringify(message);
@@ -173,12 +172,12 @@ export class MasterPlugins implements Disposable {
 		this.tellMissing(document);
 	}
 
-	private tellMissing(document: vscode.TextDocument): void {
-		for (const { id, name } of readChain(document.getText())) {
-			const key = `${document.uri.toString()} ${id}`;
+	private tellMissing(document: Song): void {
+		for (const { id, name } of readChain(document.text)) {
+			const key = `${document.key} ${id}`;
 			if (this.deps.library.find(id) || this.told.has(key)) continue;
 			this.told.add(key);
-			this.deps.output.line(`plugins: ${name} (${id}) is on the master of ${document.uri.path.split('/').pop()} and is not installed`);
+			this.deps.output.line(`plugins: ${name} (${id}) is on the master of ${document.name} and is not installed`);
 			const add = 'Add a Plugin...';
 			void notices.tell(`strdltn: this song has the master plugin "${name}" (${id}), which is not installed here. The song plays without it.`, add).then((choice) => {
 				if (choice === add) void actions.run('strdltn.plugins.add');
@@ -186,17 +185,15 @@ export class MasterPlugins implements Disposable {
 		}
 	}
 
-	private async writeState(document: vscode.TextDocument, { slot, id, state }: Extract<FromPlugins, { type: 'pluginState' }>): Promise<void> {
-		const entry = readChain(document.getText()).find((plugin) => plugin.slot === slot && plugin.id === id);
+	private async writeState(document: Song, { slot, id, state }: Extract<FromPlugins, { type: 'pluginState' }>): Promise<void> {
+		const entry = readChain(document.text).find((plugin) => plugin.slot === slot && plugin.id === id);
 		if (!entry) return;
 		const { state: _old, ...rest } = entry;
-		await this.edit(document, setPluginEdits(document.getText(), { ...rest, ...(state ? { state } : {}) }));
+		await this.edit(document, setPluginEdits(document.text, { ...rest, ...(state ? { state } : {}) }));
 	}
 
-	private async edit(document: vscode.TextDocument, edits: TextEdit[]): Promise<void> {
+	private async edit(document: Song, edits: TextEdit[]): Promise<void> {
 		if (!edits.length) return;
-		const edit = new vscode.WorkspaceEdit();
-		for (const { from, to, insert } of edits) edit.replace(document.uri, new vscode.Range(document.positionAt(from), document.positionAt(to)), insert);
-		if (!(await vscode.workspace.applyEdit(edit))) this.deps.output.line('plugins: the song did not take the edit');
+		if (!(await document.edit(edits))) this.deps.output.line('plugins: the song did not take the edit');
 	}
 }

@@ -1,15 +1,24 @@
 // The Arrangement and the Session (ArrangementView) made and wired, the view modes of a song tab, and the parts of the
 // code editor that go with them: function help, MIDI mappings, part shading.
-import { actions, type Disposable } from '#host';
+import { actions, type Disposable, Signal, type Song, texts } from '#host';
 import { ArrangementView } from './arrangement';
 import { ClipMidi } from './clipMidi';
-import { registerFunctionHelp } from './functionHelp';
 import { registerMappings } from './mappings';
 import type { Parts } from './parts';
-import { PartLenses } from './partLenses';
-import { PartShading } from './partShading';
 import { SongSplit } from './songSplit';
 import { ViewModes } from './viewModes';
+
+/** What the text editor of the host shows of a song's parts, and Collapse and Expand in either editor. */
+function textEditorParts(p: Parts): Disposable[] {
+	const fold = (on: boolean) => (p.sessions.activeEditor()?.foldParts(on) ? undefined : texts.fold(on));
+	const waiting = new Signal<Song>();
+	return [
+		actions.register('strdltn.parts.collapse', () => fold(true)),
+		actions.register('strdltn.parts.expand', () => fold(false)),
+		p.knobs.onLearning(({ document }) => waiting.fire(document)),
+		texts.extend({ docs: () => p.browser.functionDocs(), waiting: (song) => p.knobs.waiting(song), onWaiting: waiting.on, learn: (song, from) => void p.knobs.learn(song, from, true), dropped: (song, offset, item) => p.edits.dropped(song, offset, item) }),
+	];
+}
 
 export function setupArrangement(p: Parts): Disposable[] {
 	const sessions = p.sessions;
@@ -57,7 +66,6 @@ export function setupArrangement(p: Parts): Disposable[] {
 			p.mixer.refreshControls();
 			p.arrangement.automationChanged(uri);
 		}),
-		registerFunctionHelp(() => p.browser.functionDocs()),
 		p.viewModes,
 		...p.songSplit.register(),
 		...registerMappings({
@@ -65,7 +73,6 @@ export function setupArrangement(p: Parts): Disposable[] {
 			pageOf: (document) => [...sessions.all].find((s) => s.document === document && s.mode === 'editor' && s.panel.visible),
 			knobs: p.knobs,
 		}),
-		new PartShading({ foldInPage: (fold) => !!sessions.activeEditor()?.foldParts(fold) }),
-		new PartLenses(),
+		...textEditorParts(p),
 	];
 }

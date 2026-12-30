@@ -61,6 +61,13 @@ export interface TaskOptions {
 	quiet?: boolean;
 }
 
+/** A line that is there all the time: what the song in front does. */
+export interface StatusLine extends Disposable {
+	/** `$(name)` in the text is an icon. `bad` colors it as an error. */
+	show(what: { text: string; hint: string; bad?: boolean }): void;
+	hide(): void;
+}
+
 /** What the user is told and asked. Each question gives undefined when the user leaves it. */
 export interface Notices {
 	tell(text: string, ...buttons: string[]): Promise<string | undefined>;
@@ -73,6 +80,8 @@ export interface Notices {
 	pick<T extends Choice>(choices: readonly T[], options?: PickOptions): Promise<T | undefined>;
 	pickMany<T extends Choice>(choices: readonly T[], options?: PickOptions): Promise<T[] | undefined>;
 	line(options: LineOptions): Promise<string | undefined>;
+	/** The line of the tool. A click runs the action. */
+	status(action: string): StatusLine;
 	during<T>(options: TaskOptions, run: (task: Task) => Promise<T>): Promise<T>;
 }
 

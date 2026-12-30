@@ -1,7 +1,5 @@
 // The part of the API (api.ts) for the tutorial game and the guided tour. Only the integration test uses it.
-import { type Place, uriOf } from '#host';
-import * as vscode from 'vscode';
-import { lf } from '../shared/sync';
+import { type Place, songs } from '#host';
 import type { TourButton, TourView } from '../shared/tour';
 import type { TutorialAction } from '../shared/tutorial';
 import type { Session } from './session';
@@ -59,11 +57,11 @@ export interface TutorialApiDeps {
 
 /** Until the Strudel editor of `uri` is ready, at most 30 s; then its text. */
 async function readyText(d: TutorialApiDeps, uri: Place): Promise<{ uri: string; text: string }> {
-	for (let i = 0; i < 300 && ![...d.sessions].some((s) => s.document.uri.toString() === uri.key && s.ready); i++) await new Promise((resolve) => setTimeout(resolve, 100));
-	return { uri: uri.key, text: lf((await vscode.workspace.openTextDocument(uriOf(uri))).getText()) };
+	for (let i = 0; i < 300 && ![...d.sessions].some((s) => s.document.key === uri.key && s.ready); i++) await new Promise((resolve) => setTimeout(resolve, 100));
+	return { uri: uri.key, text: (await songs.read(uri)).text };
 }
 
-const openDocument = (uri: Place | undefined) => uri && vscode.workspace.textDocuments.find((doc) => doc.uri.toString() === uri.key);
+const openDocument = (uri: Place | undefined) => uri && songs.find(uri);
 
 export function tutorialApi(d: TutorialApiDeps): TutorialApi {
 	return {
@@ -71,9 +69,9 @@ export function tutorialApi(d: TutorialApiDeps): TutorialApi {
 			const uri = await d.tutorial.open(id, { reset, anyLock: true });
 			return uri && readyText(d, uri);
 		},
-		tutorialVerify: async (uri) => d.tutorial.verify(await vscode.workspace.openTextDocument(uriOf(uri))),
+		tutorialVerify: async (uri) => d.tutorial.verify(await songs.read(uri)),
 		tutorialAction: async (uri, action) => {
-			const document = await vscode.workspace.openTextDocument(uriOf(uri));
+			const document = await songs.read(uri);
 			await d.tutorial.action(document, action);
 			return d.tutorial.state(document);
 		},

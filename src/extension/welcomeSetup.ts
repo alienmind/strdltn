@@ -1,10 +1,8 @@
 // The Welcome tab and what its buttons do: play the demo song, start the tutorial or the tour, show a view.
-import { actions, desk, type Disposable, notices, type Place, project } from '#host';
-import * as vscode from 'vscode';
+import { actions, desk, type Disposable, notices, type Place, project, songs, tabs, texts } from '#host';
 import { BROWSER_VIEW } from '../shared/browser';
 import { DEMO_FILES, findDemo, type WelcomeAction } from '../shared/welcome';
 import type { Parts } from './parts';
-import { EDITOR_VIEW_TYPE } from './songSessions';
 import { transportOn } from './transport';
 import { WelcomeScreen } from './welcome';
 
@@ -62,7 +60,7 @@ async function findDemoUri(p: Parts): Promise<Place | undefined> {
 async function playDemoSong(p: Parts): Promise<void> {
 	const uri = await findDemoUri(p);
 	if (uri) {
-		await actions.run('vscode.openWith', uri, EDITOR_VIEW_TYPE);
+		await tabs.show(uri, 'song');
 		for (let i = 0; i < 40; i++) {
 			const session = p.sessions.find(uri, 'editor');
 			if (session?.ready) {
@@ -74,8 +72,7 @@ async function playDemoSong(p: Parts): Promise<void> {
 		await actions.run('strdltn.play');
 		return;
 	}
-	const doc = await vscode.workspace.openTextDocument({ language: 'strudel', content: STARTER_SONG });
-	await vscode.window.showTextDocument(doc, vscode.ViewColumn.Active);
+	await texts.open(await songs.create(STARTER_SONG));
 	await actions.run('strdltn.play');
 }
 

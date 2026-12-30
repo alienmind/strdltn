@@ -2,6 +2,8 @@
 export * from '../model/model';
 export * from '../model/place';
 export * from '../model/signal';
+export * from '../model/song';
+export * from '../model/tabs';
 export { actions } from './actions';
 export { desk } from './desk';
 export { disk } from './disk';
@@ -10,4 +12,7 @@ export { notices } from './notices';
 export { placeOf, uriOf } from './places';
 export { home, project } from './project';
 export { settings } from './settings';
+export { documentOf, problems, songOf, songs } from './songs';
 export { stores } from './stores';
+export { tabs } from './tabs';
+export { texts } from './texts';

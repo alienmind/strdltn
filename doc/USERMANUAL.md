@@ -477,6 +477,11 @@ edit. Each gesture in the Arrangement is one Ctrl+Z:
 | Arrow keys | Move the cursor by a bar or to the next lane |
 | Double click empty space | A new empty clip of one bar |
 
+A clip you move takes its level and its modulation along. For that the part is written as blocks of bars the first time:
+`$upper: arrange([8, silence], [8, upper.ribbon(32, 8)])` plays 8 bars of `upper` from its bar 33 on. A voice of a `stack(...)` becomes a part of its own. A line over the
+view says so, your old code stays above the part as a comment, and Ctrl+Z takes it all back. In a part with named clips
+(`pickRestart`) the calls after the clips, and automation lanes, stay at their bars.
+
 The time commands act on the picked bars in all parts, and move everything behind them, the scenes and the automation too:
 
 | Do this | What happens |
@@ -513,7 +518,7 @@ at any time. Past the end of the song, when it loops, a pattern longer than its 
 
 In the Session
 a part in this form has a cell per clip: click it to play that clip from the next boundary of the Quantization (the
-next bar at 1 Bar; the title of the scenes' column counts down to it), and again to stop it there. Double-click an empty
+next bar at 1 Bar; the title of the scenes' column counts down to it), and again to stop it there. Double-click a clip to edit it, and an empty
 cell for a new clip, Ctrl+R to rename one. Drag a clip to another cell to move it, with Ctrl for a copy. The arrow keys move the selection from cell to cell, Enter plays the selected one, and
 Ctrl+X, Ctrl+C, Ctrl+V and Delete cut, copy, paste and delete its clip, and Ctrl+D puts it in the scene below; a right click (a long
 press on a phone) offers the same. Shift with an arrow key or a click selects several cells, and the keys act on all of them. A cell is one scene: a clip

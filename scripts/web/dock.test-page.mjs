@@ -27,6 +27,9 @@ export async function testDock({ js, click, shot, press, mouse }, { replaceText,
 	await js(`[...document.querySelectorAll('.menu-item')].find((item) => item.textContent.trim() === 'Edit the clip').click()`);
 	check('a clip of that Session opens in the clip window', await shows('the window', `!!document.querySelector('.clip-window:not([hidden]) .clip-editor')`));
 	await click('.clip-window-close');
+	await js(`document.querySelector('.pane[data-view="session"] .slot.filled').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
+	check('a double click on a clip opens it too', await shows('the window', `!!document.querySelector('.clip-window:not([hidden]) .clip-editor')`));
+	await click('.clip-window-close');
 
 	await layout('Reset to the default');
 	const [x, y] = await middle('.panel-name[data-view="strdltn.mixer"]');

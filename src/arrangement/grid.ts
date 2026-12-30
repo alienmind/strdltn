@@ -2,7 +2,7 @@
 // button launches the whole row on the next bar line; a cell launches its part alone (it loops that section or clip,
 // the others go on), as in Live's Session view. A part in clip form (src/shared/partClips.ts) shows in each scene the
 // clip it plays there, and its clips that no scene plays in rows below the scenes (src/shared/sessionGrid.ts): a click
-// launches that clip, a double click on an empty cell adds one in that scene, Ctrl+R renames one, and a right click
+// launches that clip, a double click opens its window, and on an empty cell adds one in that scene, Ctrl+R renames one, and a right click
 // (a long press of a finger) lists these. The arrow keys go from cell to cell, and with Shift (or a click with Shift) they select
 // several; Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D and Delete act on the selection, and on whole scenes from their buttons (gridEdit.ts). A drag moves a clip or a scene (cellDrag.ts). A tap on a part's title shows its devices. A part made by
 // code has a read-only cell where it plays, whose double click goes to its code. The grid is DOM: few cells, each takes
@@ -355,18 +355,28 @@ export class SessionGrid implements EditedGrid, MovedGrid {
 			slot.appendChild(el('span', 'label', cell.kind === 'clip' ? cell.key : cell.kind === 'code' ? 'code' : section));
 		}
 		slot.title = cellTitle(track.name, cell, section, this.rows[row]?.section !== undefined);
-		slot.addEventListener('click', () => {
+		slot.addEventListener('click', (event) => {
 			// Safari gives a clicked button no focus.
 			slot.focus();
+			// The second click of a double click does not stop what the first one launched. It does launch a clip that the first one stopped.
+			if (event.detail > 1 && filled && pressCell(cell, row, this.columns[column]) === 'stop') return;
 			this.launchCell(row, column, cell);
 		});
-		slot.addEventListener('dblclick', () => (cell.kind === 'code' ? this.post({ type: 'openClip', chain: column, bar: 0, generated: true }) : this.addClip({ row, column })));
+		slot.addEventListener('dblclick', () => (filled ? this.openClip({ row, column }, cell) : this.addClip({ row, column })));
 		slot.addEventListener('contextmenu', (event) => {
 			event.preventDefault();
 			this.menuOn({ row, column });
 			showMenu(event.clientX, event.clientY, this.edits.cellMenu({ row, column }));
 		});
 		return slot;
+	}
+
+	/** A double click on a clip: its window, as in the Arrangement. For a part made by code, its code. */
+	private openClip({ row, column }: CellPlace, cell: SessionCell): void {
+		if (cell.kind === 'code') return this.post({ type: 'openClip', chain: column, bar: 0, generated: true });
+		const scene = this.rows[row]?.section;
+		const bar = scene === undefined ? 0 : (this.song.sections[scene]?.start ?? 0);
+		this.post({ type: 'openClip', chain: column, bar, ...(cell.kind === 'clip' ? { clip: cell.key } : {}) });
 	}
 
 	/** A menu acts on the selection when it opens on it, else on its own cell. A cell of a selected scene is on its own too. */
@@ -527,8 +537,8 @@ export class SessionGrid implements EditedGrid, MovedGrid {
 /** The tooltip of a cell in row `row` (a scene's name, or the key of a row below the scenes). */
 function cellTitle(name: string, cell: SessionCell, row: string, scene: boolean): string {
 	if (cell.kind === 'code') return `${name} is made by code: its clips are read-only. Double click: go to its code`;
-	if (cell.kind === 'clip') return `Clip ${cell.key} of ${name}${scene ? ` in ${row}` : ''}. Click: it loops from the next bar, the other parts go on; a click on a clip that plays stops it. Right click: edit or rename it`;
-	if (cell.kind === 'section' && cell.filled) return `${name} in ${row}. Click: ${name} alone loops ${row} from the next bar, the other parts go on; click again to stop it`;
+	if (cell.kind === 'clip') return `Clip ${cell.key} of ${name}${scene ? ` in ${row}` : ''}. Click: it loops from the next bar, the other parts go on; a click on a clip that plays stops it. Double click: edit it. Right click: more`;
+	if (cell.kind === 'section' && cell.filled) return `${name} in ${row}. Click: ${name} alone loops ${row} from the next bar, the other parts go on; click again to stop it. Double click: edit the clip`;
 	if (cell.kind === 'section') return `${name} is silent in ${row}. Click: stop ${name} at the next bar. Double click: a new empty clip in ${row}`;
 	return scene ? `Double click: a new empty clip of ${name} in ${row}` : `Double click: a new empty clip of ${name}`;
 }

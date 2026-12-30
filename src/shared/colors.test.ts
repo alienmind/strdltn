@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildColorEdit, findColorComment, mixColors, nearAmber, nextUnusedColor, parseCssColor, resolveTrackColor, TRACK_PALETTE } from './colors.ts';
+import { buildColorEdit, findColorComment, mixColors, nearAmber, nextUnusedColor, parseCssColor, resolveTrackColor, TRACK_PALETTE, colorInLine, fromHsv, toHsv } from './colors.ts';
 import { colorEdit, assignMissingColorEdits, readChains } from './chains.ts';
 import { must } from './must.ts';
 
@@ -90,4 +90,19 @@ test('a mix lays one color over another', () => {
 test('nearAmber picks the track colors that amber marks would not stand out from', () => {
 	assert.deepEqual(TRACK_PALETTE.filter((c) => nearAmber(c.hex)).map((c) => c.name), ['orange', 'amber', 'yellow']);
 	assert.equal(nearAmber('#808080'), false);
+});
+
+test('a color line gives its value and its place, and nothing else does', () => {
+	const line = '  // @color #ff8000 ';
+	const found = must(colorInLine(line), 'color');
+	assert.deepEqual([found.raw, found.hex, line.slice(found.from, found.to)], ['#ff8000', '#ff8000', '#ff8000']);
+	assert.equal(colorInLine('//@color coral')?.hex, '#ff6b6b');
+	assert.equal(colorInLine('// @color #ff80'), undefined);
+	assert.equal(colorInLine('$a: s("bd") // @color coral'), undefined);
+});
+
+test('a color goes to hue, saturation and value and back', () => {
+	for (const hex of [...TRACK_PALETTE.map((c) => c.hex), '#000000', '#ffffff', '#808080', '#ff0000']) assert.equal(fromHsv(toHsv(hex)), hex);
+	assert.deepEqual(toHsv('#00ff00'), { h: 120, s: 1, v: 1 });
+	assert.equal(fromHsv({ h: 360, s: 1, v: 1 }), '#ff0000');
 });

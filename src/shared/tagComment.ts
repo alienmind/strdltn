@@ -10,9 +10,12 @@ export interface TagComment {
 	lineTo: number;
 }
 
+/** A whole line that is `// @<tag> <value>`, with the value as its group. */
+export const tagLine = (tag: string) => new RegExp(`^[ \\t]*\\/\\/[ \\t]*@${tag}[ \\t]+(.+?)[ \\t]*$`, 'di');
+
 /** The first `// @<tag> <value>` above the part that starts at `statementStart` whose value `accept` takes. */
 export function findTagComment(code: string, statementStart: number, tag: string, accept: (value: string) => boolean = () => true): TagComment | undefined {
-	const line = new RegExp(`^[ \\t]*\\/\\/[ \\t]*@${tag}[ \\t]+(.+?)[ \\t]*$`, 'i');
+	const line = tagLine(tag);
 	let lineStart = code.lastIndexOf('\n', statementStart - 1) + 1;
 	while (lineStart > 0) {
 		const prevEnd = lineStart - 1;

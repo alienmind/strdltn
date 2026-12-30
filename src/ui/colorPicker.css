@@ -1,0 +1,64 @@
+/* The track color picker (colorPicker.ts) and the popover it sits in, in the look of the Rack. */
+@import '../shared/tokens.css';
+
+.color-popover {
+	position: fixed;
+	z-index: 60;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 10px;
+	border: 1px solid var(--strdltn-line-strong);
+	border-radius: var(--strdltn-radius-md);
+	background: linear-gradient(180deg, var(--strdltn-raised), var(--strdltn-panel) 40px);
+	box-shadow: 0 8px 26px var(--strdltn-shade-strong);
+	color: var(--strdltn-text);
+	font: 11px var(--strdltn-font);
+}
+.color-picker { display: flex; flex-direction: column; gap: 8px; }
+.color-grid { display: grid; grid-template-columns: repeat(7, 20px); gap: 7px; }
+.color-swatch {
+	width: 20px;
+	height: 20px;
+	padding: 0;
+	border: 1px solid color-mix(in srgb, var(--swatch) 60%, var(--strdltn-white));
+	border-radius: 5px;
+	background: linear-gradient(180deg, color-mix(in srgb, var(--swatch) 80%, var(--strdltn-white)), var(--swatch) 60%);
+	cursor: pointer;
+}
+.color-swatch:hover, .color-swatch.active { box-shadow: 0 0 9px var(--swatch); }
+.color-swatch.active { border-color: var(--strdltn-white); }
+
+/* White to the hue from left to right, down to black. */
+.color-field, .color-hue { position: relative; border-radius: var(--strdltn-radius-sm); cursor: crosshair; touch-action: none; }
+.color-field { height: 92px; background: linear-gradient(0deg, black, transparent), linear-gradient(90deg, white, hsl(var(--hue) 100% 50%)); }
+.color-hue { height: 14px; background: linear-gradient(90deg in hsl longer hue, hsl(0 100% 50%), hsl(360 100% 50%)); }
+.color-dot {
+	position: absolute;
+	width: 12px;
+	height: 12px;
+	border: 2px solid var(--strdltn-white);
+	border-radius: 50%;
+	box-shadow: 0 0 0 1px var(--strdltn-shade-heavy);
+	transform: translate(-50%, -50%);
+	pointer-events: none;
+}
+.color-field .color-dot { left: calc(var(--sat) * 100%); top: calc((1 - var(--val)) * 100%); background: var(--picked); }
+.color-hue .color-dot { left: calc(var(--hue) / 360 * 100%); top: 50%; background: hsl(var(--hue) 100% 50%); }
+.color-code {
+	box-sizing: border-box;
+	width: 100%;
+	padding: 4px 6px 4px 24px;
+	border: 1px solid var(--strdltn-line);
+	border-radius: var(--strdltn-radius-sm);
+	background: linear-gradient(var(--picked), var(--picked)) 6px center / 12px 12px no-repeat, var(--strdltn-well);
+	color: inherit;
+	font: 11px var(--vscode-editor-font-family, monospace);
+}
+@media (pointer: coarse) {
+	.color-grid { grid-template-columns: repeat(7, 30px); }
+	.color-swatch { width: 30px; height: 30px; }
+	.color-field { height: 120px; }
+	.color-hue { height: 24px; }
+	.color-code { font-size: 16px; }
+}

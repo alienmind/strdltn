@@ -376,3 +376,21 @@ body.stage #dock {
 	line-height: 1;
 	cursor: pointer;
 }
+
+/* The color of a `// @color` line (colorSquares.ts). The area to press is larger than the square. */
+.color-square {
+	position: relative;
+	display: inline-block;
+	width: 1em;
+	height: 1em;
+	margin: 0 .35em 0 0;
+	border: 1px solid color-mix(in srgb, var(--swatch) 55%, var(--strdltn-white));
+	border-radius: 4px;
+	background: linear-gradient(180deg, color-mix(in srgb, var(--swatch) 80%, var(--strdltn-white)), var(--swatch) 60%);
+	box-shadow: 0 0 7px color-mix(in srgb, var(--swatch) 60%, transparent);
+	vertical-align: -.15em;
+	cursor: pointer;
+}
+.color-square::after { content: ''; position: absolute; inset: -5px; }
+.color-square:hover { box-shadow: 0 0 11px var(--swatch); }
+@media (pointer: coarse) { .color-square::after { inset: -8px -14px; } }

@@ -354,8 +354,9 @@ The Faders view reads your code. It never needs the song to play.
   all. A slider nothing uses is dimmed and says "not used": it changes nothing until a chain
   uses it.
 - **Track colors.** Each strip has a color bar on top, the same color as the bar beside its
-  lines in the code. A click on it picks another color and writes `// @color <name>` above the
-  chain; **Auto** takes it off. The palette icon in the view's title bar writes the automatic colors
+  lines in the code. A click on it picks another color, from the palette or any other, and writes
+  `// @color <name>` (or its hex code) above the chain. In the code that color is a square: a click
+  on it opens the same colors; **Auto** takes it off. The palette icon in the view's title bar writes the automatic colors
   of every chain into the song.
 - **Every change is code.** A fader writes the number in the code; M, S, G and the cables
   write labels and calls. Ctrl+Z in the editor takes any of them back.

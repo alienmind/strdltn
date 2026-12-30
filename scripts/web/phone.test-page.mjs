@@ -76,8 +76,9 @@ export async function testPhone(tab, base, check) {
 	check('so is the code', (await shows('the code', `document.querySelector('.view-webview .cm-content').offsetWidth > 100`)) && (await shows('its button', `document.querySelector('.phone-view.active')?.dataset.view === 'code'`)));
 	check('it starts near the left edge', (await js(`document.querySelector('.view-webview .cm-content').getBoundingClientRect().left`)) < 60);
 	// CodeMirror keeps a hidden button for the width, and draws only the lines in sight: the parts are further down.
+	await js(`__strdltnTest.scrollTo('// @color', 100)`);
 	const mute = `[...document.querySelectorAll('.strdltn-act-m')].find((one) => one.checkVisibility({ visibilityProperty: true }))`;
-	await shows('a part', `(() => { const one = ${mute}; if (one) one.scrollIntoView({ block: 'center' }); else document.querySelector('.cm-content .cm-line:last-of-type').scrollIntoView(); return !!one; })()`);
+	await shows('a part', `!!${mute}`);
 	await shows('the scroll to end', `new Promise((done) => setTimeout(() => done(true), 300))`);
 	check('the buttons of a part lie over its line number', await js(`(() => { const number = document.querySelector('.cm-lineNumbers').getBoundingClientRect(); const { left, right } = ${mute}.getBoundingClientRect(); return left < number.right && right > number.left; })()`));
 	await touch('touchStart', await middle(mute));
@@ -86,6 +87,19 @@ export async function testPhone(tab, base, check) {
 	await touch('touchStart', await middle(`document.querySelector('.strdltn-act-m.on')`));
 	await touch('touchEnd');
 	await shows('the part again', `!document.querySelector('.strdltn-act-m.on')`);
+	const color = () => js(`/@color (.+)/.exec(__strdltnTest.text())[1]`);
+	const tap = async (element) => {
+		await touch('touchStart', await middle(element));
+		await touch('touchEnd');
+	};
+	check('a color shows as a square, without its hex code', await js(`/^#/.test(/@color (.+)/.exec(__strdltnTest.text())[1]) && ![...document.querySelectorAll('.cm-line')].some((line) => /@color #/.test(line.textContent))`));
+	await tap(`document.querySelector('.color-square')`);
+	check('a tap on it opens the colors', await shows('the colors', `!!document.querySelector('.color-field')`));
+	await tap(`document.querySelector('.color-field')`);
+	const shade = await color();
+	check('a shade goes into the song as a hex code', /^#[0-9a-f]{6}$/.test(shade) && (await js(`!!document.querySelector('.color-field')`)), shade);
+	await tap(`document.querySelector('.color-swatch')`);
+	check('a swatch goes in by its name and closes', (await shows('closed', `!document.querySelector('.color-field')`)) && (await color()) === 'coral');
 	check('the line numbers go with the code', await js(`getComputedStyle(document.querySelector('.view-webview .cm-gutters')).position !== 'sticky'`));
 	await click('.phone-play');
 	check('Play stops the song', await shows('stopped', `document.querySelector('.phone-play').title === 'Play'`));

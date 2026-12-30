@@ -27,6 +27,7 @@ import { initTutorial, setTutorialHud, tutorialExtension, verifyFromPage } from 
 import { initLimiter, setMasterLimiter, syncMasterLimiter } from './limiter';
 import { foldParts, partBlocksExtension } from './partFold';
 import { noCompletionInComments } from './commentCompletion';
+import { colorSquares } from './colorSquares';
 import { slashComment } from './slashComment';
 import { LineActionsGutter } from './lineActionsGutter';
 import { Viewport } from './viewport';
@@ -439,8 +440,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			}),
 		),
 	});
-	mirror.editor.dispatch({ effects: StateEffect.appendConfig.of([slashComment(), noCompletionInComments()]) });
-	mirror.editor.dispatch({ effects: StateEffect.appendConfig.of(browserDrop()) });
+	mirror.editor.dispatch({ effects: StateEffect.appendConfig.of([slashComment(), noCompletionInComments(), colorSquares(), browserDrop()]) });
 
 	installTestHook({
 		editor: () => mirror.editor,

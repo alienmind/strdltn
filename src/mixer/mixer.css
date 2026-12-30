@@ -356,17 +356,7 @@ output.value:hover, .add-gain:hover { border-color: var(--strdltn-dim); }
 .ms { display: flex; justify-content: center; gap: 5px; margin: 4px 6px 0; }
 .scope-box { position: relative; }
 
-/* Track color palette popover when clicking a strip's top accent bar. */
-.color-grid { display: grid; grid-template-columns: repeat(7, 18px); gap: 5px; }
-.color-swatch {
-	width: 18px;
-	height: 18px;
-	border-radius: 50%;
-	border: 2px solid transparent;
-	transition: transform 90ms ease;
-}
-.color-swatch:hover { transform: scale(1.16); }
-.color-swatch.active { border-color: var(--strdltn-white); box-shadow: 0 0 0 1px var(--strdltn-shade-heavy); }
+/* Under the color picker (src/ui/colorPicker.css) of a strip's top edge. */
 .color-actions { display: flex; gap: 4px; justify-content: space-between; border-top: 1px solid var(--strdltn-neutral-soft); padding-top: 5px; }
 .color-actions button {
 	font-size: 11px;

@@ -13,7 +13,6 @@ const newForm = (song) => `#~${deflateSync(Buffer.from(song)).toString('base64ur
 
 const STARTED = `!document.querySelector('.starting') && document.querySelectorAll('.tab').length > 0`;
 const EDITOR = `(document.querySelector('.view-webview .cm-content').cmTile ?? document.querySelector('.view-webview .cm-content').cmView).view`;
-const button = (view, title) => `([...document.querySelectorAll('${view} button')].find((one) => one.title.startsWith('${title}')))`;
 const tabOf = (text) => `([...document.querySelectorAll('.tab .tab-name')].find((one) => one.textContent.includes('${text}')))`;
 const named = (selector, text) => `([...document.querySelectorAll('${selector}')].find((one) => one.textContent.trim() === '${text}'))`;
 
@@ -45,9 +44,9 @@ export async function testTool(tab, base, check) {
 		await tab.type(value);
 		await press('Enter', 'Enter', 0, '\r');
 	};
-	const play = () => click(button('.view-browser', 'Play'));
+	const play = () => click('.strip .play');
 	const stop = async () => {
-		await click(button('.view-browser', 'Stop'));
+		await click('.strip .stop');
 		return shows('silence', `document.querySelector('.status').textContent.includes('stopped')`);
 	};
 

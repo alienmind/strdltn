@@ -1,12 +1,12 @@
 // The service worker of the web editor: it keeps all files of one version, so the installed app starts without a network.
 // A new version is fetched beside the old one and waits until the user takes it (app.ts). The sounds that were heard are
 // kept too, apart from the versions: a song plays without a network the sounds it played with one.
-import { keptAs, SOUND_CACHE } from '../../shared/offlineSounds';
+import { isOld, keptAs, SOUND_CACHE, stamped } from '../../shared/offlineSounds';
 
 interface Lasting extends Event {
 	waitUntil(work: Promise<unknown>): void;
 }
-interface Asked extends Event {
+interface Asked extends Lasting {
 	readonly request: Request;
 	respondWith(answer: Promise<Response>): void;
 }
@@ -63,18 +63,24 @@ async function page(request: Request): Promise<Response> {
 	return signIn ? answer : own;
 }
 
-/** The kept copy when it is as good as a new one or there is no network, else a new one, which is kept. */
-async function sound(request: Request, address: string, kind: 'sound' | 'list'): Promise<Response> {
+/** From the network, and kept. */
+async function fetchAndKeep(request: Request, address: string): Promise<Response> {
+	const answer = await fetch(request);
+	if (!answer.ok || answer.type === 'opaque') return answer;
 	const cache = await caches.open(SOUND_CACHE);
-	const own = await cache.match(address, { ignoreVary: true });
-	if (own && kind === 'sound') return own;
-	const answer = await fetch(request).catch((error: unknown) => {
-		if (own) return own;
-		throw error;
-	});
 	// A full disk keeps nothing more: the sound plays all the same.
-	if (answer !== own && answer.ok && answer.type !== 'opaque') await cache.put(address, answer.clone()).catch(() => undefined);
-	return answer.ok || !own ? answer : own;
+	await cache.put(address, stamped(answer.clone())).catch(() => undefined);
+	return answer;
+}
+
+/** A sound: the kept copy at once, and a new one behind it when that is old. A list: a new one, the kept one without a network. */
+async function sound(event: Asked, address: string, kind: 'sound' | 'list'): Promise<Response> {
+	const own = await (await caches.open(SOUND_CACHE)).match(address, { ignoreVary: true });
+	if (!own) return fetchAndKeep(event.request, address);
+	if (kind === 'list') return fetchAndKeep(event.request, address).then((answer) => (answer.ok ? answer : own), () => own);
+	// Without a network the kept one stays.
+	if (isOld(own)) event.waitUntil(fetchAndKeep(event.request, address).catch(() => undefined));
+	return own;
 }
 
 scope.addEventListener('install', (event) => event.waitUntil(install()));
@@ -88,5 +94,5 @@ scope.addEventListener('fetch', (event) => {
 	const kind = origin === scope.location.origin || request.headers.has('range') ? undefined : keptAs(request.url);
 	if (request.mode === 'navigate' && (address === PAGE || address === `${PAGE}index.html`)) event.respondWith(page(request));
 	else if (files.has(address)) event.respondWith(file(request, address));
-	else if (kind) event.respondWith(sound(request, address, kind));
+	else if (kind) event.respondWith(sound(event, address, kind));
 });

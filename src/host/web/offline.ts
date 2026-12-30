@@ -1,6 +1,6 @@
 // Fetches sounds for a time without a network. They go where the service worker puts those that were heard
 // (src/web/app/worker.ts), so a song finds them in the same way.
-import { SOUND_CACHE } from '../../shared/offlineSounds';
+import { SOUND_CACHE, stamped } from '../../shared/offlineSounds';
 import { notices } from './notices';
 
 /** At once, as a browser does for one server. */
@@ -23,7 +23,7 @@ export async function keepOffline(urls: readonly string[], label: string): Promi
 					const response = await fetch(url);
 					if (!response.ok) throw new Error(String(response.status));
 					bytes += (await response.clone().blob()).size;
-					await cache.put(url, response);
+					await cache.put(url, stamped(response));
 				} catch {
 					// Counted, and said at the end: the others are still worth having.
 					failed++;

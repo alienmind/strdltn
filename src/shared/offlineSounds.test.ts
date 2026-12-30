@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { keptAs, songSoundUrls, soundFiles } from './offlineSounds.ts';
+import { isOld, keptAs, songSoundUrls, soundFiles, stamped } from './offlineSounds.ts';
 
 const at = (file: string) => `https://sounds.test/${file}`;
 const sounds = [
@@ -19,6 +19,14 @@ test('a sound file and a list of a pack are kept, a page and an address with a q
 	assert.equal(keptAs(at('strudel.json')), 'list');
 	assert.equal(keptAs(at('index.html')), undefined);
 	assert.equal(keptAs(at('a.wav?key=1')), undefined);
+});
+
+test('a kept sound is old after a day', async () => {
+	const kept = stamped(new Response('bd', { headers: { 'content-type': 'audio/wav' } }), 1000);
+	assert.equal(await kept.clone().text(), 'bd');
+	assert.equal(kept.headers.get('content-type'), 'audio/wav');
+	assert.equal(isOld(kept, 5000), false);
+	assert.equal(isOld(kept, 2 * 24 * 60 * 60 * 1000), true);
 });
 
 test('a song needs the sounds its strings name, with their bank', () => {

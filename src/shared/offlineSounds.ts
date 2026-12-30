@@ -4,12 +4,25 @@ import type { SoundInfo } from './protocol.ts';
 /** The browser's storage they are in. It outlives the versions of the editor. */
 export const SOUND_CACHE = 'strdltn-sounds';
 
+const KEPT_AT = 'x-kept-at';
+/** After this a kept sound is fetched again behind the one that plays: its owner may have put a new file at the address. */
+const FRESH_MS = 24 * 60 * 60 * 1000;
+
+/** An answer as it goes into the storage, with the time. */
+export function stamped(answer: Response, now = Date.now()): Response {
+	const headers = new Headers(answer.headers);
+	headers.set(KEPT_AT, String(now));
+	return new Response(answer.body, { status: answer.status, headers });
+}
+
+export const isOld = (kept: Response, now = Date.now()): boolean => now - Number(kept.headers.get(KEPT_AT)) > FRESH_MS;
+
 const AUDIO = /\.(wav|mp3|ogg|flac|aiff?|m4a)$/i;
 /** The soundfonts are scripts of one address. */
 const FONT = /\/webaudiofontdata\/.*\.js$/i;
 
 /**
- * `sound`: a file that never changes at its address, so the kept one is as good. `list`: a map of a pack, which may have new
+ * `sound`: a file that hardly ever changes at its address, so the kept one plays. `list`: a map of a pack, which may have new
  * sounds, so the kept one is for a start without a network. Undefined for anything else.
  */
 export function keptAs(address: string): 'sound' | 'list' | undefined {

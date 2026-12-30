@@ -23,4 +23,4 @@ cpSync('src/web/index.html', `${out}/index.html`);
 cpSync('media/icon.png', `${out}/icon.png`);
 cpSync('LICENSE', `${out}/LICENSE.txt`);
 cpSync('THIRD-PARTY-NOTICES.txt', `${out}/THIRD-PARTY-NOTICES.txt`);
-cpSync('strdltn-template/demo.strudel', `${out}/songs/demo.strudel`);
+cpSync('strdltn-template/demo-on-my-way-to-hell.strudel', `${out}/songs/demo.strudel`);

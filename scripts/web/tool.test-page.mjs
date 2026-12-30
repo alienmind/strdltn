@@ -23,8 +23,10 @@ export async function testTool(tab, base, check) {
 		await load(address);
 		await until('the editor', () => js(STARTED), 30_000);
 	};
-	const shows = (what, expression, ms = 10_000) => until(what, () => js(expression), ms).then(() => true, () => false);
+	// What an expression looks at may not be there yet, and then it throws.
+	const shows = (what, expression, ms = 10_000) => until(what, () => js(expression).catch(() => false), ms).then(() => true, () => false);
 	const open = async (path) => {
+		await until(`the row of ${path}`, () => js(`!!document.querySelector('.file-row[data-path="${path}"]')`));
 		await click(`.file-row[data-path="${path}"] .file-name`);
 		await until(path, async () => (await js(`document.querySelector('.crumbs').innerText.replace(/\\s*\\u203a\\s*/g, '/')`)).replace(/\n/g, '/') === path);
 	};
@@ -112,7 +114,7 @@ export async function testTool(tab, base, check) {
 	check('the Arrangement shows the parts', await shows('the Arrangement', `document.querySelector('.view-webview .viewport-song').innerText.includes('bass')`));
 	await shot('web-tool-arrangement');
 	await click('.tabs [data-command="strdltn.view.session"]');
-	await sleep(1500);
+	check('the Session has its columns and rows', await shows('the grid', `(() => { const at = (selector, n = 0) => document.querySelectorAll('.view-webview .grid > ' + selector)[n].getBoundingClientRect(); return at('.slot').x === at('.title').x && at('.slot').y > at('.title').y && at('.status', 1).x > at('.status').x && at('.status').y > at('.slot').y; })()`));
 	await shot('web-tool-session');
 	await click('.tabs [data-command="strdltn.view.code"]');
 

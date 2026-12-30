@@ -7,6 +7,7 @@ import { demoSong } from './demoSong';
 import type { Host } from './host';
 import { iconHtml } from './icons';
 import { fileIcon } from './fileKinds';
+import { redraw } from './redraw';
 import { showFile } from './viewer';
 import type { Views } from './views';
 
@@ -85,7 +86,7 @@ export class Tabs {
 			page.remove();
 			this.files.delete(id);
 		}
-		this.list.replaceChildren(...tabs.map((tab) => this.tab(tab)));
+		redraw(this.list, tabs.map((tab) => this.tab(tab)));
 		this.list.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 		this.path.replaceChildren(...(this.activeTab?.path?.split('/') ?? []).map((part) => el('span', undefined, part)));
 		this.actions.fill(this.buttons);
@@ -96,6 +97,7 @@ export class Tabs {
 
 	private tab(tab: TabInfo): HTMLElement {
 		const node = el('div', `tab${tab.id === this.active ? ' active' : ''}`);
+		node.dataset.tab = String(tab.id);
 		const act = (action: 'show' | 'close') => this.host.post({ type: 'tab', tab: tab.id, action });
 		const name = el('button', 'tab-name');
 		name.innerHTML = tab.path ? fileIcon(tab.path) : iconHtml('gallery');

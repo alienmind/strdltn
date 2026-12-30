@@ -3,6 +3,7 @@ import type { ToShell } from '../host/web/protocol';
 import { el } from '../ui/dom';
 import type { Actions } from './actions';
 import type { Host } from './host';
+import { redraw } from './redraw';
 import type { Views } from './views';
 
 type Mount = Extract<ToShell, { type: 'mount' }>;
@@ -95,8 +96,9 @@ export class Panel {
 	}
 
 	private draw(): void {
-		this.names.replaceChildren(
-			...this.pages
+		redraw(
+			this.names,
+			this.pages
 				.filter((page) => !this.away.has(page.id))
 				.map((page) => {
 					const button = el('button', `panel-name${page.id === this.front ? ' active' : ''}`, page.name);

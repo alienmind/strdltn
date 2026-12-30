@@ -1,5 +1,6 @@
 /* The page of the web editor: the rail, the side, the songs with their tabs, the panel below them and the line at the
-   bottom, laid out as VS Code has them. Every rule names a class of the page's own, so none reaches into a view. */
+   bottom, laid out as VS Code has them. The page's own rules end at a view (`@scope`): both have a `.status`
+   and a `.panel`. */
 html,
 body {
 	height: 100%;
@@ -7,6 +8,8 @@ body {
 	overflow: hidden;
 	background: var(--vscode-sideBar-background);
 }
+
+@scope (:root) to (.view) {
 
 .shell,
 .box,
@@ -275,17 +278,6 @@ body {
 
 .starting { position: fixed; inset: auto 0 45%; margin: 0; text-align: center; }
 
-/* ---- the views in their places. In VS Code each has a page of its own, so what is fixed to that page is fixed to the
-   view's element here. */
-.view { position: absolute; inset: 0; outline: none; }
-:where(.view) { overflow: auto; font: var(--vscode-font-size) var(--vscode-font-family); }
-.view[hidden] { display: none; }
-.view-webview { overflow: hidden; }
-.view-webview > #editor { position: absolute; inset: 0; overflow: auto; min-height: 0; }
-.view-webview > :is(#unlock, #error-toast, .viewport-song, .clip-popup, .mappings-back) { position: absolute; }
-/* A song's visuals are as large as their place, whatever size the canvas was made in. */
-:is(.view-webview, .visuals-stage) > :is(#test-canvas, #hydra-canvas) { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; }
-
 /* ---- a small window: the side lies over the songs */
 @media (max-width: 760px) {
 	.shell, .shell.no-side { grid-template-columns: 38px 0 0 minmax(0, 1fr); }
@@ -296,3 +288,16 @@ body {
 	.link-row { grid-template-columns: 1fr auto; }
 	.link-row span { grid-column: 1 / -1; }
 }
+
+}
+
+/* ---- the views in their places. In VS Code each has a page of its own, so what is fixed to that page is fixed to the
+   view's element here. */
+.view { position: absolute; inset: 0; outline: none; }
+:where(.view) { overflow: auto; font: var(--vscode-font-size) var(--vscode-font-family); }
+.view[hidden] { display: none; }
+.view-webview { overflow: hidden; }
+.view-webview > #editor { position: absolute; inset: 0; overflow: auto; min-height: 0; }
+.view-webview > :is(#unlock, #error-toast, .viewport-song, .clip-popup, .mappings-back) { position: absolute; }
+/* A song's visuals are as large as their place, whatever size the canvas was made in. */
+:is(.view-webview, .visuals-stage) > :is(#test-canvas, #hydra-canvas) { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; }

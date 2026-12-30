@@ -4,6 +4,7 @@ import { el } from '../ui/dom';
 import type { Host } from './host';
 import { iconHtml } from './icons';
 import { matches, type Pressed, written } from './keys';
+import { redraw } from './redraw';
 import { type Context, holds } from './when';
 
 type Entry = { command: string; when?: string; group?: string };
@@ -64,7 +65,7 @@ export class Actions {
 		const context = this.context(view);
 		const order = (entry: Entry) => Number(entry.group?.split('@')[1] ?? 0);
 		const entries = (view ? manifest.viewTitle : manifest.editorTitle).filter((entry) => holds(entry.when, context) && !DESKTOP_ONLY.test(entry.command));
-		into.replaceChildren(...entries.sort((a, b) => order(a) - order(b)).map((entry) => this.button(entry.command, context)));
+		redraw(into, entries.sort((a, b) => order(a) - order(b)).map((entry) => this.button(entry.command, context)));
 	}
 
 	private button(command: string, context: Context): HTMLButtonElement {

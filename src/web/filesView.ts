@@ -7,6 +7,7 @@ import { fileIcon } from './fileKinds';
 import type { Host } from './host';
 import { iconHtml } from './icons';
 import { pickFiles, readUploads } from './prompts';
+import { redraw } from './redraw';
 
 const KEY = 'strdltn.folders';
 const parentOf = (path: string) => path.split('/').slice(0, -1).join('/');
@@ -62,19 +63,19 @@ export class FilesView {
 		const files = event.dataTransfer?.files;
 		if (!files?.length) return;
 		event.preventDefault();
-		const path = this.at(event)?.path ?? '';
+		const path = this.at(event.target as Element)?.path ?? '';
 		const folder = this.files.find((file) => file.path === path)?.folder ? path : parentOf(path);
 		this.act({ action: 'upload', folder, files: await readUploads(files) });
 	}
 
-	private at(event: Event): FileInfo | undefined {
-		const path = (event.target as Element).closest<HTMLElement>('.file-row')?.dataset.path;
+	private at(target: Element): FileInfo | undefined {
+		const path = target.closest<HTMLElement>('.file-row')?.dataset.path;
 		return this.files.find((file) => file.path === path);
 	}
 
 	private menu(event: MouseEvent): void {
 		event.preventDefault();
-		const file = this.at(event);
+		const file = this.at(event.target as Element);
 		showMenu(event.clientX, event.clientY, this.entries(file));
 	}
 
@@ -111,7 +112,7 @@ export class FilesView {
 			}
 		};
 		walk('', 0);
-		this.rows.replaceChildren(...rows);
+		redraw(this.rows, rows);
 		const own = this.files.filter((file) => file.own && !file.folder && !file.path.startsWith('.strdltn/')).length;
 		this.note.textContent = `Your files stay in this browser, on this computer. ${own ? `${own} ${own === 1 ? 'is' : 'are'} yours or changed (marked with a dot).` : 'Nothing is changed yet.'}`;
 	}
@@ -130,7 +131,7 @@ export class FilesView {
 		const more = el('button', 'action');
 		more.innerHTML = iconHtml('more');
 		more.title = 'More';
-		more.addEventListener('click', () => showMenuUnder(more.getBoundingClientRect(), this.entries(file), 'end'));
+		more.addEventListener('click', () => showMenuUnder(more.getBoundingClientRect(), this.entries(this.at(more)), 'end'));
 		row.append(name, more);
 		return row;
 	}

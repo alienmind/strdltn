@@ -5174,6 +5174,24 @@ Download and Cancel; nothing is fetched before the click, and the choice is logg
 - Measured on 2026-11-30 on Windows x64: the three fm1-live 0.5.1 archives (zip, and two tar.gz) gave their binary
   through that code.
 
+## The web editor
+
+`src/web/` is one song in a browser tab, with nothing to install: `pnpm build:web` writes it to `dist-web/`, a folder of
+static files for any web server, and `pnpm test:web` drives it in a headless Chrome. It is no part of the `.vsix`.
+
+It is a top-level page, so Chromium gives its audio thread real-time priority. The editor, the scheduler and the visuals are
+upstream's `StrudelMirror` (`player.ts`), with the scope and the sounds of our other pages (`src/webview/engineScope.ts`,
+`songSounds.ts`) and MIDI from upstream's `@strudel/midi`, since a web page may use WebMIDI. The top bar (`topBar.ts`)
+uses the readout and the style of Music Controls. `firmware()` only says that its part is silent here.
+
+A link holds the whole song behind its `#` (`src/shared/shareLink.ts`), in the two forms of strudel.cc: `#~` with base64url
+of the zlib-compressed text, which we write, and the older URL-encoded base64, which we read too. What a link unpacks to is
+limited to 2 MB. The page then makes its address short again, so a reload shows the edits and not the link's song.
+
+A song is a program and a link comes from anybody. So a song from a link opens as text and never plays by itself, and it
+stays in its tab (`sessionStorage`, `songStore.ts`) until the user keeps it: their own song in `localStorage` is not
+replaced. Both are of one origin, so a linked song that is played can read the user's own.
+
 ## Release
 
 Work between releases is committed without changing the version and without a tag.

@@ -1,0 +1,299 @@
+/* The web editor's page: a bar on top in the look of Music Controls and the Faders, the code below it, and the visuals of
+   the song behind the code. */
+@import '../shared/tokens.css';
+@import '../ui/fonts/inter.css';
+@import '../browser/controls.css';
+
+/* The shared pieces take VS Code's theme colors where there is a VS Code. Here they get the night panel's. */
+:root {
+	color-scheme: dark;
+	--vscode-foreground: var(--strdltn-text);
+	--vscode-descriptionForeground: var(--strdltn-dim);
+	--vscode-panel-border: var(--strdltn-line);
+	--vscode-focusBorder: var(--strdltn-blue);
+	--vscode-editor-background: var(--strdltn-panel);
+	--vscode-editor-font-family: ui-monospace, Menlo, Consolas, monospace;
+	--vscode-toolbar-hoverBackground: var(--strdltn-raised-top);
+}
+
+* {
+	box-sizing: border-box;
+}
+
+html,
+body {
+	height: 100%;
+	margin: 0;
+	background: var(--strdltn-editor);
+	color: var(--strdltn-text);
+	font: 13px var(--strdltn-font);
+}
+
+body {
+	display: flex;
+	flex-direction: column;
+}
+
+button {
+	padding: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+[hidden] {
+	display: none !important;
+}
+
+:focus-visible {
+	outline: 1px solid var(--vscode-focusBorder);
+	outline-offset: 1px;
+}
+
+header.controls,
+.bar,
+main {
+	position: relative;
+	/* Above the fullscreen canvases that upstream appends to the body. */
+	z-index: 1;
+}
+
+header.controls {
+	/* A size container cannot be as tall as its wrapped rows and still sit in this column. */
+	container-type: normal;
+	flex-flow: row wrap;
+	align-items: center;
+	gap: 8px;
+	padding: 7px 12px;
+	border-bottom: 1px solid var(--strdltn-line);
+	background: var(--strdltn-panel);
+}
+
+header img {
+	border-radius: var(--strdltn-radius-sm);
+}
+
+#beat {
+	display: flex;
+}
+
+.tempo {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	height: var(--controls-row);
+	padding: 0 8px;
+	border: 1px solid var(--strdltn-line);
+	border-radius: 6px;
+	background: var(--strdltn-surface-recessed);
+	box-shadow: var(--strdltn-inset-deep);
+}
+
+.tempo span {
+	color: var(--strdltn-dim);
+	font-size: 9.5px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+}
+
+.tempo b {
+	min-width: 4ch;
+	font: 700 13px var(--vscode-editor-font-family);
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+}
+
+.now {
+	flex: 1 1 160px;
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	min-width: 0;
+	padding-left: 4px;
+}
+
+#song-name,
+#status {
+	overflow: hidden;
+	min-width: 0;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#song-name {
+	font-weight: 600;
+}
+
+#status {
+	flex: 0 100 auto;
+	color: var(--strdltn-dim);
+	font-size: 11px;
+}
+
+nav {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.tools {
+	display: flex;
+	gap: 4px;
+}
+
+/* .controls gives every button of the transport one small square: these carry a word, so they undo it. */
+button.tool,
+.controls button.tool {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	width: auto;
+	height: 26px;
+	padding: 0 10px;
+	border: 1px solid var(--strdltn-line-strong);
+	border-radius: var(--strdltn-radius-sm);
+	background: var(--strdltn-raised);
+	color: var(--strdltn-text);
+	font-size: 11px;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+button.tool svg {
+	width: 14px;
+	height: 14px;
+	color: var(--strdltn-dim);
+}
+
+button.tool:hover,
+.controls button.tool:hover:not(:disabled) {
+	border-color: var(--strdltn-dim);
+	background: var(--strdltn-raised-top);
+}
+
+button.tool.accent,
+.controls button.tool.accent {
+	border-color: transparent;
+	background: var(--strdltn-button);
+	color: var(--strdltn-on-accent);
+}
+
+button.tool.accent svg {
+	color: inherit;
+}
+
+button.tool.accent:hover,
+.controls button.tool.accent:hover:not(:disabled) {
+	background: var(--strdltn-button-hover);
+}
+
+nav a {
+	color: var(--strdltn-dim);
+	font-size: 11px;
+	text-decoration: none;
+}
+
+nav a:hover {
+	color: var(--strdltn-text);
+	text-decoration: underline;
+}
+
+.bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 12px;
+	border-bottom: 1px solid var(--strdltn-line);
+	background: var(--strdltn-raised);
+}
+
+.bar.error {
+	border-bottom-color: var(--strdltn-error-line);
+	background: var(--strdltn-error-glass);
+	color: var(--strdltn-error-text);
+	font-family: var(--vscode-editor-font-family);
+	white-space: pre-wrap;
+}
+
+main {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	scrollbar-color: var(--strdltn-line-strong) transparent;
+}
+
+/* A canvas is inline by default and then sits on a line box taller than itself, which CodeMirror does not count: the
+   clicks below a visual would land on the wrong line. */
+#editor .cm-content > canvas {
+	display: block;
+}
+
+dialog {
+	width: min(560px, 90vw);
+	padding: 18px;
+	border: 1px solid var(--strdltn-line-strong);
+	border-radius: var(--strdltn-radius-md);
+	background: var(--strdltn-panel);
+	color: inherit;
+	box-shadow: 0 12px 40px var(--strdltn-drop);
+}
+
+dialog::backdrop {
+	background: var(--strdltn-overlay);
+}
+
+dialog label {
+	display: block;
+	margin: 14px 0 5px;
+	color: var(--strdltn-dim);
+	font-size: 11px;
+	font-weight: 600;
+}
+
+dialog > label:first-child {
+	margin-top: 0;
+}
+
+#link-note {
+	min-height: 1.4em;
+	margin: 14px 0;
+	color: var(--strdltn-dim);
+	font-size: 12px;
+}
+
+.row {
+	display: flex;
+	gap: 6px;
+}
+
+.row input {
+	flex: 1;
+	min-width: 0;
+	height: 28px;
+	padding: 0 8px;
+	border: 1px solid var(--strdltn-line-strong);
+	border-radius: var(--strdltn-radius-sm);
+	background: var(--strdltn-well);
+	color: inherit;
+	font: 12px var(--vscode-editor-font-family);
+}
+
+.row .tool {
+	height: 28px;
+	min-width: 64px;
+}
+
+/* A finger needs more than a mouse. */
+@media (pointer: coarse) {
+	header.controls { --controls-row: 40px; }
+	.controls .transport-pill button { width: 40px; height: 34px; }
+	button.tool, .controls button.tool { height: 36px; }
+}
+
+@media (max-width: 900px) {
+	#status { display: none; }
+	nav { flex-wrap: wrap; }
+}

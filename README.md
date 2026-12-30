@@ -382,7 +382,7 @@ covers the folder a song came in.
   Hardware MIDI profiles (**SHRUB**, **FM-1 Stock**) target a real M-VAVE FM-1 over desktop
   MIDI with built-in CC maps. The firmware can change per step
   (`s("vibefm1:<obervave sloop>")`) and `.progNum()` picks its sound. Effects on its line,
-  such as `.room()`, do not reach a firmware yet.
+  such as `.room()`, work as on any other sound.
 
 **Snippets**
 

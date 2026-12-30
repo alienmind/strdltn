@@ -7,7 +7,7 @@ subtitle: "Version 0.9"
 
 # [str]dltn Live[code] - User manual
 
-[str]dltn Live[code], pronounced "Stroo-del-ton", brings [Strudel](https://strudel.cc), the
+[str]dltn Live[code] brings [Strudel](https://strudel.cc), the
 language for making music with code, into VS Code, with the same editor and sound engine, and
 adds a few things on top:
 

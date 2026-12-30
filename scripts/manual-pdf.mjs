@@ -40,7 +40,7 @@ const html = `<!doctype html>
 	h2 { font-size: 15pt; margin: 18pt 0 6pt; padding-bottom: 3pt; border-bottom: 1px solid #d0d7de; break-after: avoid; }
 	h3 { font-size: 12pt; margin: 12pt 0 4pt; break-after: avoid; }
 	h2:not(:first-of-type) { break-before: page; }
-	img { max-width: 100%; display: block; margin: 8pt auto; border: 1px solid #d0d7de; break-inside: avoid; }
+	img { max-width: 100%; max-height: 125mm; display: block; margin: 8pt auto; border: 1px solid #d0d7de; break-inside: avoid; }
 	table { border-collapse: collapse; width: 100%; margin: 6pt 0; font-size: 9.5pt; break-inside: auto; }
 	th, td { border: 1px solid #d0d7de; padding: 3pt 6pt; text-align: left; vertical-align: top; }
 	th { background: #f6f8fa; }

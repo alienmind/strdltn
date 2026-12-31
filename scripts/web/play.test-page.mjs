@@ -25,6 +25,7 @@ export async function testPlay(tab, base, check) {
 	check('the demo is heard after one click', await tab.heard(), await status());
 	await sleep(3000);
 	await shot('web-play');
+	check('Source leads to the code of this build', /\/tree\/./.test(await js(`document.getElementById('source').href`)));
 	check('the demo has no error', !(await shown('problem')), await shown('problem'));
 	check('the readouts follow the song', (await js(`document.getElementById('tempo').textContent`)) === '137');
 	await click('#stop');

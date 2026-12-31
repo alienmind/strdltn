@@ -23,8 +23,13 @@ export async function takeVersion(stores: Stores, version: string): Promise<void
  */
 export type VersionQuestion = 'version' | 'take' | 'leave';
 
+const commitOf = (build: string): string | undefined => /^(?:.+-\d+-g)?([0-9a-f]{7,40})(?:-dirty)?$/.exec(build)?.[1];
+
+/** The source code of exactly this build, which the license asks a page to offer. */
+export const sourceUrl = (build: string): string => `https://github.com/alienmind/strdltn/tree/${commitOf(build) ?? build.replace(/-dirty$/, '')}`;
+
 /** The name in the status line. Between two releases it has the commit, since the number is still that of the next one. */
 export function versionLabel(version: string, build: string): string {
-	const [, commit] = /^(?:.+-\d+-g)?([0-9a-f]{7,40})(?:-dirty)?$/.exec(build) ?? [];
+	const commit = commitOf(build);
 	return commit ? `v${version} (${commit})` : build;
 }

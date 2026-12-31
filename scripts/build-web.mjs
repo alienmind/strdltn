@@ -64,7 +64,7 @@ await Promise.all([
 	hostBuild('worker', 'src/host/web/worker.ts'),
 	hostBuild('preview-worker', 'src/host/web/previewWorker.ts'),
 	build({ ...shared, entryPoints: { editor: 'src/web/main.ts' }, outdir: TOOL, define: { __BUILD__: JSON.stringify(stamp), __VERSION__: JSON.stringify(version) }, plugins: [projectModules(TOOL)] }),
-	build({ ...shared, entryPoints: { editor: 'src/web/play/main.ts' }, outdir: PLAY }),
+	build({ ...shared, entryPoints: { editor: 'src/web/play/main.ts' }, outdir: PLAY, define: { __BUILD__: JSON.stringify(stamp) } }),
 	writeFunctions(TOOL),
 ]);
 

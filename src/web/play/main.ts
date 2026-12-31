@@ -1,11 +1,14 @@
 // The play page: one song in a browser tab, to hear and to read. Nothing in it can be changed here. A link holds the whole
 // song behind its `#` (src/shared/shareLink.ts) and stays in the address, so a reload or a copy of the address is the song.
 import './page.css';
+import { sourceUrl } from '../../shared/appVersion';
 import { songFromLink } from '../../shared/shareLink';
 import { byId } from './elements';
 import { LinkDialog } from './linkDialog';
 import { Player } from './player';
 import { type Tone, TopBar } from './topBar';
+
+declare const __BUILD__: string;
 
 const DEMO = 'songs/demo.strudel';
 
@@ -32,6 +35,7 @@ class PlayPage {
 	}
 
 	private listen(): void {
+		byId('source', HTMLAnchorElement).href = sourceUrl(__BUILD__);
 		byId('play', HTMLButtonElement).addEventListener('click', () => this.run());
 		byId('stop', HTMLButtonElement).addEventListener('click', () => void this.player.stop());
 		byId('demo', HTMLButtonElement).addEventListener('click', () => this.openDemo());

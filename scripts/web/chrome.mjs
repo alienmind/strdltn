@@ -101,9 +101,9 @@ function driver({ send }) {
 	return {
 		js,
 		mouse,
-		/** `selector`, or an expression that gives the element. */
+		/** `selector`, for the first element in sight that has it, or an expression that gives the element. */
 		click: async (selector) => {
-			const place = await js(`(() => { const node = ${/^[(]/.test(selector) ? selector : `document.querySelector(${JSON.stringify(selector)})`}; if (!node) return null; node.scrollIntoView({ block: 'nearest' }); const r = node.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+			const place = await js(`(() => { const node = ${/^[(]/.test(selector) ? selector : `(() => { const all = [...document.querySelectorAll(${JSON.stringify(selector)})]; return all.find((one) => one.getClientRects().length) ?? all[0]; })()`}; if (!node) return null; node.scrollIntoView({ block: 'nearest' }); const r = node.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
 			if (!place) throw new Error(`nothing to click: ${selector}`);
 			await mouse(...place);
 		},

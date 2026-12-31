@@ -11,10 +11,9 @@ export async function testFaders({ js, click, press, shot, mouse }, { text, repl
 	const pick = (label) => click(`([...document.querySelectorAll('.menu .menu-item')].find((one) => one.textContent === ${JSON.stringify(label)}))`);
 
 	await replaceText(SONG);
-	await js(`(() => { window.pressed = []; for (const type of ['pointerdown', 'pointerup', 'click']) window.addEventListener(type, (event) => window.pressed.push([type, event.target.className ?? event.target.nodeName, event.clientX, event.clientY]), { capture: true }); })()`);
 	await click('.panel-name[data-view="strdltn.mixer"]');
 	const front = await shows('the Faders', `!document.querySelector('.pane[data-view="strdltn.mixer"]').hidden`, 3000);
-	check('one click on their name brings the Faders to the front', front, await js(`JSON.stringify(window.pressed)`));
+	check('one click on their name brings the Faders to the front', front);
 	if (!front) return;
 	// The strips are those of the parts at the cursor.
 	await js(`(() => { const editor = document.querySelector('.view-webview .cm-content'); (editor.cmTile ?? editor.cmView).view.dispatch({ selection: { anchor: ${SONG.indexOf('note(')} } }); })()`);

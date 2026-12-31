@@ -30,10 +30,10 @@ export async function testWords({ js, click, press, shot, type }, { replaceText,
 	check('and the message of the error says it', await shows('the message', `document.querySelector('.view-webview .err-msg')?.textContent.includes('Did you mean note?')`), await js(`document.querySelector('.view-webview .err-msg')?.textContent`));
 	await play(SONG.replace('sawtoth', 'sawtooth'));
 	check('correct code has no mark', await none(), await js(MARKS));
-	const status = (word) => shows(word, `document.querySelector('.status').textContent.includes('${word}')`);
+	const status = (word) => shows(word, `[...document.querySelectorAll('.status')].some((one) => one.textContent.includes('strdltn: ${word}'))`);
 	await status('playing');
 	await click('.strip .stop');
-	check('Stop ends it, also after an error', await status('stopped'), await js(`document.querySelector('.status').textContent`));
+	check('Stop ends it, also after an error', await status('stopped'));
 
 	await type_('$b: ', 'ben');
 	check('the completion has the function of the song, with its parameters', await shows('the list', `[...document.querySelectorAll('.cm-tooltip-autocomplete li')].some((one) => one.textContent.includes('bend') && one.textContent.includes('(f, p)'))`));

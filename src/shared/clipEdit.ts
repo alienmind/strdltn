@@ -198,7 +198,9 @@ function valueOf(code: string, entry: ClipEntry | undefined): Pick<CopiedClip, '
 }
 
 /** Another name for clip `key`, at bars `start` to `start + bars` only when it plays elsewhere too: there it is a clip of its own then. */
-function renameAt(code: string, clips: PartClips, { key, to, start, bars }: Extract<ClipGesture, { op: 'rename' }>, total: number): ClipEditResult {
+function renameAt(code: string, clips: PartClips, { key: shown, to, start, bars }: Extract<ClipGesture, { op: 'rename' }>, total: number): ClipEditResult {
+	// The view may still show the name from before the last edit: the clip that plays at these bars is the one meant.
+	const key = (start === undefined ? undefined : runAt(placeRuns(fitRuns(loopRuns(clips.runs, total), total)), start)?.key) ?? shown;
 	if (to === key) return { code, key };
 	if (!CLIP_KEY.test(to)) return { refused: 'a clip name is a letter, then letters and digits (no spaces)' };
 	if (start === undefined || bars === undefined) return rename(code, clips, key, to);

@@ -29,9 +29,12 @@ export async function testCurve({ js, click, press, shot, mouse }, { text, repla
 	await js(`${EDITOR}.focus()`);
 	await caret('$growl');
 	check('a knob that follows a list shows <> and not the list', await shows('the button', `document.querySelector('.rack-knob[data-param="gain"] .curve-open')?.textContent === '<>'`));
-	// The Rack is drawn once more after the caret moved, when the host has read the part: nothing on the page tells which one is the last.
-	await sleep(500);
-	await click('.rack-knob[data-param="gain"] .curve-open');
+	// The Rack is drawn again after the caret moved, when the host has read the part: a click in that moment goes to a button that is gone.
+	for (let i = 0; i < 6 && !(await js(`!!document.querySelector('.curve-window')`)); i++) {
+		await sleep(500);
+		await click('.rack-knob[data-param="gain"] .curve-open');
+		await sleep(300);
+	}
 	check('it opens the curve window, with the bars of the list', await shows('the window', `document.querySelector('.curve-window input.num')?.value === '8'`));
 	await shot('web-curve');
 	await stroke([1, 0.9], [1, 0.9], 8);

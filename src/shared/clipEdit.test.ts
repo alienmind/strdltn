@@ -121,6 +121,14 @@ test('add and rename a clip; the runs follow the new name', () => {
 	assert.ok('refused' in clipGesture(SONG, 0, { op: 'rename', key: 'B', to: 'two words' }, 12));
 });
 
+test('a rename right after "a clip of its own" leaves no clip behind, also with the name from before', () => {
+	const song = 'const KICK = { Kick: "bd*4" }\n$kick: s("<Kick@4 Kick@4>".pickRestart(KICK))';
+	const own = code(clipGesture(song, 0, { op: 'own', start: 4, bars: 4 }, 8));
+	const renamed = code(clipGesture(own, 0, { op: 'rename', key: 'Kick', to: 'Four', start: 4, bars: 4 }, 8));
+	assert.match(renamed, /const KICK = \{ Kick: "bd\*4", Four: "bd\*4" \}/);
+	assert.equal(selectorOf(renamed), '<Kick@4 Four@4>');
+});
+
 test('a rename of a clip that two parts share renames it in both selectors', () => {
 	const song = 'const BASS = { A: "c2", B: "g2" }\n$bass: note("<A@4 B@4>".pickRestart(BASS))\n$sub: note("<B@4 A@4>".pickRestart(BASS)).s("sine")\n';
 	const renamed = code(clipGesture(song, 0, { op: 'rename', key: 'B', to: 'Drop' }, 8));

@@ -656,6 +656,20 @@ follows once you play.
   raises VS Code's priority while MIDI plays. It is off by default because it raises every
   other extension too.
 
+### Launchkey and Push
+
+An experiment, off by default: `strdltn.experimental.controlSurfaces`. A Novation Launchkey MK3, a Push 2 or a Push 3 on this computer
+plays the song in front. Close Ableton Live first, which uses the same port. On the web connect MIDI in the status line; Chrome asks for permission.
+
+- **Pads** launch and stop the clips inside the frame drawn in the Session. The buttons right of the pads launch scenes. The arrows of
+  the device move the frame; on Push, Octave and Page move it by its whole size.
+- **Encoders** (Push) and **knobs** (Launchkey) follow the view you used last: the levels of the parts with the Faders, the knobs of the
+  picked device with the Devices. On Push, Mix and Device change the view, the buttons over the display pick a device, and Page left and
+  right show its next controls. A knob of the Launchkey that a song uses with `.knob(21)` to `.knob(28)` stays with the song.
+- **Drum pads.** Click the title Drum Rack in the Devices: the pads play its sounds. A click elsewhere gives them back to the clips.
+- **Push's screen** shows the picked device or the levels, on the web in Chrome and Edge: click "Push screen" in the status line once and
+  pick the device. In VS Code it stays dark.
+
 ## 8. The Devices panel
 
 The **strdltn::Devices** tab of the bottom panel shows the Rack of the part you work on, and the FM-1 synths that play.

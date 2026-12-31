@@ -45,7 +45,7 @@ Click a picture to open the video on YouTube.
 - **Find sounds** in the Browser: samples, drum machines, synths, songs and snippets, with one search. Click to hear, drag to use.
 - **Use your own samples:** drop an audio file on a clip, the timeline or the code.
 - **Play with MIDI:** map knobs and record a keyboard. Launching clips from a Launchkey is an experiment, off by default. So is
-  Push 3, which we have not tried on a device yet.
+  Push 3, with its screen on the web.
 - **Record** what you hear, render the song to WAV, MP3 or MIDI, and record knob moves as automation.
 - **Play FM-1 synths** from [The Firmware Hub](https://thefirmwarehub.com), with their own screens and buttons.
 - **Learn** with a guided tour and a game of 20 stages that listens to your code.

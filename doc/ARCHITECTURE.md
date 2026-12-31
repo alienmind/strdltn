@@ -5055,7 +5055,8 @@ What we learned from it:
 `strdltn.experimental.controlSurfaces` (off by default) lets a Novation Launchkey MK3, an Ableton Push 2 or a Push 3 play
 the song in front: its pads hold a frame of cells of the Session, its faders or encoders the gains of those parts. The
 frame is drawn in the Session as Live draws one around the clips a surface controls. The profiles are written from the
-makers' documents. The Launchkey's works on a Launchkey 88 MK3; the Push's is tested on a simulated device only.
+makers' documents. The Launchkey's works on a Launchkey 88 MK3. The Push's screen and encoders were tried on a Push 3, its pads on a
+simulated device only.
 
 | File | What |
 |---|---|

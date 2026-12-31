@@ -17,14 +17,19 @@ function distance(a: string, b: string): number {
 	return row[b.length]!;
 }
 
+/** The same letters in another order are a slip of the fingers: before a name with a letter more or less. */
+const letters = (name: string): string => [...name].sort().join('');
+
 /** Undefined when nothing is near enough to be what was meant: one edit in a short name, a third of a longer one. */
 export function nearest(name: string, names: Iterable<string>): string | undefined {
 	const asked = name.toLowerCase();
 	const most = Math.max(1, Math.floor(asked.length / 3));
+	const mixed = letters(asked);
 	let found: { name: string; edits: number } | undefined;
 	for (const one of names) {
 		if (Math.abs(one.length - asked.length) > most) continue;
-		const edits = distance(asked, one.toLowerCase());
+		const other = one.toLowerCase();
+		const edits = distance(asked, other) - (letters(other) === mixed ? 0.5 : 0);
 		if (edits <= most && (!found || edits < found.edits)) found = { name: one, edits };
 	}
 	return found?.name;

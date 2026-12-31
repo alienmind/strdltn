@@ -231,7 +231,7 @@ body {
 .missing table { width: 100%; margin-top: 6px; border-collapse: collapse; }
 .missing th { padding: 4px 8px 4px 0; text-align: left; font-weight: 600; font-size: 12px; }
 .missing td { padding: 4px 8px 4px 0; vertical-align: top; border-top: 1px solid var(--vscode-widget-border); overflow-wrap: anywhere; }
-.missing .link { display: block; padding: 0; text-align: left; color: var(--vscode-textLink-foreground); }
+.missing .link { display: block; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; text-align: left; color: var(--vscode-textLink-foreground); }
 .missing .field { width: 100%; }
 
 .setting-list h3 { margin: 18px 0 6px; font-size: 14px; }

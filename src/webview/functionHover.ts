@@ -45,7 +45,8 @@ export class FunctionHelp {
 			const word = wordAt(text, pos);
 			if (!word || inStringOrComment(text, word.from)) return null;
 			const doc = await ask(word.name);
-			if (!doc) return null;
+			// The code may have changed while the host answered: the place of the word is of the text before.
+			if (!doc || view.state.doc.toString() !== text) return null;
 			return { pos: word.from, end: word.to, above: true, create: () => ({ dom: functionCard(doc, word.name) }) };
 		});
 	}

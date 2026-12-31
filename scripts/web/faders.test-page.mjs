@@ -12,7 +12,11 @@ export async function testFaders({ js, click, press, shot, mouse }, { text, repl
 
 	await replaceText(SONG);
 	await click('.panel-name[data-view="strdltn.mixer"]');
-	await shows('the strip', `!!${lane}`);
+	// The strips are those of the parts at the cursor.
+	await js(`(() => { const editor = document.querySelector('.view-webview .cm-content'); (editor.cmTile ?? editor.cmView).view.dispatch({ selection: { anchor: ${SONG.indexOf('note(')} } }); })()`);
+	const there = await shows('the strip', `!!${lane}`);
+	check('the part at the cursor has a strip with its fader', there, await js(`document.querySelector('.view-mixer')?.innerText`));
+	if (!there) return;
 	check('a fader says its name', (await js(`${lane}.getAttribute('aria-label')`)) === 'gain of bass');
 	check('the macro knobs are folded while nothing is mapped', await js(`!!document.querySelector('.view-mixer .macro-fold') && !document.querySelector('.view-mixer .macro') && document.querySelectorAll('.view-mixer .slot').length === 8`));
 	await shot('web-faders');

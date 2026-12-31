@@ -25,7 +25,11 @@ export async function testCurve({ js, click, press, shot, mouse }, { text, repla
 	};
 	const caret = (part) => js(`${VIEW}.dispatch({ selection: { anchor: ${VIEW}.state.doc.toString().indexOf(${JSON.stringify(part)}) + 2 } })`);
 
-	await click('.panel-name[data-view="strdltn.devices"]');
+	// The names of the panel are drawn again now and then: a click in that moment is lost.
+	for (let i = 0; i < 6 && !(await js(`!!document.querySelector('.rack-knob')?.checkVisibility()`)); i++) {
+		await click('.panel-name[data-view="strdltn.devices"]');
+		await sleep(500);
+	}
 	await replaceText(SONG);
 	await js(`${EDITOR}.focus()`);
 	await caret('$growl');

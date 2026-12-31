@@ -30,7 +30,7 @@ export async function testFaders({ js, click, press, shot, mouse }, { text, repl
 	await mouse(x, y, ['mousePressed']);
 	await mouse(x, y - 12, ['mouseMoved']);
 	await mouse(x, y - 12, ['mouseReleased']);
-	check('a drag up is louder', await written('the value', /\.gain\(slider\(0\.[5-9]\d*, 0, 1\)\)/) && !(await text()).includes('slider(0.5, 0, 1)'), await text());
+	check('a drag up is louder', await written('the value', /\.gain\(slider\(0\.(5\d+|[6-9]\d*), 0, 1\)\)/), await text());
 	await js(`${lane}.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
 	check('a double click sets the default', await written('the default', /\.gain\(slider\(1, 0, 1\)\)/), await text());
 

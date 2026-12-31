@@ -12,7 +12,7 @@ import { documents } from './documents';
 import { fileAction } from './fileActions';
 import { files } from './files';
 import type { OwnEntry } from './fileTree';
-import { midiHeard } from './machine';
+import { displayHeard, midiHeard } from './machine';
 import { cancelTask, say } from './notices';
 import type { FromShell } from './protocol';
 import { openValues, settings, stores } from './settings';
@@ -84,6 +84,8 @@ async function receive(message: FromShell): Promise<void> {
 			return openSong(message.text, message.folder);
 		case 'midi':
 			return midiHeard.fire(message.message);
+		case 'display':
+			return displayHeard.fire(message.message);
 		case 'flush':
 			return void documents.saveAll();
 	}

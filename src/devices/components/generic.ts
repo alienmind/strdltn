@@ -8,6 +8,7 @@ import type { RackCard, RackParam } from '../../shared/rack/types.ts';
 import { el } from '../../ui/dom.ts';
 import { createKnob, type Knob } from '../../ui/knob.ts';
 import { showMenu, showMenuUnder } from '../../ui/menu.ts';
+import { shownValue } from '../../shared/rack/shownValue.ts';
 import { headLine, inHeadLine } from '../../shared/rack/headLine.ts';
 import { callsLine } from './generatorCard.ts';
 import { titleHelp } from './help.ts';
@@ -27,11 +28,6 @@ export interface GenericHost {
 	readonly motion: Motion;
 }
 
-function shown(value: number, param: RackParam): string {
-	const whole = param.log || Math.abs(value) >= 100 || (param.step && param.step >= 1);
-	const number = whole ? Math.round(value).toString() : value.toFixed(Math.abs(value) >= 10 ? 1 : 2);
-	return param.unit ? `${number} ${param.unit}` : number;
-}
 
 export function genericCard(card: RackCard, host: GenericHost): HTMLElement {
 	const node = el('div', `rack-card${card.bypassed ? ' bypassed' : ''}`);
@@ -111,7 +107,7 @@ function knob(card: RackCard, param: RackParam, host: GenericHost): HTMLElement 
 		size: 42,
 		enabled: param.kind !== 'modulated' && !card.bypassed,
 		// A pattern moves it: its code says more than a number.
-		format: (value) => (param.kind === 'modulated' ? (param.text ?? 'pattern') : shown(value, param)),
+		format: (value) => (param.kind === 'modulated' ? (param.text ?? 'pattern') : shownValue(value, param)),
 		onInput: (value) => {
 			if (param.kind === 'slider') send(value, 'move');
 			host.moved(card, param, value);

@@ -1,6 +1,8 @@
-// The browser as a machine, and its two threads: the pictures of the firmwares run in a worker of their own, and what the
-// MIDI thread does with the ports is done by the page, since a worker has no Web MIDI.
+// The browser as a machine, and its threads: the pictures of the firmwares run in a worker of their own. What the MIDI
+// thread does with the ports and the display thread with the screen of a Push is done by the page: a worker has no Web
+// MIDI, and WebUSB lets only a page ask for a device.
 import type { FromMidiWorker, ToMidiWorker } from '../../desktop/midi-worker';
+import type { FromDisplay, ToDisplay } from '../../shared/controlSurface/screen/messages';
 import type { Machine, Thread, Threads } from '../model/machine';
 import { Signal } from '../model/signal';
 import { files } from './files';
@@ -24,13 +26,16 @@ export const machine: Machine = {
 /** What the page's MIDI ports sent. */
 export const midiHeard = new Signal<FromMidiWorker>();
 
-function midiThread(): Thread {
+/** What the page says of the screen of a Push. */
+export const displayHeard = new Signal<FromDisplay>();
+
+/** A thread whose work the page does. */
+function pageThread<Message>(from: Signal<Message>, send: (message: unknown) => void): Thread {
 	const heard = new Signal<unknown>();
 	const ended = new Signal<number>();
-	const listening = midiHeard.on((message) => heard.fire(message));
-	post({ type: 'midi', message: { type: 'listen', port: '' } });
+	const listening = from.on((message) => heard.fire(message));
 	return {
-		post: (message) => post({ type: 'midi', message: message as ToMidiWorker }),
+		post: send,
 		onMessage: heard.on,
 		onFail: new Signal<Error>().on,
 		onEnd: ended.on,
@@ -39,6 +44,11 @@ function midiThread(): Thread {
 			ended.fire(0);
 		},
 	};
+}
+
+function midiThread(): Thread {
+	post({ type: 'midi', message: { type: 'listen', port: '' } });
+	return pageThread(midiHeard, (message) => post({ type: 'midi', message: message as ToMidiWorker }));
 }
 
 function pictureThread(data: unknown): Thread {
@@ -65,6 +75,7 @@ export const threads: Threads = {
 	start(name, { data } = {}) {
 		if (name === 'midi-worker') return midiThread();
 		if (name === 'preview-worker') return pictureThread(data);
+		if (name === 'display-worker') return pageThread(displayHeard, (message) => post({ type: 'display', message: message as ToDisplay }));
 		throw new Error('this needs the desktop version');
 	},
 };

@@ -6,6 +6,7 @@ import { deviceChain, vpSliderEdits } from '../shared/vp';
 import type { RackHost } from './rack';
 import type { Session } from './session';
 import { Mount, setPage, type Surface } from './surface';
+import { isSurfaceTouch, type SurfaceDevices } from './surfaceDevices';
 
 /** A page of the Devices bundle: the view in the bottom panel, or a tab with one device taken out (`only`). */
 interface DevicePage {
@@ -42,14 +43,17 @@ export class DevicesView implements Surface {
 	lastSlider?: { name: string; line: string } | { error: string };
 	/** The Rack of the selected part, drawn in the view's page (not in a device's tab). */
 	private rack?: RackHost;
+	/** What a hand touches here is what the encoders and pads of a control surface act on. */
+	private surfaces?: SurfaceDevices;
 	/**
 	 * Where the view's page is shown: docked in the bottom panel, or floating in an editor tab the user can drag into
 	 * any split. The page is not kept while hidden, as docked: a hidden page draws nothing.
 	 */
 	readonly place = new Mount(this, { viewId: 'strdltn.devices', tabType: 'strdltn.devicesTab', title: 'strdltn::Devices', contextKey: 'strdltn.devicesFloating', keep: false, beside: true });
 
-	setRack(rack: RackHost): void {
+	setRack(rack: RackHost, surfaces: SurfaceDevices): void {
 		this.rack = rack;
+		this.surfaces = surfaces;
 	}
 
 	/** A message for the view's page, not for the tabs that show one device. */
@@ -192,6 +196,7 @@ export class DevicesView implements Surface {
 
 	private handle(page: DevicePage, message: FromDevices): void {
 		// Every other message of the Rack goes to its host, which reads and edits the song.
+		if (isSurfaceTouch(message)) return this.surfaces?.touch(message);
 		if (message.type.startsWith('rack')) {
 			void this.rack?.handle(message);
 			return;
@@ -200,7 +205,9 @@ export class DevicesView implements Surface {
 			case 'ready':
 				this.sendPage(page);
 				void page.page.post(this.devicesMessage(this.all()));
-				if (!page.only) this.rack?.pageReady();
+				if (page.only) return;
+				this.rack?.pageReady();
+				this.surfaces?.sendPads();
 				return;
 			case 'request': {
 				const { type: _type, engine, ...request } = message;

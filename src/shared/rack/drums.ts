@@ -89,6 +89,22 @@ export function padInUse(sounds: readonly string[], pad: string): boolean {
 	return sounds.some((s) => drumBase(s) === base);
 }
 
+/** Pads of the Drum Rack card: 4 by 4, as Live shows one page of its Drum Rack. */
+export const PADS = 16;
+
+/**
+ * The pads: the sounds of the machine, then the Sequence's sounds it has not; every sound in use keeps a pad. A row
+ * `bd:3` is played by the kit's `bd` pad, so it gets no second pad.
+ */
+export function padSounds(drums: DrumPart): string[] {
+	const { sounds, kit = [] } = drums.drumRack;
+	const all = [...new Set([...kit, ...sounds.filter((s) => !padInUse(kit, s))])];
+	if (all.length <= PADS) return all;
+	const used = all.filter((s) => padInUse(sounds, s));
+	const spare = all.filter((s) => !used.includes(s)).slice(0, Math.max(0, PADS - used.length));
+	return all.filter((s) => used.includes(s) || spare.includes(s)).slice(0, PADS);
+}
+
 /**
  * A cell or a ring of the Sequence, or a pad of the Drum Rack: `pad` turns the sound's row on or off. `length` (a drag
  * on the row), `rate`, `reverse`, `dir` and `swing` set how a row plays (stepRows.ts).

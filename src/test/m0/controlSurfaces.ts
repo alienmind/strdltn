@@ -3,6 +3,7 @@
 import * as vscode from 'vscode';
 import { must } from '../../shared/must';
 import type { Ctx } from './context';
+import { gesture } from './gesture';
 
 /** The cell the pads launch: bass in KICK, the second row. */
 const PART = 5;
@@ -13,6 +14,10 @@ const HATS = 2;
 const SCENE_LAUNCH = 104;
 const SCENE_DOWN = 107;
 const PAGE_DOWN = 54;
+/** The first button over the display of a Push, its Device and its Mix. */
+const FIRST_DEVICE = 102;
+const DEVICE_VIEW = 110;
+const MIX_VIEW = 112;
 
 export async function runControlSurfaces(t: Ctx): Promise<void> {
 	const { api, steps, demo, save } = t;
@@ -26,6 +31,7 @@ export async function runControlSurfaces(t: Ctx): Promise<void> {
 		results.launchkey = await pads(t);
 		results.faders = await faders(t);
 		results.push = await pushGrid(t);
+		results.devices = await pushDevices(t);
 	} catch (error) {
 		results.error = String(error);
 	} finally {
@@ -133,4 +139,34 @@ async function pushGrid(t: Ctx): Promise<unknown> {
 	expectTrue('CS8', 'an encoder turns the level up by a tenth', await until(() => Math.abs((level() ?? 0) - before - 0.1) < 0.002, 3000));
 	await t.shot('surface-push');
 	return { lights: device.pads(), before, level: level() };
+}
+
+/** The encoders on the devices of a part, and the pads on a Drum Rack. */
+async function pushDevices(t: Ctx): Promise<unknown> {
+	const { api, until, expect, expectTrue, demo } = t;
+	const device = must(api.surfaceSimulate('push'), 'the simulated Push');
+	await until(() => device.taken, 3000);
+	const state = () => api.surfaceState();
+	await vscode.commands.executeCommand('strdltn.devices.focus');
+	expectTrue('CS10', 'the Rack of the growl is there', await t.rackShow(demo, '$growl'));
+	api.surfaceHand(device.button(DEVICE_VIEW));
+	expectTrue('CS10', 'the encoders are on its first device', await until(() => state().device?.part === 'growl' && (state().device?.controls.length ?? 0) > 0, 4000));
+	const before = state().device;
+	api.surfaceHand(device.button(FIRST_DEVICE + 1));
+	expectTrue('CS10', 'a button over the display picks the next device', await until(() => state().device?.title !== before?.title, 2000));
+	expect('CS11', 'the screen has the names of the devices', state().screen.kind, 'page');
+	await t.shot('surface-devices');
+
+	expectTrue('CS12', 'the Rack of the hats is there', await t.rackShow(demo, '$hh'));
+	const title = '.rack-card.drum-rack > .card-head > .title';
+	const clicked = await gesture(t, title, [{ click: true }]);
+	expect('CS12', 'the title of the Drum Rack is clicked', clicked.error, undefined);
+	expectTrue('CS12', 'the pads are its sounds', await until(() => !!state().pads?.includes('hh'), 3000));
+	const pads = state().pads;
+	await t.shot('surface-drum-pads');
+	await gesture(t, title, [{ click: true }]);
+	expectTrue('CS12', 'a second click gives the pads back to the Session', await until(() => !state().pads, 3000));
+	api.surfaceHand(device.button(MIX_VIEW));
+	expectTrue('CS10', 'Mix gives the encoders back to the levels', await until(() => !state().device, 3000));
+	return { before, pads };
 }

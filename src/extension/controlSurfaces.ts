@@ -2,7 +2,7 @@
 // move the gains as a drag in the Faders view does. On with `strdltn.experimental.controlSurfaces`. What a device's
 // messages mean and what its lights show is in src/shared/controlSurface/.
 import { desk, type Disposable, notices, settings, type Song } from '#host';
-import type { SurfaceHost } from '../shared/controlSurface/controller';
+import type { SurfaceHost, SurfaceRack } from '../shared/controlSurface/controller';
 import type { Level } from '../shared/controlSurface/levels';
 import type { SurfaceMidi } from '../shared/controlSurface/midiPort';
 import type { RingView } from '../shared/controlSurface/ring';
@@ -10,16 +10,20 @@ import type { SurfaceSession } from '../shared/controlSurface/sessionPads';
 import { SimulatedLaunchkey, SimulatedMidi, SimulatedPush, type SimulatedSurface } from '../shared/controlSurface/simulator';
 import { type PartLevel, type SongLevels, songLevels } from '../shared/controlSurface/songSession';
 import { Surfaces } from '../shared/controlSurface/surfaces';
+import { levelsPage, type ScreenView } from '../shared/controlSurface/screen/view';
 import { sliderText } from '../shared/macros';
 import type { CellPress } from '../shared/sessionGrid';
 import type { Parts } from './parts';
 import { BridgeSurfaceMidi } from './surfaceMidi';
+import { SurfaceScreen } from './surfaceScreen';
 
 const SETTING = 'experimental.controlSurfaces';
 /** For this long a moved slider's live value counts more than its number in the code, which is written after the move. */
 const LIVE_MS = 1000;
 /** The longest wait for the engine to know a slider that was just written. */
 const EVALUATE_MS = 2000;
+
+const isPush = (name: string) => name.startsWith('Push');
 
 /** What the integration test does with a simulated device in place of the hardware. */
 export interface SurfaceApi {
@@ -28,7 +32,17 @@ export interface SurfaceApi {
 	/** Messages as the hand on the simulated device sends them. */
 	surfaceHand(messages: number[][]): void;
 	/** The connected surfaces, their frames in the Session, and the level each column has. */
-	surfaceState(): { names: string[]; rings: RingView[]; levels: (Level | undefined)[]; session?: { playing: boolean; scene: number; launched: number[] } };
+	surfaceState(): {
+		names: string[];
+		rings: RingView[];
+		levels: (Level | undefined)[];
+		session?: { playing: boolean; scene: number; launched: number[] };
+		/** The device and the controls the encoders have, while they are not the levels'. */
+		device?: { part: string; title?: string; controls: { label: string; value: number }[] };
+		/** The sounds of the pads while they are a Drum Rack's. */
+		pads?: string[];
+		screen: ScreenView;
+	};
 }
 
 export class ControlSurfaces implements SurfaceHost, Disposable {
@@ -40,8 +54,10 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 	private readonly creating = new Map<number, number>();
 	private readonly evaluations = new Set<(document: Song) => void>();
 	private readonly listening: Disposable;
+	private readonly screen: SurfaceScreen;
 
-	constructor(private readonly p: Pick<Parts, 'arrangement' | 'mixer' | 'midi' | 'output' | 'sessions'>) {
+	constructor(private readonly p: Pick<Parts, 'arrangement' | 'mixer' | 'midi' | 'output' | 'sessions' | 'surfaceDevices'>) {
+		this.screen = new SurfaceScreen(() => this.screenView(), p.output);
 		this.listening = settings.onChange((touches) => {
 			if (touches(`strdltn.${SETTING}`)) this.follow();
 		});
@@ -53,12 +69,37 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 		const on = settings.get<boolean>(`strdltn.${SETTING}`, false) && !desk.about.remote;
 		if (on === !!this.surfaces) return;
 		this.surfaces?.dispose();
-		this.surfaces = on ? this.connect(new BridgeSurfaceMidi(this.p.midi)) : undefined;
+		this.surfaces = on ? this.connect(new BridgeSurfaceMidi(this.p.midi), (names) => this.screen.follow(names.some(isPush))) : undefined;
+		if (!on) this.screen.follow(false);
 		this.ringMoved();
 	}
 
-	private connect(midi: SurfaceMidi): Surfaces {
-		return new Surfaces({ midi, host: this, log: (message) => this.p.output.line(`control surface: ${message}`) });
+	private connect(midi: SurfaceMidi, changed?: (names: string[]) => void): Surfaces {
+		return new Surfaces({ midi, host: this, ...(changed ? { changed } : {}), log: (message) => this.p.output.line(`control surface: ${message}`) });
+	}
+
+	get rack(): SurfaceRack {
+		return this.p.surfaceDevices;
+	}
+
+	get connected(): boolean {
+		return this.names.length > 0;
+	}
+
+	private get names(): string[] {
+		return [...(this.surfaces?.names ?? []), ...(this.simulated?.surfaces.names ?? [])];
+	}
+
+	/** What the screen of a Push shows. */
+	private screenView(): ScreenView {
+		const session = this.session();
+		if (!session) return { kind: 'text', title: '[str]dltn Live[code]', line: 'Open a song' };
+		const ring = this.rings().find(({ name }) => isPush(name)) ?? { column: 0 };
+		return this.p.surfaceDevices.screen() ?? levelsPage(session, ring, (column) => this.level(column));
+	}
+
+	touched(): void {
+		this.screen.touched();
 	}
 
 	private rings(): RingView[] {
@@ -177,6 +218,16 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 		return device;
 	}
 
+	private rackState(): Pick<ReturnType<SurfaceApi['surfaceState']>, 'device' | 'pads'> {
+		const view = this.rack.devices();
+		const pads = this.rack.pads()?.pads.flatMap((pad) => (pad ? [pad.sound] : []));
+		const title = view?.devices[view.picked]?.title;
+		return {
+			...(view ? { device: { part: view.part, ...(title ? { title } : {}), controls: view.controls.map(({ label, value }) => ({ label, value })) } } : {}),
+			...(pads ? { pads } : {}),
+		};
+	}
+
 	api(): SurfaceApi {
 		return {
 			surfaceSimulate: (kind) => this.simulate(kind),
@@ -184,9 +235,11 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 			surfaceState: () => {
 				const session = this.session();
 				return {
-					names: [...(this.surfaces?.names ?? []), ...(this.simulated?.surfaces.names ?? [])],
+					names: this.names,
 					rings: this.rings(),
 					levels: (session?.parts ?? []).map((_, column) => this.part(column)?.level),
+					...this.rackState(),
+					screen: this.screenView(),
 					...(session ? { session: { playing: session.playing, scene: session.scene, launched: [...session.launches.keys()] } } : {}),
 				};
 			},
@@ -195,6 +248,7 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 
 	dispose(): void {
 		this.listening.dispose();
+		this.screen.dispose();
 		this.surfaces?.dispose();
 		this.simulated?.surfaces.dispose();
 	}

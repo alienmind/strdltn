@@ -26,6 +26,8 @@ export class RackStack {
 	private spectrumAsked = '';
 	/** MIDI map mode, for every Rack at once: the host says, Escape ends it. */
 	private mapping = false;
+	/** The part whose Drum Rack the pads of a control surface play. */
+	private pads?: number;
 	private readonly place = new SongPlace();
 
 	constructor(
@@ -34,7 +36,13 @@ export class RackStack {
 		private readonly folds: CardFolds,
 	) {
 		this.root.hidden = true;
-		document.addEventListener('keydown', (event) => event.key === 'Escape' && this.mapping && this.post({ type: 'rackMapMode', on: false }));
+		document.addEventListener('keydown', (event) => {
+			if (event.key !== 'Escape') return;
+			if (this.mapping) this.post({ type: 'rackMapMode', on: false });
+			if (this.pads !== undefined) this.post({ type: 'rackPads', on: false });
+		});
+		// Beside every Rack: a Rack says itself which of its cards the hand is on.
+		document.addEventListener('pointerdown', (event) => !(event.target as Element).closest('.panel.rack') && this.post({ type: 'rackTouch' }), true);
 	}
 
 	shown(): boolean {
@@ -98,6 +106,12 @@ export class RackStack {
 		for (const panel of this.panels.values()) panel.setMapping(on);
 	}
 
+	/** The pads of a control surface play the Drum Rack of the part `chain`, or none. */
+	setPads(chain: number | undefined): void {
+		this.pads = chain;
+		for (const [at, panel] of this.panels) panel.setPads(at === chain);
+	}
+
 	/** A slider moved somewhere else: every Rack with a knob on it follows. */
 	live(slider: number, value: number): void {
 		for (const panel of this.panels.values()) panel.live(slider, value);
@@ -118,6 +132,7 @@ export class RackStack {
 		const panel = new RackPanel((message) => this.fromPanel(chain, message), this.changed, this.folds, this.place);
 		this.panels.set(chain, panel);
 		panel.setMapping(this.mapping);
+		panel.setPads(chain === this.pads);
 		return panel;
 	}
 

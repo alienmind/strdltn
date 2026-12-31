@@ -35,6 +35,9 @@ const WHITE = { full: 3, dim: 1 };
 /** The SysEx headers: the 88 has its own. A device ignores the other one, and the port's name does not say the size. */
 const HEADERS = [0x12, 0x0f].map((model) => [0xf0, 0x00, 0x20, 0x29, 0x02, model]);
 
+/** Where the screen's text of the first pot and of the first fader goes. */
+const POT_TEXT = 0x38;
+const FADER_TEXT = 0x50;
 const LINE = 16;
 /** Text for the screen: 16 characters of plain ASCII. */
 const text = (line: string) => [...line.slice(0, LINE)].map((c) => (c >= ' ' && c <= '~' ? c.charCodeAt(0) : 0x3f));
@@ -80,6 +83,7 @@ function read(bytes: readonly number[]): SurfaceAction | undefined {
 	if ((status & 0xf0) !== 0xb0) return undefined;
 	if (channel === CHANNEL_16) {
 		if (data === PAD_MODE) return value === SESSION_MODE ? { type: 'shown' } : undefined;
+		if (data >= FIRST_POT && data < FIRST_POT + POTS) return { type: 'pot', index: data - FIRST_POT, position: value / 127 };
 		if (data >= FIRST_FADER && data < FIRST_FADER + FADERS) return { type: 'fader', index: data - FIRST_FADER, position: value / 127 };
 	}
 	return readButton(channel, data, value);
@@ -102,6 +106,10 @@ function light(target: LightTarget, color: LightColor): number[][] {
 		case 'move':
 			if (target.direction === 'left' || target.direction === 'right') return [];
 			return [cc(0, target.direction === 'up' ? SCENE_UP : SCENE_DOWN, index)];
+		// Buttons it has not, or that have no light.
+		case 'device':
+		case 'page':
+		case 'view':
 		case 'play':
 			return [];
 	}
@@ -119,5 +127,8 @@ export const LAUNCHKEY_MK3: SurfaceProfile = {
 	forSong,
 	light,
 	screen: (lines) => lines.flatMap((line, row) => sysex(0x04, row, ...text(line))),
-	levelText: (index, name, value) => [...sysex(0x07, 0x50 + index, ...text(name)), ...sysex(0x08, 0x50 + index, ...text(value))],
+	levelText: (control, index, name, value) => {
+		const at = (control === 'pot' ? POT_TEXT : FADER_TEXT) + index;
+		return [...sysex(0x07, at, ...text(name)), ...sysex(0x08, at, ...text(value))];
+	},
 };

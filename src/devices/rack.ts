@@ -56,6 +56,7 @@ export class RackPanel {
 	private folded = false;
 	/** MIDI map mode (MAP in Music Controls): a click on a knob maps it to the next CC instead of turning it. */
 	private mapping = false;
+	private padsPlayed = false;
 	private drawing?: RackDrawing;
 	/** What the calls of the part did, as the engine said last: a redraw shows it again. */
 	private lensKnown: { cards: LensCards; waiting: boolean } = { cards: {}, waiting: true };
@@ -82,6 +83,7 @@ export class RackPanel {
 		this.root.title = '';
 		this.sight.watch(this.root);
 		this.listenForMap();
+		this.listenForTouch();
 		window.addEventListener('pointerup', () => {
 			if (!this.dragging) return;
 			this.dragging = false;
@@ -325,6 +327,24 @@ export class RackPanel {
 		this.mapping = on;
 		this.root.classList.toggle('mapping', on);
 		if (!on) for (const node of this.body.querySelectorAll('.rack-knob.learning, .pad.learning')) node.classList.remove('learning');
+	}
+
+	/** The pads of a control surface play this Rack's Drum Rack: its card says so, and its title ends it. */
+	setPads(on: boolean): void {
+		this.padsPlayed = on;
+		this.root.classList.toggle('pads-played', on);
+	}
+
+	/** A control surface goes to the card a hand is on. A click on the title of the Drum Rack gives it the pads. */
+	private listenForTouch(): void {
+		const cardOf = (event: Event) => (event.target as Element).closest<HTMLElement>('[data-card]')?.dataset.card;
+		this.root.addEventListener('pointerdown', (event) => {
+			const card = cardOf(event);
+			this.post({ type: 'rackTouch', ...(card ? { card } : {}) });
+		}, true);
+		this.body.addEventListener('click', (event) => {
+			if (cardOf(event) === 'drum-rack' && (event.target as Element).closest('.card-head > .title')) this.post({ type: 'rackPads', on: !this.padsPlayed });
+		});
 	}
 
 	/**

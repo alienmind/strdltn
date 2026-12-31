@@ -24,6 +24,7 @@ import { Prompts } from './prompts';
 import { redraw } from './redraw';
 import { openSettings } from './settingsDialog';
 import { openShare } from './shareDialog';
+import { PushDisplay } from './pushDisplay';
 import { StatusBar } from './statusBar';
 import { Tabs } from './tabs';
 import { Views } from './views';
@@ -304,6 +305,9 @@ class WebEditor {
 			sign.classList.toggle('on', state === 'open');
 			sign.title = state === 'open' ? 'MIDI is connected' : 'The browser did not allow MIDI for this page';
 		}, () => this.actions.setting('strdltn.experimental.controlSurfaces') === true);
+		const screen = this.status.own('Push screen', 'Click to show your song on the screen of your Push', () => void display.ask());
+		screen.hidden = true;
+		const display = new PushDisplay(this.host, (on) => (screen.hidden = !on));
 		// The settings are there by then: with control surfaces on, more is asked for.
 		this.host.on('ready', () => void midi.openIfAllowed());
 	}

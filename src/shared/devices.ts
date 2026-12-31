@@ -92,7 +92,9 @@ export type ToDevices =
 	/** What the calls of a part did, by card; `waiting`: the song's text is not evaluated yet. */
 	| { type: 'lens'; chain: number; cards: LensCards; waiting?: boolean }
 	/** MIDI map mode, for every Rack: the MAP button of Music Controls. */
-	| { type: 'rackMapMode'; on: boolean };
+	| { type: 'rackMapMode'; on: boolean }
+	/** The part whose Drum Rack the pads of a control surface play. Undefined: none. */
+	| { type: 'rackPads'; chain?: number };
 
 /** The notes around the call of each card with a face, by the card's id. */
 export type LensCards = Readonly<Record<string, LensData>>;
@@ -211,6 +213,10 @@ export type FromDevices =
 	| { type: 'rackLive'; chain?: number }
 	/** A of the part: armed for recording with no editor open, or the take ended. */
 	| { type: 'rackArm'; chain?: number }
+	/** A hand on a card, or beside the cards: the encoders of a control surface go to the device touched last. */
+	| { type: 'rackTouch'; card?: string; chain?: number }
+	/** The title of the Drum Rack: the pads of a control surface play it, or go back to the Session. */
+	| { type: 'rackPads'; on: boolean; chain?: number }
 	/** Map mode: a pad clicked; the host waits for a note on and writes `// @pads <sound>=<note>`. */
 	| { type: 'rackPadMap'; sound: string; chain?: number }
 	/** Escape ended map mode in the page. */

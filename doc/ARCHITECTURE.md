@@ -5047,9 +5047,13 @@ makers' documents. The Launchkey's works on a Launchkey 88 MK3; the Push's is te
 | `launchkey.ts`, `push.ts`, `detect.ts` | The bytes of each device, and its ports by name |
 | `ring.ts`, `sessionPads.ts`, `levels.ts` | The frame, the light of each pad, faders with pickup and encoders |
 | `songSession.ts` | The Session and the levels of a song, from its lanes and its code |
+| `deviceControls.ts`, `drumPads.ts`, `viewFront.ts` | The devices of a part under the encoders, the pads of a Drum Rack, and which view the encoders follow |
+| `screen/` | What the screen of a Push shows (`view.ts`), its picture (`draw.ts`, `raster.ts`) and the sender (`sender.ts`) |
 | `controller.ts`, `surfaces.ts` | One connected device on a `SurfaceHost`; all of them, as they are plugged in and out |
 | `midiPort.ts`, `webMidi.ts`, `simulator.ts` | The MIDI behind an interface: WebMIDI in a page, simulated devices |
 | `src/extension/surfaceMidi.ts`, `controlSurfaces.ts` | The MIDI of the extension host, and the `SurfaceHost` of the extension |
+| `src/extension/surfaceDevices.ts` | The Rack of the part in front as the encoders and pads see it |
+| `src/extension/surfaceScreen.ts`, `src/web/pushDisplay.ts` | When the screen shows what, and the USB device behind it on a page |
 | `src/arrangement/rings.ts` | The frames in the Session grid |
 
 **The song.** A pad does what a click on its cell does: `pressCell` (`src/shared/sessionGrid.ts`) decides for both, and
@@ -5078,10 +5082,30 @@ devices can blink by themselves, but only to a MIDI clock, so we do it.
 | Scenes | The two buttons right of the pads | The buttons right of the pads |
 | Stop a part | The buttons under the faders | The buttons under the display |
 | Stop every part | Shift and Arm/Select | Shift and Stop Clip |
-| Gains | Faders 1 to 8, with pickup | The 8 encoders above the display |
+| Gains | Faders 1 to 8, with pickup | The 8 encoders, while Faders is in front |
+| Controls of a device | The 8 pots, while Devices is in front | The 8 encoders, while Devices is in front |
+| Pick a device, more controls | Click its card | The buttons over the display; Page left and right |
+| Change the view | | Device, Mix |
 | Play, stop | Play, Stop | Play |
-| Left to the song | The 8 pots, CC 21 to 28 on channel 16 | Nothing |
-| Screen | The parts and scenes of the frame; a level while it moves | Not used |
+| Left to the song | The 8 pots, CC 21 to 28 on channel 16, unless a device has them | Nothing |
+| Screen | The parts and scenes of the frame; a level while it moves | The picked device with its curve, or the levels |
+
+**The encoders follow the view.** `ViewFront` keeps which of Devices and Faders a hand touched or opened last. While it is
+Devices, the encoders are the first 8 controls of the picked device (`DevicePicker`), with the range and scale of the knobs
+of its card. A slider moves the sound at once; a plain number is written 300 ms after the last turn, so a turn is one
+edit. A control that follows a pattern does not turn, and the status bar says why. The pots of a Launchkey do the same,
+with pickup, but a pot the song has a `.knob(cc)` for stays with the song, and so do all while MIDI learn or MIDI map waits.
+
+**The pads of a Drum Rack.** A click on the title of the Drum Rack gives the pads to its sounds: the 4 x 4 pads at the bottom left of
+a Push, both halves of a Launchkey. A hit plays the sound, it is not written. A click elsewhere, Escape or the caret in
+the editor gives the pads back to the Session.
+
+**The screen of a Push.** The format is that of Ableton's "Push 2 MIDI and Display Interface Manual": 960 x 160 pixels of 16
+bits over USB. A Push 3 takes the same with its own product number (tried on a Push 3). The host makes a small description
+of the screen (`ScreenView`) every 50 ms and sends it on when it changed; the thread `display-worker` draws and sends it,
+again each second, because the display goes black after 2. Our logo shows for 4 seconds when the device comes or until it
+is touched. On the web that thread is the page, by WebUSB: the browser asks which device the page may use, after a click
+on "Push screen" in the status line, once. Live has the display while it runs. The desktop version has no such thread yet.
 
 **Ports.** `MidiBridge.openSurface` opens both ports in the MIDI worker and answers when they are open. What the device
 sends goes to its controller alone, so its pads are never recorded as notes nor learned as a knob. A control the surface

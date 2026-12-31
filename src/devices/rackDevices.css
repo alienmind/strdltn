@@ -72,6 +72,10 @@
 
 /* The Drum Rack: a pad of a sound the Sequence has no row for is dark; a pad in use is lit in the part's color. */
 .rack-card.drum-rack { min-width: 232px; }
+/* A click on its title gives it the pads of a control surface, until the next click anywhere else. */
+.rack-card.drum-rack > .card-head > .title { cursor: pointer; }
+.pads-played .rack-card.drum-rack { outline: 2px solid var(--track-color, var(--strdltn-solo)); outline-offset: -1px; }
+.pads-played .rack-card.drum-rack > .card-head > .title::after { content: 'PADS'; margin-left: 6px; padding: 1px 5px; border-radius: 4px; font-size: 9px; color: var(--strdltn-on-accent); background: var(--track-color, var(--strdltn-solo)); }
 .drum-body { flex: 1; min-height: 0; display: flex; gap: 8px; }
 .drum-body .pads { flex: none; width: 214px; }
 /* The machine the sounds come from: its photo or its drawn front, and its name on a plate under it. */

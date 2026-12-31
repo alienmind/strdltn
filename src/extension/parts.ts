@@ -55,6 +55,7 @@ import type { SongSplit } from './songSplit';
 import type { SongStatus } from './statusBar';
 import type { StripHost } from './strip';
 import type { Mount } from './surface';
+import type { SurfaceDevices } from './surfaceDevices';
 import type { GuidedTour } from './tour';
 import type { Transport } from './transport';
 import type { TutorialGame } from './tutorial';
@@ -140,6 +141,8 @@ export interface Parts {
 	arrangement: ArrangementView;
 	/** The connected pad controllers, while `strdltn.experimental.controlSurfaces` is on. */
 	controlSurfaces: ControlSurfaces;
+	/** The Rack for their encoders and pads. */
+	surfaceDevices: SurfaceDevices;
 	viewModes: ViewModes;
 	partsShown: PartsShown;
 	songSplit: SongSplit;

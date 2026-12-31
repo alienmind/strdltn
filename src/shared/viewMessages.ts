@@ -31,6 +31,8 @@ const RACK: Checks = {
 	rackMidiIn: { port: optional(isText), ...chain },
 	rackToggle: { button: muteOrSolo, ...chain },
 	rackPadMap: { sound: isText, ...chain },
+	rackTouch: { card: optional(isText), ...chain },
+	rackPads: { on: isFlag, ...chain },
 };
 
 const lfo = shape({ shape: oneOf(...LFO_SHAPES), period: isPositive, min: isNumber, max: isNumber });

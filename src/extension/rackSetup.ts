@@ -4,6 +4,7 @@ import { DevicesView } from './devices';
 import type { Parts } from './parts';
 import { RackHost } from './rack';
 import { registerDeviceAnimations } from './deviceAnimations';
+import { SurfaceDevices } from './surfaceDevices';
 
 export function setupRack(p: Parts): Disposable[] {
 	const sessions = p.sessions;
@@ -18,7 +19,10 @@ export function setupRack(p: Parts): Disposable[] {
 			for (const session of sessions.all) session.spectrum(session.document === document ? labels : []);
 		},
 		reveal: (document, offset) => void p.edits.revealOffset(document, offset),
-		post: (message) => p.devices.postView(message),
+		post: (message) => {
+			p.devices.postView(message);
+			p.surfaceDevices?.heard(message);
+		},
 		openClip: (document, chain) => void p.clipOpener.open(document, chain),
 		preview: (name) => p.edits.previewSound(name, 0),
 		catalog: () => p.browser.all(),
@@ -32,10 +36,11 @@ export function setupRack(p: Parts): Disposable[] {
 		shown: (document, count) => p.partsShown.of('devices', document, count),
 		visible: () => p.devices.visible,
 	});
-	p.devices.setRack(p.rack);
+	p.surfaceDevices = new SurfaceDevices(p);
+	p.devices.setRack(p.rack, p.surfaceDevices);
 	// A page that is not retained goes with its hidden view without a word: the spectrum it asked for stops here, and
 	// the page loaded again on show asks for it again.
 	p.devices.place.onDidChangeVisible((visible) => visible || p.rack.pageGone());
 	animations.on.onChange(() => p.rack.sendAnimations());
-	return [...animations.disposables, p.midi.onPorts((ports) => p.rack.setMidiPorts(ports)), p.devices.place.fill()];
+	return [...animations.disposables, p.surfaceDevices, p.midi.onPorts((ports) => p.rack.setMidiPorts(ports)), p.devices.place.fill()];
 }

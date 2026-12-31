@@ -3,7 +3,7 @@
 // machine button picks another that has these sounds and writes `.bank("...")`. A pad shows the MIDI note that plays
 // it when recording and live: its `// @pads` note, else General MIDI (`padNotes`). In map mode a click maps it (rack.ts).
 import { padNotes } from '../../shared/gmDrums.ts';
-import { type DrumPart, padInUse } from '../../shared/rack/drums.ts';
+import { type DrumPart, padInUse, padSounds } from '../../shared/rack/drums.ts';
 import { playsHit } from '../../shared/rack/hits.ts';
 import { oneSound } from '../../shared/rack/sampler.ts';
 import { el } from '../../ui/dom.ts';
@@ -14,8 +14,6 @@ import { machineBox } from './machineBox.ts';
 import { besideKnobs } from './picture.ts';
 import type { RackComponent, RackContext } from './types.ts';
 
-/** Pads of the Drum Rack card: 4 by 4, as Live shows one page of its Drum Rack. */
-const PADS = 16;
 const PITCH_CLASSES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
 /** Live's name of a drum note: MIDI 36 is C1. */
@@ -39,19 +37,6 @@ function pad(sound: string | undefined, note: number | undefined, drums: DrumPar
 	const clip = drums.sequence.clip;
 	node.addEventListener('click', () => ctx.post({ type: 'rackPad', sound, ...(clip ? { clip } : {}) }));
 	return node;
-}
-
-/**
- * The pads: the sounds of the machine, then the Sequence's sounds it has not; every sound in use keeps a pad. A row
- * `bd:3` is played by the kit's `bd` pad, so it gets no second pad.
- */
-function padSounds(drums: DrumPart): string[] {
-	const { sounds, kit = [] } = drums.drumRack;
-	const all = [...new Set([...kit, ...sounds.filter((s) => !padInUse(kit, s))])];
-	if (all.length <= PADS) return all;
-	const used = all.filter((s) => padInUse(sounds, s));
-	const spare = all.filter((s) => !used.includes(s)).slice(0, Math.max(0, PADS - used.length));
-	return all.filter((s) => used.includes(s) || spare.includes(s)).slice(0, PADS);
 }
 
 function drumRackCard(drums: DrumPart, ctx: RackContext): HTMLElement {

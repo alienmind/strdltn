@@ -16,13 +16,14 @@ let loaded: Promise<{ mini: (text: string) => Any; core: Any }> | undefined;
 export function upstream(): Promise<{ mini: (text: string) => Any; core: Any }> {
 	loaded ??= (async () => {
 		const { build } = await import('esbuild');
-		const dir = join(tmpdir(), 'strdltn-upstream-test');
+		// A folder per process: the test files run side by side, and one must not read a file another is writing.
+		const dir = join(tmpdir(), `strdltn-upstream-test-${process.pid}`);
 		mkdirSync(dir, { recursive: true });
 		const stub = join(dir, 'kabelsalat-stub.mjs');
 		writeFileSync(stub, 'export class SalatRepl {}\n');
 		const entry = join(dir, 'entry.mjs');
 		writeFileSync(entry, "export { mini } from '@strudel/mini';\nexport * as core from '@strudel/core';\n");
-		const out = join(dir, `bundle-${process.pid}.mjs`);
+		const out = join(dir, 'bundle.mjs');
 		await build({
 			entryPoints: [entry],
 			bundle: true,
@@ -68,13 +69,13 @@ let songLoaded: Promise<Any> | undefined;
 export async function upstreamSong(code: string, cycles: number): Promise<{ cps: number; parts: { chain: string; haps: { begin: number; end: number; value: Any }[] }[]; error?: string }> {
 	songLoaded ??= (async () => {
 		const { build } = await import('esbuild');
-		const dir = join(tmpdir(), 'strdltn-upstream-song');
+		const dir = join(tmpdir(), `strdltn-upstream-song-${process.pid}`);
 		mkdirSync(dir, { recursive: true });
 		const stub = join(dir, 'kabelsalat-stub.mjs');
 		writeFileSync(stub, 'export class SalatRepl {}\n');
 		const entry = join(dir, 'entry.mjs');
 		writeFileSync(entry, "export * as mini from '@strudel/mini';\nexport * as core from '@strudel/core';\nexport * as tonal from '@strudel/tonal';\nexport { transpiler } from '@strudel/transpiler';\n");
-		const out = join(dir, `bundle-${process.pid}.mjs`);
+		const out = join(dir, 'bundle.mjs');
 		await build({ entryPoints: [entry], bundle: true, platform: 'node', format: 'esm', outfile: out, nodePaths: [join(process.cwd(), 'node_modules')], alias: { '@kabelsalat/web': stub }, logLevel: 'silent' });
 		const { log, warn, error } = console;
 		console.log = console.warn = console.error = () => {};

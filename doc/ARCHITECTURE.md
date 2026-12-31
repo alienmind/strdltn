@@ -332,6 +332,8 @@ its name matches fuzzily (`drk1` finds DARK-1).
 **Built-in and Mine.** Where an item comes from is one more condition in the Filter: only what comes with Strudel, or only the
 project and the packs it loads. It is the filter's `builtin`, read by `filterItems` from the item's `place`.
 
+**The level of a preview.** `strdltn.browser.previewLevel` (0 to 1, default 0.5, `src/extension/previewLevel.ts`) counts on both ways a preview sounds: the page's own player gets it with `init`, `previewLevel` and the gallery's `playPreview`, and the engine of a playing song with each `preview` message, as `postgain` or the gain behind a firmware. A tap on a clip or a step stays at full level.
+
 **Previews without a song, and disposal.** When no song is playing (including with no `.strudel` file open), the Browser page plays every preview itself (`src/browser/preview.ts`): the click on the row is a user gesture inside that webview, so audio starts without opening a song. The host builds the plan (`previewPlan` in `src/shared/preview.ts` and `firmwareFile` for FM-1 firmwares):
 
 | Sound | Played by the Browser as |
@@ -688,8 +690,9 @@ model). The bus of a stack is one button that lists its calls in a popover. Scop
 
 **The back.** The jacks and the cables are on the back of the strips, so they take no height from the faders. The button in the page's
 bar, the duck mark of a strip and `strdltn.faders.turn` turn the set around (`turn {}` to the host, `extra {cables}` back). `Turn`
-(`src/mixer/turn.ts`) turns the strips to 90 degrees, builds the other side while they are edge on, and turns them on from -90 to 0:
-the back is never drawn mirrored and each part keeps its place. With reduced motion, or in a hidden page, the side changes at once.
+(`src/mixer/turn.ts`) turns the strips over, top to bottom, to 90 degrees, builds the other side while they are edge on, and turns them on from -90 to 0:
+the back is never drawn mirrored and each part keeps its place. A turn sideways would look as if left and right changed
+places. The cables made for the back start above their jacks and fall (`falls` in `cables.ts`). With reduced motion, or in a hidden page, the side changes at once.
 The back of a strip (`backPlate` in `chainStrip.ts`) has the orbit and the jack; meters, faders and scopes are not made there. Which
 side shows is kept by the host until the window closes, not in a setting.
 
@@ -887,7 +890,9 @@ A right-click on a fader of the Faders view (a part's or a global
 one on the Master), or on a knob of a device, offers "Modulate (LFO)...". The drawer (`src/ui/lfoDrawer.ts`) is a popover: the wave (`sine`, `tri`, `saw`, `isaw`, `square`,
 `perlin`, `rand`, the continuous signals of `signal.mjs` in @strudel/core 1.2.6), the rate in cycles for one turn (4 is
 `.slow(4)`, 0.25 is `.fast(4)`), min and max (the slider's range to start with), the code it will write, and a curve of
-one turn of the wave (at least one cycle) with the song's playhead on it. The playhead comes from the engine's clock: the
+one turn of the wave (at least one cycle) with the song's playhead on it. The numbers move with the wheel and a drag
+(`src/ui/numberHand.ts`), by the steps of `src/shared/numberStep.ts`: whole cycles for the rate, about a fiftieth of the range for
+the ends, a tenth of that with Shift. The playhead comes from the engine's clock: the
 host passes each `clock` to the page, and the page moves it on with `cps` between them. The preview of `rand` and
 `perlin` is only alike: upstream seeds them with the song, the preview draws a fixed noise.
 
@@ -5372,6 +5377,11 @@ Arrangement and the Session can have places of their own beside the code: the pa
 (`places {panes}`), which draws one more `ArrangementPanel` in each (`src/webview/songPanes.ts`), and that page tells the host, so the song's
 parts are sent also while the viewport shows the code. In VS Code nobody sends `places`. `src/web/layouts.ts` keeps the layout in
 `localStorage` (`strdltn.dock`).
+
+**The bars and the scroll bars.** The rail at the left and the phone's bar share their keys (`neonKey.css`, `neonIcons.ts`): a color
+per key, lit while what it opens is in sight. The rail is 44 pixels wide, and 54 while the Browser or the Files are open. A scroll
+bar keeps its room and shows only while the pointer is within 26 pixels of its edge (`scrollBars.ts`, the end of `theme.css`).
+A view that sets `scrollbar-width` itself takes `--scroll-bar`, else those rules do not reach it. VS Code draws its own.
 
 **On a phone** (`src/web/frame.ts` says when, `phone.ts` and `phone.css` draw it) one thing fills the page: the clips, the
 timeline, the code, the Devices, the Faders or the Browser, one tap each in the bar at the bottom. The strip is always in sight at

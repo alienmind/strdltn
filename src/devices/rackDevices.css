@@ -122,7 +122,7 @@
 .seq-clips { display: flex; gap: 2px; overflow: hidden; }
 .seq-text { display: none; font-family: var(--vscode-editor-font-family, monospace); font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Every row one height, whatever the number of rows; more rows than fit scroll, with a thin bar. */
-.seq-grid { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(24px, 34px); align-content: start; gap: 3px; padding: 5px; border: 1px solid var(--strdltn-line); border-radius: 6px; background: var(--strdltn-well); overflow-y: auto; scrollbar-width: thin; }
+.seq-grid { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(24px, 34px); align-content: start; gap: 3px; padding: 5px; border: 1px solid var(--strdltn-line); border-radius: 6px; background: var(--strdltn-well); overflow-y: auto; scrollbar-width: var(--scroll-bar, thin); }
 .seq-row { display: flex; align-items: stretch; gap: 4px; min-height: 0; }
 .seq-sound { flex: none; width: 48px; display: flex; align-items: center; gap: 2px; font-size: 10px; font-weight: 600; overflow: hidden; white-space: nowrap; }
 .seq-ring { flex: none; width: 20px; height: 20px; cursor: ns-resize; }

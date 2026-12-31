@@ -4,7 +4,7 @@
 // by default), fades out smoothly over 0.5 s, and disposes its nodes cleanly.
 import * as strudelSoundfonts from '@strudel/soundfonts';
 import * as strudelWebaudio from '@strudel/webaudio';
-import { PREVIEW_FADE, type PreviewPlan, previewCycleSeconds } from '../shared/preview.ts';
+import { DEFAULT_PREVIEW_LEVEL, PREVIEW_FADE, type PreviewPlan, previewCycleSeconds } from '../shared/preview.ts';
 import type { FromFm1Worklet, ToFm1Worklet } from '../webview/fm1/worklet.ts';
 import type { ToVibeWorklet } from '../webview/vibe/worklet.ts';
 import { decodeSample } from '../ui/sampleBuffer.ts';
@@ -31,10 +31,10 @@ function fadeNow(ctx: AudioContext, gain: AudioParam): void {
 	gain.linearRampToValueAtTime(0, t + 0.03);
 }
 
-/** Full level from `startAt` for `duration`, then the preview's fade. */
-function holdThenFade(gain: AudioParam, startAt: number, duration: number): void {
-	gain.setValueAtTime(1, startAt);
-	gain.setValueAtTime(1, startAt + duration);
+/** `level` from `startAt` for `duration`, then the preview's fade. */
+function holdThenFade(gain: AudioParam, startAt: number, duration: number, level: number): void {
+	gain.setValueAtTime(level, startAt);
+	gain.setValueAtTime(level, startAt + duration);
 	gain.linearRampToValueAtTime(0, startAt + duration + PREVIEW_FADE);
 }
 
@@ -67,6 +67,8 @@ function bootFm1(node: AudioWorkletNode, emu: ArrayBuffer, pkg: ArrayBuffer, fai
 
 /** The Browser's one preview at a time: its AudioContext, what it loaded, and the sample playing for the waveforms. */
 class PreviewPlayer {
+	/** How loud every preview is, 0 to 1. It counts from the next one on. */
+	level = DEFAULT_PREVIEW_LEVEL;
 	private audio: AudioContext | undefined;
 	private readonly assets = new PreviewAssets();
 	private vibeWorklet: Promise<void> | undefined;
@@ -188,7 +190,7 @@ class PreviewPlayer {
 				{ frame: offFrame, kind: 'play', on: false },
 			],
 		} satisfies ToVibeWorklet);
-		holdThenFade(gain.gain, startAt, duration);
+		holdThenFade(gain.gain, startAt, duration, this.level);
 		timer = setTimeout(disposeNow, Math.ceil((duration + PREVIEW_FADE) * 1000) + 100);
 		log(`preview: vibefm1:${plan.id} (${ctx.state})`);
 	}
@@ -229,7 +231,7 @@ class PreviewPlayer {
 		const midi = (bytes: number[]) => node.port.postMessage({ t: 'midi', bytes } satisfies ToFm1Worklet);
 		timers.push(setTimeout(() => midi([0x90, 57, 100]), 50));
 		timers.push(setTimeout(() => midi([0x80, 57, 0]), Math.ceil(duration * 1000) + 50));
-		holdThenFade(gain.gain, startAt, duration);
+		holdThenFade(gain.gain, startAt, duration, this.level);
 		timers.push(setTimeout(disposeNow, Math.ceil((duration + PREVIEW_FADE) * 1000) + 140));
 		log(`preview: fm1:${plan.id} (${ctx.state})`);
 	}
@@ -257,7 +259,7 @@ class PreviewPlayer {
 		const outGain: GainNode | undefined = (orbit as any)?.output;
 		if (outGain?.gain) {
 			outGain.gain.cancelScheduledValues(startAt);
-			holdThenFade(outGain.gain, startAt, duration);
+			holdThenFade(outGain.gain, startAt, duration, this.level);
 		}
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const stop = () => {
@@ -285,8 +287,9 @@ class PreviewPlayer {
 	}
 
 	/** Starts a plain source through its gain, shows a sample's playhead, and stops and disposes it after its fade. */
-	private start(ctx: AudioContext, { source, length, fade, level, sample }: PlainSource): void {
+	private start(ctx: AudioContext, { source, length, fade, level: own, sample }: PlainSource): void {
 		const now = ctx.currentTime + 0.01;
+		const level = own * this.level;
 		const gain = ctx.createGain();
 		gain.connect(ctx.destination);
 		const stopAt = now + length + fade;
@@ -345,6 +348,10 @@ export function decodeSampleUrl(url: string): Promise<AudioBuffer> {
 /** Smoothly fades out and disposes whatever preview is currently playing in the Browser. */
 export function stopPreview(): void {
 	player.stop();
+}
+
+export function setPreviewLevel(level: number): void {
+	player.level = level;
 }
 
 export function playPreview(plan: PreviewPlan, log: Log): Promise<void> {

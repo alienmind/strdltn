@@ -8,9 +8,16 @@ import type { SoundInfo } from './protocol.ts';
 export const DEFAULT_PREVIEW_BPM = 120;
 /** Smooth fade-out after the preview loop ends, in seconds. */
 export const PREVIEW_FADE = 0.5;
+/** The setting `strdltn.browser.previewLevel` when nobody changed it: under the song, not over it. */
+export const DEFAULT_PREVIEW_LEVEL = 0.5;
 /** Bounds on one preview loop so extreme tempos stay practical. */
 const MIN_CYCLE_SECONDS = 0.5;
 const MAX_CYCLE_SECONDS = 4;
+
+/** The level of a preview, 0 to 1, from a setting or a message. */
+export function previewLevel(value: unknown): number {
+	return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : DEFAULT_PREVIEW_LEVEL;
+}
 
 export type PreviewPlan =
 	/** A sample file: drum machines, the project's samples, packs. `loop` for a one-cycle wavetable. */

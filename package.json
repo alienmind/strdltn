@@ -1049,6 +1049,13 @@
 						"default": [],
 						"description": "More folders whose .strudel songs show in the Browser's Songs category, each as a Place under its folder name. A path is relative to the first workspace folder, or absolute (D:/Music/strudel, ~/strudel)."
 					},
+					"strdltn.browser.previewLevel": {
+						"type": "number",
+						"default": 0.5,
+						"minimum": 0,
+						"maximum": 1,
+						"description": "How loud a preview of the Browser is, from 0 to 1. Lower it to try sounds under a song that plays. The song is not changed."
+					},
 					"strdltn.remoteSamples.cache": {
 						"type": "boolean",
 						"default": true,

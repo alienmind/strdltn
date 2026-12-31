@@ -185,7 +185,7 @@ function playPreviewNote(node: AudioWorkletNode, startAt: number, duration: numb
  * Never joins the song's orbits or Devices view, fades out smoothly over `fade` seconds after `duration`, and
  * terminates its worklet processor afterwards so sequencer/drone firmwares never linger.
  */
-export async function previewFirmware(n: string | number, at: number, duration: number, fade: number): Promise<void> {
+export async function previewFirmware(n: string | number, at: number, duration: number, fade: number, level: number): Promise<void> {
 	stopFirmwarePreview();
 	const id = resolve(n);
 	if (!id) return;
@@ -240,8 +240,8 @@ export async function previewFirmware(n: string | number, at: number, duration: 
 	const startAt = Math.max(at, ac.currentTime + 0.02);
 	playPreviewNote(node, startAt, duration, ac.sampleRate);
 
-	gain.gain.setValueAtTime(1, startAt);
-	gain.gain.setValueAtTime(1, startAt + duration);
+	gain.gain.setValueAtTime(level, startAt);
+	gain.gain.setValueAtTime(level, startAt + duration);
 	gain.gain.linearRampToValueAtTime(0, startAt + duration + fade);
 
 	const waitMs = Math.max(50, Math.ceil((startAt + duration + fade - ac.currentTime) * 1000) + 80);

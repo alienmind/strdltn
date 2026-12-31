@@ -4,6 +4,7 @@ import '../shared/tokens.css';
 import '../ui/fonts/inter.css';
 import './theme.css';
 import './page.css';
+import './neonKey.css';
 import './phone.css';
 import { el } from '../ui/dom';
 import { showMenuUnder } from '../ui/menu';
@@ -13,13 +14,14 @@ import type { DockView } from './dock';
 import { FilesView } from './filesView';
 import { Frame } from './frame';
 import { Host } from './host';
-import { iconHtml } from './icons';
+import { NEON_ICONS } from './neonIcons';
 import { undoKey } from './keys';
 import { layoutMenu } from './layoutMenu';
 import { longPressMenus } from './longPress';
 import { PageMidi } from './midi';
 import { outputView } from './output';
 import { Phone, type PhonePart } from './phone';
+import { showBarsNearPointer } from './scrollBars';
 import { Prompts } from './prompts';
 import { redraw } from './redraw';
 import { openSettings } from './settingsDialog';
@@ -64,6 +66,7 @@ class WebEditor {
 	private phone: Phone | undefined;
 
 	start(): void {
+		showBarsNearPointer();
 		this.drawRail();
 		this.strip.append(el('div', 'view view-webview vscode-dark'));
 		this.frame.pane('files').append(this.files.root);
@@ -135,31 +138,32 @@ class WebEditor {
 
 	private drawRail(): void {
 		const rail = part('rail');
-		const add = (name: string, icon: string, title: string, run: () => void) => {
-			const button = rail.appendChild(el('button', 'rail-button'));
-			button.innerHTML = iconHtml(icon);
+		const add = (name: keyof typeof NEON_ICONS, title: string, run: () => void) => {
+			const button = rail.appendChild(el('button', 'rail-button neon-key'));
+			button.innerHTML = NEON_ICONS[name];
+			button.dataset.opens = name;
 			button.title = title;
 			button.setAttribute('aria-label', title);
 			button.addEventListener('click', run);
 			this.rail.set(name, button);
 		};
-		add('browser', 'media/strdltn.svg', 'Browser', () => this.frame.toggle('browser'));
-		add('files', 'files', 'Files', () => this.frame.toggle('files'));
-		add('panel', 'layout-panel', 'Devices, Faders and Visuals', () => this.frame.toggleAll(PANEL));
-		add('layout', 'layout', 'Layout: views side by side, saved layouts, reset', () => showMenuUnder(this.rail.get('layout')!.getBoundingClientRect(), layoutMenu(this.frame, this.prompts)));
+		add('browser', 'Browser', () => this.frame.toggle('browser'));
+		add('files', 'Files', () => this.frame.toggle('files'));
+		add('panel', 'Devices, Faders and Visuals', () => this.frame.toggleAll(PANEL));
+		add('layout', 'Layout: views side by side, saved layouts, reset', () => showMenuUnder(this.rail.get('layout')!.getBoundingClientRect(), layoutMenu(this.frame, this.prompts)));
 		rail.append(el('div', 'rail-space'));
-		for (const { icon, label, run } of this.services()) add(label, icon, label, run);
+		for (const { key, label, run } of this.services()) add(key, label, run);
 	}
 
 	/** What the page does beside its views: at the foot of the rail, and in a phone's list. */
-	private services(): { icon: string; label: string; run: () => void }[] {
+	private services(): { key: keyof typeof NEON_ICONS; icon: string; label: string; run: () => void }[] {
 		// A server that asks for a sign-in says where the way out is.
 		const out = document.querySelector<HTMLMetaElement>('meta[name=sign-out]')?.content;
 		return [
-			{ icon: 'share', label: 'Share the song as a link', run: () => void this.share() },
-			{ icon: 'text', label: 'Manual', run: () => this.host.post({ type: 'file', request: { action: 'open', path: 'help/USERMANUAL.md' } }) },
-			{ icon: 'gear', label: 'Settings', run: () => this.settings() },
-			...(out ? [{ icon: 'sign-out', label: 'Sign out', run: () => location.assign(out) }] : []),
+			{ key: 'share', icon: 'share', label: 'Share the song as a link', run: () => void this.share() },
+			{ key: 'manual', icon: 'text', label: 'Manual', run: () => this.host.post({ type: 'file', request: { action: 'open', path: 'help/USERMANUAL.md' } }) },
+			{ key: 'settings', icon: 'gear', label: 'Settings', run: () => this.settings() },
+			...(out ? [{ key: 'sign-out' as const, icon: 'sign-out', label: 'Sign out', run: () => location.assign(out) }] : []),
 		];
 	}
 
@@ -204,6 +208,7 @@ class WebEditor {
 		}
 		this.visuals.setShown(frame.shows('strdltn.visuals'));
 		for (const name of ['browser', 'files'] as const) this.rail.get(name)?.classList.toggle('active', frame.shows(name));
+		part('shell').classList.toggle('side-open', frame.shows('browser') || frame.shows('files'));
 		this.rail.get('panel')?.classList.toggle('active', PANEL.some((view) => frame.shows(view)));
 		redraw(this.tabs.tools, frame.small ? [] : frame.tools('song'));
 		this.showBeside();

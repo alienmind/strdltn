@@ -195,7 +195,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			void take(message);
 			break;
 		case 'preview':
-			void preview(message.name, message.index);
+			void preview(message.name, message.index, message.level);
 			break;
 		case 'insert':
 			insert(message);
@@ -638,9 +638,9 @@ function play(): Promise<void> {
  * tried against the music, as the preview of Live does with "Raw" off. One cycle is a bar
  * of four beats, the same rule the firmware clock uses.
  */
-function preview(name: string, index: number): Promise<void> {
+function preview(name: string, index: number, level: number): Promise<void> {
 	// A silent page: the preview plays in the engine page.
-	return !sound.here ? Promise.resolve() : withAudio(() => playPreview(name, index, { scheduler: () => mirror?.repl?.scheduler, log: (line) => log('info', line), firmware: previewFirmwares }));
+	return !sound.here ? Promise.resolve() : withAudio(() => playPreview(name, index, level, { scheduler: () => mirror?.repl?.scheduler, log: (line) => log('info', line), firmware: previewFirmwares }));
 }
 
 /** One line on what the page looks like after a play. The integration test reads it. */
@@ -1128,7 +1128,8 @@ function viewport(): Viewport {
 	const code = document.getElementById('editor')!;
 	songViewport ??= new Viewport({
 		say: showErrorToast,
-		preview: (sound) => void preview(sound.split(':')[0] ?? sound, Number(sound.split(':')[1] ?? 0)),
+		// Asked by a finger on a clip or a step: at full level, as the part itself.
+		preview: (sound) => void preview(sound.split(':')[0] ?? sound, Number(sound.split(':')[1] ?? 0), 1),
 		code,
 		host: document.body,
 		post,

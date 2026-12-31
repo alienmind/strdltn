@@ -35,7 +35,7 @@ export async function runPageMoves(t: Ctx, song: vscode.Uri, results: Record<str
 	results.sliderMoved = await until(async () => ((await moves()).slider as { result?: unknown } | undefined)?.result === true, 5000);
 	send({ type: 'limiter', on: true });
 	results.limiterReached = await seen('limiter');
-	send({ type: 'preview', name: 'bd', index: 0 });
+	send({ type: 'preview', name: 'bd', index: 0, level: 1 });
 	results.previewReached = await seen('preview');
 	send({ type: 'launch', section: 1 });
 	results.launchReached = await seen('launch');

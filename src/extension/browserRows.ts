@@ -53,7 +53,8 @@ export async function playRow(host: RowHost, message: Extract<FromBrowser, { typ
 	host.actions.preview(item.sound, index);
 }
 
-async function previewHardware(host: RowHost, item: CatalogItem, duration: number): Promise<void> {
+/** A note to the FM-1 on the desk, for the length of a preview. */
+export async function previewHardware(host: RowHost, item: CatalogItem, duration: number): Promise<void> {
 	const profile = HARDWARE_FM1_PROFILES.find((p) => p.id === firmwareId(item));
 	const sent = await host.actions.previewMidi(profile?.defaultPort ?? 'FM-1', Math.round(duration * 1000));
 	if (sent) host.output.line(`browser: preview ${item.label} -> MIDI ${sent}`);

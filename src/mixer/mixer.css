@@ -40,6 +40,22 @@ button:disabled { cursor: default; opacity: .35; }
 	color: var(--strdltn-text);
 	background: var(--strdltn-panel);
 }
+/* The key that turns the strips over: lit in the color of the Faders, brighter while the back shows. */
+.turn {
+	--glow: var(--strdltn-view-mixer);
+	flex: none;
+	display: grid;
+	place-content: center;
+	width: 26px;
+	height: 22px;
+	border: 1px solid color-mix(in srgb, var(--glow) 55%, var(--strdltn-line));
+	border-radius: 6px;
+	background: var(--strdltn-well);
+	color: var(--glow);
+}
+.turn svg { width: 15px; height: 15px; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--glow) 60%, transparent)); }
+.turn:hover { box-shadow: 0 0 10px color-mix(in srgb, var(--glow) 35%, transparent); }
+.turn[aria-pressed='true'] { background: color-mix(in srgb, var(--glow) 26%, var(--strdltn-well)); color: var(--strdltn-white); box-shadow: 0 0 12px color-mix(in srgb, var(--glow) 45%, transparent); }
 .bar .song { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bar .stale { color: var(--strdltn-warn); font-size: 11px; white-space: nowrap; }
 .bar .spacer { flex: 1; min-width: 8px; }
@@ -440,7 +456,8 @@ output.value:hover, .add-gain:hover { border-color: var(--strdltn-dim); }
 @media (pointer: coarse) {
 	.ms { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 	.ms .head-btn { width: auto; max-width: none; height: 36px; font-size: 13px; }
-	.tool.turn { height: 36px; padding: 0 14px; font-size: 13px; }
+	.turn { width: 44px; height: 36px; }
+	.turn svg { width: 20px; height: 20px; }
 }
 /* MIDI map mode: a fader mapped to a knob shows its CC as a badge. */
 .strips.midi-map .fader .knob .cc { padding: 0 3px; border-radius: 3px; color: var(--strdltn-on-accent); background: var(--strdltn-midi); }

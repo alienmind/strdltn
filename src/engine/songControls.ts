@@ -103,7 +103,7 @@ export class SongControls {
 			case 'limiter':
 				return setMasterLimiter(message.on);
 			case 'preview':
-				return playPreview(message.name, message.index, { scheduler: this.deps.scheduler, log: (line) => console.info(line), firmware: previewFirmwares });
+				return playPreview(message.name, message.index, message.level, { scheduler: this.deps.scheduler, log: (line) => console.info(line), firmware: previewFirmwares });
 			case 'device':
 			case 'meters':
 			case 'spectrum':

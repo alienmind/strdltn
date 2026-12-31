@@ -3,6 +3,7 @@ import type { CatalogItem, UserIndex } from '../shared/catalog';
 import type { FromGallery, GalleryTab, ToGallery } from '../shared/gallery';
 import { galleryItems } from '../shared/gallery';
 import type { PreviewPlan } from '../shared/preview';
+import { previewLevelNow } from './previewLevel';
 import { PREVIEWS, setPage } from './surface';
 
 export interface GalleryHost {
@@ -110,7 +111,7 @@ export class SynthsGallery implements Disposable {
 			case 'play': {
 				if (!this.panel) return;
 				const plan = await this.host.playFor(message.id, this.panel.page);
-				if (plan) this.post({ type: 'playPreview', plan });
+				if (plan) this.post({ type: 'playPreview', plan, level: previewLevelNow() });
 				return;
 			}
 			case 'insert':

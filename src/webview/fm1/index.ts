@@ -300,7 +300,7 @@ async function trigger(t: number, value: any): Promise<undefined> {
 }
 
 /** Plays a 1-loop disposable preview of a local `.fwsc` firmware synced to `at`, then fades out and disposes. */
-export async function previewFm1(n: string | number, at: number, duration: number, fade: number): Promise<void> {
+export async function previewFm1(n: string | number, at: number, duration: number, fade: number, level: number): Promise<void> {
 	stopFm1Preview();
 	const id = resolve(n);
 	if (!id) return;
@@ -352,8 +352,8 @@ export async function previewFm1(n: string | number, at: number, duration: numbe
 	const offMs = Math.max(onMs + 100, (startAt + duration - ac.currentTime) * 1000);
 	timers.push(setTimeout(() => node.port.postMessage({ t: 'midi', bytes: [0x90, 57, 100] } satisfies ToFm1Worklet), onMs));
 	timers.push(setTimeout(() => node.port.postMessage({ t: 'midi', bytes: [0x80, 57, 0] } satisfies ToFm1Worklet), offMs));
-	gain.gain.setValueAtTime(1, startAt);
-	gain.gain.setValueAtTime(1, startAt + duration);
+	gain.gain.setValueAtTime(level, startAt);
+	gain.gain.setValueAtTime(level, startAt + duration);
 	gain.gain.linearRampToValueAtTime(0, startAt + duration + fade);
 	timers.push(setTimeout(disposeNow, Math.ceil((startAt + duration + fade - ac.currentTime) * 1000) + 100));
 }

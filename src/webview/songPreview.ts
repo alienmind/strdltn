@@ -10,8 +10,8 @@ export interface PreviewScheduler extends PreviewClock {
 
 /** The firmware players of the page, where it has them (src/webview/vibe/, fm1/). */
 export interface PreviewFirmware {
-	vibe(index: number, at: number, duration: number, fade: number): Promise<void>;
-	fm1(index: number, at: number, duration: number, fade: number): Promise<void>;
+	vibe(index: number, at: number, duration: number, fade: number, level: number): Promise<void>;
+	fm1(index: number, at: number, duration: number, fade: number, level: number): Promise<void>;
 	/** Stops the preview of the other kind, so two never overlap. */
 	stop(kind: 'vibe' | 'fm1' | 'all'): void;
 }
@@ -22,7 +22,7 @@ export interface PreviewDeps {
 	firmware?: PreviewFirmware;
 }
 
-export async function playPreview(name: string, index: number, deps: PreviewDeps): Promise<void> {
+export async function playPreview(name: string, index: number, level: number, deps: PreviewDeps): Promise<void> {
 	const data = (strudelWebaudio.soundMap.get() as Record<string, { data?: { type?: string; samples?: unknown } }>)[name]?.data ?? {};
 	// Synths, soundfonts and pitched sample maps need a note to make a sound.
 	const pitched = data.type !== 'sample' || !Array.isArray(data.samples);
@@ -41,10 +41,10 @@ export async function playPreview(name: string, index: number, deps: PreviewDeps
 	if (firmware && (name === 'vibefm1' || name === 'fm1')) {
 		const vibe = name === 'vibefm1';
 		firmware.stop(vibe ? 'fm1' : 'vibe');
-		await (vibe ? firmware.vibe : firmware.fm1)(index, at, duration, PREVIEW_FADE);
+		await (vibe ? firmware.vibe : firmware.fm1)(index, at, duration, PREVIEW_FADE, level);
 	} else {
 		firmware?.stop('all');
-		const value = { s: name, n: index, orbit: 99, clip: 1, release: PREVIEW_FADE, ...(pitched ? { note: 'a3' } : {}) };
+		const value = { s: name, n: index, orbit: 99, clip: 1, postgain: level, release: PREVIEW_FADE, ...(pitched ? { note: 'a3' } : {}) };
 		await strudelWebaudio.superdough(value, at, duration);
 	}
 	deps.log(`preview: ${name}:${index}${synced}`);

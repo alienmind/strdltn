@@ -18,7 +18,7 @@ import { ColorPopover } from './colorPopover.ts';
 import { chainOfLabel, StripLevels } from './levels.ts';
 import { listenForDrops } from './stripDrop.ts';
 import { type CableSpec, CableLayer, jack, jackSymbols } from './cables.ts';
-import { Turn } from './turn.ts';
+import { Turn, TURN_ICON } from './turn.ts';
 import { el } from '../ui/dom.ts';
 import { foldButton } from '../ui/fold.ts';
 import { showMenu } from '../ui/menu.ts';
@@ -48,12 +48,13 @@ const keep = () => vscode.setState({ unfolded: [...unfolded], groups: [...openGr
 const app = document.getElementById('app')!;
 app.insertAdjacentHTML('beforeend', jackSymbols());
 const bar = app.appendChild(el('div', 'bar'));
+/** Turns the strips over: their faders in front, the jacks and the cables behind. */
+const turnButton = bar.appendChild(el('button', 'turn'));
+turnButton.innerHTML = TURN_ICON;
+turnButton.addEventListener('click', () => post({ type: 'turn' }));
 const songName = bar.appendChild(el('span', 'song'));
 const staleNote = bar.appendChild(el('span', 'stale', 'code does not parse, showing the last good state'));
 bar.appendChild(el('span', 'spacer'));
-/** Turns the strips around: their faders in front, the jacks and the cables behind. */
-const turnButton = bar.appendChild(el('button', 'tool turn', 'Cables'));
-turnButton.addEventListener('click', () => post({ type: 'turn' }));
 /** The parts whose strips are shown, by index: those the editor's cursor or selection touches (`sight` from the host). */
 const sight = new Set<number>();
 const names = () => model?.chains.map((chain) => chain.name) ?? [];
@@ -224,9 +225,15 @@ function setExtra(extra: FadersExtra, on: boolean): void {
 	redraw();
 }
 
+/** The turn button says where it goes, and is lit while the back shows. */
+function sayTurn(back: boolean): void {
+	turnButton.title = back ? 'Back to the faders' : 'See behind the rack';
+	turnButton.setAttribute('aria-label', turnButton.title);
+	turnButton.setAttribute('aria-pressed', String(back));
+}
+
 function showBack(on: boolean): void {
-	turnButton.textContent = on ? 'Faders' : 'Cables';
-	turnButton.title = on ? 'Turn around: the faders' : 'Turn around: the jacks behind the strips, each part\'s orbit, and the duck cables';
+	sayTurn(on);
 	const swap = () => {
 		cables.setShown(on);
 		redraw();

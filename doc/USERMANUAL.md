@@ -392,7 +392,7 @@ The Faders view reads your code. It never needs the song to play.
 | Knob mark | Beside the track when a MIDI knob is mapped, or with the pointer on the fader: maps a MIDI knob to that slider (section 6) |
 | M, S | Mute and solo. They write upstream's labels: `_kick:` mutes, `Skick:` solos |
 | Scope | Hidden until the pulse button in the title bar shows it. It jumps with the chain's notes while the song plays. Green with `._scope()` in the chain, a grey flat line without; a click adds or removes `._scope()` |
-| Back | **Cables**, at the top right, turns all the strips around: behind each is its orbit and its jack |
+| Back | The button with the two arrows, at the left of the song's name, turns all the strips over: behind each is its orbit and its jack |
 
 ### How the numbers are made
 
@@ -406,8 +406,8 @@ The Faders view reads your code. It never needs the song to play.
 ### Sidechain cables
 
 A chain with `.duck("2:3")` turns orbits 2 and 3 down each time it hits: the classic
-pumping of a kick against a bass. Press **Cables** at the top right of the Faders view, or the dot beside a strip's name, and the
-strips turn around as a rack does. Behind, a cable runs from the kick's jack to
+pumping of a kick against a bass. Press the button with the two arrows at the left of the song's name, or the dot beside a strip's name, and the
+strips turn over as a rack does. Behind, a cable runs from the kick's jack to
 every strip on those orbits, each cable in the color of the strip it plugs into. A cable flashes
 when the kick hits.
 
@@ -424,7 +424,7 @@ when the kick hits.
 - **Snapshots.** Eight buttons store the value of every slider of the song, as `// @snapshot` lines. A click brings one
   back, and **MORPH** goes from where you are toward it.
 - **LFO.** Right-click a fader and pick **Modulate (LFO)**: a wave, its rate and its range take the place of the slider, as
-  `sine.slow(4).range(...)`.
+  `sine.slow(4).range(...)`. Drag its numbers up or down or turn the wheel over them, with Shift for fine steps; a click lets you type.
 
 ### Playing a part from a controller
 
@@ -925,6 +925,7 @@ In a browser tab F5 mutes part 5 only while the focus is in one of these views. 
 | `strdltn.editor.partShading` | How a part's lines are marked in its color: `tint` (a light shade behind them), `box` or `off` |
 | `strdltn.browser.folders` | More folders whose songs show under Songs, each as a Place |
 | `strdltn.faders.scopes` | The scopes of the Faders view. Default off |
+| `strdltn.browser.previewLevel` | How loud a preview of the Browser is, 0 to 1. Default 0.5 |
 | `strdltn.devices.animations` | What moves by itself in the devices. Off saves CPU. Default on |
 | `strdltn.samplesFolder` | The folder of your samples. Default `samples` |
 | `strdltn.libFolder` | The folder of your snippets. Default `lib` |

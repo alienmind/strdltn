@@ -1,7 +1,9 @@
 // The LFO drawer, for a fader and for a knob of the Rack: a wave of Strudel's in place of a number. The page that opens it
 // writes the edit. See "LFO drawer" in doc/ARCHITECTURE.md.
 import { LFO_SHAPES, type Lfo, lfoExpression, lfoValue } from '../shared/lfoShape.ts';
+import { moveNumber, movePeriod, stepFor } from '../shared/numberStep.ts';
 import { el } from './dom.ts';
+import { moveByHand } from './numberHand.ts';
 import { closePopover, isOpen, openPopover, placeUnder } from './popover.ts';
 
 let drawer: HTMLElement | undefined;
@@ -46,13 +48,16 @@ export function openLfo(target: LfoTarget, at: { left: number; bottom: number; t
 		return button;
 	});
 	const fields = pop.appendChild(el('div', 'lfo-fields'));
-	const field = (label: string, value: number, title: string, set: (n: number) => void, min?: number) => lfoField(fields, { label, value, title, min }, (n) => {
+	const field = (label: string, value: number, title: string, set: (n: number) => void, move: LfoField['move'], min?: number) => lfoField(fields, { label, value, title: `${title}.\nDrag up or down or turn the wheel, Shift for fine steps; click to type`, move, min }, (n) => {
 		set(n);
 		update();
 	});
-	field('Rate', lfo.period, 'Cycles for one turn of the wave: 4 is .slow(4), 0.25 is .fast(4)', (n) => n > 0 && (lfo.period = n), 0.0625);
-	field('Min', lfo.min, 'The lowest value', (n) => (lfo.min = n));
-	field('Max', lfo.max, 'The highest value', (n) => (lfo.max = n));
+	// One step for both ends, from the range as it was when the drawer opened: it does not change under the hand.
+	const step = stepFor(lfo.max - lfo.min || lfo.max);
+	const moveEnd: LfoField['move'] = (n, count, fine) => moveNumber(n, fine ? step / 10 : step, count);
+	field('Rate', lfo.period, 'Cycles for one turn of the wave: 4 is .slow(4), 0.25 is .fast(4)', (n) => n > 0 && (lfo.period = n), (n, count, fine) => movePeriod(n, count, fine, FASTEST), FASTEST);
+	field('Min', lfo.min, 'The lowest value', (n) => (lfo.min = n), moveEnd);
+	field('Max', lfo.max, 'The highest value', (n) => (lfo.max = n), moveEnd);
 	const canvas = pop.appendChild(el('canvas', 'lfo-preview'));
 	const code = pop.appendChild(el('code', 'lfo-code'));
 	lfoActions(pop, target, lfo);
@@ -70,8 +75,20 @@ export function openLfo(target: LfoTarget, at: { left: number; bottom: number; t
 	frame();
 }
 
-/** A number field of the LFO drawer. `changed` gets each valid number as it is typed. */
-function lfoField(fields: HTMLElement, f: { label: string; value: number; title: string; min?: number }, changed: (n: number) => void): HTMLInputElement {
+/** The shortest turn of a wave, in cycles. */
+const FASTEST = 0.0625;
+
+interface LfoField {
+	label: string;
+	value: number;
+	title: string;
+	/** The number `count` steps on from `n`. */
+	move(n: number, count: number, fine: boolean): number;
+	min?: number;
+}
+
+/** A number field of the LFO drawer. `changed` gets each valid number as it is typed or moved. */
+function lfoField(fields: HTMLElement, f: LfoField, changed: (n: number) => void): HTMLInputElement {
 	const wrap = fields.appendChild(el('label', 'lfo-field'));
 	wrap.appendChild(el('span', '', f.label));
 	const input = wrap.appendChild(el('input', 'num'));
@@ -83,6 +100,11 @@ function lfoField(fields: HTMLElement, f: { label: string; value: number; title:
 	input.addEventListener('input', () => {
 		const n = Number(input.value);
 		if (Number.isFinite(n) && (f.min === undefined || n >= f.min)) changed(n);
+	});
+	moveByHand(input, (count, fine) => {
+		const n = f.move(Number(input.value) || 0, count, fine);
+		input.value = String(n);
+		changed(n);
 	});
 	return input;
 }

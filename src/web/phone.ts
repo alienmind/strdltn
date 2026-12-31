@@ -6,7 +6,7 @@ import type { Actions } from './actions';
 import type { Host } from './host';
 import { type PartChoice, PARTS_MODES, type PartsView } from '../shared/partChoice';
 import { iconHtml } from './icons';
-import { PHONE_ICONS } from './phoneIcons';
+import { NEON_ICONS } from './neonIcons';
 import type { Prompts } from './prompts';
 import { RotateHint } from './rotateHint';
 import type { StatusBar } from './statusBar';
@@ -89,9 +89,9 @@ export class Phone {
 	private views(): HTMLElement {
 		const bar = el('nav', 'phone-views');
 		bar.setAttribute('aria-label', 'Views');
-		const add = (id: keyof typeof PHONE_ICONS, label: string, run: () => void) => {
-			const button = bar.appendChild(el('button', 'phone-view'));
-			button.innerHTML = PHONE_ICONS[id];
+		const add = (id: 'browser' | 'devices' | 'mixer' | SongView, label: string, run: () => void) => {
+			const button = bar.appendChild(el('button', 'phone-view neon-key'));
+			button.innerHTML = NEON_ICONS[id];
 			button.append(el('span', 'label', label));
 			button.dataset.view = id;
 			button.addEventListener('click', run);

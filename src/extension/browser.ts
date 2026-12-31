@@ -17,7 +17,7 @@ import {
 	type UserIndex,
 	writeUserIndex,
 } from '../shared/catalog';
-import { availableFirmware, HARDWARE_FM1_PROFILES, type HubFirmware, type InstalledFirmware } from '../shared/firmware';
+import { availableFirmware, type HubFirmware, type InstalledFirmware } from '../shared/firmware';
 import type { SoundInfo } from '../shared/protocol';
 import { filterItems } from '../shared/search';
 import { setSnippetTags } from '../shared/snippet';
@@ -30,9 +30,10 @@ import type { ControlsState } from '../shared/controls';
 import { type CatalogPlugin, pluginItems } from '../shared/pluginCatalog';
 import type { InstalledPlugin } from '../shared/plugins';
 import type { BrowserActions } from './browserActions';
+import { previewLevelNow } from './previewLevel';
 import { DEFAULT_PREVIEW_BPM, firstVariation, previewCycleSeconds, type PreviewPlan, previewPlan } from '../shared/preview';
 import { PREVIEWS, setPage } from './surface';
-import { copyRow, firmwareRow, insertRow, insertSong, keepSounds, openRow, playRow, type RowHost, uninstallRow } from './browserRows';
+import { copyRow, firmwareRow, insertRow, insertSong, keepSounds, openRow, playRow, previewHardware, type RowHost, uninstallRow } from './browserRows';
 import { builtInItems, builtInText, isBuiltIn } from '../shared/builtIn';
 import { DropRelay } from '../shared/dropRelay';
 
@@ -240,11 +241,7 @@ export class BrowserView {
 		const bpm = this.controls?.tempo?.bpm ?? DEFAULT_PREVIEW_BPM;
 		const duration = previewCycleSeconds({ bpm });
 		if (item.kind === 'firmware' && item.runtime === 'hardware') {
-			const fwId = item.id.slice('firmware:'.length);
-			const profile = HARDWARE_FM1_PROFILES.find((p) => p.id === fwId);
-			const sent = await this.actions.previewMidi(profile?.defaultPort ?? 'FM-1', Math.round(duration * 1000));
-			if (sent) this.output.line(`browser: preview ${item.label} -> MIDI ${sent}`);
-			else void notices.hint(`strdltn: connect ${profile?.defaultPort ?? 'M-VAVE FM-1'} over MIDI to preview ${item.label}`, 4000);
+			await previewHardware(this.rowHost, item, duration);
 			return undefined;
 		}
 		if (this.actions.playing()) {
@@ -270,6 +267,10 @@ export class BrowserView {
 		if (plan) return { ...plan, duration };
 		this.actions.preview(item.sound, variation);
 		return undefined;
+	}
+
+	setPreviewLevel(level: number): void {
+		this.post({ type: 'previewLevel', level });
 	}
 
 	/** Stops any standalone preview playing in the Browser view. */
@@ -407,7 +408,7 @@ export class BrowserView {
 		// previews are ready even before firmwares are downloaded.
 		this.actions.wantFirmware();
 		const flashEnabled = settings.get<boolean>('strdltn.experimental.fm1Flash', false);
-		this.post({ type: 'init', items: this.items, user: this.user, preview: this.preview, filter: this.filter, flashEnabled, downloads: !!desk.downloads });
+		this.post({ type: 'init', items: this.items, user: this.user, preview: this.preview, previewLevel: previewLevelNow(), filter: this.filter, flashEnabled, downloads: !!desk.downloads });
 	}
 
 	/** A color on or off for some items; color 0 takes all of them off. A color kept under another name of a sound moves to it. */

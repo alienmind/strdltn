@@ -26,6 +26,7 @@
 .pop-actions { display: flex; align-items: center; gap: 4px; }
 .pop-actions .spacer { flex: 1; }
 .popover input.num { width: 64px; }
+.popover input.by-hand:not(:focus) { cursor: ns-resize; touch-action: none; }
 .popover input, .popover select { font: inherit; font-size: 11px; color: var(--vscode-input-foreground, inherit); background: var(--vscode-input-background, var(--strdltn-neutral-faint)); border: 1px solid var(--vscode-input-border, var(--strdltn-neutral-medium)); border-radius: 3px; padding: 1px 4px; }
 
 .popover.lfo { width: 280px; --playhead: var(--strdltn-play); }

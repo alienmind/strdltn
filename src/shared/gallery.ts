@@ -17,7 +17,7 @@ export type ToGallery =
 	| { type: 'items'; items: CatalogItem[] }
 	| { type: 'user'; user: UserIndex }
 	| { type: 'tab'; tab: GalleryTab }
-	| { type: 'playPreview'; plan: PreviewPlan }
+	| { type: 'playPreview'; plan: PreviewPlan; level: number }
 	| { type: 'stopPreview' }
 	| { type: 'nativeRunning'; ids: string[] }
 	| { type: 'flashEnabled'; on: boolean };

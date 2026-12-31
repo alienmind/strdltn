@@ -3123,7 +3123,9 @@ of a part whose name is taken gets a copy of its clips object too. A color that 
 `// @color` when the place changes. The launches of the engine are kept by label, so they stay with their part; the rows they were launched
 from are kept by column and are moved (`moveRows` in `src/extension/arrangement.ts`). The clipboard holds a part or clips, the last copied: a paste of
 clips while it holds a part puts in the part. `renamePart` writes only the label, with the signs of mute and solo as they are: the clips object
-keeps its name, and a part that was launched goes back to the arrangement.
+keeps its name, and a part that was launched goes back to the arrangement. `+ Part` sends `new`, and `addEmptyPart` (`src/shared/emptyPart.ts`) writes a
+part in clip form with no clips, `s("<~@8>".pickRestart({}))`: silent, as long as the song, and every cell can take a clip. A part of `s(...)` whose clips
+name no sound yet counts as drums (`clipKinds`), so its first clip opens as steps.
 
 **The keys of the Session.** `SessionGrid` keeps the selected cell (`picked`) over every redraw, and gives the focus back to its new
 button. Arrow keys move it; Ctrl+C, Ctrl+X, Ctrl+V and Delete become gestures in `src/shared/sessionEdit.ts`. A cell is one scene, so

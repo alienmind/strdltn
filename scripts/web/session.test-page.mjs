@@ -67,6 +67,14 @@ export async function testSession({ js, click, shot, press, mouse }, { text, rep
 		await shot('web-session-columns');
 		await go('Delete');
 		check('Delete on a title takes that part out', await order('hats,bass'), await titles());
+		await click('.session .add-part');
+		await shows('the kinds of part', `document.querySelectorAll('.menu .menu-item').length === 3`);
+		await shot('web-session-add-part');
+		await click('.menu .menu-item');
+		check('+ Part adds an empty column', (await order('hats,bass,drums')) && (await written('the part', '$drums: s("<~@8>".pickRestart({}))')), await text());
+		check('its title is selected', await shows('the new title', `document.activeElement?.textContent === 'drums'`), await js(`document.activeElement?.outerHTML.slice(0, 120)`));
+		await js(`document.querySelectorAll('.session .slot')[2].dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
+		check('a double click on its cell makes a clip there', await written('the clip', '{ A: "~" }'), await text());
 	}
 	const written = (what, part) => until(what, async () => (await text()).includes(part)).then(() => true, () => false);
 

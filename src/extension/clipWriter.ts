@@ -6,6 +6,7 @@ import { laneKey } from '../shared/arrangement';
 import type { ArrangementStyle } from '../shared/arrangeCut';
 import { type ClipGesture, type CopiedClip, singleEdit } from '../shared/clipEdit';
 import { keepScenes, MAX_SONG_LENGTH, parseArrangement } from '../shared/controls';
+import { addEmptyPart } from '../shared/emptyPart';
 import { CLIP_KEY } from '../shared/partClips';
 import { copyPart, type CopiedPart, movePart, type PartEdit, pastePart, removePart, renamePart } from '../shared/partMove';
 import { blockGestures, partCopy, partGesture } from '../shared/partGesture';
@@ -74,11 +75,12 @@ export class ClipWriter {
 		});
 	}
 
-	/** The whole part of a column, moved, cut, copied, put in, again or taken out. */
-	part(song: Song, { op, column, before = column, part, name = '' }: Extract<FromArrangement, { type: 'partEdit' }>): Promise<void> {
+	/** The whole part of a column, moved, cut, copied, put in, again, taken out, or a new one. */
+	part(song: Song, { op, column, before = column, part, name = '', kind = 'drums' }: Extract<FromArrangement, { type: 'partEdit' }>): Promise<void> {
 		return this.queue(`${op} of part ${column}`, async () => {
 			const text = song.text;
 			if (op !== 'paste' && !this.isStill(song, column, part)) return;
+			if (op === 'new') return this.writePart(song, op, addEmptyPart(text, kind));
 			if (op === 'move') return this.writePart(song, op, movePart(text, column, before));
 			if (op === 'delete') return this.writePart(song, op, removePart(text, column));
 			if (op === 'rename') return this.writePart(song, op, renamePart(text, column, name));

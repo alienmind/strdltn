@@ -1,6 +1,7 @@
 // The titles of the Session's columns, one per part, as Live's track headers: a click selects the part, the keys and the menu
 // cut, copy, paste, duplicate, rename and delete it, and a drag moves the column. The host moves the part's code (src/shared/partMove.ts).
 import type { ArrangementTrack, FromArrangement } from '../shared/arrangement.ts';
+import type { PartKind } from '../shared/emptyPart.ts';
 import type { CellPlace } from '../shared/sessionBlock.ts';
 import { cellEditOf, type GridEdit } from '../shared/sessionEdit.ts';
 import { el } from '../ui/dom.ts';
@@ -53,7 +54,7 @@ export class PartHeads {
 			// Beside the cells: a paste puts the part last.
 			if (event.defaultPrevented || !(event.target instanceof Element) || event.target.closest('button, input')) return;
 			event.preventDefault();
-			showMenu(event.clientX, event.clientY, [{ label: 'Paste part', run: () => this.paste(this.titles.length) }]);
+			showMenu(event.clientX, event.clientY, [{ label: 'Paste part', run: () => this.paste(this.titles.length) }, 'separator', ...this.newParts()]);
 		});
 	}
 
@@ -123,6 +124,22 @@ export class PartHeads {
 	paste(before: number): void {
 		this.next = before;
 		this.post({ type: 'partEdit', op: 'paste', column: before, before });
+	}
+
+	/** The menu of `+ Part`. */
+	newParts(): MenuEntry[] {
+		return [
+			{ label: 'New drum part', run: () => this.add('drums') },
+			{ label: 'New melody part', run: () => this.add('melody') },
+			{ label: 'Pick a sound in the Browser...', run: () => this.post({ type: 'addPart' }) },
+		];
+	}
+
+	/** An empty part behind the others. A title has the keys, so the new one gets them when the song comes back. */
+	private add(kind: PartKind): void {
+		this.select();
+		this.next = this.titles.length;
+		this.post({ type: 'partEdit', op: 'new', column: this.titles.length, kind });
 	}
 
 	private run(edit: GridEdit, column: number): void {

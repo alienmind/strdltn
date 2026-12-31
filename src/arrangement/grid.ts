@@ -331,8 +331,8 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 		tracks.forEach((track, index) => this.grid.appendChild(this.status(track, index)));
 		const last = this.grid.appendChild(el('div', 'status sticky-right'));
 		const add = last.appendChild(el('button', 'badge add-part', '+ Part'));
-		add.title = 'Add a part: pick a sound in the Browser';
-		add.addEventListener('click', () => this.post({ type: 'addPart' }));
+		add.title = 'Add a part: an empty column for drums or a melody, or a sound of the Browser';
+		add.addEventListener('click', () => showMenuUnder(add.getBoundingClientRect(), this.heads.newParts(), 'end'));
 		this.rings.draw(this.grid, tracks.length, this.rows.length);
 		this.tick(time);
 		const within = ({ row, column }: CellPlace) => ({ row: Math.min(row, Math.max(0, this.rows.length - 1)), column: Math.min(column, tracks.length) });

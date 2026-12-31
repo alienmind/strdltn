@@ -223,6 +223,15 @@ export async function testTool(tab, base, check) {
 	await until('the question', () => js(`!!document.querySelector('dialog .buttons')`));
 	await click(named('dialog button', 'Delete'));
 	check('a file can be deleted', await shows('gone', `!document.querySelector('.file-row[data-path="Kept from before.strudel"]')`));
+	// ---- nothing open
+	for (let open = await js(`document.querySelectorAll('.tab').length`); open; open--) {
+		await click('.tab .tab-close');
+		await shows('one tab less', `document.querySelectorAll('.tab').length < ${open}`);
+	}
+	await shows('the empty page', `!document.querySelector('.nothing-open').hidden`);
+	await shot('web-tool-nothing-open');
+	await click(named('.nothing-open button', 'New track'));
+	check('with no file open a button makes a new track', (await shows('its tab', `document.querySelectorAll('.tab').length === 1`)) && (await until('its text', async () => (await text()).includes('$')).then(() => true, () => false)), await front());
 	check('no error in the page', !tab.problems.length, tab.problems.slice(0, 3));
 	const noise = await js(`document.querySelector('.output').textContent.split('\\n').filter((line) => /\\berror\\b/i.test(line) && !line.includes('midi: refused')).slice(0, 5)`);
 	check('no error in the output', !noise.length, noise);

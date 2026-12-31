@@ -6,6 +6,7 @@ import type { ArrangementSection } from './controls.ts';
 import type { AutomationView, Point } from './automation.ts';
 import type { ClipLaunchView } from './clipLaunch';
 import type { ClipGesture } from './clipEdit.ts';
+import type { PartKind } from './emptyPart.ts';
 import type { BlockGesture } from './sessionBlock.ts';
 import type { SampleFile, SamplePlace } from './sampleClip.ts';
 import type { SongKey } from './songKeys.ts';
@@ -396,9 +397,9 @@ export type FromArrangement =
 	| { type: 'clipBlock'; gestures: BlockGesture[]; keep?: boolean }
 	/**
 	 * The part of a column of the Session: `move`, `paste` and `duplicate` put it in front of column `before`. `part`: as of
-	 * `clipEdit`; a paste names no part. `name`: of `rename`.
+	 * `clipEdit`; a paste names no part. `name`: of `rename`. `new` puts an empty part of kind `kind` behind the others.
 	 */
-	| { type: 'partEdit'; op: 'move' | 'cut' | 'copy' | 'paste' | 'duplicate' | 'delete' | 'rename'; column: number; before?: number; part?: string; name?: string }
+	| { type: 'partEdit'; op: 'move' | 'cut' | 'copy' | 'paste' | 'duplicate' | 'delete' | 'rename' | 'new'; column: number; before?: number; part?: string; name?: string; kind?: PartKind }
 	/** Whole scenes of the song: again, taken out, or longer and shorter; without `bars` the host asks how long. */
 	| { type: 'sceneEdit'; op: 'duplicate' | 'delete' | 'length' | 'insert' | 'move' | 'rename'; first: number; last: number; bars?: number; /** `move`: the bar the scenes go in front of. */ at?: number; /** `rename`. */ label?: string }
 	/** A time command: bars of all parts again, elsewhere, or taken out, or silent bars put in (without `bars` the host asks how many). */

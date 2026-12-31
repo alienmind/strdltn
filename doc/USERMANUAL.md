@@ -541,6 +541,9 @@ the song as a number cannot be moved: a notice says so.
 
 The Devices show the part whose cell or title you clicked last.
 
+**+ Part**, below the scenes, adds a column: **New drum part** or **New melody part** is an empty one, and a double click on a cell puts
+a clip in it. **Pick a sound in the Browser...** makes a part of the sound you choose there.
+
 A whole part is edited on its title, at the top of its column. Drag the title to move the part left or right, with Ctrl for a copy.
 Click it, then Ctrl+X, Ctrl+C, Ctrl+D and Delete cut, copy, duplicate and delete the part, Ctrl+R renames it, and Ctrl+Left and Ctrl+Right move it. After a
 cut or a copy, Ctrl+V on a title or a cell, or **Paste** in the menu of a right click, puts the part in front of that column; beside the
@@ -1016,8 +1019,8 @@ this manual. From the project's source, `pnpm web` builds it and serves it at ht
   with it. While a song plays it only shows "New version", so the sound does not stop.
 - **On a phone** one part fills the screen. The bar at the bottom has the Browser (the strdltn logo), the clips, the arrangement, the
   code, the devices and the faders. Music Controls are at the top, under the song's name; the dots beside them have the rest.
-- **A track by taps.** On a touch screen you need no keyboard, though one works as on a computer. **+ Part** in the Clips view opens the
-  Browser: pick a kind or a kit, a sound, then **Add**. A tap on a clip shows its buttons: Edit, its length in bars, Copy, Delete and more. A tap
+- **A track by taps.** On a touch screen you need no keyboard, though one works as on a computer. **+ Part** in the Clips view adds an empty
+  part, or opens the Browser: pick a kind or a kit, a sound, then **Add**. A tap on a clip shows its buttons: Edit, its length in bars, Copy, Delete and more. A tap
   on a scene's name shows Name, its length and Duplicate. Hold a clip and drag it to move or copy it. The menu beside Play
   has - and + for the tempo. In the piano roll a tap writes a note, and buttons make it higher, lower, copy or delete it.
 - **MIDI** works in browsers with Web MIDI, such as Chrome and Edge: click **MIDI** in the status line once to allow it.

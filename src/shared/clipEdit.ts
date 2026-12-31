@@ -195,7 +195,23 @@ function addClip(code: string, clips: PartClips, text: string, name?: string): C
 	const { at, before, after } = clips.add;
 	// A clip of several lines came from a backtick string: a double-quoted string cannot hold a line break.
 	const quoted = text.includes('\n') ? `\`${text}\`` : `"${text.replace(/"/g, "'")}"`;
-	return { code: apply(code, [{ from: at, to: at, insert: `${before}${key}: ${quoted}${after}` }]), key };
+	const lines = clipLines(code, clips, `${key}: ${quoted}`);
+	return { code: apply(code, lines ?? [{ from: at, to: at, insert: `${before}${key}: ${quoted}${after}` }]), key };
+}
+
+/** Longer than this, the clips of a part are read one to a line. */
+const LIST_WIDTH = 100;
+
+/** The edits that write a one-line list of clips with `entry` behind them as a line for each; undefined while it fits in one. */
+function clipLines(code: string, clips: PartClips, entry: string): TextEdit[] | undefined {
+	const { at } = clips.add;
+	const [first] = clips.clips;
+	const start = code.lastIndexOf('\n', at - 1) + 1;
+	const width = (code.indexOf('\n', at) + 1 || code.length + 1) - 1 - start + entry.length + 2;
+	if (!clips.name || !first || first.keyFrom < start || width <= LIST_WIDTH) return undefined;
+	const spaces = (from: number) => /^[ \t]*/.exec(code.slice(from))?.[0].length ?? 0;
+	const breaks = clips.clips.map(({ keyFrom }) => ({ from: code.slice(0, keyFrom).trimEnd().length, to: keyFrom, insert: '\n  ' }));
+	return [...breaks, { from: at, to: at + spaces(at), insert: `,\n  ${entry}\n` }];
 }
 
 /** Clip `key` out of its bars, and out of the part's object when no selector that picks from it plays it any more. */

@@ -2959,6 +2959,8 @@ each bar where any selector changes run to the next (`selectorBounds`), named fr
 `// INTRO 4, VERSE 8, DROP 8 = 20 bars`, wins over the selectors when its scenes add up to their length (`src/shared/scenes.ts`). The sum behind `=` is only for the reader. In a song of plain loops, where no selector says a length, the list itself is the length: a scene typed into it counts, whatever `// @length` still says (clips placed since agree with the list, and keep it), and the next edit of a scene writes both again. The Bars field keeps the list too: the last scene grows, or the scenes behind the new end go. The example above gives INTRO 4, VERSE 8, DROP 8.
 Drawing a short clip adds bounds, so the scenes follow the clips.
 
+A list of clips that would pass 100 characters with a new one is written with a line for each clip (`clipLines`).
+
 **Editing**, `src/shared/clipEdit.ts`. `clipGesture(code, chain, gesture, total)` returns the whole new song or a
 refusal; the host writes the difference as one `WorkspaceEdit` (`singleEdit`: the text between the common start and end),
 so a gesture is one undo step, then evaluates the song if it plays. `total` is the song's length in bars, from

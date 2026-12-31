@@ -151,6 +151,15 @@ test('a cut sample gets its clips in the order of the slices', () => {
 	assert.equal(out, 'const BREAKS = { A: "0 3 [2 2]" }\n$breaks: s("breaks165").slice(16, "<A@8>".pickRestart(BREAKS)).gain(.2)\n');
 });
 
+test('a list of clips too long for one line gets a line for each', () => {
+	const long = '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15';
+	const song = `const B = { A: "${long}" }\n$b: n("<A@8>".pickRestart(B))\n`;
+	const once = code(clipGesture(song, 0, { op: 'own', start: 4, bars: 4 }, 8));
+	assert.equal(once.split('$b')[0], `const B = {\n  A: "${long}",\n  A2: "${long}"\n}\n`);
+	const twice = code(clipGesture(once, 0, { op: 'own', start: 0, bars: 2 }, 8));
+	assert.equal(twice.split('$b')[0], `const B = {\n  A: "${long}",\n  A2: "${long}",\n  A3: "${long}"\n}\n`);
+});
+
 test('a clip of several places becomes a clip of its own in one', () => {
 	const song = 'const B = { Main: "0 1", Main2: "5" }\n$b: s("breaks165").slice(8, "<Main@4 Main@4 ~@4>".pickRestart(B))\n';
 	const out = clipGesture(song, 0, { op: 'own', start: 4, bars: 4 }, 12);

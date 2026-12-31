@@ -116,6 +116,7 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 			event.stopPropagation();
 			if (this.placing) this.putAt(place, this.placing.scenes);
 			else this.select(alone && !event.shiftKey ? place : this.anchor, place);
+			if (alone) this.tellPart(event.target);
 		}, true);
 		takeAudioDrops(
 			this.root,

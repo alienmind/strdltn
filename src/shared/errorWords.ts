@@ -29,7 +29,7 @@ export function explainError(code: string, error: { message?: string; pos?: unkn
 }
 
 /** Every string turned into spaces between its quotes, so its brackets do not count. */
-const blankStrings = (code: string): string => code.replace(/(["'])(?:\\.|(?!\1)[^\\\n])*\1|`(?:\\.|[^\\`])*`/g, (text) => text.replace(/[^\n]/g, (sign, i: number) => (i === 0 || i === text.length - 1 ? sign : ' ')));
+export const blankStrings = (code: string): string => code.replace(/(["'])(?:\\.|(?!\1)[^\\\n])*\1|`(?:\\.|[^\\`])*`/g, (text) => text.replace(/[^\n]/g, (sign, i: number) => (i === 0 || i === text.length - 1 ? sign : ' ')));
 
 /** The offsets of the brackets still open at the end of `plain`. */
 function openBrackets(plain: string): number[] {

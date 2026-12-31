@@ -18,7 +18,6 @@ import { parseArrangement } from '../shared/controls';
 import { visualLabel } from '../shared/context';
 import type { Inserted } from '../shared/newPart';
 import { insertCode } from './insert';
-import { explainError } from '../shared/errorWords';
 import { SyncClient, type SyncUpdate } from '../shared/sync';
 import { type EditorSettings, type FirmwareInfo, type FromWebview, type Mode, type SampleMap, type SoundInfo, type ToWebview } from '../shared/protocol';
 import { initMidi, listenEverywhere, midiMessage, midiScope, midiStopped, onControlChange, withMidiIn } from './midi';
@@ -36,6 +35,9 @@ import { FunctionHelp } from './functionHover';
 import { captureErrors, diagnoseMessage } from './diagnose';
 import { applyEditorSettings, sound } from './editorSettings';
 import { signatureHelp } from './signatureHelp';
+import { askWithOwn, installOwnNames } from './ownNames';
+import { explained, SongProblems } from './songProblems';
+import { caretReport } from './caretReport';
 import { isLaunchMessage, Launches } from './launches';
 import { playPreview } from './songPreview';
 import { PartHaps } from './partHaps';
@@ -71,6 +73,8 @@ const vscode = vscodeApi<FromWebview>();
 const post = (message: FromWebview) => vscode.postMessage(message);
 /** Help on a function under the pointer, asked of the host. */
 const functionHelp = new FunctionHelp(post);
+const askName = askWithOwn(() => String(mirror?.editor.state.doc ?? ''), (name) => functionHelp.ask(name));
+const songProblems = new SongProblems(() => (mode === 'editor' ? mirror?.editor : undefined));
 const lineActions = new LineActionsGutter(post);
 const log = (level: 'info' | 'warn' | 'error', message: string) => post({ type: 'log', level, message });
 const songSounds = new SongSounds(log, cachedFolder);
@@ -135,6 +139,7 @@ const firmwareStore = new FirmwareStoreReads(post);
 const audioProbe = new AudioProbePage(() => mirror?.repl?.scheduler, () => strudelWebaudio.getAudioContext(), post);
 
 captureErrors(log);
+installOwnNames();
 initMidi(post, log);
 
 window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
@@ -374,6 +379,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			samplePrefetch.evaluated();
 			partHaps.evaluated();
 			lens.songEvaluated(mirror.code);
+			songProblems.evaluated(mirror.code);
 			pruneFm1(mirror.code);
 			rememberSliders(meta?.widgets ?? []);
 			rememberKnobs(mirror.code);
@@ -393,7 +399,8 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		onEvalError: (error: Error & { pos?: unknown }) => {
 			visuals.afterEval(false);
 			log('error', `eval: ${error.message}`);
-			const { message, place } = explainError(mirror.code, error);
+			const { message, place } = explained(mirror.code, error);
+			songProblems.evaluated(mirror.code);
 			partHaps.evalFailed({ message, from: place?.from });
 			showErrorToast(message, place);
 			post({ type: 'evaluated', error: { message, from: place?.from, to: place?.to } });
@@ -418,24 +425,6 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			}),
 		),
 	});
-	// The Rack of the Devices view follows the part under the cursor. Sent once the cursor rests, not on every key.
-	let caretTimer: ReturnType<typeof setTimeout> | undefined;
-	let caretSent = '';
-	mirror.editor.dispatch({
-		effects: StateEffect.appendConfig.of(
-			EditorView.updateListener.of((update) => {
-				if (!update.selectionSet || mode !== 'editor') return;
-				clearTimeout(caretTimer);
-				caretTimer = setTimeout(() => {
-					// The anchor too: a selection over several parts shows a Rack for each.
-					const { head, anchor } = mirror.editor.state.selection.main;
-					if (`${head}:${anchor}` === caretSent) return;
-					caretSent = `${head}:${anchor}`;
-					post({ type: 'caret', offset: head, anchor });
-				}, 200);
-			}),
-		),
-	});
 	mirror.editor.dispatch({ effects: StateEffect.appendConfig.of([codeHand(post, { say: showErrorToast, replay: () => void (playing() && play()) }), codeDrop(post, () => mirror.editor, showErrorToast), EditorView.updateListener.of((update: { docChanged: boolean }) => void (update.docChanged && songViewport?.changed()))]) });
 
 	installTestHook({
@@ -452,7 +441,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 	mirror.evaluate = () => play();
 
 	if (mode === 'editor') mirror.editor.dispatch({ effects: StateEffect.appendConfig.of(lineActions.extension()) });
-	if (mode === 'editor') mirror.editor.dispatch({ effects: StateEffect.appendConfig.of([tutorialExtension(), partBlocksExtension('tint'), functionHelp.extension(), signatureHelp((name) => functionHelp.ask(name))]) });
+	if (mode === 'editor') mirror.editor.dispatch({ effects: StateEffect.appendConfig.of([tutorialExtension(), partBlocksExtension('tint'), functionHelp.extension(askName), signatureHelp(askName), songProblems.extension(), caretReport(post)]) });
 	initTutorial({ post, editor: () => mirror?.editor, audio: () => strudelWebaudio.getAudioContext(), play });
 	listenIfTheCodeHasKnobs();
 	sliderGestures(mirror.editor.dom, (from) => post({ type: 'knobLearnAt', from }));
@@ -554,6 +543,7 @@ function publishSounds(): void {
 			urls: sampleUrls(data.samples),
 		}));
 	post({ type: 'sounds', sounds });
+	songProblems.soundsChanged();
 }
 
 /** Sends this editor's unconfirmed changes to the host, one push at a time. */

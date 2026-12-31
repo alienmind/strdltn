@@ -55,6 +55,8 @@ export interface RackParam {
 	unit?: string;
 	/** The names it takes, for the menu of a `text` or a `missing` one. */
 	options?: readonly string[];
+	/** The LFO drawer wrote this one: it can be changed there, or taken out. */
+	lfo?: true;
 	/** Where the argument is in the code. */
 	from?: number;
 	to?: number;

@@ -14,9 +14,12 @@ const CHANGE: Check = (value) => {
 	return isIndex(value.row) && (!('step' in value) || isIndex(value.step)) && (!('euclid' in value) || shape({ k: isIndex, n: isPositive, r: Number.isInteger })(value.euclid));
 };
 
+const lfo = shape({ shape: oneOf(...LFO_SHAPES), period: isPositive, min: isNumber, max: isNumber });
+
 const RACK: Checks = {
 	rackKnob: { changes: listOf(shape({ card: isText, param: isText, value: isNumber })), phase: oneOf('move', 'end'), ...chain },
 	rackPin: { card: isText, param: isText, ...chain },
+	rackLfo: { card: isText, param: isText, lfo: optional(lfo), ...chain },
 	rackBypass: { card: isText, ...chain },
 	rackOrder: { order: listOf(isText), ...chain },
 	rackAdd: { kind: isText, values: optional((value) => isFields(value) && Object.values(value).every(isNumber)), ...chain },
@@ -35,7 +38,6 @@ const RACK: Checks = {
 	rackPads: { on: isFlag, ...chain },
 };
 
-const lfo = shape({ shape: oneOf(...LFO_SHAPES), period: isPositive, min: isNumber, max: isNumber });
 const MIXER: Checks = {
 	slider: { index: isIndex, value: isNumberText },
 	knob: { index: isIndex, toggle: optional(isFlag) },

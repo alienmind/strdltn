@@ -2,6 +2,7 @@
 // Devices view in the bottom panel. A firmware runs in the engine's AudioWorklet; the view is another webview, so
 // everything goes through the host. See "Devices" in doc/ARCHITECTURE.md.
 import type { FilterSlope } from './filterCurve.ts';
+import type { Lfo } from './lfoShape.ts';
 import type { DrumPart, SequenceChange } from './rack/drums.ts';
 import type { SampleRef } from './rack/sampler.ts';
 import type { PartHit } from './rack/hits.ts';
@@ -172,6 +173,8 @@ export type FromDevices =
 	/** A Rack knob turned (`move`) or let go (`end`). A slider moves live on `move`; a plain number is written on `end`. */
 	| { type: 'rackKnob'; changes: RackChange[]; phase: 'move' | 'end'; chain?: number }
 	| { type: 'rackPin'; card: string; param: string; chain?: number }
+	/** A wave of the LFO drawer on a knob; without `lfo`, what it replaced comes back. */
+	| { type: 'rackLfo'; card: string; param: string; lfo?: Lfo; chain?: number }
 	| { type: 'rackBypass'; card: string; chain?: number }
 	/** The pattern FX cards in their new order, by id. */
 	| { type: 'rackOrder'; order: string[]; chain?: number }

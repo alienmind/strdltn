@@ -2,7 +2,6 @@
 // M, S, L and A buttons, the scope and the jack. It builds the elements from the model; the page (main.ts) keeps what is
 // unfolded, the faders and the cables, and says when to draw.
 import type { MixerChain, MixerModel, MixerSlider } from '../shared/chains.ts';
-import type { ClockSnapshot } from '../shared/controls.ts';
 import { duckHint, jackHint } from '../shared/fadersView.ts';
 import type { LfoInCode } from '../shared/lfo.ts';
 import { must } from '../shared/must.ts';
@@ -13,7 +12,7 @@ import { type CableLayer, jack } from './cables.ts';
 import type { ColorPopover } from './colorPopover.ts';
 import { post } from './dom.ts';
 import type { Meters } from './meters.ts';
-import { openLfo } from './perform.ts';
+import { openLfo } from '../ui/lfoDrawer.ts';
 import type { PumpScopes } from './scopes.ts';
 import type { StripButtons } from './stripButtons.ts';
 
@@ -31,7 +30,8 @@ export interface StripPage {
 	/** The scopes are shown (`strdltn.faders.scopes`). The jacks are while `cables.shown`. */
 	scopesShown(): boolean;
 	lfos(): LfoInCode[];
-	clock(): ClockSnapshot | undefined;
+	/** The song's cycle now, while it plays. */
+	cycle(): number | undefined;
 	isOpen(name: string): boolean;
 	/** Unfolds or folds a strip and draws again. */
 	setOpen(name: string, open: boolean): void;
@@ -135,7 +135,7 @@ export class ChainStrip {
 				chip.title = `${lfo.call ?? 'A value'} follows ${lfo.shape} over ${lfo.period} cycles, ${lfo.min} to ${lfo.max} (in place of ${lfo.source}). Click to change or remove it`;
 				chip.addEventListener('click', () => {
 					const rect = chip.getBoundingClientRect();
-					openLfo({ title: `${lfo.call ?? 'value'} of ${chain.name}`, initial: lfo, existing: lfo.index }, { left: rect.left, bottom: rect.bottom, top: rect.top }, this.page.clock);
+					openLfo({ title: `${lfo.call ?? 'value'} of ${chain.name}`, initial: lfo, apply: (next) => post({ type: 'lfoEdit', index: lfo.index, lfo: next }), remove: () => post({ type: 'lfoEdit', index: lfo.index }) }, { left: rect.left, bottom: rect.bottom, top: rect.top }, this.page.cycle);
 				});
 			}
 		}

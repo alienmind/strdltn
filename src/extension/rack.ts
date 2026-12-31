@@ -2,7 +2,7 @@ import { type Disposable, notices, project, type Song, songs, tabs, texts } from
 import { type Edits, labelEdit, type MixerModel, readChains } from '../shared/chains';
 import type { FromDevices, RackPageState, RackView, ToDevices } from '../shared/devices';
 import { curveReport } from '../shared/filterCurve';
-import { clampRackValue, engineLabel, formatRackValue, rackAddEdits, rackBypassEdits, rackMapEdits, rackOrderEdits, rackPinEdits, rackSlopeEdits, rackTextEdits, rackValueEdits } from '../shared/rack/edits';
+import { clampRackValue, engineLabel, formatRackValue, rackAddEdits, rackBypassEdits, rackLfoEdits, rackMapEdits, rackOrderEdits, rackPinEdits, rackSlopeEdits, rackTextEdits, rackValueEdits } from '../shared/rack/edits';
 import { distortTypeEdits } from '../shared/rack/distortion';
 import type { FunctionDoc } from '../shared/catalog';
 import { type DrumPart, readDrumPart, sequenceEdits, withDrumHelp } from '../shared/rack/drums';
@@ -449,6 +449,8 @@ export class RackHost {
 				return this.knob(document, text, chain, message.changes, message.phase);
 			case 'rackPin':
 				return this.write(document, text, `pin ${message.card}.${message.param}`, rackPinEdits(text, chain, message.card, message.param, this.actions.signatures()));
+			case 'rackLfo':
+				return this.write(document, text, `lfo ${message.card}.${message.param}`, rackLfoEdits(text, chain, message, this.actions.signatures()));
 			case 'rackBypass':
 				return this.write(document, text, `bypass ${message.card}`, rackBypassEdits(text, chain, message.card, this.actions.signatures()));
 			case 'rackOrder':
@@ -464,8 +466,7 @@ export class RackHost {
 			case 'rackDistType':
 				return this.write(document, text, `distort type ${message.distType}`, distortTypeEdits(text, chain, message.card, message.distType, this.actions.signatures()));
 			case 'rackExpand':
-				this.actions.openClip(document, chain);
-				return undefined;
+				return void this.actions.openClip(document, chain);
 			case 'rackPad':
 			case 'rackStep':
 			case 'rackClip':

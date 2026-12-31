@@ -26,7 +26,8 @@ import { post, vscode } from './dom.ts';
 import { MASTER, masterStrip } from './master.ts';
 import { listenForMidiMap } from './midiMap.ts';
 import { Meters } from './meters.ts';
-import { MacroBar, openLfo } from './perform.ts';
+import { openLfo } from '../ui/lfoDrawer.ts';
+import { MacroBar } from './perform.ts';
 import { PumpScopes } from './scopes.ts';
 import { StripButtons } from './stripButtons.ts';
 import { faderInput, showValue, typeValue } from './faderParts.ts';
@@ -99,7 +100,7 @@ const chainStrip = new ChainStrip({
 	gainText: (chain) => gains[chain],
 	scopesShown: () => scopesShown,
 	lfos: () => lfos,
-	clock: () => clock,
+	cycle: () => cycleNow(),
 	isOpen: (name) => unfolded.has(name),
 	setOpen: (name, open) => setFold(unfolded, name, open),
 	fader: (slider, chain, metered) => fader(slider, chain, metered),
@@ -125,6 +126,7 @@ let gains: Record<number, string> = {};
 let scopesShown = false;
 /** The engine's clock of the song in front: the LFO drawer's playhead. */
 let clock: ClockSnapshot | undefined;
+const cycleNow = () => clock && clock.cycle + ((Date.now() - clock.at) / 1000) * clock.cps;
 /**
  * A fader is held. The model that comes back after each write would redraw the strips
  * and pull the fader out from under the pointer, so it waits until the fader is let go.
@@ -485,9 +487,9 @@ function fader(slider: MixerSlider, chain?: number, metered = false): HTMLElemen
 				label: 'Modulate (LFO)...',
 				run: () =>
 					openLfo(
-						{ title: `${slider.label}${part ? ` of ${part.name}` : ''}`, initial: { shape: 'sine', period: 4, min: slider.min, max: slider.max }, slider: slider.index, chain },
+						{ title: `${slider.label}${part ? ` of ${part.name}` : ''}`, initial: { shape: 'sine', period: 4, min: slider.min, max: slider.max }, apply: (lfo) => post({ type: 'lfo', slider: slider.index, chain, lfo }) },
 						{ left: event.clientX, bottom: event.clientY },
-						() => clock,
+						cycleNow,
 					),
 			},
 		]);

@@ -883,7 +883,7 @@ Codespace or any remote window.
 ### LFO drawer
 
 A right-click on a fader of the Faders view (a part's or a global
-one on the Master) offers "Modulate (LFO)...". The drawer is a popover: the wave (`sine`, `tri`, `saw`, `isaw`, `square`,
+one on the Master), or on a knob of a device, offers "Modulate (LFO)...". The drawer (`src/ui/lfoDrawer.ts`) is a popover: the wave (`sine`, `tri`, `saw`, `isaw`, `square`,
 `perlin`, `rand`, the continuous signals of `signal.mjs` in @strudel/core 1.2.6), the rate in cycles for one turn (4 is
 `.slow(4)`, 0.25 is `.fast(4)`), min and max (the slider's range to start with), the code it will write, and a curve of
 one turn of the wave (at least one cycle) with the song's playhead on it. The playhead comes from the engine's clock: the
@@ -900,7 +900,9 @@ $bass: note("c2").lpf(saw.slow(2).range(200, 2000)/*lfo slider(800, 200, 4000).k
 
 A slider in a `const` is replaced where the part of the fader uses it (every use for a fader of the Master), and the
 `const` stays, so the Faders view shows it as not used. An inline slider is replaced with its `.knob(cc)`, which lives on
-in the comment. Remove LFO puts the comment's text back, so the slider returns from the text alone, after a reload, an
+in the comment. A knob of a device takes a wave over a plain number too, with the number in the comment (`rackLfoEdits` in
+`src/shared/rack/edits.ts`), and the drawer opens around the number it has: an octave each way on a frequency, else a quarter
+of the knob's range (`lfoFor` in `src/shared/rack/lfoKnob.ts`). Remove LFO puts the comment's text back, so the slider returns from the text alone, after a reload, an
 undo or a hand edit; the drawer needs no state of its own and the song plays on strudel.cc unchanged. The LFOs of a song
 are read back by that written form (`readLfos`, a comment inside a string is not one) and show as chips (`~ gain`) above
 M and S of their part; a click opens the drawer to change the wave, rate or range in place, or to remove it. Each Apply
@@ -2327,8 +2329,8 @@ The range always grows to hold the value written. A knob on a `slider(...)` take
 | Kind | What | A turn |
 |---|---|---|
 | `slider` | `slider(...)` in the call, or a `const` that holds one slider | Moves live on every step through the path of a fader (`MixerView.moveSlider`): the engine changes the sound, the inline slider and the fader follow, the number is written 150 ms later |
-| `literal` | A number, or a string that is one number (`"800"`) | Changes nothing while held; on mouse-up (or 150 ms after the last wheel notch) the number is written in place, in its quotes for a string, as one edit, and the song is evaluated where it plays. Right-click: Pin as slider writes `slider(value, min, max)` with the knob's range |
-| `modulated` | A pattern or a signal (`sine.range(...)`, `"<400 800>"`) | None: the knob is dimmed and shows the code under it |
+| `literal` | A number, or a string that is one number (`"800"`) | Changes nothing while held; on mouse-up (or 150 ms after the last wheel notch) the number is written in place, in its quotes for a string, as one edit, and the song is evaluated where it plays. Right-click: Pin as slider writes `slider(value, min, max)` with the knob's range, Modulate (LFO) a wave in place of the number ("LFO drawer") |
+| `modulated` | A pattern or a signal (`sine.range(...)`, `"<400 800>"`) | None: the knob is dimmed and shows the code under it. Right-click on a wave of the LFO drawer: Change the LFO |
 | `text` | A name or mini-notation: `s`, `vowel`, `ftype`, `duck`, a string argument of a generic card | Shown as code, edited in the code |
 | `missing` | The card has no such call yet, or its call no such argument | Written on mouse-up, after the card's last call, or as the call's next argument |
 

@@ -108,6 +108,7 @@ export function createKnob(options: KnobOptions): Knob {
 		},
 		set: (next) => void (held || show(next)),
 	};
+	attachMenu(root, options);
 	if (!enabled) return knob;
 
 	root.tabIndex = 0;
@@ -136,7 +137,7 @@ export function createKnob(options: KnobOptions): Knob {
 		},
 	});
 	attachWheelAndKeys(root, range, () => value, input, () => options.onChange?.(value), options.wheelPause ?? 150);
-	attachDefaultAndMenu(root, dial, options, input);
+	attachDefault(root, dial, options, input);
 	return knob;
 }
 
@@ -159,8 +160,8 @@ function knobFrame(options: KnobOptions, enabled: boolean) {
 	return { root, dial, arc, needle, out };
 }
 
-/** A double click puts the default back; a right click opens the menu. */
-function attachDefaultAndMenu(root: HTMLElement, dial: HTMLElement, options: KnobOptions, input: (value: number) => boolean): void {
+/** A double click puts the default back. */
+function attachDefault(root: HTMLElement, dial: HTMLElement, options: KnobOptions, input: (value: number) => boolean): void {
 	if (options.def !== undefined) {
 		const def = options.def;
 		dial.addEventListener('dblclick', (event) => {
@@ -171,13 +172,15 @@ function attachDefaultAndMenu(root: HTMLElement, dial: HTMLElement, options: Kno
 			options.onChange?.(def);
 		});
 	}
-	if (options.onMenu) {
-		const onMenu = options.onMenu;
-		root.addEventListener('contextmenu', (event) => {
-			event.preventDefault();
-			onMenu(event);
-		});
-	}
+}
+
+/** A right click opens the menu, also on a knob that cannot be turned: a wave on it is changed there. */
+function attachMenu(root: HTMLElement, options: KnobOptions): void {
+	root.addEventListener('contextmenu', (event) => {
+		if (!options.onMenu) return;
+		event.preventDefault();
+		options.onMenu(event);
+	});
 }
 
 /** Vertical drag on the dial: up turns right. `hold(false, changed)` at the release. */

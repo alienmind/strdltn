@@ -186,7 +186,10 @@ export class ClipWindow {
 	private follow(clip: string | undefined): void {
 		if (!this.facts || clip === this.facts.key) return;
 		this.asked = { clip, scenes: this.asked.scenes };
-		this.reread();
+		// Not `reread`: the other name is another clip here, not a new name of this one.
+		const now = this.read(this.facts.lane);
+		if (now && now.key === clip) this.take(now);
+		else this.reread();
 	}
 
 	/** The clip as the text has it now. A clip with a new name is the one that starts at the same bar. */
@@ -200,10 +203,15 @@ export class ClipWindow {
 			now = this.read(old.lane);
 			if (now?.key && this.editor) this.options.toHost({ type: 'clipEditor', message: { type: 'clip', clip: now.key } });
 		}
-		if (!now) return this.close();
+		if (now) this.take(now);
+		else this.close();
+	}
+
+	private take(now: ClipFacts): void {
+		const old = this.facts;
 		this.facts = now;
 		const wasEditing = this.look === 'notes' || this.look === 'steps';
-		if (now.look !== old.look && this.look === old.look) this.show(now.look);
+		if (now.look !== old?.look && this.look === old?.look) this.show(now.look);
 		else if (wasEditing) this.drawHead(now);
 		else this.display(this.look);
 	}

@@ -56,6 +56,7 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 	readonly hand = new HandBar();
 	/** After Copy or Cut under a finger: a tap on a cell puts the clip there. `scenes`: whole scenes were copied. */
 	private placing: { scenes: boolean } | undefined;
+	private waiting: [GridSong, GridTime] | undefined;
 	private readonly grid = this.root.appendChild(el('div', 'grid'));
 	song: GridSong = { tracks: [], sections: [], lanes: [] };
 	private launches = new Map<number, ClipLaunchView>();
@@ -257,7 +258,7 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 			const to = text.charAt(0).toUpperCase() + text.slice(1);
 			this.post({ type: 'sceneEdit', op: 'rename', first: row, last: row, label: to });
 			return true;
-		}, 'Name of the scene');
+		}, { says: 'Name of the scene', closed: () => this.drawWaiting() });
 	}
 
 	/** The name of a clip, typed in its cell. */
@@ -270,7 +271,7 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 			if (!to) this.say(NO_NAME);
 			else this.post({ type: 'clipEdit', chain: column, part: lane.chain, gesture: { op: 'rename', key, to }, scenes: true });
 			return !!to;
-		});
+		}, { closed: () => this.drawWaiting() });
 	}
 
 	/** Audio files the user picks, for the cell: a phone has no drag from outside. */
@@ -298,8 +299,16 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 		});
 	}
 
-	/** Builds the grid for a song, then shows `time` on it. */
+	/** The song that came while a name was typed. */
+	private drawWaiting(): void {
+		const next = this.waiting;
+		this.waiting = undefined;
+		if (next) this.draw(...next);
+	}
+
+	/** Builds the grid for a song, then shows `time` on it. Not under a name that is being typed: that would take it half done. */
 	draw(song: GridSong, time: GridTime): void {
+		if (this.grid.querySelector('.name-box')) return void (this.waiting = [song, time]);
 		this.song = song;
 		const { tracks, sections, lanes } = song;
 		// The new cells take the place of the one that has the keys.

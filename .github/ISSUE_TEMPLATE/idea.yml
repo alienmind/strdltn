@@ -1,0 +1,11 @@
+name: Idea
+description: Something you would like strdltn to do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to do?
+      description: What you want to make with it helps more than how it should look.
+    validations:
+      required: true

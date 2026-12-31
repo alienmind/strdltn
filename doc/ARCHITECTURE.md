@@ -2956,7 +2956,7 @@ name the same with 4 bars, and a new or a second scene writes two of 4 bars (`fi
 **Sections.** A song with no `arrange()` and no `// @length` takes its sections from the selectors: one section from
 each bar where any selector changes run to the next (`selectorBounds`), named from a comment that lists them by index
 (`0 INTRO  1 VERSE  2 DROP`) when the count matches, else S1, S2... A comment that lists the scenes with their bars,
-`// INTRO 4, VERSE 8, DROP 8 = 20 bars`, wins over the selectors when its bars add up to their length (`src/shared/scenes.ts`). The example above gives INTRO 4, VERSE 8, DROP 8.
+`// INTRO 4, VERSE 8, DROP 8 = 20 bars`, wins over the selectors when its scenes add up to their length (`src/shared/scenes.ts`). The sum behind `=` is only for the reader. In a song of plain loops, where no selector says a length, the list itself is the length: a scene typed into it counts, whatever `// @length` still says, and the next edit of a scene writes both again. The Bars field keeps the list too: the last scene grows, or the scenes behind the new end go. The example above gives INTRO 4, VERSE 8, DROP 8.
 Drawing a short clip adds bounds, so the scenes follow the clips.
 
 **Editing**, `src/shared/clipEdit.ts`. `clipGesture(code, chain, gesture, total)` returns the whole new song or a

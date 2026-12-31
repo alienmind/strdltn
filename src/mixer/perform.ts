@@ -3,6 +3,7 @@
 // doc/ARCHITECTURE.md.
 import type { SongPerformance } from '../shared/macros.ts';
 import { el } from '../ui/dom.ts';
+import { foldButton } from '../ui/fold.ts';
 import { createKnob } from '../ui/knob.ts';
 import { showMenu } from '../ui/menu.ts';
 import { closePopover, openPopover, placeUnder } from '../ui/popover.ts';
@@ -14,6 +15,9 @@ export interface MacroHost {
 	strips: HTMLElement;
 	/** Map mode changed: the faders show which sliders the chosen macro moves. */
 	changed(): void;
+	/** Whether the hand opened or folded the macro knobs. Undefined: neither yet. */
+	open(): boolean | undefined;
+	setOpen(open: boolean): void;
 }
 
 export class MacroBar {
@@ -85,7 +89,7 @@ export class MacroBar {
 	/** For the page's report. */
 	counts(): { macros: number; macrosMapped: number; snapshots: number; snapshotsFilled: number } {
 		return {
-			macros: this.root.querySelectorAll('.macro').length,
+			macros: this.performance?.macros.length ?? 0,
 			macrosMapped: this.performance?.macros.filter((m) => m.mappings.length).length ?? 0,
 			snapshots: this.root.querySelectorAll('.slot').length,
 			snapshotsFilled: this.performance?.snapshots.filter(Boolean).length ?? 0,
@@ -117,8 +121,7 @@ export class MacroBar {
 		const perf = this.performance;
 		this.root.replaceChildren();
 		if (!perf) return;
-		const macros = this.root.appendChild(el('div', 'macros'));
-		perf.macros.forEach((macro, i) => macros.appendChild(this.macroKnob(macro, i)));
+		this.macros(perf);
 		const map = this.root.appendChild(el('button', `tool map${this.mapping !== undefined ? ' on' : ''}`, this.mapping !== undefined ? `Assigning M${this.mapping + 1}` : 'Assign'));
 		map.title =
 			this.mapping !== undefined
@@ -126,10 +129,30 @@ export class MacroBar {
 				: 'Assign: choose a macro, then click the faders it should move. MIDI knobs are mapped with MIDI MAP in the menu of Music Controls';
 		map.addEventListener('click', () => this.setMapping(this.mapping === undefined ? 0 : undefined));
 
+		this.slots(perf);
+		this.morph(perf);
+	}
+
+	/** The knobs, or one word for them while nothing is mapped: empty knobs only take room from the faders. */
+	private macros(perf: SongPerformance): void {
+		const open = this.mapping !== undefined || (this.host.open() ?? perf.macros.some((macro) => macro.mappings.length));
+		const fold = this.root.appendChild(foldButton(open, 'macro-fold', 'Macros'));
+		fold.title = open ? 'Fold the macro knobs' : 'Show the 8 macro knobs: each moves several faders at once';
+		fold.disabled = this.mapping !== undefined;
+		fold.addEventListener('click', () => {
+			this.host.setOpen(!open);
+			this.draw();
+		});
+		if (!open) return;
+		const macros = this.root.appendChild(el('div', 'macros'));
+		perf.macros.forEach((macro, i) => macros.appendChild(this.macroKnob(macro, i)));
+	}
+
+	private slots(perf: SongPerformance): void {
 		const slots = this.root.appendChild(el('div', 'slots'));
 		slots.appendChild(el('span', 'bar-label', 'Snapshots'));
 		perf.snapshots.forEach((snapshot, i) => {
-			const slot = slots.appendChild(el('button', `slot${snapshot ? ' filled' : ''}${i === this.target ? ' target' : ''}`, String(i + 1)));
+			const slot = slots.appendChild(el('button', `slot${snapshot ? ' filled' : ''}${snapshot && i === this.target && this.morphAmount > 0 ? ' target' : ''}`, String(i + 1)));
 			slot.title = snapshot
 				? `Snapshot ${i + 1}: ${Object.keys(snapshot.values).length} sliders. Click to recall, right-click to store again or clear`
 				: `Empty. Click to store every slider of the song here`;
@@ -156,6 +179,9 @@ export class MacroBar {
 				]);
 			});
 		});
+	}
+
+	private morph(perf: SongPerformance): void {
 		const morph = this.root.appendChild(el('label', 'morph'));
 		morph.appendChild(el('span', 'bar-label', 'Morph'));
 		const range = morph.appendChild(el('input'));
@@ -171,6 +197,7 @@ export class MacroBar {
 		range.addEventListener('input', () => {
 			this.morphAmount = Number(range.value) / 100;
 			out.textContent = `${range.value}%`;
+			this.root.querySelectorAll('.slot').forEach((slot, i) => slot.classList.toggle('target', i === this.target && this.morphAmount > 0));
 			post({ type: 'morph', slot: this.target, amount: this.morphAmount });
 		});
 	}

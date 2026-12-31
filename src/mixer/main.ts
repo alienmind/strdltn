@@ -4,7 +4,7 @@
 // sound at once and the number in the code after a moment; M, S, G, the scope boxes and the cables are edits the host
 // carries out. Play, Stop, BPM and MAP are in Music Controls (src/strip/strip.ts).
 import './mixer.css';
-import type { MixerChain, MixerModel, MixerSlider, StackGroup, StackMember } from '../shared/chains.ts';
+import type { MixerChain, MixerModel, StackGroup, StackMember } from '../shared/chains.ts';
 import type { ClockSnapshot } from '../shared/controls.ts';
 import type { LfoInCode } from '../shared/lfo.ts';
 import type { BusCall } from '../shared/songParts.ts';
@@ -21,16 +21,15 @@ import { type CableSpec, CableLayer, jack, jackSymbols } from './cables.ts';
 import { Turn, TURN_ICON } from './turn.ts';
 import { el } from '../ui/dom.ts';
 import { foldButton } from '../ui/fold.ts';
-import { showMenu } from '../ui/menu.ts';
 import { post, vscode } from './dom.ts';
 import { MASTER, masterStrip } from './master.ts';
 import { listenForMidiMap } from './midiMap.ts';
 import { Meters } from './meters.ts';
-import { openLfo } from '../ui/lfoDrawer.ts';
 import { MacroBar } from './perform.ts';
 import { PumpScopes } from './scopes.ts';
 import { StripButtons } from './stripButtons.ts';
-import { faderInput, showValue, typeValue } from './faderParts.ts';
+import { Faders } from './fader.ts';
+import { showValue } from './faderParts.ts';
 import { allOpen, foldTargets } from '../shared/fadersSight.ts';
 import type { FadersExtra } from '../shared/fadersView.ts';
 
@@ -39,11 +38,14 @@ interface Saved {
 	unfolded: string[];
 	/** Stack groups unfolded, by the part's name, and member strips unfolded, as `<part>/<member index>`. */
 	groups?: string[];
+	/** The macro knobs show. Undefined: they do when something is mapped. */
+	macros?: boolean;
 }
 const saved = (vscode.getState() as Saved | undefined) ?? { unfolded: [] };
 const unfolded = new Set(saved.unfolded);
 const openGroups = new Set(saved.groups ?? []);
-const keep = () => vscode.setState({ unfolded: [...unfolded], groups: [...openGroups] } satisfies Saved);
+let macrosOpen = saved.macros;
+const keep = () => vscode.setState({ unfolded: [...unfolded], groups: [...openGroups], ...(macrosOpen === undefined ? {} : { macros: macrosOpen }) } satisfies Saved);
 
 const app = document.getElementById('app')!;
 app.insertAdjacentHTML('beforeend', jackSymbols());
@@ -54,7 +56,6 @@ turnButton.innerHTML = TURN_ICON;
 turnButton.addEventListener('click', () => post({ type: 'turn' }));
 const songName = bar.appendChild(el('span', 'song'));
 const staleNote = bar.appendChild(el('span', 'stale', 'code does not parse, showing the last good state'));
-bar.appendChild(el('span', 'spacer'));
 /** The parts whose strips are shown, by index: those the editor's cursor or selection touches (`sight` from the host). */
 const sight = new Set<number>();
 const names = () => model?.chains.map((chain) => chain.name) ?? [];
@@ -83,13 +84,32 @@ const meters = new Meters((label) => chainOfLabel(model, label));
 const pumpScopes = new PumpScopes();
 const setMidiMap = listenForMidiMap(strips);
 const stripButtons = new StripButtons();
-// The Macro bar under the toolbar: 8 macro knobs, 8 snapshot slots and Morph.
-const macroBar: MacroBar = new MacroBar({ strips, changed: () => macroBar.decorate(strips) });
-app.insertBefore(macroBar.root, main);
+// The Macro bar, in the line of the song's name: 8 macro knobs, 8 snapshot slots and Morph.
+const macroBar: MacroBar = new MacroBar({
+	strips,
+	changed: () => macroBar.decorate(strips),
+	open: () => macrosOpen,
+	setOpen: (open) => {
+		macrosOpen = open;
+		keep();
+	},
+});
+bar.appendChild(macroBar.root);
 // Dragging a synth, firmware, drum or sample from the Browser onto the Mixer appends a new `$name:` strip to the song.
 listenForDrops(strips);
 const colors = new ColorPopover();
 const cableDrag = new CableDrag(strips, cables, { model: () => model, error: () => error, hold: () => (dragging = true) });
+const faders = new Faders({
+	strips,
+	model: () => model,
+	learning: () => learningFrom,
+	cycle: () => cycleNow(),
+	hold: (on) => (on ? (dragging = true) : release()),
+	typing: (on) => {
+		typing = on;
+		if (!on) release();
+	},
+});
 const chainStrip = new ChainStrip({
 	meters,
 	pumpScopes,
@@ -104,7 +124,8 @@ const chainStrip = new ChainStrip({
 	cycle: () => cycleNow(),
 	isOpen: (name) => unfolded.has(name),
 	setOpen: (name, open) => setFold(unfolded, name, open),
-	fader: (slider, chain, metered) => fader(slider, chain, metered),
+	fader: (slider, chain, metered) => faders.build(slider, chain, metered),
+	faderEntries: (target) => faders.entriesAt(target),
 });
 const levels = new StripLevels({ meters, cables, pumpScopes, model: () => model });
 
@@ -284,7 +305,7 @@ function draw(): void {
 	strips.classList.toggle('old', !!error);
 	strips.querySelectorAll('.strip, .group, .empty').forEach((node) => node.remove());
 	postTitle();
-	strips.appendChild(masterStrip(model, { unfolded, limiter, toggleFold: () => setFold(unfolded, MASTER, !unfolded.has(MASTER)), fader, addMeter: (box, key) => meters.add(box, key), behind: cables.shown }));
+	strips.appendChild(masterStrip(model, { unfolded, limiter, toggleFold: () => setFold(unfolded, MASTER, !unfolded.has(MASTER)), fader: (slider) => faders.build(slider), addMeter: (box, key) => meters.add(box, key), behind: cables.shown }));
 	if (!model) {
 		strips.appendChild(el('div', 'empty', song ? '' : 'Open a .strudel file to see its chains here.'));
 		cables.set([]);
@@ -419,10 +440,10 @@ function memberStrip(m: MixerModel, chain: MixerChain, index: number, member: St
 		return strip;
 	}
 	const body = strip.appendChild(el('div', 'body'));
-	const faders = body.appendChild(el('div', 'faders'));
+	const row = body.appendChild(el('div', 'faders'));
 	const shown = open ? sliders : member.gain !== undefined ? [member.gain] : [];
-	for (const i of shown) faders.appendChild(fader(must(m.sliders[i], 'the slider of a fader'), index));
-	if (!shown.length) faders.appendChild(name);
+	for (const i of shown) row.appendChild(faders.build(must(m.sliders[i], 'the slider of a fader'), index));
+	if (!shown.length) row.appendChild(name);
 	const ms = strip.appendChild(el('div', 'ms'));
 	const soloed = isMemberSoloed(m, member.index);
 	const button = (text: string, on: boolean, which: 'mute' | 'solo', title: string) => {
@@ -435,88 +456,6 @@ function memberStrip(m: MixerModel, chain: MixerChain, index: number, member: St
 	button('M', member.muted, 'mute', member.muted ? 'Muted: .hush() at its end. Click to take it off' : 'Mute: writes .hush() at the end of this pattern');
 	button('S', soloed, 'solo', soloed ? 'Solo in the stack: the other patterns are hushed. Click to bring them back' : 'Solo in the stack: writes .hush() on the other patterns');
 	return strip;
-}
-
-/**
- * MIDI learn for a slider, as the knob button left of its line in the code. The host
- * puts `.knob(cc)` on the slider call wherever it is written, a constant included.
- */
-function knobButton(slider: MixerSlider): HTMLElement {
-	const knob = el('button', `knob${slider.from === learningFrom ? ' learning' : slider.knob === undefined ? '' : ' on'}`);
-	knob.dataset.from = String(slider.from);
-	knob.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14"><circle cx="8" cy="8.5" r="5.5" fill="var(--knob-fill)" stroke="currentColor" stroke-width="1.5"/><path d="M8 8.5 5 5" stroke="var(--knob-mark)" stroke-width="1.5" stroke-linecap="round"/></svg>';
-	if (slider.knob !== undefined) knob.appendChild(el('span', 'cc', String(slider.knob)));
-	knob.title = slider.knob === undefined ? 'Click, then turn a knob on your MIDI controller: it moves this fader' : `Knob on CC ${slider.knob}. Click to take it off`;
-	knob.addEventListener('click', () => post({ type: 'knob', index: slider.index, toggle: true }));
-	return knob;
-}
-
-/**
- * A fader has three rows: the peak of a metered one or the name of the slider, the track, and the value. `chain`: the
- * strip it is drawn in. A slider that other strips use too says so in its tooltip and by its color, and one that nothing
- * uses is dimmed: without that, both look like bugs.
- */
-function fader(slider: MixerSlider, chain?: number, metered = false): HTMLElement {
-	const others = (slider.chains ?? []).filter((c) => c !== chain).map((c) => model?.chains[c]?.name).filter(Boolean);
-	const box = el('div', `fader${slider.unused ? ' unused' : ''}${others.length ? ' shared' : ''}`);
-	box.appendChild(el('span', 'top', slider.label));
-	const input = faderInput(slider);
-	if (metered) {
-		box.appendChild(input);
-	} else {
-		const well = box.appendChild(el('div', 'sub-well'));
-		const track = well.appendChild(el('div', 'sub-track'));
-		track.appendChild(el('div', 'sub-fill'));
-		well.appendChild(el('div', 'sub-cap'));
-		well.appendChild(input);
-	}
-	showValue(input, slider, slider.value);
-	box.title = `${slider.label}${slider.constant ? ` (${slider.constant})` : ''}: from ${slider.min} to ${slider.max}. Changes the sound at once and the number in the code after a moment.`;
-	if (slider.unused) box.title = `${slider.constant ?? slider.label}: no chain uses it, so it changes nothing. Use it in a chain, or take it out of the code`;
-	else if (others.length) box.title += `\nThe same slider as on ${others.join(', ')}: they move together, and a knob maps both. Give each its own slider to set them apart.`;
-	const output = box.appendChild(el('output', 'value', String(slider.value)));
-	output.dataset.slider = String(slider.index);
-	output.title = 'Click to type a value';
-	typeValue(output, input, (on) => {
-		typing = on;
-		if (on) return;
-		// The slider may have moved in the song while the number was typed.
-		output.textContent = formatValue(Number(input.value), slider);
-		release();
-	});
-	box.appendChild(knobButton(slider));
-	// Right-click: Modulate (LFO)... The drawer writes the LFO in place of the slider, where this part uses it.
-	box.addEventListener('contextmenu', (event) => {
-		event.preventDefault();
-		const part = chain === undefined ? undefined : model?.chains[chain];
-		showMenu(event.clientX, event.clientY, [
-			{
-				label: 'Modulate (LFO)...',
-				run: () =>
-					openLfo(
-						{ title: `${slider.label}${part ? ` of ${part.name}` : ''}`, initial: { shape: 'sine', period: 4, min: slider.min, max: slider.max }, apply: (lfo) => post({ type: 'lfo', slider: slider.index, chain, lfo }) },
-						{ left: event.clientX, bottom: event.clientY },
-						cycleNow,
-					),
-			},
-		]);
-	});
-	input.addEventListener('pointerdown', () => (dragging = true));
-	input.addEventListener('input', () => {
-		const num = Number(input.value);
-		const value = formatValue(num, slider);
-		showValue(input, slider, num);
-		// A slider used by two chains has a fader in each strip. They are one slider.
-		for (const other of strips.querySelectorAll<HTMLInputElement>(`input[data-slider="${slider.index}"]`)) {
-			if (other !== input) {
-				other.value = input.value;
-				showValue(other, slider, num);
-			}
-		}
-		for (const out of strips.querySelectorAll(`output[data-slider="${slider.index}"]`)) out.textContent = value;
-		post({ type: 'slider', index: slider.index, value });
-	});
-	return box;
 }
 
 function report(): void {

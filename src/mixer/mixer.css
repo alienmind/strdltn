@@ -29,11 +29,11 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 button:disabled { cursor: default; opacity: .35; }
 [hidden] { display: none !important; }
 
-/* Top Mixer toolbar replacing the cramped sideways vertical-rl rail. */
+/* One line: the button that turns the strips over, the song, and the macro bar. */
 .bar {
 	flex: none;
 	display: flex;
-	gap: 8px;
+	gap: 10px;
 	align-items: center;
 	padding: 4px 10px;
 	border-bottom: 1px solid var(--strdltn-line);
@@ -56,9 +56,8 @@ button:disabled { cursor: default; opacity: .35; }
 .turn svg { width: 15px; height: 15px; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--glow) 60%, transparent)); }
 .turn:hover { box-shadow: 0 0 10px color-mix(in srgb, var(--glow) 35%, transparent); }
 .turn[aria-pressed='true'] { background: color-mix(in srgb, var(--glow) 26%, var(--strdltn-well)); color: var(--strdltn-white); box-shadow: 0 0 12px color-mix(in srgb, var(--glow) 45%, transparent); }
-.bar .song { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar .song { flex: none; max-width: 180px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bar .stale { color: var(--strdltn-warn); font-size: 11px; white-space: nowrap; }
-.bar .spacer { flex: 1; min-width: 8px; }
 
 .main { flex: 1; display: flex; min-height: 0; }
 .main .strips { flex: 1; }
@@ -95,7 +94,7 @@ button:disabled { cursor: default; opacity: .35; }
 .strips.old .strip { opacity: .55; }
 .empty { grid-row: 1 / -1; padding: 8px 0; color: var(--vscode-descriptionForeground); }
 
-/* The look is the shared panel's (src/ui/panel.css); its top edge is the color bar, which can be clicked. The hover
+/* The look is the shared panel's (src/ui/panel.css); its top edge is the color bar. The hover
    changes the line only: nothing on a strip animates while the meters draw. */
 .strip {
 	position: relative;
@@ -108,28 +107,31 @@ button:disabled { cursor: default; opacity: .35; }
 .strip.open { width: auto; min-width: var(--strip); }
 .strip.master { margin-right: 4px; }
 .strip.master.disabled { opacity: .45; }
-.strip.muted .faders, .strip.muted header .name { opacity: .42; }
+.strip.muted .faders { opacity: .42; }
+.strip.muted header .name { color: var(--strdltn-dim); }
+.strip .ms-solo.on { color: var(--strdltn-on-mute); }
 .strip.solo { border-color: var(--strdltn-solo); box-shadow: 0 0 0 1px color-mix(in srgb, var(--strdltn-solo) 40%, transparent); }
 
-/* The track color at the top edge; a click picks or clears // @color. */
+/* The track color: the top edge shows it, the dot beside the name opens the colors. */
 .color-bar {
 	display: block;
 	width: 100%;
 	height: 4px;
 	background: var(--track-color, var(--strdltn-line-strong));
-	cursor: pointer;
 }
-.color-bar:hover { filter: brightness(1.25); }
+.color-dot { flex: none; width: 14px; height: 14px; border: 2px solid var(--strdltn-panel); border-radius: 50%; background: var(--track-color, var(--strdltn-line-strong)); }
+.color-dot:hover { border-color: var(--strdltn-text); }
+.strip button:focus-visible, .bar button:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--strdltn-blue)); outline-offset: 1px; }
 .strip.master .color-bar {
 	background: linear-gradient(90deg, var(--strdltn-play), var(--strdltn-warn), var(--strdltn-rec));
-	cursor: default;
 }
-.strip.master .color-bar:hover { filter: none; }
 
 .strip header { display: flex; align-items: center; gap: 3px; padding: 4px 5px 2px; min-width: 0; }
 .strip header .fold { flex: none; font-size: 11px; color: var(--strdltn-dim); }
+/* A strip with nothing to unfold gives the room to its name. */
+.strip:not(.master) header .fold:disabled { display: none; }
 .strip header .fold:hover:not(:disabled) { color: var(--strdltn-text); }
-.strip header .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-weight: 600; font-size: 13px; letter-spacing: .02em; }
+.strip header .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 13px; letter-spacing: .02em; }
 /* The strip ducks others or is ducked. */
 .duck-mark { display: none; flex: none; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--sidechain); }
 .duck-mark.on { display: block; }
@@ -357,7 +359,7 @@ output.value:hover, .add-gain:hover { border-color: var(--strdltn-dim); }
 	clip-path: polygon(0 0, 100% 50%, 0 100%);
 	cursor: grab;
 }
-.fader.metered .meter-well input:focus-visible { outline: none; }
+.fader.metered .meter-well input:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--strdltn-blue)); }
 .fader.metered .meter-well input:focus-visible::-webkit-slider-thumb { background: var(--vscode-focusBorder, var(--strdltn-blue)); }
 .peakhold { width: 100%; font-variant-numeric: tabular-nums; }
 .peakhold:hover { color: var(--strdltn-text); }
@@ -386,8 +388,11 @@ output.value:hover, .add-gain:hover { border-color: var(--strdltn-dim); }
 .ghost-thumb { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: var(--strdltn-text); opacity: .35; pointer-events: none; transition: top 40ms linear; }
 .ghost-thumb.lane { left: 0; width: 11px; border-radius: 0; clip-path: polygon(0 0, 100% 50%, 0 100%); }
 
-/* The Macro bar: 8 macro knobs, Assign, 8 snapshot slots and Morph, under the toolbar. */
-.macro-bar { flex: none; display: flex; align-items: center; gap: 10px; padding: 3px 10px; border-bottom: 1px solid var(--strdltn-line); color: var(--strdltn-text); background: var(--strdltn-panel); overflow-x: auto; }
+/* The Macro bar: 8 macro knobs, Assign, 8 snapshot slots and Morph, in the line of the song's name. */
+.macro-bar { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+.macro-bar > * { flex: none; }
+.macro-fold { font-size: 11px; font-weight: 600; color: var(--strdltn-dim); }
+.macro-fold:hover:not(:disabled) { color: var(--strdltn-text); }
 .macro-bar:empty { display: none; }
 .macros { display: flex; gap: 4px; }
 .knob-cell.macro { position: relative; display: flex; flex-direction: column; align-items: center; width: 48px; padding: 1px 0; border-radius: 5px; cursor: ns-resize; --track-color: var(--strdltn-dim); }
@@ -456,9 +461,13 @@ output.value:hover, .add-gain:hover { border-color: var(--strdltn-dim); }
 @media (pointer: coarse) {
 	.ms { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 	.ms .head-btn { width: auto; max-width: none; height: 36px; font-size: 13px; }
+	/* The fader is up and down, the strips scroll sideways. */
+	.meter-well, .sub-well, .fader input[type='range'] { touch-action: pan-x; }
+	.color-dot { width: 32px; height: 32px; border-width: 8px; }
+	.slot, .macro-fold { min-width: 32px; height: 32px; }
 	.turn { width: 44px; height: 36px; }
 	.turn svg { width: 20px; height: 20px; }
 }
 /* MIDI map mode: a fader mapped to a knob shows its CC as a badge. */
-.strips.midi-map .fader .knob .cc { padding: 0 3px; border-radius: 3px; color: var(--strdltn-on-accent); background: var(--strdltn-midi); }
+.strips.midi-map .fader .knob .cc { padding: 0 3px; border-radius: 3px; color: var(--strdltn-on-mute); background: var(--strdltn-midi); }
 .strips.midi-map .fader .knob .cc::before { content: 'CC '; }

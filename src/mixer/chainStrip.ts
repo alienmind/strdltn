@@ -15,6 +15,7 @@ import type { Meters } from './meters.ts';
 import { openLfo } from '../ui/lfoDrawer.ts';
 import type { PumpScopes } from './scopes.ts';
 import type { StripButtons } from './stripButtons.ts';
+import { type MenuEntry, showMenu } from '../ui/menu.ts';
 
 /** What a strip takes from the page. */
 export interface StripPage {
@@ -36,6 +37,8 @@ export interface StripPage {
 	/** Unfolds or folds a strip and draws again. */
 	setOpen(name: string, open: boolean): void;
 	fader(slider: MixerSlider, chain: number, metered?: boolean): HTMLElement;
+	/** What the fader under a right click adds to the strip's menu. */
+	faderEntries(event: MouseEvent): MenuEntry[];
 }
 
 export class ChainStrip {
@@ -51,6 +54,10 @@ export class ChainStrip {
 		strip.dataset.chain = String(index);
 		if (chain.color) strip.style.setProperty('--track-color', chain.color);
 		this.head(strip, chain, index, open, more);
+		strip.addEventListener('contextmenu', (event) => {
+			event.preventDefault();
+			this.menu(event, strip, chain, index);
+		});
 		if (behind) return { strip, socket: this.jack(strip, m, chain, index, isDucked) };
 		this.duckMark(strip, m, chain, index);
 		const body = strip.appendChild(el('div', 'body'));
@@ -64,21 +71,37 @@ export class ChainStrip {
 		return { strip };
 	}
 
-	/** The color bar, the fold button and the name of a strip. */
-	private head(strip: HTMLElement, chain: MixerChain, index: number, open: boolean, more: boolean): void {
-		const colorBar = strip.appendChild(el('button', 'color-bar'));
-		colorBar.title = `Track color: ${chain.colorName ?? chain.color ?? 'auto'}${chain.colorExplicit ? '' : ' (auto)'}. Click to change`;
-		colorBar.addEventListener('click', (event) => {
-			event.stopPropagation();
-			this.page.colors.show(colorBar, index, chain);
-		});
+	/** Everything a strip can do, in one menu: a small click target alone does not say what it does. */
+	private menu(event: MouseEvent, strip: HTMLElement, chain: MixerChain, index: number): void {
+		const own = this.page.faderEntries(event);
+		const toggle = (button: 'gain' | 'scope') => post({ type: 'toggle', chain: index, button });
+		showMenu(event.clientX, event.clientY, [
+			...own,
+			...(own.length ? ['separator' as const] : []),
+			{ label: 'Show in the code', run: () => post({ type: 'reveal', chain: index }) },
+			{ label: 'Color...', run: () => this.page.colors.show(strip.querySelector<HTMLElement>('.color-dot') ?? strip, index, chain) },
+			{ label: chain.gain === undefined ? 'Put a fader on the gain' : 'Take the gain fader out of the code', run: () => toggle('gain') },
+			{ label: chain.scope ? 'Take the scope out of the code' : 'Add a scope to the code', run: () => toggle('scope') },
+			{ label: this.page.cables.shown ? 'Back to the faders' : 'Show the sidechain cables', run: () => post({ type: 'turn' }) },
+		]);
+	}
 
+	/** The color's edge and its dot, the fold button and the name of a strip. */
+	private head(strip: HTMLElement, chain: MixerChain, index: number, open: boolean, more: boolean): void {
+		strip.appendChild(el('span', 'color-bar'));
 		const head = strip.appendChild(el('header'));
 		const fold = head.appendChild(foldButton(open));
 		fold.title = open ? 'Fold: only the gain fader' : 'Unfold: every slider of the chain';
 		fold.disabled = !more;
 		fold.addEventListener('click', () => {
 			this.page.setOpen(chain.name, !open);
+		});
+		const dot = head.appendChild(el('button', 'color-dot'));
+		dot.title = `Track color: ${chain.colorName ?? chain.color ?? 'auto'}${chain.colorExplicit ? '' : ' (auto)'}. Click to change`;
+		dot.setAttribute('aria-label', 'Track color');
+		dot.addEventListener('click', (event) => {
+			event.stopPropagation();
+			this.page.colors.show(dot, index, chain);
 		});
 		// A bare chain (a song without labels, as most snippets) is the whole song: it takes the file's name.
 		const song = this.page.song();
@@ -102,17 +125,13 @@ export class ChainStrip {
 	/** The faders a strip shows: the gain on the chain's meter, and every other slider when it is unfolded. */
 	private faders(body: HTMLElement, m: MixerModel, chain: MixerChain, index: number, shown: number[]): void {
 		const faders = body.appendChild(el('div', 'faders'));
-		const toggleGain = () => post({ type: 'toggle', chain: index, button: 'gain' });
 		for (const i of shown) {
 			const isGain = i === chain.gain;
 			const box = faders.appendChild(this.page.fader(must(m.sliders[i], 'the slider of a fader'), index, isGain));
 			// The gain fader sits on the chain's level meter, as in Live's mixer.
-			if (isGain) {
-				this.page.meters.add(box, String(index));
-				clickToToggle(box.querySelector('input')!, toggleGain, 'Drag to set the gain. Click the triangle to take the gain fader out of the code');
-			}
+			if (isGain) this.page.meters.add(box, String(index));
 		}
-		if (chain.gain === undefined) faders.insertBefore(this.noFader(index, toggleGain), faders.firstChild);
+		if (chain.gain === undefined) faders.insertBefore(this.noFader(index, () => post({ type: 'toggle', chain: index, button: 'gain' })), faders.firstChild);
 	}
 
 	/** A part whose gain is no slider: its meter, and the gain as the code has it. A click makes it a slider. */
@@ -184,18 +203,4 @@ export function backPlate<T extends HTMLElement | undefined>(strip: HTMLElement,
 	if (socket) plate.append(el('span', 'back-label', 'orbit'), el('span', 'back-orbit', out), socket);
 	else plate.append(el('span', 'back-label', out));
 	return socket as T;
-}
-
-/**
- * A click on the fader's triangle, without moving it, calls `toggle`; a drag still moves the fader. A click elsewhere in
- * the lane moves the value there, as a range input does, so it is not a toggle either.
- */
-function clickToToggle(input: HTMLInputElement, toggle: () => void, title: string): void {
-	input.title = title;
-	let start: { y: number; value: string } | undefined;
-	input.addEventListener('pointerdown', (event) => (start = { y: event.clientY, value: input.value }));
-	input.addEventListener('pointerup', (event) => {
-		if (start && Math.abs(event.clientY - start.y) < 3 && input.value === start.value) toggle();
-		start = undefined;
-	});
 }

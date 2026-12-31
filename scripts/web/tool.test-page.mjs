@@ -7,6 +7,8 @@ import { testCurve } from './curve.test-page.mjs';
 import { testRows } from './rows.test-page.mjs';
 import { testSamples } from './samples.test-page.mjs';
 import { testSession } from './session.test-page.mjs';
+import { testWords } from './words.test-page.mjs';
+import { testFaders } from './faders.test-page.mjs';
 
 const SONG = '// @title First song\nsetcpm(120/4)\n$bass: note("c2*4").s("sawtooth").lpf(400).gain(slider(0.5, 0, 1))\n$hats: s("hh*8").gain(.3)\n';
 const LINKED = '// @title From a friend\nsetcpm(120/4)\n$lead: note("c4 e4 g4").s("triangle").gain(.5)\n';
@@ -151,7 +153,7 @@ export async function testTool(tab, base, check) {
 	check('the Arrangement shows the parts', await shows('the Arrangement', `document.querySelector('.view-webview .viewport-song').innerText.includes('bass')`));
 	await shot('web-tool-arrangement');
 	await click('.strip-view[data-view="session"]');
-	check('the Session has its columns and rows', await shows('the grid', `(() => { const at = (selector, n = 0) => document.querySelectorAll('.view-webview .grid > ' + selector)[n].getBoundingClientRect(); return at('.slot').x === at('.title').x && at('.slot').y > at('.title').y && at('.status', 1).x > at('.status').x && at('.status').y > at('.slot').y; })()`));
+	check('the Clips view has its columns and rows', await shows('the grid', `(() => { const at = (selector, n = 0) => document.querySelectorAll('.view-webview .grid > ' + selector)[n].getBoundingClientRect(); return at('.slot').x === at('.title').x && at('.slot').y > at('.title').y && at('.status', 1).x > at('.status').x && at('.status').y > at('.slot').y; })()`));
 	await shot('web-tool-session');
 	await testStrip(tab, { shows, check });
 	await click('.strip-view[data-view="code"]');
@@ -160,6 +162,8 @@ export async function testTool(tab, base, check) {
 	await testRows(tab, { text, replaceText, shows, check });
 	await testCurve(tab, { text, replaceText, shows, check });
 	await testSamples(tab, { text, replaceText, shows, check });
+	await testWords(tab, { replaceText, shows, check });
+	await testFaders(tab, { text, replaceText, shows, check });
 	await testDock(tab, { replaceText, shows, check });
 	await replaceText(first);
 

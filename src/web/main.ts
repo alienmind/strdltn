@@ -294,12 +294,16 @@ class WebEditor {
 	private async share(): Promise<void> {
 		const text = this.tabs.activeTab?.kind === 'song' ? await this.host.ask('strdltn.web.activeText') : undefined;
 		const own = await this.host.ask('strdltn.web.ownSamples');
-		openShare(typeof text === 'string' ? text : undefined, Array.isArray(own) ? own.map(String) : [], (song) => this.host.post({ type: 'song', ...sharedSong(song) }));
+		const shared = typeof text === 'string' ? { text, own: Array.isArray(own) ? own.map(String) : [], goTo: (offset: number) => this.host.run('strdltn.web.goTo', offset) } : undefined;
+		openShare(shared, (song) => this.host.post({ type: 'song', ...sharedSong(song) }));
 	}
 
 	private address(): void {
 		const { song, problem } = fromAddress();
-		if (song) this.host.post({ type: 'song', ...song });
+		if (song) {
+			this.host.post({ type: 'song', ...song });
+			void this.prompts.notice('This song came in a link. A song is a program and can read the files you keep on this page: play it only if you trust who sent it.');
+		}
 		if (problem) void this.prompts.notice(problem, 'error');
 	}
 

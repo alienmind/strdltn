@@ -75,6 +75,17 @@ export async function testSamples({ js, click, shot, press }, { text, replaceTex
 	await drop(`document.querySelector('.view-webview .cm-line')`, 'line.wav', 1);
 	check('a file on the code is a line', await written('the line', '$line: s("line")'), await text());
 
+	await click('.rail-button[title^="Share"]');
+	const rows = `[...document.querySelectorAll('dialog .missing tr')].slice(1)`;
+	check('Share lists the samples that are not in the link', await shows('the list', `${rows}.some((row) => row.innerText.includes('line'))`), await js(`${rows}.map((row) => row.innerText)`));
+	const link = () => js(`document.querySelector('dialog .link-row .field').value`);
+	const before = await link();
+	await js(`(() => { const select = ${rows}[0].querySelector('select'); select.value = 'sound:square'; select.dispatchEvent(new Event('change')); })()`);
+	check('another sound in its place changes the link and not the song', (await link()) !== before && !(await text()).includes('// strdltn:'));
+	await shot('web-share-missing');
+	await js(`${rows}[0].querySelector('.link').click()`);
+	check('a click on where it is used goes to the line', await shows('the code', `!document.querySelector('dialog')`));
+
 	await click('.rail-button[title="Files"]');
 	await js(`document.querySelector('.file-row[data-path$="samples"] .file-name')?.click()`);
 	const files = () => js(`[...document.querySelectorAll('.file-row')].map((row) => row.dataset.path).filter((path) => path.includes('samples/')).map((path) => path.split('samples/')[1]).join()`);

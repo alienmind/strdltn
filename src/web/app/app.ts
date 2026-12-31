@@ -1,6 +1,6 @@
 // The web editor as an app: it can be installed, it starts without a network, and it says when a new version is there.
 // The files of a version are kept by the service worker (worker.ts).
-import { takenVersion, type VersionQuestion, versionLabel } from '../../shared/appVersion';
+import { sourceUrl, takenVersion, type VersionQuestion, versionLabel } from '../../shared/appVersion';
 import type { Host } from '../host';
 import type { Prompts } from '../prompts';
 import type { StatusBar } from '../statusBar';
@@ -154,6 +154,8 @@ export class App {
 	private tag(): void {
 		const label = versionLabel(__VERSION__, __BUILD__);
 		this.status.own(label, `strdltn ${label}. Click to look for a new version`, () => void this.update(label));
+		// The license asks a page for the source of exactly what it runs.
+		this.status.own('Source', 'The source code of this version, on GitHub (AGPL-3.0)', () => window.open(sourceUrl(__BUILD__), '_blank', 'noopener'));
 	}
 
 	private async update(label: string): Promise<void> {

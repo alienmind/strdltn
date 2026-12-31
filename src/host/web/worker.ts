@@ -19,6 +19,7 @@ import { openValues, settings, stores } from './settings';
 import { answered, onShell, post } from './shell';
 import { openSong } from './songsIn';
 import { opened, Store } from './store';
+import { texts } from './tabs';
 import { OPEN_TABS, window } from './window';
 
 /** The API of the tool, for the test of the page (`strdltn.web.api`). */
@@ -27,6 +28,10 @@ let api: StrdltnApi | undefined;
 function registerCommands(): void {
 	actions.register('strdltn.web.saveAll', () => documents.saveAll());
 	actions.register('strdltn.web.activeText', () => window.active?.place && documents.at(window.active.place)?.text);
+	actions.register('strdltn.web.goTo', async (offset: number) => {
+		const song = window.active?.place && documents.at(window.active.place);
+		if (song) await texts.open(song, offset);
+	});
 	actions.register('strdltn.web.ownSamples', async () => {
 		const song = window.active?.place && documents.at(window.active.place);
 		return song ? soundsNamed(song.text, await sampleNames(await samplesFolderOf(song))) : [];

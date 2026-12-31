@@ -42,7 +42,7 @@ export interface ArrangementActions {
 	/** The Browser on its first screen, to pick a sound for a new part. */
 	addPart(): void;
 	/** The Devices view on a part: a click on its title in the Session. */
-	devices(chain: number): void;
+	devices(chain: number, quiet: boolean): void;
 	/** Shows the code at `offset` in the song's editor: a double click on a clip of a part made by code. */
 	reveal(document: Song, offset: number): void;
 	/** Evaluates the song again if it plays, so an edit of its clips is heard. */
@@ -357,7 +357,7 @@ export class ArrangementView {
 			case 'addPart':
 				return this.actions.addPart();
 			case 'devices':
-				return this.showDevices(message.chain);
+				return this.showDevices(message.chain, message.quiet);
 			case 'automationPoints':
 				if (this.document) void this.actions.automationPoints(this.document, message.key, message.points);
 				return;
@@ -446,9 +446,9 @@ export class ArrangementView {
 		this.post({ type: 'clipLaunches', launches: this.launches, rows: [...this.launchRows] });
 	}
 
-	private showDevices(part: number): void {
+	private showDevices(part: number, quiet = false): void {
 		const chain = this.partLanes().parts[part]?.chain;
-		if (chain !== undefined) this.actions.devices(chain);
+		if (chain !== undefined) this.actions.devices(chain, quiet);
 	}
 
 	/**

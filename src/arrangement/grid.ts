@@ -100,6 +100,9 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 		this.root.tabIndex = -1;
 		this.root.addEventListener('keydown', (event) => this.key(event));
 		this.root.addEventListener('focusin', (event) => this.pick(event.target));
+		// The Devices follow the hand, as Live's track selection. Not the focus: a redraw gives that back by itself.
+		this.root.addEventListener('click', (event) => this.tellPart(event.target));
+		this.root.addEventListener('keyup', (event) => event.key.startsWith('Arrow') && this.tellPart(event.target));
 		// A press with Shift, or the right button on several selected cells, would move the focus and lose the selection.
 		this.root.addEventListener('mousedown', (event) => {
 			const place = this.cellOf(event.target);
@@ -119,6 +122,11 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 			(cell) => this.markDrop(cell),
 			(cell, files) => this.dropSamples(cell, files),
 		);
+	}
+
+	private tellPart(target: EventTarget | null): void {
+		const column = this.cellOf(target)?.column;
+		if (!isTouch() && column !== undefined && column < this.song.tracks.length) this.post({ type: 'devices', chain: column, quiet: true });
 	}
 
 	/** The keys go to the selected cell from now on. */

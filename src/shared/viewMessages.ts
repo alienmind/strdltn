@@ -92,7 +92,7 @@ const ARRANGEMENT: Checks = {
 	clipRename: { chain: isIndex, key: isText },
 	toggle: { chain: isIndex, button: muteOrSolo },
 	openClip: { chain: isIndex, bar: isNumber, clip: optional(isText) },
-	devices: { chain: isIndex },
+	devices: { chain: isIndex, quiet: optional(isFlag) },
 	automationPoints: { key: isText, points: listOf(isPoint) },
 	automationOn: { key: isText, on: isFlag },
 };

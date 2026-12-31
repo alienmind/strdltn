@@ -91,6 +91,11 @@ function choose(p: Parts, view: PartsView, chain: number): void {
 	p.partsShown.set(view, 'chosen');
 }
 
+/** A part was clicked in the Session: the Devices show it, unless they show several parts by choice. */
+export function followPart(p: Parts, chain: number): void {
+	if (p.partsShown.mode('devices') === 'chosen') choose(p, 'devices', chain);
+}
+
 /** The Devices of part `chain`, in sight. */
 export async function showDevices(p: Parts, chain: number): Promise<void> {
 	choose(p, 'devices', chain);

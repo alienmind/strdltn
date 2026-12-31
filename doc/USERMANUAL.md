@@ -539,6 +539,8 @@ move it, and a right click also has **Length...**. Ctrl+Shift+I makes a new scen
 bars after it move in every part, in the automation and in everything else that lasts the whole song. Code that counts the bars of
 the song as a number cannot be moved: a notice says so.
 
+The Devices show the part whose cell or title you clicked last.
+
 A whole part is edited on its title, at the top of its column. Drag the title to move the part left or right, with Ctrl for a copy.
 Click it, then Ctrl+X, Ctrl+C, Ctrl+D and Delete cut, copy, duplicate and delete the part, and Ctrl+Left and Ctrl+Right move it. After a
 cut or a copy, Ctrl+V on a title or a cell, or **Paste** in the menu of a right click, puts the part in front of that column; beside the

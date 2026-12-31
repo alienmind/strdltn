@@ -423,7 +423,8 @@ export type FromArrangement =
 	 */
 	| { type: 'openClip'; chain: number; bar: number; clip?: string; generated?: boolean }
 	/** The title of a part in the Session: the Devices view shows that part. */
-	| { type: 'devices'; chain: number }
+	/** The devices of a part, brought to the front; with `quiet` only when their view is open. */
+	| { type: 'devices'; chain: number; quiet?: boolean }
 	/** A sound for a new part: the Browser. */
 	| { type: 'addPart' }
 	/** A lane after an edit of its breakpoints (sent on mouse-up). No points: the lane is taken out. */

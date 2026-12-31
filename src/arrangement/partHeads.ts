@@ -78,7 +78,10 @@ export class PartHeads {
 		if (track.color) title.style.setProperty('--track-color', track.color);
 		// A phone has no cursor in sight that would choose the part of the Devices.
 		if (isTouch()) title.addEventListener('click', () => this.post({ type: 'devices', chain: column }));
-		title.addEventListener('focus', () => (this.picked = column));
+		title.addEventListener('focus', () => {
+			this.picked = column;
+			if (!isTouch()) this.post({ type: 'devices', chain: column, quiet: true });
+		});
 		title.addEventListener('keydown', (event) => this.key(event, column));
 		title.addEventListener('contextmenu', (event) => {
 			event.preventDefault();

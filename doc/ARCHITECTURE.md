@@ -3069,6 +3069,9 @@ clip with no run (`add`). A plain part turns into clip form either way. Ctrl+R o
 input box. Measured in a probe on 2026-11-30 on `strdltn-template/demo.strudel` and `strdltn-template/examples/12-video.strudel`: after a
 click on the scene OUTRO every lit cell, in the bottom-panel view (since removed) and in the song's viewport, was on the OUTRO row.
 
+**The Devices follow.** A click on a cell or a title, or an arrow key, sends `devices` with `quiet`: the Devices show that part when
+they are set to one chosen part, and the view is not opened for it (`followPart` in `src/extension/partChoice.ts`).
+
 **Blocks and scenes.** `GridEdits` (`src/arrangement/gridEdit.ts`) turns keys and menus into messages. Several cells
 (`src/shared/sessionBlock.ts`) are the gestures of each cell with a `slot` that says which copied clip a paste takes; the host makes
 one text of them (`blockGestures` in `src/shared/partGesture.ts`), so a block is one undo step, and a part that cannot be edited is

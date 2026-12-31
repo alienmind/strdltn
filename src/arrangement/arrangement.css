@@ -207,6 +207,8 @@
 	.ring.color-2 { --ring: var(--strdltn-ring-3); }
 	.scene.playing { border-left-color: var(--strdltn-play); }
 	.scene.playing .tri { background: var(--strdltn-play); }
+	/* A clip of the scene plays: the button stops it, and shows a square. */
+	.scene.stops .tri { height: auto; aspect-ratio: 1; background: var(--strdltn-play); clip-path: none; }
 	/* It stays until another scene or Back to Arrangement. */
 	.scene.held .count::after { content: '\21bb'; margin-left: 3px; color: var(--strdltn-play); font-size: 12px; }
 	.status { height: 26px; display: flex; align-items: center; justify-content: center; gap: 4px; background: var(--strdltn-surface-raised); }

@@ -531,7 +531,8 @@ are the orders of its slices.
 
 Click a scene's name, at the right, to launch it. It plays again and again until you launch another one, as in Live, so you
 can play the song live, scene by scene: the next scene is selected, so Enter launches it. **Back to Arrangement**, which lights beside Undo and Redo, lets the song play on from there, with
-every part back in it. A song that says nowhere how long it is does not stay in a scene.
+every part back in it. While a clip of a scene plays, the scene's button is a square: a click stops every part that plays in that row, and the
+others go on. A song that says nowhere how long it is does not stay in a scene.
 
 A scene is edited on its name: Ctrl+R renames it, Ctrl+D duplicates it, Delete takes it out, a drag or Ctrl+Up and Ctrl+Down
 move it, and a right click also has **Length...**. Ctrl+Shift+I makes a new scene of the clips that play now. The

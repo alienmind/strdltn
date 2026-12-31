@@ -76,6 +76,21 @@ export async function testSession({ js, click, shot, press, mouse }, { text, rep
 		await js(`document.querySelectorAll('.session .slot')[2].dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
 		check('a double click on its cell makes a clip there', await written('the clip', '{ A: "~" }'), await text());
 	}
+	/** The button of a scene: play, or a square that stops what plays in its row. */
+	async function testSceneStop() {
+		const square = (row) => `document.querySelectorAll('.session .scene')[${row}].classList.contains('stops')`;
+		await replaceText(SONG);
+		await shows('three scenes', `document.querySelectorAll('.session .scene').length === 3 && document.querySelectorAll('.session .slot.filled').length === 5`);
+		check('a scene that does not play has a play button', !(await js(square(1))));
+		await js(`document.querySelectorAll('.session .scene')[1].click()`);
+		check('a scene with clips that play has a square', await shows('the square', `${square(1)} && !(${square(0)})`));
+		await shot('web-session-scene-stop');
+		await js(`document.querySelectorAll('.session .scene')[1].click()`);
+		check('a click on it stops its clips and brings the play button back', await shows('silence', `!document.querySelector('.session .slot.playing') && !(${square(1)})`));
+		check('the song itself goes on', await js(`!!document.querySelector('.strip .play.on')`));
+		await click('.strip .stop');
+		await shows('stopped', `!document.querySelector('.strip .play.on')`);
+	}
 	const written = (what, part) => until(what, async () => (await text()).includes(part)).then(() => true, () => false);
 
 	await replaceText(SONG);
@@ -102,5 +117,6 @@ export async function testSession({ js, click, shot, press, mouse }, { text, rep
 	await shot('web-session-keys');
 	await testSelection();
 	await testColumns();
+	await testSceneStop();
 	await click('.strip-view[data-view="code"]');
 }

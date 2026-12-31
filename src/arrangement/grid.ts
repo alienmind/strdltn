@@ -13,7 +13,7 @@ import { clipName, NO_NAME } from '../shared/clipName.ts';
 import type { RingView } from '../shared/controlSurface/ring.ts';
 import type { ArrangementSection } from '../shared/controls.ts';
 import { countdownLabel } from '../shared/quantize.ts';
-import { clipProgress, type ColumnState, columnState, runProgress } from '../shared/sessionColumn.ts';
+import { clipProgress, columnsOn, type ColumnState, columnState, runProgress } from '../shared/sessionColumn.ts';
 import { blockOf, type CellBlock, type CellPlace, inBlock } from '../shared/sessionBlock.ts';
 import { clipLabel, columnCells, isFilled, pressCell, type SessionCell, type SessionRow, sessionRows } from '../shared/sessionGrid.ts';
 import type { SamplePlace } from '../shared/sampleClip.ts';
@@ -425,10 +425,17 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 		scene.appendChild(el('span', 'num', String(row + 1)));
 		scene.appendChild(el('span', 'label', section.label));
 		scene.appendChild(el('span', 'count'));
-		scene.title = `Launch ${section.label} (${section.cycles} bars from bar ${section.start + 1}) on the next boundary of the Quantization. It plays again and again until you launch another scene or press Back to Arrangement. Ctrl+D duplicates the scene, a right click has more`;
-		scene.addEventListener('click', () => {
+		scene.title = `Launch ${section.label} (${section.cycles} bars from bar ${section.start + 1}) on the next boundary of the Quantization. It plays again and again until you launch another scene or press Back to Arrangement. While a clip of ${section.label} plays, a click stops all of them. Ctrl+D duplicates the scene, a right click has more`;
+		scene.addEventListener('click', (event) => {
 			// Safari gives a clicked button no focus.
 			scene.focus();
+			const on = columnsOn(this.columns, row);
+			// The second click of a double click does not stop what the first one launched.
+			if (on.length && event.detail > 1) return;
+			if (on.length) {
+				for (const chain of on) this.post({ type: 'launchClip', chain, row });
+				return;
+			}
 			this.post({ type: 'launch', section: row });
 			// A finger has no Enter: the buttons below are for the scene it tapped.
 			if (isTouch()) return;
@@ -513,7 +520,10 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 		const { position, queued, lands } = time;
 		if (this.waitCount) this.waitCount.textContent = lands !== undefined && position !== undefined && lands > position ? countdownLabel(lands - position) : '';
 		const scene = position === undefined ? -1 : sectionAt(this.song.sections, position);
+		const states = this.song.tracks.map((_, column) => columnState(this.cells[column] ?? [], { scene, position, queuedScene: queued?.section, own: this.launches.get(column), ownRow: this.launchRows.get(column) }));
+		this.columns = position === undefined ? [] : states;
 		this.sceneButtons.forEach((button, row) => {
+			button.classList.toggle('stops', columnsOn(this.columns, row).length > 0);
 			button.classList.toggle('playing', row === scene && !this.launches.size);
 			button.classList.toggle('queued', row === queued?.section);
 			button.classList.toggle('held', row === time.held);
@@ -521,9 +531,7 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 			if (!count) return;
 			count.textContent = row === queued?.section && position !== undefined ? countdownLabel(queued.at - position) : '';
 		});
-		const states = this.song.tracks.map((_, column) => columnState(this.cells[column] ?? [], { scene, position, queuedScene: queued?.section, own: this.launches.get(column), ownRow: this.launchRows.get(column) }));
 		states.forEach((state, column) => this.tickColumn(column, state, position));
-		this.columns = position === undefined ? [] : states;
 	}
 
 	private tickColumn(column: number, state: ColumnState, position: number | undefined): void {

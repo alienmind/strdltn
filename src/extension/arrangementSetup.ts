@@ -1,12 +1,12 @@
 // The Arrangement and the Session (ArrangementView) made and wired, the view modes of a song tab, and the parts of the
 // code editor that go with them: function help, MIDI mappings, part shading.
-import { actions, type Disposable, Signal, type Song, texts, views } from '#host';
+import { actions, type Disposable, Signal, type Song, texts } from '#host';
 import { ArrangementView } from './arrangement';
 import { ClipMidi } from './clipMidi';
 import { registerMappings } from './mappings';
 import type { Parts } from './parts';
 import { SongSplit } from './songSplit';
-import { setupPartChoice, showDevices } from './partChoice';
+import { followPart, setupPartChoice, showDevices } from './partChoice';
 import { ViewModes } from './viewModes';
 
 /** What the text editor of the host shows of a song's parts, and Collapse and Expand in either editor. */
@@ -37,9 +37,9 @@ export function setupArrangement(p: Parts): Disposable[] {
 		openClip: (document, chain, bar, clip) => void p.clipOpener.open(document, chain, { from: bar, clip }),
 		addPart: () => {
 			p.browser.show({ category: 'all', group: undefined, color: undefined, query: '', chips: [] });
-			void views.reveal('strdltn.browser');
+			void p.browser.focusSearch();
 		},
-		devices: (chain) => void showDevices(p, chain),
+		devices: (chain, quiet) => void (quiet ? followPart(p, chain) : showDevices(p, chain)),
 		reveal: (document, offset) => void p.edits.revealOffset(document, offset),
 		evaluate: (document) => sessions.evaluateIfPlaying(document),
 		isPlaying: (document) => sessions.isPlaying(document),

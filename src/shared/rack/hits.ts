@@ -2,6 +2,7 @@
 // the Sequence). The engine sends a note when it hands it to the audio, some tens of milliseconds before it is heard, with
 // the time that is left: the page waits that long, so the light and the sound come together.
 import { drumBase } from '../gmDrums.ts';
+import { playedStep } from '../stepRows.ts';
 import type { SequenceRow } from './drums.ts';
 
 export interface PartHit {
@@ -13,8 +14,6 @@ export interface PartHit {
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object';
-/** Steps a note may start before its place and still count as in it: a third of a cycle is not a whole binary number. */
-const EARLY = 0.01;
 
 export function isPartHit(value: unknown): value is PartHit {
 	return isRecord(value) && typeof value.sound === 'string' && Number.isFinite(value.cycle) && Number.isFinite(value.wait);
@@ -43,7 +42,6 @@ export function hitStep(row: SequenceRow, steps: number, hit: PartHit): number |
 
 /** The step of `row` at `cycle` of the song, for the playhead; none for a row that goes back and forth or at random. */
 export function stepAt(row: SequenceRow, steps: number, cycle: number): number | undefined {
-	const length = row.hits.length;
-	if (row.dir || !length) return undefined;
-	return ((Math.floor(cycle * (row.rate ?? steps) + EARLY) % length) + length) % length;
+	// Which way a ping-pong row goes depends on the bar its clip started at, which the card does not know.
+	return row.dir === 'pingpong' ? undefined : playedStep(row, steps, cycle);
 }

@@ -6,7 +6,7 @@ import { filterGalleryItems, type FromGallery, type GalleryTab, galleryTabCounts
 import { chipGroups } from '../shared/search.ts';
 import { TAG_GROUPS } from '../shared/tags.ts';
 import { icon } from '../browser/icons.ts';
-import { playPreview, stopPreview } from '../browser/preview.ts';
+import { playPreview, setPreviewLevel, stopPreview } from '../browser/preview.ts';
 import { el, vscodeApi } from '../ui/dom.ts';
 
 const vscode = vscodeApi<FromGallery>();
@@ -350,6 +350,7 @@ window.addEventListener('message', (event: MessageEvent<ToGallery>) => {
 			render();
 			return;
 		case 'playPreview':
+			setPreviewLevel(message.level);
 			void playPreview(message.plan, (text) => post({ type: 'log', message: text }));
 			return;
 		case 'stopPreview':

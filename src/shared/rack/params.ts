@@ -51,7 +51,7 @@ export function paramOf(code: string, model: MixerModel, name: string, call: str
 	if (slider) return { ...base, ...at, kind: 'slider', slider: slider.index, value: slider.value, min: slider.min, max: slider.max, ...(slider.step ? { step: slider.step } : {}) };
 	const value = literalNumber(arg);
 	if (value !== undefined) return { ...base, ...at, ...reaching(spec, value), kind: 'literal', value };
-	return { ...base, ...at, kind: 'modulated' };
+	return { ...base, ...at, kind: 'modulated', ...(code.startsWith('/*lfo ', to) ? { lfo: true } : {}) };
 }
 
 /** `rev` in `.someCycles(rev)`, `n("<0 3>")` in `.add(...)`: the reference has no name for it, and it is the change the call makes. */

@@ -37,6 +37,19 @@ test('a song that only loops gets its first two scenes, which play the same', ()
 	assert.equal(scenes(run(code, { op: 'length', first: 0, bars: 8 }).code), 'S1 0 8, S2 8 4');
 });
 
+test('the loop of a song without scenes becomes one scene, with a length or a name', () => {
+	const loop = 'setcpm(120/4)\n\n$kick: s("bd*4")\n';
+	const { code } = run(loop, { op: 'length', first: 0, bars: 16 });
+	assert.equal(scenes(code), 'S1 0 16');
+	assert.ok(code.endsWith(loop));
+	const named = renameScene(code, 0, 'INTRO');
+	assert.equal('code' in named && scenes(named.code), 'INTRO 0 16');
+	assert.equal('code' in named && scenes(run(named.code, { op: 'duplicate', first: 0, last: 0 }).code), 'INTRO 0 16, INTRO 16 16');
+	const first = renameScene(loop, 0, 'INTRO');
+	assert.equal('code' in first && scenes(first.code), 'INTRO 0 4');
+	assert.ok('refused' in sceneEdit(loop, { op: 'length', first: 0, bars: 0.5 }));
+});
+
 test('several scenes at once, and the last one', () => {
 	assert.equal(scenes(run(SONG, { op: 'duplicate', first: 0, last: 1 }).code), 'INTRO 0 4, DROP 4 8, INTRO 12 4, DROP 16 8, OUTRO 24 4');
 	assert.match(run(SONG, { op: 'duplicate', first: 2, last: 2 }).code, /<Low@4 High@8 ~@8>/);

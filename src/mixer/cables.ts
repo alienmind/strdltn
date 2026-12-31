@@ -37,6 +37,8 @@ interface Cable extends CableSpec {
 	sag: number;
 	velocity: number;
 	last?: { from: Point; to: Point };
+	/** It has not hung yet: it comes from above, as the strips have just been turned over. */
+	falls: boolean;
 	group: SVGGElement;
 	halo: SVGPathElement;
 	path: SVGPathElement;
@@ -49,6 +51,8 @@ interface Cable extends CableSpec {
 
 const SAG_RATIO = 0.18;
 const SAG_MAX = 90;
+/** A cable that falls starts this much of its sag above its jacks. */
+const FALL = 1.6;
 const STIFFNESS = 120;
 const DAMPING = 9;
 /** An end that moved by n pixels adds n times this to the velocity: the swing. */
@@ -76,6 +80,8 @@ export class CableLayer {
 	/** The strips show their back. Else no cable is built and no frame loop runs; the specs wait for it to come back on. */
 	private visible = false;
 	private specs: CableSpec[] = [];
+	/** The cables made now fall into place. */
+	private falling = false;
 
 	/** `container` is the scrolling element the jacks live in. The layer scrolls with it and is clipped by it. */
 	constructor(private readonly container: HTMLElement) {
@@ -98,7 +104,9 @@ export class CableLayer {
 	setShown(on: boolean): void {
 		if (on === this.visible) return;
 		this.visible = on;
+		this.falling = on;
 		this.set(this.specs);
+		this.falling = false;
 	}
 
 	/** Replaces the cables. Ones with a key that was there before keep their spring. */
@@ -173,7 +181,7 @@ export class CableLayer {
 			text = group.appendChild(document.createElementNS(SVG, 'text'));
 			text.textContent = spec.label;
 		}
-		return { ...spec, sag: 0, velocity: 0, group, halo, path, plugs, pill, text };
+		return { ...spec, sag: 0, velocity: 0, falls: this.falling, group, halo, path, plugs, pill, text };
 	}
 
 	private remove(cable: Cable): void {
@@ -227,7 +235,7 @@ export class CableLayer {
 				const moved = Math.hypot(from.x - cable.last.from.x, from.y - cable.last.from.y) + Math.hypot(to.x - cable.last.to.x, to.y - cable.last.to.y);
 				cable.velocity += moved * SWING;
 			} else {
-				cable.sag = target;
+				cable.sag = cable.falls ? -target * FALL : target;
 			}
 			cable.last = { from, to };
 			if (this.reducedMotion.matches) {

@@ -18,7 +18,6 @@ import { parseArrangement } from '../shared/controls';
 import { visualLabel } from '../shared/context';
 import type { Inserted } from '../shared/newPart';
 import { insertCode } from './insert';
-import { explainError } from '../shared/errorWords';
 import { SyncClient, type SyncUpdate } from '../shared/sync';
 import { type EditorSettings, type FirmwareInfo, type FromWebview, type Mode, type SampleMap, type SoundInfo, type ToWebview } from '../shared/protocol';
 import { initMidi, listenEverywhere, midiMessage, midiScope, midiStopped, onControlChange, withMidiIn } from './midi';
@@ -27,10 +26,8 @@ import { addFirmware, deviceRequest, firmwareTransport, initSongFirmware, previe
 import { initTutorial, setTutorialHud, tutorialExtension, verifyFromPage } from './tutorial';
 import { initLimiter, setMasterLimiter, syncMasterLimiter } from './limiter';
 import { foldParts, partBlocksExtension } from './partFold';
-import { noCompletionInComments } from './commentCompletion';
 import { codeDrop } from './codeDrop';
-import { colorSquares } from './colorSquares';
-import { slashComment } from './slashComment';
+import { codeHand } from './codeHand';
 import { LineActionsGutter } from './lineActionsGutter';
 import { readPlaces } from './songPanes';
 import { Viewport } from './viewport';
@@ -38,6 +35,9 @@ import { FunctionHelp } from './functionHover';
 import { captureErrors, diagnoseMessage } from './diagnose';
 import { applyEditorSettings, sound } from './editorSettings';
 import { signatureHelp } from './signatureHelp';
+import { askWithOwn, installOwnNames } from './ownNames';
+import { explained, SongProblems } from './songProblems';
+import { caretReport } from './caretReport';
 import { isLaunchMessage, Launches } from './launches';
 import { playPreview } from './songPreview';
 import { PartHaps } from './partHaps';
@@ -73,6 +73,8 @@ const vscode = vscodeApi<FromWebview>();
 const post = (message: FromWebview) => vscode.postMessage(message);
 /** Help on a function under the pointer, asked of the host. */
 const functionHelp = new FunctionHelp(post);
+const askName = askWithOwn(() => String(mirror?.editor.state.doc ?? ''), (name) => functionHelp.ask(name));
+const songProblems = new SongProblems(() => (mode === 'editor' ? mirror?.editor : undefined));
 const lineActions = new LineActionsGutter(post);
 const log = (level: 'info' | 'warn' | 'error', message: string) => post({ type: 'log', level, message });
 const songSounds = new SongSounds(log, cachedFolder);
@@ -137,6 +139,7 @@ const firmwareStore = new FirmwareStoreReads(post);
 const audioProbe = new AudioProbePage(() => mirror?.repl?.scheduler, () => strudelWebaudio.getAudioContext(), post);
 
 captureErrors(log);
+installOwnNames();
 initMidi(post, log);
 
 window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
@@ -195,7 +198,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			void take(message);
 			break;
 		case 'preview':
-			void preview(message.name, message.index);
+			void preview(message.name, message.index, message.level);
 			break;
 		case 'insert':
 			insert(message);
@@ -376,12 +379,14 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			samplePrefetch.evaluated();
 			partHaps.evaluated();
 			lens.songEvaluated(mirror.code);
+			songProblems.evaluated(mirror.code);
 			pruneFm1(mirror.code);
 			rememberSliders(meta?.widgets ?? []);
 			rememberKnobs(mirror.code);
 			if (mode === 'stage') fillDock(meta?.widgets ?? []);
 			showErrorToast(undefined);
 			viewport().evaluated();
+			launches.evaluated();
 			syncMasterLimiter();
 			songPlugins.transportChanged();
 			postClock();
@@ -394,7 +399,8 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		onEvalError: (error: Error & { pos?: unknown }) => {
 			visuals.afterEval(false);
 			log('error', `eval: ${error.message}`);
-			const { message, place } = explainError(mirror.code, error);
+			const { message, place } = explained(mirror.code, error);
+			songProblems.evaluated(mirror.code);
 			partHaps.evalFailed({ message, from: place?.from });
 			showErrorToast(message, place);
 			post({ type: 'evaluated', error: { message, from: place?.from, to: place?.to } });
@@ -419,25 +425,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			}),
 		),
 	});
-	// The Rack of the Devices view follows the part under the cursor. Sent once the cursor rests, not on every key.
-	let caretTimer: ReturnType<typeof setTimeout> | undefined;
-	let caretSent = '';
-	mirror.editor.dispatch({
-		effects: StateEffect.appendConfig.of(
-			EditorView.updateListener.of((update) => {
-				if (!update.selectionSet || mode !== 'editor') return;
-				clearTimeout(caretTimer);
-				caretTimer = setTimeout(() => {
-					// The anchor too: a selection over several parts shows a Rack for each.
-					const { head, anchor } = mirror.editor.state.selection.main;
-					if (`${head}:${anchor}` === caretSent) return;
-					caretSent = `${head}:${anchor}`;
-					post({ type: 'caret', offset: head, anchor });
-				}, 200);
-			}),
-		),
-	});
-	mirror.editor.dispatch({ effects: StateEffect.appendConfig.of([slashComment(), noCompletionInComments(), colorSquares(), codeDrop(post, () => mirror.editor, showErrorToast), EditorView.updateListener.of((update: { docChanged: boolean }) => void (update.docChanged && songViewport?.changed()))]) });
+	mirror.editor.dispatch({ effects: StateEffect.appendConfig.of([codeHand(post, { say: showErrorToast, replay: () => void (playing() && play()) }), codeDrop(post, () => mirror.editor, showErrorToast), EditorView.updateListener.of((update: { docChanged: boolean }) => void (update.docChanged && songViewport?.changed()))]) });
 
 	installTestHook({
 		editor: () => mirror.editor,
@@ -453,7 +441,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 	mirror.evaluate = () => play();
 
 	if (mode === 'editor') mirror.editor.dispatch({ effects: StateEffect.appendConfig.of(lineActions.extension()) });
-	if (mode === 'editor') mirror.editor.dispatch({ effects: StateEffect.appendConfig.of([tutorialExtension(), partBlocksExtension('tint'), functionHelp.extension(), signatureHelp((name) => functionHelp.ask(name))]) });
+	if (mode === 'editor') mirror.editor.dispatch({ effects: StateEffect.appendConfig.of([tutorialExtension(), partBlocksExtension('tint'), functionHelp.extension(askName), signatureHelp(askName), songProblems.extension(), caretReport(post)]) });
 	initTutorial({ post, editor: () => mirror?.editor, audio: () => strudelWebaudio.getAudioContext(), play });
 	listenIfTheCodeHasKnobs();
 	sliderGestures(mirror.editor.dom, (from) => post({ type: 'knobLearnAt', from }));
@@ -555,6 +543,7 @@ function publishSounds(): void {
 			urls: sampleUrls(data.samples),
 		}));
 	post({ type: 'sounds', sounds });
+	songProblems.soundsChanged();
 }
 
 /** Sends this editor's unconfirmed changes to the host, one push at a time. */
@@ -587,7 +576,7 @@ function applyFromHost(changes: unknown): void {
 }
 
 function insert(what: Inserted): void {
-	if (mirror) post({ type: 'inserted', part: insertCode(mirror.editor, what) });
+	if (mirror) post({ type: 'inserted', part: insertCode(mirror.editor, { ...what, covered: viewport().mode !== 'strudel' }) });
 }
 
 /**
@@ -638,9 +627,9 @@ function play(): Promise<void> {
  * tried against the music, as the preview of Live does with "Raw" off. One cycle is a bar
  * of four beats, the same rule the firmware clock uses.
  */
-function preview(name: string, index: number): Promise<void> {
+function preview(name: string, index: number, level: number): Promise<void> {
 	// A silent page: the preview plays in the engine page.
-	return !sound.here ? Promise.resolve() : withAudio(() => playPreview(name, index, { scheduler: () => mirror?.repl?.scheduler, log: (line) => log('info', line), firmware: previewFirmwares }));
+	return !sound.here ? Promise.resolve() : withAudio(() => playPreview(name, index, level, { scheduler: () => mirror?.repl?.scheduler, log: (line) => log('info', line), firmware: previewFirmwares }));
 }
 
 /** One line on what the page looks like after a play. The integration test reads it. */
@@ -1021,7 +1010,7 @@ async function sampleActivity(run: number): Promise<void> {
 	const chains = activities(out, failed);
 	work += performance.now() - slice;
 	if (run !== activityRun) return;
-	const report: ActivityReport = { sections, sampled, chains, ms: Math.round(work) };
+	const report: ActivityReport = { code, sections, sampled, chains, ms: Math.round(work) };
 	activityStale = false;
 	log('info', `activity: ${chains.length} parts, ${sampled.length} bars, ${report.ms} ms`);
 	post({ type: 'activity', report });
@@ -1128,7 +1117,8 @@ function viewport(): Viewport {
 	const code = document.getElementById('editor')!;
 	songViewport ??= new Viewport({
 		say: showErrorToast,
-		preview: (sound) => void preview(sound.split(':')[0] ?? sound, Number(sound.split(':')[1] ?? 0)),
+		// Asked by a finger on a clip or a step: at full level, as the part itself.
+		preview: (sound) => void preview(sound.split(':')[0] ?? sound, Number(sound.split(':')[1] ?? 0), 1),
 		code,
 		host: document.body,
 		post,

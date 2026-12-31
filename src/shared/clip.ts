@@ -7,20 +7,14 @@
 // Parsed with acorn, with the options of upstream's transpiler, as src/shared/chains.ts does.
 import { readChains, walk } from './chains.ts';
 import { type AstNode as Node, parseSong } from './ast.ts';
-import { type Literal, literalOf, miniOf, spine } from './callSpine.ts';
+import { type Literal, literalOf, spine } from './callSpine.ts';
+import { type DrumStrings, drumStringsOf } from './drumStrings.ts';
 import { type Followed, follow, type SharedCode, sharedAt } from './follow.ts';
 import { litCode, offSelectors, partForm, selectorClipTexts } from './partClips.ts';
 
 export type { Literal } from './callSpine.ts';
 
 export type ClipKind = 'melody' | 'drums';
-
-/** One string of a drum part's sound and the calls written after it: `"hh*8".swingBy(0.2, 8)`. */
-export interface DrumString {
-	literal: Literal;
-	/** Each call's name and its arguments as code. */
-	calls: { name: string; args: string[] }[];
-}
 
 export interface ClipSource {
 	kind: ClipKind;
@@ -37,7 +31,7 @@ export interface ClipSource {
 	 * Drums whose sound is `stack("bd*4", "hh*8".swingBy(0.2, 8))` or `"hh*8".palindrome()`: rows that play their own way
 	 * (steps.ts). `from` and `to` span the whole argument, what a write replaces; `literal` is then undefined.
 	 */
-	drumStrings?: { from: number; to: number; strings: DrumString[] };
+	drumStrings?: DrumStrings;
 	/** A part in clip form (partClips.ts): the clip whose string `literal` is, and every clip of the part. */
 	clip?: string;
 	clips?: string[];
@@ -158,7 +152,9 @@ function kindOf(code: string, expression: Node, program: Node): ClipKind | undef
 		// A part of clips is a drum part when one clip is: a sample of the user in another clip does not change that.
 		const drumSound = names.has('bank') || (clipTexts ? clipTexts.some(drumWords) : soundText !== undefined && drumWords(soundText));
 		const head = calls[0]?.name ?? '';
-		if ((head === 's' || head === 'sound') && drumSound) return 'drums';
+		// With no sound in any clip yet it is a drum part too: the steps are the editor that can put the first one in.
+		const silent = clipTexts?.every((text) => !/[A-Za-z]/.test(text));
+		if ((head === 's' || head === 'sound') && (drumSound || silent)) return 'drums';
 		if (names.has('note') || names.has('chord') || (names.has('n') && names.has('scale'))) return 'melody';
 		if (names.has('n') && !drumSound && sound) return 'melody';
 		if (drumSound && sound) return 'drums';
@@ -256,25 +252,6 @@ function sharedIn(code: string, offset: number): Pick<ClipSource, 'shared'> {
 	return shared ? { shared } : {};
 }
 
-/** `stack("a", "b".rev())` or `"b".rev()`: every item a string, with or without calls after it. Undefined for anything else. */
-function drumStringsOf(code: string, node: Node | undefined): ClipSource['drumStrings'] {
-	if (!node || node.type !== 'CallExpression') return undefined;
-	const items: (Node | undefined)[] = node.callee.type === 'Identifier' && node.callee.name === 'stack' ? node.arguments : [node];
-	const strings = items.map((item) => stringWithCalls(code, item));
-	if (!strings.length || strings.some((x) => !x)) return undefined;
-	return { from: node.start, to: node.end, strings: strings as DrumString[] };
-}
-
-function stringWithCalls(code: string, node: Node | undefined): DrumString | undefined {
-	const calls: DrumString['calls'] = [];
-	while (node?.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed) {
-		calls.unshift({ name: node.callee.property.name, args: (node.arguments as Node[]).map((a) => code.slice(a.start, a.end)) });
-		node = node.callee.object;
-	}
-	const literal = miniOf(code, node);
-	return literal ? { literal, calls } : undefined;
-}
-
 /** Clip `clip` (or the first) of a part in clip form: its string is what the editors show and write. */
 function clipOfPart(code: string, clip: string | undefined, source: ClipSource): ClipSource {
 	const form = partForm(code, source.chain);
@@ -283,7 +260,8 @@ function clipOfPart(code: string, clip: string | undefined, source: ClipSource):
 	const entry = entries.find((e) => e.key === clip) ?? entries[0];
 	if (!entry) return { ...source, reason: 'the part has no clips' };
 	const named: ClipSource = { ...source, clip: entry.key, clips: entries.map((e) => e.key) };
-	return entry.literal ? { ...named, literal: entry.literal } : { ...named, reason: `clip ${entry.key} is not a plain string` };
+	if (entry.literal) return { ...named, literal: entry.literal };
+	return entry.strings && source.kind === 'drums' ? { ...named, drumStrings: entry.strings } : { ...named, reason: `clip ${entry.key} is not a plain string` };
 }
 
 /** One text edit, offsets into the code. */

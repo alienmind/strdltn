@@ -243,16 +243,21 @@ export function timeEdit(song: string, edit: TimeEdit): SceneEditResult {
 /** The song after `edit`, or why its scenes cannot be edited. */
 export function sceneEdit(song: string, edit: SceneEdit): SceneEditResult {
 	const { sections } = parseArrangement(song);
+	if (!sections.length && edit.op === 'length') return firstScenes(song, [{ label: 'S1', cycles: edit.bars }]);
 	if (!sections.length && edit.op !== 'delete') return firstScenes(song);
 	const retime = retimeOf(edit, sections);
 	if ('refused' in retime) return retime;
 	return write(song, retime, sectionsAfter(edit, sections));
 }
 
-/** A song that only loops has no scenes: its loop becomes the first one, and a second one starts out the same. */
-function firstScenes(song: string): SceneEditResult {
-	const wanted = [1, 2].map((number, i) => ({ label: `S${number}`, start: i * FIRST_SCENE, cycles: FIRST_SCENE }));
-	const length = String(2 * FIRST_SCENE);
+const TWO_SCENES = [{ label: 'S1', cycles: FIRST_SCENE }, { label: 'S2', cycles: FIRST_SCENE }];
+
+/** A song that only loops has no scenes: its loop becomes the first one. A new or a second one starts out the same. */
+function firstScenes(song: string, scenes: readonly { label: string; cycles: number }[] = TWO_SCENES): SceneEditResult {
+	if (!scenes.every(({ cycles }) => Number.isInteger(cycles) && cycles >= 1)) return { refused: 'a scene is a whole number of bars long' };
+	let bars = 0;
+	const wanted = scenes.map((scene) => ({ ...scene, start: (bars += scene.cycles) - scene.cycles }));
+	const length = String(bars);
 	const [header] = headerEdits(song, LENGTH_HEADER, length, `// @length ${length}\n${scenesComment(wanted)}`);
 	const code = header ? song.slice(0, header.from) + header.insert + song.slice(header.to) : song;
 	return sameScenes(parseArrangement(code).sections, wanted) ? { code, counted: 0 } : { refused: 'the scenes of this song are made by code: change them there' };
@@ -261,6 +266,7 @@ function firstScenes(song: string): SceneEditResult {
 /** Scene `index` under another name; the list of scenes is where a song keeps them. */
 export function renameScene(song: string, index: number, label: string): SceneEditResult {
 	const { sections } = parseArrangement(song);
+	if (!sections.length) return firstScenes(song, [{ label, cycles: FIRST_SCENE }]);
 	const wanted = sections.map((section, i) => (i === index ? { ...section, label } : section));
 	const total = sections.reduce((sum, section) => sum + section.cycles, 0);
 	const [edit] = sceneListEdit(song, total, wanted);

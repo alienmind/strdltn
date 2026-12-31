@@ -6,6 +6,7 @@
 // the shapes the song's webview uses (src/shared/protocol.ts), so the page runs the webview's own handlers on them and
 // the host routes what comes up as if the song's webview had sent it. Read here from `unknown`, field by field.
 import { readBytes } from './bytesJson.ts';
+import { previewLevel } from './preview.ts';
 import type { ClipLaunch, ClipLaunchView } from './clipLaunch';
 import type { DeviceInfo, DeviceRequest } from './devices';
 import type { MidiOut, MidiPorts } from './midi';
@@ -108,7 +109,7 @@ export function readToPage(value: unknown): ToPage | undefined {
 		case 'limiter':
 			return typeof value.on === 'boolean' ? { type: 'limiter', on: value.on } : undefined;
 		case 'preview':
-			return str(value.name) && Number.isInteger(value.index) ? { type: 'preview', name: value.name, index: value.index as number } : undefined;
+			return str(value.name) && Number.isInteger(value.index) ? { type: 'preview', name: value.name, index: value.index as number, level: previewLevel(value.level) } : undefined;
 		case 'slider':
 			return str(value.id) && num(value.value) ? { type: 'slider', id: value.id, value: value.value } : undefined;
 		case 'device': {

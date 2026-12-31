@@ -67,6 +67,8 @@ export class CellDrag {
 		if (!from.moved && Math.hypot(event.clientX - from.x, event.clientY - from.y) < FAR) return;
 		if (!from.lifted) return this.cancel();
 		if (!from.moved && from.touch) closeMenu();
+		// The titles are at the edge of the view: a hand that goes a little over it still drags.
+		if (!from.moved && !from.touch) this.root.setPointerCapture(event.pointerId);
 		from.moved = true;
 		if (from.touch) this.scrollAtEdge(event);
 		this.grid.markDrop(this.target(event));

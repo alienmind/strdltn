@@ -41,7 +41,7 @@ function setup(code = SONG) {
 		for (let i = 0; i < bars * 4; i++) played.push(...(await tick()));
 		return [...new Set(played.map(Math.floor))];
 	};
-	return { launch, posts, shifts, run, scheduler };
+	return { launch, posts, shifts, run, scheduler, setCode: (next: string) => void (code = next) };
 }
 
 test('a launched scene plays again and again, until the next one', async () => {
@@ -108,4 +108,39 @@ test('a clip that loops goes on where it was when the time line moves', () => {
 	const segments: ClipSegment[] = [{ from: 5, mode: { kind: 'loop', start: 0, length: 3 } }];
 	const at = (cycle: number, list: ClipSegment[]) => clipPieces(list, cycle, cycle + 0.5).map((p) => p.begin + (p.offset ?? 0));
 	assert.deepEqual(at(6, segments), at(4, segments.map((s) => ({ ...s, from: s.from - 2 }))));
+});
+
+test('scenes typed while a scene stays: it goes on at the same bar, not in the scene that has its bars now', async () => {
+	const { launch, posts, run, scheduler, setCode } = setup('// A 4 = 4 bars\n// @length 4\n$x: s("bd")\n');
+	assert.deepEqual(await run(8), [0, 1, 2, 3, 4, 5, 6, 7]);
+	launch.launch(0, true);
+	assert.deepEqual(await run(5), [8, 9, 10, 11], 'the third pass of a song of one scene');
+	setCode('// @length 12\n// A 4, B 4, C 4 = 12 bars\n$x: s("bd")\n');
+	launch.evaluated(undefined);
+	assert.deepEqual(await run(4), [1, 2, 3, 0], 'A again, from the bar after the one that played');
+	assert.deepEqual(await run(4), [1, 2, 3, 0]);
+	assert.ok(Number(scheduler.lastEnd) < 4);
+	assert.deepEqual(posts, ['landed 0']);
+});
+
+test('a scene typed before the one that stays moves it, and the views hear its new number', async () => {
+	const { launch, posts, run, setCode } = setup('// @length 8\n// A 4, B 4 = 8 bars\n$x: s("bd")\n');
+	launch.launch(1, true);
+	assert.deepEqual(await run(2), [4, 5]);
+	setCode('// @length 10\n// Z 2, A 4, B 4 = 10 bars\n$x: s("bd")\n');
+	launch.evaluated(7);
+	assert.deepEqual(await run(4), [6, 9, 7], 'the old song up to the bar line, then the last bar of B, and B again');
+	assert.deepEqual(posts, ['landed 1', 'landed 2']);
+});
+
+test('an edit that moves no scene changes nothing, a longer scene goes on to its new end', async () => {
+	const { launch, posts, run, setCode } = setup('// @length 8\n// A 4, B 4 = 8 bars\n$x: s("bd")\n');
+	launch.launch(1, true);
+	await run(1);
+	launch.evaluated(undefined);
+	assert.deepEqual(await run(4), [5, 6, 7, 4]);
+	setCode('// @length 10\n// A 4, B 6 = 10 bars\n$x: s("bd")\n');
+	launch.evaluated(undefined);
+	assert.deepEqual(await run(6), [5, 6, 7, 8, 9, 4]);
+	assert.deepEqual(posts, ['landed 1']);
 });

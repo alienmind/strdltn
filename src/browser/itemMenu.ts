@@ -50,7 +50,7 @@ export function deviceEntries({ model, post }: App, item: CatalogItem): { label:
 const copyLabel = (item: CatalogItem): string => (opens(item) && item.path ? 'Copy the relative path' : item.kind === 'snippet' ? 'Copy the code' : 'Copy the name');
 
 export function itemMenu(app: App, row: ItemRow, extra: { colors: HTMLElement; editTags(): void }): MenuEntry[] {
-	const { post, sound, list } = app;
+	const { model, post, sound, list } = app;
 	const { item } = row;
 	const { id, code } = item;
 	const index = variationOf(row);
@@ -67,8 +67,8 @@ export function itemMenu(app: App, row: ItemRow, extra: { colors: HTMLElement; e
 	entries.push(...deviceEntries(app, item));
 	if (renamable(item)) {
 		entries.push('separator', { label: 'Rename... (F2)', run: () => list.startRename(id) });
-		add('Reveal in Explorer', { type: 'reveal', id, os: false });
-		add('Reveal in File Explorer', { type: 'reveal', id, os: true });
+		add(model.downloads ? 'Show in Files' : 'Reveal in Explorer', { type: 'reveal', id, os: false });
+		add(model.downloads ? 'Download' : 'Reveal in File Explorer', { type: 'reveal', id, os: true });
 		add('Copy path', { type: 'copyPath', id });
 		add('Delete...', { type: 'delete', id });
 	}

@@ -161,6 +161,7 @@ window.addEventListener('message', (event: MessageEvent<ToDevices>) => {
 		rack.set(page.only ? [] : message.racks);
 		empty.hidden = message.racks.length > 0 || devices.length > 0;
 	} else if (message.type === 'rackMapMode') rack.setMapping(message.on);
+	else if (message.type === 'rackPads') rack.setPads(message.chain);
 	else if (message.type === 'spectrum') rack.spectrum(message.chain, message.bins, message.wave);
 	else if (message.type === 'hits') rack.hits(message.chain, message.hits);
 	else if (message.type === 'clock') rack.clock(message.cycle, message.cps);

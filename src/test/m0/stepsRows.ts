@@ -28,14 +28,14 @@ async function stepRows(t: Ctx, out: Results): Promise<void> {
 	expectMatch('STEPS1', 'a drag across the kick row writes a polymeter of 5 steps', String(out.drag), /s\("\{bd ~ ~ ~ bd\}%16, ~ sd ~ sd, hh\*8"\)/);
 	const back = api.rack()?.rack?.drums?.sequence.rows[0];
 	expect('STEPS1', 'the Sequence reads it back as 5 steps at 16 a cycle', [back?.hits.length, back?.rate], [5, 16]);
-	// The hats' menu: ping-pong. The menu is long; in a low panel its lower items are cut off and cannot be clicked.
+	// The hats' menu: Alternate. The menu is long; in a low panel its lower items are cut off and cannot be clicked.
 	await maximizePanel(t, '.seq-sound');
 	// The panel grows on its next frames: the rows are clicked where they end up.
 	await steady(async () => (await lookUntil(t, '.seq-sound', (g) => (g.read?.count ?? 0) > 2, 3000)).read, 3000, 300);
 	const menu = await gesture(t, '.seq-sound', [{ rightclick: true }], { nth: 2, read: { selector: '.menu .menu-item', all: true }, until: settled((g) => (g.read?.count ?? 0) > 0) });
 	const items = (menu.read?.elements ?? []).map((e) => e.text);
 	out.menu = items;
-	const pong = items.findIndex((text) => text.includes('Ping-pong'));
+	const pong = items.findIndex((text) => text.includes('Alternate'));
 	expectTrue('STEPS3', 'the row menu offers rate, direction and swing', pong >= 0 && items.some((x) => x.includes('steps a cycle')) && items.some((x) => x === 'Reverse'));
 	// In the menu's own page: a menu an earlier step left open in another view has the same selector.
 	const pick = () => gesture(t, '.menu .menu-item', [{ click: true }], { nth: pong, ...(menu.target ? { target: menu.target } : {}) });

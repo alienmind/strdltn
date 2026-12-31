@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { context } from 'esbuild';
 import { writeContent } from './content.mjs';
 import { writeFunctions } from './functions.mjs';
+import { USB_BINARY_ENV } from '../src/shared/nativeBinaries.ts';
 import { copyNative } from './native.mjs';
 
 // A production build writes no source maps. Without this, maps from an earlier
@@ -31,14 +32,22 @@ const midiLoader = {
 	},
 };
 
+/** In the thread of a Push's screen, node-usb loads its binary from the path the host gives, not from beside the bundle. */
+const usbLoader = {
+	name: 'usb-loader',
+	setup(build) {
+		build.onLoad({ filter: /[\\/]usb[\\/]dist[\\/]usb[\\/]bindings\.js$/ }, () => ({ contents: `module.exports = require(process.env.${USB_BINARY_ENV});`, loader: 'js' }));
+	},
+};
+
 const shared = {
 	bundle: true,
 	sourcemap: !production,
 	minify: production,
 	logLevel: 'info',
-	// The font of the devices (src/ui/fonts) is copied beside the CSS that names it; the small photos of the drum machines
-	// (src/devices/machines) go into the page.
-	loader: { '.ttf': 'file', '.webp': 'dataurl' },
+	// The font of the devices (src/ui/fonts) and the small photos of the drum machines (src/ui/machines) are copied beside
+	// the CSS that names them.
+	loader: { '.ttf': 'file', '.webp': 'file' },
 	assetNames: '[name]',
 };
 
@@ -73,6 +82,16 @@ const builds = [
 		format: 'cjs',
 		target: 'node20',
 		plugins: [midiLoader],
+	},
+	{
+		...shared,
+		// The thread that draws and sends the screen of a Push (src/extension/surfaceScreen.ts).
+		entryPoints: ['src/desktop/display-worker.ts'],
+		outfile: 'dist/display-worker.cjs',
+		platform: 'node',
+		format: 'cjs',
+		target: 'node20',
+		plugins: [usbLoader],
 	},
 	{
 		...shared,
@@ -248,8 +267,8 @@ for (const [src, dest] of [
 	['doc/screenshot-devices.png', 'dist/welcome/devices.png'],
 	['doc/screenshot-hydra.png', 'dist/welcome/midi.png'],
 	['doc/screenshot-stage.png', 'dist/welcome/render.png'],
-	// Who took the photos of the drum machines, which are inside devices.js.
-	['src/devices/machines/CREDITS.txt', 'dist/MACHINE-PHOTOS.txt'],
+	// Who took the photos of the drum machines, which the Rack and the Browser show.
+	['src/ui/machines/CREDITS.txt', 'dist/MACHINE-PHOTOS.txt'],
 ]) {
 	cpSync(src, dest);
 }

@@ -21,7 +21,7 @@ export interface Machine {
 	variable(name: string): string | undefined;
 }
 
-export type ThreadName = 'midi-worker' | 'preview-worker' | 'plugin-worker' | 'fm1-flash-worker';
+export type ThreadName = 'midi-worker' | 'preview-worker' | 'plugin-worker' | 'fm1-flash-worker' | 'display-worker';
 
 export interface ThreadOptions {
 	/** What it finds when it starts. */

@@ -1,0 +1,220 @@
+// The Rack of the part in front for the control surfaces: the devices their encoders turn while the Devices view is in
+// front, and the Drum Rack their pads play once its title is clicked. It reads what the Devices view shows and writes
+// through the Rack as a hand on a knob does. The rules are in src/shared/controlSurface/.
+import { type Disposable, disposable, notices, type Song } from '#host';
+import type { FromDevices, RackView, ToDevices } from '../shared/devices';
+import type { SurfaceRack } from '../shared/controlSurface/controller';
+import { type DeviceControl, DevicePicker, type DeviceView, DRUM_RACK } from '../shared/controlSurface/deviceControls';
+import { surfacePads, type SurfacePads } from '../shared/controlSurface/drumPads';
+import { devicePage, type ScreenView } from '../shared/controlSurface/screen/view';
+import { ViewFront, type SurfaceView } from '../shared/controlSurface/viewFront';
+import { findKnobs } from '../shared/knob';
+import type { RackChange, RackParam } from '../shared/rack/types';
+import { viewMessageProblem } from '../shared/viewMessages';
+import { onStrudelSelection } from './editorSelection';
+import type { Parts } from './parts';
+
+/** A plain number is written this long after the last turn: one edit for a gesture. */
+const SETTLE_MS = 300;
+/** For this long the value of a moved control counts more than the one in the code, which follows it. */
+const LIVE_MS = 1500;
+
+type Touch = Extract<FromDevices, { type: 'rackTouch' | 'rackPads' }>;
+
+export function isSurfaceTouch(message: FromDevices): message is Touch {
+	return message.type === 'rackTouch' || message.type === 'rackPads';
+}
+
+export class SurfaceDevices implements SurfaceRack, Disposable {
+	private readonly picker = new DevicePicker();
+	private readonly view = new ViewFront();
+	private racks: readonly RackView[] = [];
+	/** The part a hand touched last, by name: one of several Racks. */
+	private part?: string;
+	/** The part whose Drum Rack the pads play. */
+	private padsOf?: string;
+	private readonly live = new Map<string, { value: number; at: number }>();
+	private pending = new Map<string, RackChange>();
+	private pendingChain = 0;
+	private timer?: ReturnType<typeof setTimeout>;
+	/** The CCs the song's sliders have (`.knob(cc)`), as of `version`. */
+	private knobs?: { document: Song; version: number; ccs: ReadonlySet<number> };
+	private readonly ends: Disposable[];
+
+	constructor(private readonly p: Pick<Parts, 'controlSurfaces' | 'devices' | 'edits' | 'machine' | 'midi' | 'mixer' | 'mixerPlace' | 'rack'>) {
+		this.view.sight('faders', p.mixerPlace.visible);
+		this.view.sight('devices', p.devices.visible);
+		this.ends = [
+			p.mixerPlace.onDidChangeVisible((visible) => this.sight('faders', visible)),
+			p.devices.place.onDidChangeVisible((visible) => this.sight('devices', visible)),
+			onStrudelSelection(() => this.leavePads()),
+			disposable(() => clearTimeout(this.timer)),
+		];
+	}
+
+	private sight(view: SurfaceView, visible: boolean): void {
+		this.view.sight(view, visible);
+		if (view === 'devices' && !visible) this.leavePads();
+	}
+
+	/** What the Devices view is sent: the cards of the parts shown, and the sliders that move. */
+	heard(message: ToDevices): void {
+		if (message.type === 'racks') {
+			this.racks = message.racks;
+			if (this.padsOf !== undefined && !this.pads()) this.leavePads();
+		} else if (message.type === 'rackLive') this.live.set(`${message.slider}`, { value: message.value, at: Date.now() });
+	}
+
+	/** A hand on a card, on the title of the Drum Rack, or beside them. */
+	touch(message: Touch): void {
+		if (viewMessageProblem('rack', message)) return;
+		this.view.touched('devices');
+		const rack = this.racks.find((r) => r.chain === message.chain);
+		if (rack) this.part = rack.name;
+		if (message.type === 'rackPads') return this.play(message.on && rack?.drums ? rack.name : undefined);
+		if (message.card !== DRUM_RACK) this.leavePads();
+		if (rack && message.card !== undefined) this.pickIn(rack, message.card);
+	}
+
+	/** A hand in the Faders view or in the Clips view. */
+	touchedElsewhere(view?: SurfaceView): void {
+		if (view) this.view.touched(view);
+		this.leavePads();
+	}
+
+	private pickIn(rack: RackView, card: string): void {
+		const view = this.picker.view(rack);
+		if (view.devices[view.picked]?.id !== card && view.devices.some((d) => d.id === card)) this.picker.pick(view.key, card);
+	}
+
+	private get rack(): RackView | undefined {
+		return this.racks.find((r) => r.name === this.part) ?? this.racks[0];
+	}
+
+	// ---- the encoders
+
+	get front(): SurfaceView {
+		return this.view.now;
+	}
+
+	show(view: SurfaceView): void {
+		this.view.touched(view);
+		if (view === 'faders') this.leavePads();
+		void (view === 'devices' ? this.p.devices.place : this.p.mixerPlace).reveal();
+	}
+
+	devices(): DeviceView | undefined {
+		return this.front === 'devices' ? this.shown() : undefined;
+	}
+
+	private shown(): DeviceView | undefined {
+		const { rack } = this;
+		return rack && this.picker.view(rack, (card, param) => this.liveValue(rack, card, param));
+	}
+
+	/** What a surface with a screen shows of the picked device. Undefined while the levels are in front. */
+	screen(): ScreenView | undefined {
+		if (this.front !== 'devices') return undefined;
+		const { rack } = this;
+		const view = this.shown();
+		return rack && view ? devicePage(view, rack) : { kind: 'text', title: 'Devices', line: 'Click a part to see its devices here' };
+	}
+
+	private liveValue(rack: RackView, card: string, param: RackParam): number | undefined {
+		const heard = this.live.get(param.slider === undefined ? this.key(rack.name, card, param.name) : `${param.slider}`);
+		return heard && Date.now() - heard.at < LIVE_MS ? heard.value : undefined;
+	}
+
+	private key(part: string, card: string, param: string): string {
+		return `${part}/${card}/${param}`;
+	}
+
+	pick(id: string): void {
+		const view = this.shown();
+		if (!view) return;
+		this.picker.pick(view.key, id);
+		this.setPads(id === DRUM_RACK && this.padsOf !== view.part ? view.part : undefined);
+	}
+
+	page(by: 1 | -1): void {
+		const view = this.shown();
+		if (view) this.picker.turn(view, by);
+	}
+
+	/** As a knob of the card: a slider moves the sound at once, a plain number is written when the hand rests. */
+	setControl(control: DeviceControl, value: number): void {
+		const { rack } = this;
+		if (!rack) return;
+		const change = { card: control.card, param: control.param, value };
+		const at = Date.now();
+		if (control.slider !== undefined) {
+			this.live.set(`${control.slider}`, { value, at });
+			return void this.p.rack.handle({ type: 'rackKnob', changes: [change], phase: 'move', chain: rack.chain });
+		}
+		if (this.pendingChain !== rack.chain) this.write();
+		const key = this.key(rack.name, control.card, control.param);
+		this.live.set(key, { value, at });
+		this.pending.set(key, change);
+		this.pendingChain = rack.chain;
+		clearTimeout(this.timer);
+		this.timer = setTimeout(() => this.write(), SETTLE_MS);
+	}
+
+	private write(): void {
+		clearTimeout(this.timer);
+		if (!this.pending.size) return;
+		const changes = [...this.pending.values()];
+		this.pending = new Map();
+		void this.p.rack.handle({ type: 'rackKnob', changes, phase: 'end', chain: this.pendingChain });
+	}
+
+	songHas([, controller = -1]: readonly number[]): boolean {
+		if (this.p.machine.mapMode.on || this.p.midi.learning) return true;
+		const document = this.p.mixer.front();
+		if (!document) return false;
+		if (this.knobs?.document !== document || this.knobs.version !== document.version) {
+			this.knobs = { document, version: document.version, ccs: new Set(findKnobs(document.text).map((knob) => knob.cc)) };
+		}
+		return this.knobs.ccs.has(controller);
+	}
+
+	// ---- the pads
+
+	pads(): SurfacePads | undefined {
+		const rack = this.padsOf === undefined ? undefined : this.racks.find((r) => r.name === this.padsOf);
+		return rack?.drums && surfacePads(rack.name, rack.drums, rack.color);
+	}
+
+	hit(sound: string): void {
+		const bank = this.racks.find((r) => r.name === this.padsOf)?.drums?.drumRack.bank;
+		this.p.edits.previewSound(bank ? `${bank}_${sound}` : sound, 0);
+	}
+
+	private play(part: string | undefined): void {
+		if (part !== undefined && !this.p.controlSurfaces.connected) {
+			return void notices.hint('strdltn: no control surface is connected. Plug in a Push or a Launchkey to play these sounds on its pads. The setting is "strdltn.experimental.controlSurfaces"', 6000);
+		}
+		this.setPads(part);
+	}
+
+	/** The pads go back to the Session. */
+	leavePads(): void {
+		this.setPads(undefined);
+	}
+
+	private setPads(part: string | undefined): void {
+		if (part === this.padsOf) return;
+		this.padsOf = part;
+		this.sendPads();
+	}
+
+	/** The card shows that the surface plays it. Also for a page that comes. */
+	sendPads(): void {
+		const chain = this.racks.find((r) => r.name === this.padsOf)?.chain;
+		this.p.devices.postView({ type: 'rackPads', ...(this.padsOf === undefined || chain === undefined ? {} : { chain }) });
+	}
+
+	dispose(): void {
+		this.ends.forEach((end) => end.dispose());
+	}
+}

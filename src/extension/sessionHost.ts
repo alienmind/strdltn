@@ -108,10 +108,15 @@ function pageReports(p: Parts): Partial<SessionHost> {
 			feedPage(p, session);
 			p.viewModes.follow();
 			p.tour.viewMode(session.document, mode);
+			if (mode !== 'strudel') p.surfaceDevices.leavePads();
 		},
 		onSongPanes: (session) => feedPage(p, session),
 		onStrip: (session, ask) => p.strip.take(session, ask),
-		onArrangement: (session, message) => p.arrangement.fromPage(session.document, message),
+		onArrangement: (session, message) => {
+			// The Clips view came to the front, or a hand is in it: the pads are its clips again.
+			if (message.type !== 'state' && message.type !== 'log') p.surfaceDevices.leavePads();
+			p.arrangement.fromPage(session.document, message);
+		},
 		onViewJump: (session, offset) => p.viewModes.jumped(session.document, offset),
 		functionDoc: (name) => findFunction(p.browser.functionDocs(), name),
 		onReady: (session) => {
@@ -127,6 +132,7 @@ function pageReports(p: Parts): Partial<SessionHost> {
 		onDropSamples: (document, offset, samples) => void p.sampleDrops.onCode(document, offset, samples),
 		onPointerEnter: (document, offset) => p.browser.pointerEntered(() => void p.edits.dropOntoDocument(document, offset, {})),
 		onCaret: (session, offset, anchor) => {
+			p.surfaceDevices.leavePads();
 			p.rack.selectRanges(session.document, [{ from: anchor, to: offset }]);
 			p.fadersSight.selectRanges(session.document, [{ from: anchor, to: offset }]);
 			p.stageCode.caret(session.document, offset, anchor);

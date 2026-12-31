@@ -24,7 +24,8 @@
 
 .strip.error .beat-hud { border-color: var(--strdltn-rec); }
 .strip .bpm { width: 54px; }
-.strip .beat-hud .quant-count:empty { display: none; }
+/* Its place is kept while nothing waits, so the row does not move; a phone has no room for that. */
+.strip:is(.phone, .narrow) .beat-hud .quant-count:empty { display: none; }
 
 .controls button.strip-view {
 	display: inline-flex;

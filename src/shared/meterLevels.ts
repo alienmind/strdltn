@@ -21,6 +21,15 @@ export function hitOf(value: unknown, chainKey: string, at: number): PendingHit 
 }
 
 /**
+ * Drops the levels of the parts no longer metered and returns the hits of the others. A hit of a dropped part would put
+ * it back into `levels` when it sounds, and it would stay in every frame from then on.
+ */
+export function keepMetered(levels: Map<string, number>, pending: readonly PendingHit[], metered: (chain: string) => boolean): PendingHit[] {
+	for (const chain of levels.keys()) if (!metered(chain)) levels.delete(chain);
+	return pending.filter((hit) => metered(hit.chain));
+}
+
+/**
  * Advances `levels` to audio time `now`: decays every level since `last` (0 on the first step: no decay yet, levels
  * start at their hits), then lifts each part by the hits that are due. Returns the hits still in the future.
  */

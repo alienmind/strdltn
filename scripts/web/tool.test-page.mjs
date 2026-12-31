@@ -3,8 +3,12 @@ import { testStrip } from './strip.test-page.mjs';
 import { deflateSync } from 'node:zlib';
 import { sleep, until } from './chrome.mjs';
 import { testDock } from './dock.test-page.mjs';
+import { testCurve } from './curve.test-page.mjs';
+import { testRows } from './rows.test-page.mjs';
 import { testSamples } from './samples.test-page.mjs';
 import { testSession } from './session.test-page.mjs';
+import { testWords } from './words.test-page.mjs';
+import { testFaders } from './faders.test-page.mjs';
 
 const SONG = '// @title First song\nsetcpm(120/4)\n$bass: note("c2*4").s("sawtooth").lpf(400).gain(slider(0.5, 0, 1))\n$hats: s("hh*8").gain(.3)\n';
 const LINKED = '// @title From a friend\nsetcpm(120/4)\n$lead: note("c4 e4 g4").s("triangle").gain(.5)\n';
@@ -60,6 +64,11 @@ export async function testTool(tab, base, check) {
 	check('there is no frame in the page', (await js(`document.querySelectorAll('iframe,frame,webview').length`)) === 0);
 	check('the Browser lists sounds, songs and snippets', await shows('the library', `/Sounds\\s*\\d+/.test(document.querySelector('.view-browser').innerText) && /Snippets\\s*\\d+/.test(document.querySelector('.view-browser').innerText)`, 30_000));
 	await shot('web-tool-first');
+	await js(`[...document.querySelectorAll('.view-browser :is(.row-place .label, .nav-row .name)')].find((one) => one.textContent === 'Drums').click()`);
+	const kit = `[...document.querySelectorAll('.view-browser :is(.row, .nav-row) .machine-photo')].map((photo) => /url\\("([^"]+)"/.exec(getComputedStyle(photo).backgroundImage)?.[1])[0]`;
+	check('a kit under Drums has the picture of its machine', (await shows('a picture', `!!(${kit})`, 20_000)) && (await js(`fetch(${kit}).then((answer) => answer.ok)`)), await js(kit));
+	await shot('web-tool-drums');
+	await click('.view-browser .path .step');
 
 	// ---- files
 	await click('.rail-button[title="Files"]');
@@ -144,13 +153,17 @@ export async function testTool(tab, base, check) {
 	check('the Arrangement shows the parts', await shows('the Arrangement', `document.querySelector('.view-webview .viewport-song').innerText.includes('bass')`));
 	await shot('web-tool-arrangement');
 	await click('.strip-view[data-view="session"]');
-	check('the Session has its columns and rows', await shows('the grid', `(() => { const at = (selector, n = 0) => document.querySelectorAll('.view-webview .grid > ' + selector)[n].getBoundingClientRect(); return at('.slot').x === at('.title').x && at('.slot').y > at('.title').y && at('.status', 1).x > at('.status').x && at('.status').y > at('.slot').y; })()`));
+	check('the Clips view has its columns and rows', await shows('the grid', `(() => { const at = (selector, n = 0) => document.querySelectorAll('.view-webview .grid > ' + selector)[n].getBoundingClientRect(); return at('.slot').x === at('.title').x && at('.slot').y > at('.title').y && at('.status', 1).x > at('.status').x && at('.status').y > at('.slot').y; })()`));
 	await shot('web-tool-session');
 	await testStrip(tab, { shows, check });
 	await click('.strip-view[data-view="code"]');
 	const first = await text();
 	await testSession(tab, { text, replaceText, shows, check });
+	await testRows(tab, { text, replaceText, shows, check });
+	await testCurve(tab, { text, replaceText, shows, check });
 	await testSamples(tab, { text, replaceText, shows, check });
+	await testWords(tab, { replaceText, shows, check });
+	await testFaders(tab, { text, replaceText, shows, check });
 	await testDock(tab, { replaceText, shows, check });
 	await replaceText(first);
 
@@ -190,10 +203,22 @@ export async function testTool(tab, base, check) {
 	await click('.rail-button[title^="Share"]');
 	const links = await until('the links', () => js(`(() => { const all = [...document.querySelectorAll('dialog .field')].map((one) => one.value); return all.length > 2 && all; })()`)).catch(() => []);
 	check('Share gives a link here and to strudel.cc', links[0]?.startsWith(`${base}#~`) && links[1]?.startsWith('https://strudel.cc/#~'), links);
+	check('a button opens the song in strudel.cc, in a tab of its own', await js(`(() => { const go = document.querySelector('dialog .link-go'); return go?.target === '_blank' && go.href === document.querySelectorAll('dialog .field')[1].value; })()`));
 	await shot('web-tool-share');
 	await press('Escape', 'Escape');
 	await js(`location.hash = '#~broken'`);
 	check('a damaged link says so', await shows('the notice', `document.querySelector('.notice.error')?.innerText.includes('was not opened')`));
+
+	// ---- the menu of a song in the Browser
+	await click('.rail-button[title="Browser"]');
+	await js(`(() => { const field = document.querySelector('.view-browser .search input'); field.value = 'Kept from before'; field.dispatchEvent(new Event('input')); })()`);
+	const songRow = `[...document.querySelectorAll('.view-browser .results .row')].find((row) => row.innerText.includes('Kept from before'))`;
+	if (await shows('the song in the Browser', `!!(${songRow})`)) {
+		await js(`(${songRow}).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 200, clientY: 200 }))`);
+		const entries = await js(`[...document.querySelectorAll('.menu-item')].map((item) => item.textContent.trim())`);
+		check('its menu downloads the file, there is no Explorer here', entries.includes('Download') && !entries.some((entry) => entry.startsWith('Reveal')), entries);
+		await press('Escape', 'Escape');
+	} else check('the song is listed in the Browser', false);
 
 	// ---- delete, and bring back
 	await click('.rail-button[title="Files"]');
@@ -202,6 +227,20 @@ export async function testTool(tab, base, check) {
 	await until('the question', () => js(`!!document.querySelector('dialog .buttons')`));
 	await click(named('dialog button', 'Delete'));
 	check('a file can be deleted', await shows('gone', `!document.querySelector('.file-row[data-path="Kept from before.strudel"]')`));
+	// ---- nothing open
+	for (let open = await js(`document.querySelectorAll('.tab').length`); open; open--) {
+		await click('.tab .tab-close');
+		const less = `document.querySelectorAll('.tab').length < ${open}`;
+		const drop = named('dialog button', 'Do not save');
+		// A song that is in no file asks first.
+		await shows('one tab less, or the question', `${less} || !!${drop}`);
+		if (await js(`!!${drop}`)) await click(drop);
+		await shows('one tab less', less);
+	}
+	await shows('the empty page', `!document.querySelector('.nothing-open').hidden`);
+	await shot('web-tool-nothing-open');
+	await click(named('.nothing-open button', 'New track'));
+	check('with no file open a button makes a new track', (await shows('its tab', `document.querySelectorAll('.tab').length === 1`)) && (await until('its text', async () => (await text()).includes('$')).then(() => true, () => false)), await front());
 	check('no error in the page', !tab.problems.length, tab.problems.slice(0, 3));
 	const noise = await js(`document.querySelector('.output').textContent.split('\\n').filter((line) => /\\berror\\b/i.test(line) && !line.includes('midi: refused')).slice(0, 5)`);
 	check('no error in the output', !noise.length, noise);

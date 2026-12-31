@@ -97,13 +97,12 @@ export class Transport {
 
 	/** The song in front from the Strudel editor to VS Code's text editor, or back. */
 	async toggleMode(): Promise<void> {
+		// The tab in front decides, not the text editor in front, which is told late after a switch, nor the Strudel editor,
+		// which can still count as active for a moment after its tab is gone.
+		const front = tabs.front;
+		if (front?.place && front.editor === 'text' && isSong(front.place)) return void (await tabs.swap(front.place, 'song'));
 		const strudel = this.p.sessions.activeEditor();
 		if (strudel) await tabs.swap(strudel.document.place, 'text');
-		else {
-			// The tab in front, not the text editor in front: that one is told late after a switch.
-			const front = tabs.front;
-			if (front?.place && front.editor === 'text' && isSong(front.place)) await tabs.swap(front.place, 'song');
-		}
 	}
 
 	/**

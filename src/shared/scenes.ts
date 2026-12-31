@@ -3,18 +3,19 @@
 //     // INTRO 16, KICK 16, UPPER 8 = 40 bars
 //
 // Without it the scenes are the bars where some selector changes run, so a clip taken out of the Session could join two
-// scenes into one and lose their names. The comment counts only when its bars add up to the length of the selectors: a
-// song that grew or shrank since goes by its selectors again.
+// scenes into one and lose their names. The comment counts only when its scenes add up to the length of the selectors: a
+// song that grew or shrank since goes by its selectors again. The number behind `=` is for the reader: a scene typed into
+// the list by hand counts before anybody corrects the sum.
 import type { ArrangementSection } from './controls.ts';
 
 const ENTRY = String.raw`[A-Z][A-Za-z0-9_-]*(?: [A-Z0-9][A-Za-z0-9_-]*)*? \d+`;
 const GAP = String.raw`\s*(?:\/\/\s*)?`;
-const LIST = new RegExp(String.raw`^[ \t]*\/\/${GAP}(${ENTRY}(?:,${GAP}${ENTRY})*)${GAP}= (\d+) bars[ \t]*\r?$`, 'm');
+const LIST = new RegExp(String.raw`^[ \t]*\/\/${GAP}(${ENTRY}(?:,${GAP}${ENTRY})*)${GAP}= \d+ bars[ \t]*\r?$`, 'm');
 
-/** Where the list of scenes is written, and the scenes it names; undefined when the song has none of `total` bars. */
-function listOf(code: string, total: number): { from: number; to: number; sections: ArrangementSection[] } | undefined {
+/** Where the list of scenes is written, and the scenes it names; undefined when the song has none (of `total` bars). */
+function listOf(code: string, total?: number): { from: number; to: number; sections: ArrangementSection[] } | undefined {
 	const match = LIST.exec(code);
-	if (!match?.[1] || Number(match[2]) !== total) return undefined;
+	if (!match?.[1]) return undefined;
 	let start = 0;
 	const sections = match[1].split(',').map((entry) => {
 		const [, label = '', bars = '0'] = /([A-Z].*) (\d+)\s*$/.exec(entry) ?? [];
@@ -22,12 +23,12 @@ function listOf(code: string, total: number): { from: number; to: number; sectio
 		start += section.cycles;
 		return section;
 	});
-	if (start !== total || sections.some((section) => section.cycles < 1)) return undefined;
+	if ((total !== undefined && start !== total) || sections.some((section) => section.cycles < 1)) return undefined;
 	return { from: match.index, to: match.index + match[0].length, sections };
 }
 
-/** The scenes a comment of the song lists, when they are `total` bars long together. */
-export const listedScenes = (code: string, total: number): ArrangementSection[] | undefined => listOf(code, total)?.sections;
+/** The scenes a comment of the song lists, when they are `total` bars long together; without a total, any. */
+export const listedScenes = (code: string, total?: number): ArrangementSection[] | undefined => listOf(code, total)?.sections;
 
 /** The list for `sections`. A name that would not be read back, as one with a sign in it, gives way to its number. */
 export function scenesComment(sections: readonly ArrangementSection[]): string {

@@ -14,9 +14,27 @@ export const NAPI_BINARY = 'node-napi-v7.node';
 /** The names of the binaries, as their release assets start. */
 export const MIDI = 'midi';
 export const PRIORITY_HELPER = 'priority-helper';
+/** node-usb, for the screen of a Push. */
+export const USB = 'usb';
 
 /** The environment variable that gives a MIDI worker thread the binary's path (src/desktop/midiLoader.ts). */
 export const MIDI_BINARY_ENV = 'STRDLTN_MIDI_BINARY';
+
+/** The same for the thread of a Push's screen (src/desktop/display-worker.ts). */
+export const USB_BINARY_ENV = 'STRDLTN_USB_BINARY';
+
+/**
+ * The binaries of the npm package `usb` by platform, under its `prebuilds/`. They come with the package, whose sum the
+ * lockfile holds, so they need no release of ours and no line in native.json.
+ */
+export const USB_PREBUILDS: Record<string, string> = {
+	'win32-x64': 'win32-x64/node.napi.node',
+	'win32-arm64': 'win32-arm64/node.napi.node',
+	'darwin-x64': 'darwin-x64+arm64/node.napi.node',
+	'darwin-arm64': 'darwin-x64+arm64/node.napi.node',
+	'linux-x64': 'linux-x64/node.napi.glibc.node',
+	'linux-arm64': 'linux-arm64/node.napi.armv8.node',
+};
 
 /** The sha256 (hex) of a release archive and of the binary inside it. */
 export interface NativeSums {

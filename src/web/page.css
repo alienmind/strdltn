@@ -21,15 +21,17 @@ body {
 
 .shell {
 	--line: 1px solid var(--vscode-panel-border);
+	--rail: 44px;
+	--key: 36px;
 	display: grid;
-	grid-template: auto minmax(0, 1fr) 22px / 44px minmax(0, 1fr);
+	grid-template: auto minmax(0, 1fr) 22px / var(--rail) minmax(0, 1fr);
 	grid-template-areas: 'strip strip' 'rail dock' 'status status';
 	height: 100%;
 }
 
 .shell [hidden], .box [hidden] { display: none !important; }
 
-.action, .rail-button, .tab-name, .tab-close, .panel-name, .file-name, .status-item, .plain, .pick-row {
+.action, .tab-name, .tab-close, .panel-name, .file-name, .status-item, .plain, .pick-row {
 	margin: 0;
 	padding: 0;
 	border: 0;
@@ -43,25 +45,37 @@ body {
 .strip-place { grid-area: strip; position: relative; height: 37px; background: var(--vscode-sideBar-background); }
 @media (pointer: coarse) { .strip-place { height: 48px; } }
 
-/* ---- the rail */
+/* ---- the rail: small keys, a bit larger while the Browser or the Files are open beside it */
+.shell.side-open { --rail: 54px; --key: 45px; }
 .rail {
 	grid-area: rail;
 	display: flex;
 	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	padding: 5px 0;
 	border-right: var(--line);
+	background: linear-gradient(180deg, var(--strdltn-panel), var(--strdltn-well));
 }
 .rail-button {
 	display: grid;
 	place-content: center;
-	height: 42px;
-	border-left: 2px solid transparent;
-	color: var(--vscode-descriptionForeground);
+	flex: none;
+	width: var(--key);
+	height: var(--key);
+	cursor: pointer;
 }
-.rail-button svg, .rail-button img { width: 22px; height: 22px; }
-.rail-button img { opacity: 0.65; }
-.rail-button:hover, .rail-button.active { color: var(--strdltn-white); }
-.rail-button:hover img, .rail-button.active img { opacity: 1; }
-.rail-button.active { border-left-color: var(--vscode-focusBorder); }
+.rail-button svg { width: calc(var(--key) * 0.6); height: calc(var(--key) * 0.6); }
+.rail-button .logo { width: calc(var(--key) * 0.72); height: calc(var(--key) * 0.5); }
+.rail-button:hover { border-color: color-mix(in srgb, var(--glow) 45%, var(--strdltn-line)); }
+.rail-button:hover .lit { stroke: var(--glow); }
+.rail-button[data-opens='files'] { --glow: var(--strdltn-view-files); }
+.rail-button[data-opens='panel'] { --glow: var(--strdltn-view-devices); }
+.rail-button[data-opens='layout'] { --glow: var(--strdltn-view-arrangement); }
+.rail-button[data-opens='share'] { --glow: var(--strdltn-view-session); }
+.rail-button[data-opens='manual'] { --glow: var(--strdltn-view-code); }
+.rail-button[data-opens='settings'] { --glow: var(--strdltn-view-mixer); }
+.rail-button[data-opens='sign-out'] { --glow: var(--strdltn-red); }
 .rail-space { flex: 1; }
 
 /* ---- the views, each at the place frame.ts gives it */
@@ -212,7 +226,13 @@ body {
 .pick-row:has(.tick) { grid-template-columns: 14px auto 1fr; }
 .tick { width: 12px; height: 12px; border: 1px solid var(--strdltn-line-strong); border-radius: 3px; }
 .picked .tick { background: var(--vscode-button-background); }
+.link-go { align-self: flex-end; justify-self: end; text-decoration: none; }
 .link-row { display: grid; grid-template-columns: 90px 1fr auto; gap: 8px; align-items: center; }
+.missing table { width: 100%; margin-top: 6px; border-collapse: collapse; }
+.missing th { padding: 4px 8px 4px 0; text-align: left; font-weight: 600; font-size: 12px; }
+.missing td { padding: 4px 8px 4px 0; vertical-align: top; border-top: 1px solid var(--vscode-widget-border); overflow-wrap: anywhere; }
+.missing .link { display: block; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; text-align: left; color: var(--vscode-textLink-foreground); }
+.missing .field { width: 100%; }
 
 .setting-list h3 { margin: 18px 0 6px; font-size: 14px; }
 .setting { padding: 8px 0; border-top: 1px solid var(--vscode-widget-border); }

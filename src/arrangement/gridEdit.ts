@@ -4,7 +4,7 @@ import type { FromArrangement } from '../shared/arrangement.ts';
 import type { ArrangementSection } from '../shared/controls.ts';
 import { blockCells, type BlockGesture, type CellBlock, type CellPlace, slotOf } from '../shared/sessionBlock.ts';
 import { type CellEdit, cellEditOf, cellGestures, type GridEdit } from '../shared/sessionEdit.ts';
-import { isFilled, type SessionCell, type SessionRow } from '../shared/sessionGrid.ts';
+import { clipLabel, isFilled, type SessionCell, type SessionRow } from '../shared/sessionGrid.ts';
 import { type MenuEntry, showMenuUnder } from '../ui/menu.ts';
 import type { GridSong } from './grid.ts';
 import type { HandButton } from './handBar.ts';
@@ -18,8 +18,11 @@ export interface EditedGrid {
 	select(from: CellPlace, to: CellPlace): void;
 	addClip(place: CellPlace): void;
 	addSamples(place: CellPlace): void;
-	rename(place: CellPlace, key: string): void;
+	/** Asks a name in the cell `place` for the clips of `places`. */
+	rename(place: CellPlace, key: string, places: readonly CellPlace[]): void;
 	renameScene(row: number): void;
+	/** The titles, which know whether a whole part was copied last. */
+	readonly heads: { holdsPart: boolean; paste(before: number): void };
 	/** A copy or a cut was made of the selection. */
 	copied(): void;
 }
@@ -44,14 +47,36 @@ export class GridEdits {
 	key(event: KeyboardEvent): boolean {
 		const { top: row, left: column } = this.grid.block();
 		const ctrl = event.ctrlKey || event.metaKey;
-		const cell = this.grid.cellAt({ row, column });
-		if (ctrl && event.key.toLowerCase() === 'r' && cell?.kind === 'clip') {
-			this.grid.rename({ row, column }, cell.key);
-			return true;
-		}
+		if (ctrl && event.key.toLowerCase() === 'r' && this.rename({ row, column })) return true;
 		const edit = cellEditOf(event);
 		if (edit) this.run(edit);
 		return !!edit;
+	}
+
+	/** A name for the clip of cell `place`, and for those of the other selected cells when it is one of them. */
+	private rename(place: CellPlace): boolean {
+		const block = this.grid.block();
+		const selected = blockCells(block, this.grid.song.tracks.length);
+		const inside = selected.some((cell) => cell.row === place.row && cell.column === place.column);
+		const named = (cell: CellPlace) => clipLabel(this.grid.cellAt(cell), this.grid.song.lanes[cell.column], this.grid.song.tracks[cell.column]?.name);
+		const key = named(place);
+		if (key === undefined) return false;
+		this.grid.rename(place, key, inside ? selected.filter((cell) => named(cell) !== undefined) : [place]);
+		return true;
+	}
+
+	/** The clips of `places` named `to`. A clip that plays in other scenes too keeps its name there. */
+	renameTo(places: readonly CellPlace[], to: string): void {
+		this.send(
+			places.flatMap((place) => {
+				const lane = this.grid.song.lanes[place.column];
+				const key = clipLabel(this.grid.cellAt(place), lane, this.grid.song.tracks[place.column]?.name);
+				const section = this.sectionOf(place.row);
+				if (!lane || key === undefined) return [];
+				return [{ chain: place.column, part: lane.chain, gesture: { op: 'rename' as const, key, to, ...(section ? { start: section.start, bars: section.cycles } : {}) } }];
+			}),
+			false,
+		);
 	}
 
 	run(edit: GridEdit): void {
@@ -64,6 +89,8 @@ export class GridEdits {
 	private apply(edit: GridEdit): void {
 		const block = this.grid.block();
 		const columns = this.grid.song.tracks.length;
+		if (edit === 'paste' && this.grid.heads.holdsPart) return this.grid.heads.paste(block.left === 0 && block.right >= columns ? columns : block.left);
+		if (edit === 'cut' || edit === 'copy') this.grid.heads.holdsPart = false;
 		if (block.right >= columns && (edit === 'duplicate' || edit === 'delete')) return this.scenes(edit, block);
 		const cells = blockCells(block, columns);
 		if (edit === 'duplicate') return this.duplicate(block, cells);
@@ -185,21 +212,29 @@ export class GridEdits {
 			{ label: 'Add a sample...', run: () => this.grid.addSamples(place) },
 			{ label: 'Devices', run: () => this.post({ type: 'devices', chain: column }) },
 		];
-		if (cell.kind === 'code') return [{ label: 'Show the code', run: () => this.post({ type: 'openClip', chain: column, bar, generated: true }) }, ...more];
+		if (cell.kind === 'code') return [...(this.grid.heads.holdsPart ? [this.entry('Paste part here', 'paste')] : []), { label: 'Show the code', run: () => this.post({ type: 'openClip', chain: column, bar, generated: true }) }, ...more];
 		if (!isFilled(cell)) return [{ label: 'New empty clip', run: () => this.grid.addClip(place) }, this.entry('Paste', 'paste'), 'separator', ...more];
 		const length: MenuEntry[] = section ? [{ label: 'Length...', run: () => this.askLength(place, section) }] : [];
 		const clip: MenuEntry[] =
 			cell.kind === 'clip'
 				? [
 						{ label: 'Edit the clip', run: () => this.post({ type: 'openClip', chain: column, bar, clip: cell.key }) },
-						{ label: 'Rename', run: () => this.grid.rename(place, cell.key) },
+						{ label: 'Rename', run: () => this.rename(place) },
 						...length,
+						...(section ? [this.ownEntry(place, section)] : []),
 						'separator',
 					]
 				: cell.kind === 'section' && this.grid.song.lanes[column]?.form
-					? [{ label: 'Edit the clip', run: () => this.post({ type: 'openClip', chain: column, bar }) }, ...length, 'separator']
+					? [{ label: 'Edit the clip', run: () => this.post({ type: 'openClip', chain: column, bar }) }, ...(clipLabel(cell, this.grid.song.lanes[column], '') === undefined ? [] : [{ label: 'Rename', run: () => this.rename(place) }]), ...length, 'separator']
 					: [];
 		return [...clip, ...this.editEntries(), 'separator', ...more];
+	}
+
+	/** A clip of several scenes is one clip: this gives the scene its own, to be changed alone. */
+	private ownEntry(place: CellPlace, section: ArrangementSection): MenuEntry {
+		const lane = this.grid.song.lanes[place.column];
+		const bars = this.barsOf(place, section) ?? section.cycles;
+		return { label: 'Make it a clip of its own', disabled: !lane, run: () => lane && this.post({ type: 'clipEdit', chain: place.column, part: lane.chain, gesture: { op: 'own', start: section.start, bars }, scenes: true }) };
 	}
 
 	sceneMenu(row: number): MenuEntry[] {

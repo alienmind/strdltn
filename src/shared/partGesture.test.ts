@@ -33,5 +33,5 @@ test('a cell of a plain part taken out of a scene leaves clips with names, and t
 	const song = '// @length 8\n// INTRO 4, DROP 4 = 8 bars\n\n$kick: s("bd*4").gain(.8)\n';
 	const result = partGesture(song, 0, { op: 'delete', start: 0, bars: 4 }, 'arrange', undefined, undefined, true);
 	assert.ok('code' in result);
-	assert.equal(result.code, '// @length 8\n// INTRO 4, DROP 4 = 8 bars\n\nconst KICK = { A: "bd*4" }\n$kick: s("<~@4 A@4>".pickRestart(KICK)).gain(.8)\n');
+	assert.equal(result.code, '// @length 8\n// INTRO 4, DROP 4 = 8 bars\n\nconst KICK = { Kick: "bd*4" }\n$kick: s("<~@4 Kick@4>".pickRestart(KICK)).gain(.8)\n');
 });

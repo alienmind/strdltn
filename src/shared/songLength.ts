@@ -4,6 +4,7 @@
 //   - clip form (partClips.ts): every part's selector padded with `~@n` or cut at the new end (`fitRuns`; one shorter
 //     than the song was is first written out to the old end, where it looped, `loopRuns`), and every
 //     automation curve (`/*auto`, autoCode.ts) held on or cut, since both add up to the song's length;
+//   - a list of scenes (scenes.ts): its last scene grows, or the ones behind the new end go;
 //   - a `// @length N` header: its number;
 //   - neither: a `// @length N` header line after the leading comments (songHeader.ts).
 //
@@ -15,6 +16,7 @@ import type { Edits } from './chains.ts';
 import { LENGTH_HEADER, MAX_SONG_LENGTH, parseArrangement } from './controls.ts';
 import { sortEdits } from './marks.ts';
 import { fitRuns, loopRuns, partForms, writeRuns } from './partClips.ts';
+import { sceneListEdit } from './scenes.ts';
 import { headerEdits, type TextEdit } from './songHeader.ts';
 
 /** The edits that make the song `bars` long, as one undo step; or why the field cannot. */
@@ -30,8 +32,15 @@ export function songLengthEdits(code: string, bars: number): Edits {
 	const selectors = selectorEdits(code, bars);
 	const curves = fitCurveEdits(code, bars);
 	if ('refused' in curves) return curves;
-	const sorted = sortEdits([...selectors.edits, ...lengthHeaderEdits(code, bars, selectors.found), ...curves.edits]);
+	const sorted = sortEdits([...selectors.edits, ...lengthHeaderEdits(code, bars, selectors.found), ...sceneEdits(code, bars), ...curves.edits]);
 	return sorted ? { edits: sorted } : { refused: 'An automation curve overlaps a selector' };
+}
+
+/** The list of scenes at `bars`: the last one grows, or the scenes behind the new end go. */
+function sceneEdits(code: string, bars: number): TextEdit[] {
+	const { sections } = parseArrangement(code);
+	const kept = sections.filter((scene) => scene.start < bars).map((scene, i, all) => (i === all.length - 1 ? { ...scene, cycles: bars - scene.start } : scene));
+	return kept.length ? sceneListEdit(code, songBars(sections), kept) : [];
 }
 
 /** Every part in clip form with its selector fitted to `bars`; `found` says whether the song has any. */

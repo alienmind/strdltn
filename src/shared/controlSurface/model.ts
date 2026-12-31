@@ -3,6 +3,8 @@
 // actions and these lights into its messages, so the rules (ring.ts, sessionPads.ts, levels.ts, controller.ts) know no
 // device and run the same over the native MIDI binding and over WebMIDI.
 
+import type { SurfaceView } from './viewFront.ts';
+
 /** What a hand did. Columns and rows count from the top left pad. */
 export type SurfaceAction =
 	| { type: 'pad'; column: number; row: number }
@@ -21,6 +23,14 @@ export type SurfaceAction =
 	| { type: 'fader'; index: number; position: number }
 	/** An endless encoder turned, in parts of its whole turn. */
 	| { type: 'encoder'; index: number; turn: number }
+	/** A pot at a position, 0 to 1. It turns the controls of a device; the levels have their faders. */
+	| { type: 'pot'; index: number; position: number }
+	/** A button over the names of the devices. */
+	| { type: 'device'; index: number }
+	/** The next or the previous controls of a device; while the levels are in front, the frame by its width. */
+	| { type: 'page'; by: 1 | -1 }
+	/** Brings a view to the front. */
+	| { type: 'view'; view: SurfaceView }
 	/** The pads show the Session again (after a drum or a custom mode of the device): the lights have to be sent again. */
 	| { type: 'shown' };
 
@@ -32,6 +42,9 @@ export type LightTarget =
 	| { kind: 'scene'; row: number }
 	| { kind: 'stopColumn'; column: number }
 	| { kind: 'move'; direction: MoveDirection }
+	| { kind: 'device'; index: number }
+	| { kind: 'page'; by: 1 | -1 }
+	| { kind: 'view'; view: SurfaceView }
 	| { kind: 'play' };
 
 /** The color of a light: a track color (`#rrggbb`) or one with a meaning, at full or low light. Undefined: off. */
@@ -48,14 +61,17 @@ export interface SurfaceProfile {
 	enter: readonly number[][];
 	leave: readonly number[][];
 	read(bytes: readonly number[]): SurfaceAction | undefined;
-	/** A control the surface has no use for, left to the song: `.knob(cc)`, `.midiin()` and MIDI learn hear it. */
+	/**
+	 * A control left to the song: `.knob(cc)`, `.midiin()` and MIDI learn hear it. A pot is one, but for the time it is
+	 * on a device.
+	 */
 	forSong?(bytes: readonly number[]): boolean;
 	/** The messages of a light; none for a button without one. */
 	light(target: LightTarget, color: LightColor): number[][];
 	/** The text of the device's screen, for a device whose screen takes text over MIDI. */
 	screen?(lines: readonly [string, string]): number[][];
-	/** What the screen says while level `index` moves: the part and its value. */
-	levelText?(index: number, name: string, value: string): number[][];
+	/** What the screen says while fader or pot `index` moves: the part or the control, and its value. */
+	levelText?(control: 'fader' | 'pot', index: number, name: string, value: string): number[][];
 }
 
 /** The bytes of a control change on a channel counted from 0. */

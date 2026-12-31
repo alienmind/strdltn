@@ -1,6 +1,8 @@
 // The tree beside the list of a wide Browser: the places, to go to in one click. The list then shows items only.
 import { treeRows, type TreeRow } from '../shared/places.ts';
+import { machineOf } from '../shared/rack/machines.ts';
 import { el } from '../ui/dom.ts';
+import { machinePicture } from '../ui/machinePicture.ts';
 import { showMenu } from '../ui/menu.ts';
 import type { App } from './app.ts';
 import { button } from './button.ts';
@@ -50,7 +52,9 @@ export class Tree {
 				model.toggleTree(id);
 			});
 		}
-		if (row.icon) node.insertAdjacentHTML('beforeend', icon(row.icon));
+		const machine = machineOf(row.bank);
+		if (machine) node.append(machinePicture(machine));
+		else if (row.icon) node.insertAdjacentHTML('beforeend', icon(row.icon));
 		node.append(el('span', 'name', row.label));
 		const { insert, saved } = row;
 		if (insert) node.append(button('insert', `Put ${insert} at the cursor`, () => post({ type: 'insertText', text: insert })));

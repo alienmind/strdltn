@@ -1,4 +1,4 @@
-"""Makes the small photos of the drum machines on the Drum Rack card (src/devices/machines/) from photos of Wikimedia
+"""Makes the small photos of the drum machines on the Drum Rack card (src/ui/machines/) from photos of Wikimedia
 Commons: cuts the machine out of its background, tones a bright case down for the dark card, and shrinks it. Also writes photos.ts beside them and
 the list of authors and licenses in CREDITS.txt.
 
@@ -56,7 +56,7 @@ AUTHORS = {'AkaiMPC60': 'Kimi95', 'KorgPoly800': 'Fataltourist'}
 # Twice the size of the picture on the card, for a high-density screen.
 SIZE = (360, 220)
 QUALITY = 72
-OUT = pathlib.Path('src/devices/machines')
+OUT = pathlib.Path('src/ui/machines')
 CLEAR = (255, 0, 255)
 # The mean brightness of a machine on the dark card, at most, and the least a photo is dimmed to.
 BRIGHT, DIMMEST = 118, .6
@@ -115,12 +115,13 @@ def main(downloads: pathlib.Path, found: dict) -> None:
 		credit = f"{author}, {about['lic']}, Wikimedia Commons".replace("'", '')
 		lines.append((bank, credit))
 		credits.append(f"{bank}.webp: {about['title'][5:]}\n  by {author}, {about['lic']}{' (' + about['licurl'] + ')' if about['licurl'] else ''}\n  {about['page']}")
-	code = ['// The small photos of the machines, from Wikimedia Commons, with who took them. Written by scripts/machine-photos.py;', '// the pages and licenses are in CREDITS.txt.']
-	code += [f"import {bank} from './{bank}.webp';" for bank, _ in lines]
-	code += ['', 'export const MACHINE_PHOTOS: Readonly<Record<string, { readonly file: string; readonly credit: string }>> = {']
-	code += [f"\t{bank}: {{ file: {bank}, credit: '{credit}' }}," for bank, credit in lines] + ['};', '']
+	code = ['// Who took the small photos of the machines, all from Wikimedia Commons; the photos are in photos.css. Written by', '// scripts/machine-photos.py; the pages and licenses are in CREDITS.txt.']
+	code += ['export const PHOTO_CREDITS: Readonly<Record<string, string>> = {'] + [f"\t{bank}: '{credit}'," for bank, credit in lines] + ['};', '']
 	(OUT / 'photos.ts').write_text('\n'.join(code), encoding='ascii', newline='\n')
-	head = ['Photos of drum machines and synths, src/devices/machines/*.webp', '', 'All from Wikimedia Commons (commons.wikimedia.org). Each was cut out of its background, the bright ones were', 'made darker, and all were made small. A changed photo keeps the license of its original.', '']
+	styles = ['/* The small photos of the machines, files beside the CSS of the views. Written by scripts/machine-photos.py. */']
+	styles += [f".machine-photo[data-photo='{bank}'] {{ background-image: url(./{bank}.webp); }}" for bank, _ in lines] + ['']
+	(OUT / 'photos.css').write_text('\n'.join(styles), encoding='ascii', newline='\n')
+	head = ['Photos of drum machines and synths, src/ui/machines/*.webp', '', 'All from Wikimedia Commons (commons.wikimedia.org). Each was cut out of its background, the bright ones were', 'made darker, and all were made small. A changed photo keeps the license of its original.', '']
 	(OUT / 'CREDITS.txt').write_text('\n'.join(head + credits) + '\n', encoding='ascii', errors='ignore', newline='\n')
 	print(len(lines), 'photos,', sum(f.stat().st_size for f in OUT.glob('*.webp')) // 1024, 'KB')
 

@@ -63,6 +63,12 @@ export class SongControls {
 		tagParts<TaggedPattern>(strudelCore.Pattern.prototype as { p?: never }, { wrap: (label, pattern) => this.launches.clips.wrap(label, pattern as never) as unknown as TaggedPattern });
 	}
 
+	/** The evaluation went well: a scene that stays goes on in the new song. */
+	evaluated(): void {
+		this.launches.evaluated();
+		this.sync();
+	}
+
 	/** The next evaluation lands at once for an edit from a view (`at: 'now'`), else on the song's boundary. */
 	next(at: EvalTiming | undefined): void {
 		this.launches.next(at);
@@ -103,7 +109,7 @@ export class SongControls {
 			case 'limiter':
 				return setMasterLimiter(message.on);
 			case 'preview':
-				return playPreview(message.name, message.index, { scheduler: this.deps.scheduler, log: (line) => console.info(line), firmware: previewFirmwares });
+				return playPreview(message.name, message.index, message.level, { scheduler: this.deps.scheduler, log: (line) => console.info(line), firmware: previewFirmwares });
 			case 'device':
 			case 'meters':
 			case 'spectrum':

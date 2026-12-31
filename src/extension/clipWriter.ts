@@ -6,7 +6,9 @@ import { laneKey } from '../shared/arrangement';
 import type { ArrangementStyle } from '../shared/arrangeCut';
 import { type ClipGesture, type CopiedClip, singleEdit } from '../shared/clipEdit';
 import { keepScenes, MAX_SONG_LENGTH, parseArrangement } from '../shared/controls';
+import { addEmptyPart } from '../shared/emptyPart';
 import { CLIP_KEY } from '../shared/partClips';
+import { copyPart, type CopiedPart, movePart, type PartEdit, pastePart, removePart, renamePart } from '../shared/partMove';
 import { blockGestures, partCopy, partGesture } from '../shared/partGesture';
 import { renameScene, type SceneEdit, sceneEdit, type SceneEditResult, type TimeEdit, timeEdit } from '../shared/sceneEdit';
 import type { BlockGesture } from '../shared/sessionBlock';
@@ -15,6 +17,10 @@ import { applyEdits } from './textEdits';
 export interface ClipWriterActions {
 	lanes(song: Song): Lane[];
 	evaluate(song: Song): void;
+	/** Says something on the page of the song, without a question. */
+	notice(song: Song, text: string): void;
+	/** The columns are in another order: which column of before each is now. */
+	columns(song: Song, order: readonly (number | undefined)[]): void;
 }
 
 /** The slot of a clip that was copied alone. */
@@ -25,6 +31,8 @@ const isBars = (max: number) => (value: string) => (/^\d+$/.test(value.trim()) &
 export class ClipWriter {
 	/** The clips of the last Ctrl+C or Ctrl+X, and the song they came from. */
 	private board?: { uri: string; clips: Map<string, CopiedClip> };
+	/** The part of the last cut or copy of a column; a copy of clips takes its place. */
+	private partBoard?: CopiedPart;
 	private last: Promise<void> = Promise.resolve();
 
 	constructor(
@@ -41,10 +49,15 @@ export class ClipWriter {
 			const text = song.text;
 			if (!this.isStill(song, chain, name)) return;
 			if (gesture.op === 'copy') return this.copy(song, chain, gesture);
+			if (gesture.op === 'paste' && this.partBoard) return this.writePart(song, 'paste', pastePart(text, this.partBoard, chain));
 			const result = partGesture(text, chain, gesture, this.style, this.pasted(song).get(ALONE), this.shown(song, chain), scenes);
 			this.output.line(`arrangement: ${gesture.op} on part ${chain}: ${'refused' in result ? result.refused : 'written'}`);
-			if ('refused' in result) return void (await applyEdits(song, result));
+			if ('refused' in result) {
+				this.actions.notice(song, `Not done: ${result.refused}`);
+				return void (await applyEdits(song, result));
+			}
 			await this.write(song, scenes ? keepScenes(text, result.code) : result.code);
+			if (result.notice) this.actions.notice(song, result.notice);
 		});
 	}
 
@@ -52,19 +65,46 @@ export class ClipWriter {
 	block(song: Song, gestures: BlockGesture[], keep = false): Promise<void> {
 		return this.queue(`${gestures.length} gestures`, async () => {
 			if (!gestures.every(({ chain, part }) => this.isStill(song, chain, part))) return;
-			const { code, board, refused } = blockGestures(song.text, gestures, this.style, this.pasted(song), (chain) => this.shown(song, chain));
+			const { code, board, refused, changed } = blockGestures(song.text, gestures, this.style, this.pasted(song), (chain) => this.shown(song, chain));
 			// The first clip is also there for a paste of one clip.
+			if (keep) this.partBoard = undefined;
 			if (keep) this.board = { uri: song.key, clips: new Map([[ALONE, [...board.values()][0]!] as const, ...board].filter(([, clip]) => clip)) };
 			if (refused.length) void notices.hint(`strdltn: some cells were left as they are: ${refused.join('; ')}`, 6000);
 			await this.write(song, code);
+			if (changed.length) this.actions.notice(song, changed.join('. '));
 		});
+	}
+
+	/** The whole part of a column, moved, cut, copied, put in, again, taken out, or a new one. */
+	part(song: Song, { op, column, before = column, part, name = '', kind = 'drums' }: Extract<FromArrangement, { type: 'partEdit' }>): Promise<void> {
+		return this.queue(`${op} of part ${column}`, async () => {
+			const text = song.text;
+			if (op !== 'paste' && !this.isStill(song, column, part)) return;
+			if (op === 'new') return this.writePart(song, op, addEmptyPart(text, kind));
+			if (op === 'move') return this.writePart(song, op, movePart(text, column, before));
+			if (op === 'delete') return this.writePart(song, op, removePart(text, column));
+			if (op === 'rename') return this.writePart(song, op, renamePart(text, column, name));
+			if (op === 'paste') return this.writePart(song, op, this.partBoard ? pastePart(text, this.partBoard, before) : { refused: 'no part was copied: click the title of a column, then Ctrl+C' });
+			const copied = copyPart(text, column);
+			if ('refused' in copied) return this.writePart(song, op, copied);
+			if (op === 'duplicate') return this.writePart(song, op, pastePart(text, copied, before));
+			this.partBoard = copied;
+			if (op === 'cut') return this.writePart(song, op, removePart(text, column));
+		});
+	}
+
+	private async writePart(song: Song, op: string, result: PartEdit): Promise<void> {
+		this.output.line(`arrangement: ${op} of a part: ${'refused' in result ? result.refused : 'written'}`);
+		if ('refused' in result) return this.actions.notice(song, `Not done: ${result.refused}`);
+		this.actions.columns(song, result.order);
+		await this.write(song, result.code);
 	}
 
 	/** Whole scenes: again, taken out, or as long as the user says. */
 	async scenes(song: Song, message: Extract<FromArrangement, { type: 'sceneEdit' }>): Promise<void> {
 		const { op, first, last, bars } = message;
 		const { sections } = parseArrangement(song.text);
-		const length = op === 'length' ? (bars ?? (await this.askBars(`Length of ${sections[first]?.label ?? 'the scene'} in bars`, sections[first]?.cycles ?? 1, MAX_SONG_LENGTH))) : 0;
+		const length = op === 'length' ? (bars ?? (await this.askBars(`Length of ${sections[first]?.label ?? 'the scene'} in bars`, sections[first]?.cycles ?? 4, MAX_SONG_LENGTH))) : 0;
 		if (length === undefined) return;
 		return this.moveBars(song, `${op} of scene ${first + 1}`, (text) => {
 			if (op === 'rename') return renameScene(text, first, message.label ?? '');
@@ -140,6 +180,7 @@ export class ClipWriter {
 	private copy(song: Song, chain: number, gesture: Extract<ClipGesture, { op: 'copy' }>): void {
 		const clip = partCopy(song.text, chain, gesture);
 		// A copy that failed empties the clipboard: a paste then says so, rather than putting in an older clip.
+		this.partBoard = undefined;
 		this.board = 'refused' in clip ? undefined : { uri: song.key, clips: new Map([[ALONE, clip]]) };
 		this.output.line(`arrangement: copy on part ${chain}: ${'refused' in clip ? clip.refused : `${clip.bars} bars`}`);
 		if ('refused' in clip) void notices.hint(`strdltn: ${clip.refused}`, 5000);

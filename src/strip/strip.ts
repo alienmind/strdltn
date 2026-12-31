@@ -24,7 +24,7 @@ type Post = (message: FromControls) => void;
 type Show = (state: ControlsState) => void;
 
 const VIEWS: readonly { mode: PageMode; icon: 'session' | 'arrangement' | 'code'; word: string; title: string }[] = [
-	{ mode: 'session', icon: 'session', word: 'Clips', title: 'Session: the clips of each part, a row per scene (Ctrl+Alt+S)' },
+	{ mode: 'session', icon: 'session', word: 'Clips', title: 'Clips: the clips of each part, a row per scene (Ctrl+Alt+S)' },
 	{ mode: 'arrangement', icon: 'arrangement', word: 'Arrange', title: 'Arrangement: the song on a timeline (Ctrl+Alt+A)' },
 	{ mode: 'strudel', icon: 'code', word: 'Code', title: 'Code: the song as it is written' },
 ];
@@ -32,6 +32,8 @@ const VIEWS: readonly { mode: PageMode; icon: 'session' | 'arrangement' | 'code'
 export class Strip {
 	/** The tools of the view in sight go in here. */
 	readonly tools = el('div', 'strip-tools');
+	/** Back to Arrangement goes in here: at the end of the row, where it moves nothing when it comes and goes. On a phone in the menu: the row is full. */
+	readonly back = el('div', 'strip-back');
 	private readonly root = el('div', 'strip');
 	private readonly row = this.root.appendChild(el('div', 'strip-row'));
 	private readonly menu = el('div', 'menu strip-menu');
@@ -61,12 +63,14 @@ export class Strip {
 		this.fold('history', historyButtons, 'transport-pill');
 		this.row.append(this.tools);
 		this.groups.set('tools', this.tools);
-		this.row.append(el('span', 'strip-gap'));
+		this.row.append(el('span', 'strip-gap'), this.back);
 		this.menuButton = iconButton(this.row.appendChild(el('div', 'controls strip-group')), 'strip-more', 'More controls: length, scale, recording, MIDI and rendering', 'menu');
 		this.order = [...this.row.children] as HTMLElement[];
 		this.fillMenu();
 		this.listen();
-		new ResizeObserver(() => this.fit()).observe(this.root);
+		const sizes = new ResizeObserver(() => this.fit());
+		sizes.observe(this.root);
+		sizes.observe(this.back);
 	}
 
 	/** Puts the strip first in `into`. A phone has the views in a bar of its own. */
@@ -74,6 +78,8 @@ export class Strip {
 		closePopover();
 		this.phone = phone;
 		this.root.classList.toggle('phone', phone);
+		if (phone) this.folded.append(this.back);
+		else this.row.insertBefore(this.back, this.nextIn(this.row, this.back));
 		into.prepend(this.root);
 		// The page of the song makes room for a strip of its own.
 		document.body.classList.toggle('with-strip', into === document.body);
@@ -102,7 +108,7 @@ export class Strip {
 			button.classList.toggle('on', view === mode);
 			button.setAttribute('aria-pressed', String(view === mode));
 		}
-		this.tools.hidden = mode === 'strudel';
+		this.tools.hidden = this.back.hidden = mode === 'strudel';
 		this.menu.classList.toggle('on-code', mode === 'strudel');
 		this.fit();
 	}

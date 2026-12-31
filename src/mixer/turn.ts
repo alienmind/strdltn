@@ -1,9 +1,12 @@
-// The Faders turned around, as a rack seen from behind: the strips turn on their vertical axis until they are edge on,
+// The Faders turned around, as a rack seen from behind: the strips turn over, top to bottom, until they are edge on,
 // the other side is built while nothing can be seen of it, and they turn on to face the front again. So neither side
-// is ever drawn mirrored, and each part keeps its place.
+// is ever drawn mirrored. A turn sideways would look as if left and right changed places, which they do not.
+
+/** An arrow up and an arrow down: the strips turn over. */
+export const TURN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v17M7 8.5l5-5 5 5M7 15.5l5 5 5-5"/></svg>';
 
 const HALF_MS = 220;
-const at = (degrees: number) => ({ transform: `perspective(1800px) rotateY(${degrees}deg)` });
+const at = (degrees: number) => ({ transform: `perspective(1800px) rotateX(${degrees}deg)` });
 
 export class Turn {
 	private readonly still = window.matchMedia('(prefers-reduced-motion: reduce)');

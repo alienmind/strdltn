@@ -2,7 +2,7 @@
 // - levels: each part's pump level and meter peaks about 20 times a second, for a Faders view that shows this song;
 // - spectrum: the spectrum and wave of the parts of the Racks in sight 10 times a second, for a Devices view in sight.
 // The host says what is read (`meters`, `spectrum`); when nothing is, no timer runs for it.
-import { hitOf, type PendingHit, stepLevels } from '../shared/meterLevels';
+import { hitOf, keepMetered, type PendingHit, stepLevels } from '../shared/meterLevels';
 import type { ScopeFrame } from '../shared/protocol';
 import { flatSpectrum } from '../shared/filterCurve';
 import { Pace } from '../shared/pace';
@@ -40,8 +40,7 @@ export class LevelStream {
 	setMetering(on: boolean, parts?: string[]): void {
 		this.deps.meters.setMetering(on, parts);
 		if (!on) this.clear();
-		// A part whose strip went away keeps no level: its last one is not sent again.
-		else for (const part of this.levels.keys()) if (!this.deps.meters.metered(part)) this.levels.delete(part);
+		else this.pending = keepMetered(this.levels, this.pending, (part) => this.deps.meters.metered(part));
 	}
 
 	/** The frames are read and sent `factor` times less often; 1 is every frame. */

@@ -120,3 +120,15 @@ test('the selectors of other authors give a song without arrange its sections: a
 	assert.deepEqual(selectorBounds('stack(s("bd*4").mask("<0!3 1 0!4>"), s("hh*8"))\n')?.bounds, [3, 4, 8]);
 	assert.equal(selectorBounds('$: n("<0 1>*2".pickRestart(["0", "1"]))\n'), undefined);
 });
+
+test('the clip of a cut sample is the order of its slices', () => {
+	const plain = partForm('$breaks: s("breaks165").slice(16, "0 3 [2 2]").gain(.2)\n', 0);
+	assert.equal(plain.form === 'plain' && `${plain.call} ${plain.literal.text}`, 'n 0 3 [2 2]');
+	const clips = partForm('const B = { Main: "0 1", Chop: "2 ~" }\n$breaks: s("breaks165").splice(8, "<Main@4 Chop@4>".pickRestart(B))\n', 0);
+	assert.deepEqual(clips.form === 'clips' && clips.clips.clips.map(({ key, literal }) => `${key} ${literal?.text}`), ['Main 0 1', 'Chop 2 ~']);
+	// The sound picks the clips, or is a pattern of its own.
+	const sounds = partForm('const B = { A: "breaks165" }\n$breaks: s("<A@4>".pickRestart(B)).slice(8, "0 1")\n', 0);
+	assert.equal(sounds.form === 'clips' && sounds.clips.call, 's');
+	const pattern = partForm('$breaks: s("<breaks165 breaks152>").slice(8, "0 1")\n', 0);
+	assert.equal(pattern.form === 'plain' && pattern.literal.text, '<breaks165 breaks152>');
+});

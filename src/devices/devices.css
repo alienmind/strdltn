@@ -3,6 +3,7 @@
 @import '../ui/fonts/inter.css';
 @import '../ui/panel.css';
 @import '../ui/headButton.css';
+@import '../ui/popover.css';
 @import './rack.css';
 @import './rackDevices.css';
 * { box-sizing: border-box; }

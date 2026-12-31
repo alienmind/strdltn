@@ -6,6 +6,7 @@ import { BrowserView } from './browser';
 import type { BrowserActions } from './browserActions';
 import { hotSwapAtCursor } from './hotSwapSetup';
 import type { Parts } from './parts';
+import { onPreviewLevel } from './previewLevel';
 import { flashFm1, toggleNativeFm1 } from './firmwareSetup';
 
 export function setupBrowser(p: Parts): void {
@@ -99,6 +100,7 @@ export function registerBrowser(p: Parts): Disposable[] {
 	if (!desk.about.remote) void p.midi.listPorts();
 	return [
 		ports,
+		onPreviewLevel((level) => browser.setPreviewLevel(level)),
 		// The Browser keeps its page while hidden, so its filters and open headings survive a
 		// switch to another side bar.
 		views.fill('strdltn.browser', (view) => browser.fill(view), { keep: true }),

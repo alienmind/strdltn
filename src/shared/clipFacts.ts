@@ -17,6 +17,8 @@ export interface ClipFacts {
 	/** The part's code. */
 	from: number;
 	to: number;
+	/** The clip's own string in the code, inside its quotes. */
+	text?: { from: number; to: number };
 	/** The clip's key, for a part in clip form. */
 	key?: string;
 	/** Where it plays, and the bars it could have at most: its scene's in the Session, else to the song's end. */
@@ -74,7 +76,8 @@ export function clipFacts(code: string, lane: number, asked: ClipAsked): ClipFac
 	const clips = form?.form === 'clips' ? form.clips : undefined;
 	const run = clips && runOf(code, clips.runs, asked, songSections(parseArrangement(code).sections));
 	const key = clips && (run?.key ?? (clips.clips.some((clip) => clip.key === asked.clip) ? asked.clip : undefined));
-	const text = clips ? clips.clips.find((clip) => clip.key === key)?.literal?.text : form?.form === 'plain' ? form.literal.text : undefined;
+	const literal = clips ? clips.clips.find((clip) => clip.key === key)?.literal : form?.form === 'plain' ? form.literal : undefined;
+	const text = literal?.text;
 	const call = clips ? clips.call : form?.form === 'plain' ? form.call : undefined;
 	return {
 		lane,
@@ -83,6 +86,7 @@ export function clipFacts(code: string, lane: number, asked: ClipAsked): ClipFac
 		name: part.name,
 		from: part.from,
 		to: part.to,
+		...(literal ? { text: { from: literal.from, to: literal.to } } : {}),
 		...(key === undefined ? {} : { key }),
 		...(run ? { run: { start: run.start, bars: run.bars, max: run.max } } : {}),
 		...looks(code, part, key, asked, { ...(text === undefined ? {} : { text }), sounds: call === 's' || call === 'sound' }),

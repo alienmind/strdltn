@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { bundledNativeFile, checkSha256, missingNotices, nativeKey, nativePlan, parseNativeManifest, sha256 } from './nativeBinaries.ts';
+import { bundledNativeFile, checkSha256, missingNotices, nativeKey, nativePlan, parseNativeManifest, sha256, USB_PREBUILDS } from './nativeBinaries.ts';
 
 const repoManifest = () => parseNativeManifest(JSON.parse(readFileSync('native.json', 'utf8')));
 const SUM = 'a'.repeat(64);
@@ -14,6 +14,13 @@ test('the key of a platform, and the file name under dist/native/', () => {
 	assert.equal(nativeKey('win32', 'x64'), 'win32-x64');
 	assert.equal(nativeKey('linux', 'arm64', true), 'linux-arm64-musl');
 	assert.equal(bundledNativeFile('priority-helper', 'win32-arm64'), 'priority-helper-win32-arm64.node');
+});
+
+test('node-usb is there for the platforms of the MIDI binary, with its notices', () => {
+	const midi = repoManifest().binaries.find((one) => one.name === 'midi');
+	assert.deepEqual(Object.keys(USB_PREBUILDS).sort(), Object.keys(midi?.platforms ?? {}).sort());
+	const headings = readFileSync('THIRD-PARTY-NOTICES.txt', 'utf8').split(/\r?\n/);
+	assert.ok(headings.includes('node-usb') && headings.includes('libusb'));
 });
 
 test('native.json of the repo: six MIDI binaries, two helpers, and nothing else', () => {

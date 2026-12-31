@@ -1,0 +1,175 @@
+// The devices of a part under the encoders of a control surface: a part's Rack as a row of devices, the one picked, and
+// its controls 8 at a time. An encoder or a pot turns a control as the knob of its card does (knobMath.ts): the same
+// range, scale and step.
+import type { RackView } from '../devices.ts';
+import { type Pickup, pickup } from '../knob.ts';
+import { fromNorm, type KnobRange, originNorm, toNorm } from '../knobMath.ts';
+import { melodyClaims } from '../rack/calls.ts';
+import { shownPattern, shownValue } from '../rack/shownValue.ts';
+import type { RackCard, RackParam } from '../rack/types.ts';
+
+/** The controls a surface has at once: Push's encoders, a Launchkey's pots. */
+export const PAGE = 8;
+/** The card of a drum part's pads, which the page draws in place of its `bank` card. */
+export const DRUM_RACK = 'drum-rack';
+
+export interface DeviceControl {
+	card: string;
+	param: string;
+	label: string;
+	value: number;
+	range: KnobRange;
+	/** The value as the card shows it, or the code of a pattern that moves it. */
+	text: string;
+	/** Why no hand can turn it. */
+	fixed?: string;
+	slider?: number;
+}
+
+export interface SurfaceDevice {
+	id: string;
+	title: string;
+	off: boolean;
+}
+
+export interface DeviceView {
+	/** The part: `<song>#<part>`. */
+	key: string;
+	part: string;
+	color?: string;
+	/** Every device of the part, in the order of the Rack, and the place of the picked one. */
+	devices: SurfaceDevice[];
+	picked: number;
+	card?: RackCard;
+	/** The page shown of the picked device's controls, from 0, and how many it has. */
+	page: number;
+	pages: number;
+	controls: DeviceControl[];
+}
+
+/** The devices a surface shows: the cards the Rack draws, with the Drum Rack first in a drum part. */
+function cardsOf(view: RackView): { device: SurfaceDevice; card?: RackCard }[] {
+	const claimed = new Set([...(view.drums?.claims ?? []), ...(view.generator?.kind === 'melody' ? melodyClaims(view.cards) : [])]);
+	const cards = view.cards.filter((card) => !claimed.has(card.id)).map((card) => ({ device: { id: card.id, title: card.title, off: card.bypassed }, card }));
+	return view.drums ? [{ device: { id: DRUM_RACK, title: 'Drum Rack', off: false } }, ...cards] : cards;
+}
+
+function controlOf(card: RackCard, param: RackParam, live: LiveValue): DeviceControl | undefined {
+	if (param.kind === 'text' || (param.options && param.kind === 'missing')) return undefined;
+	const value = live(card.id, param) ?? param.value ?? param.def;
+	const fixed = param.kind === 'modulated' ? `it follows ${param.text ?? 'a pattern'}` : card.bypassed ? `${card.title} is bypassed` : undefined;
+	return {
+		card: card.id,
+		param: param.name,
+		label: param.label,
+		value,
+		range: { min: param.min, max: param.max, ...(param.log ? { log: true } : {}), ...(param.step ? { step: param.step } : {}) },
+		text: param.kind === 'modulated' ? shownPattern(param) : shownValue(value, param),
+		...(fixed ? { fixed } : {}),
+		...(param.slider === undefined ? {} : { slider: param.slider }),
+	};
+}
+
+/** The value a control has now when the code does not say it yet: a hand is on it. */
+export type LiveValue = (card: string, param: RackParam) => number | undefined;
+
+/** Which device of each part is picked and which page of its controls is shown. */
+export class DevicePicker {
+	private readonly picks = new Map<string, { id: string; page: number }>();
+
+	view(rack: RackView, live: LiveValue = () => undefined): DeviceView {
+		const key = `${rack.song}#${rack.name}`;
+		const cards = cardsOf(rack);
+		const pick = this.picks.get(key);
+		const controls = cards.map(({ card }) => (card?.params ?? []).flatMap((param) => controlOf(card!, param, live) ?? []));
+		const found = cards.findIndex(({ device }) => device.id === pick?.id);
+		// Until a hand picks one: the first device with something to turn.
+		const picked = found >= 0 ? found : Math.max(0, controls.findIndex((list) => list.some((c) => !c.fixed)));
+		const all = controls[picked] ?? [];
+		const pages = Math.max(1, Math.ceil(all.length / PAGE));
+		const page = Math.min(found >= 0 ? pick!.page : 0, pages - 1);
+		const card = cards[picked]?.card;
+		return {
+			key,
+			part: rack.name,
+			...(rack.color ? { color: rack.color } : {}),
+			devices: cards.map(({ device }) => device),
+			picked,
+			...(card ? { card } : {}),
+			page,
+			pages,
+			controls: all.slice(page * PAGE, (page + 1) * PAGE),
+		};
+	}
+
+	pick(key: string, id: string, page = 0): void {
+		this.picks.set(key, { id, page });
+	}
+
+	/** The next or the previous 8 controls; past the last ones, the next device. False at the end of the row. */
+	turn(view: DeviceView, by: 1 | -1): boolean {
+		const page = view.page + by;
+		const here = view.devices[view.picked];
+		if (here && page >= 0 && page < view.pages) this.pick(view.key, here.id, page);
+		else {
+			const next = view.devices[view.picked + by];
+			if (!next) return false;
+			// Backwards, its last page: `view` holds a page number to the pages there are.
+			this.pick(view.key, next.id, by < 0 ? Number.MAX_SAFE_INTEGER : 0);
+		}
+		return true;
+	}
+}
+
+/** The first device of the row of 8 that holds the picked one: those over the buttons above the display. */
+export const deviceRow = (view: DeviceView): number => Math.floor(view.picked / PAGE) * PAGE;
+
+/** What a move of a control gives: the value to write, or where it waits for the value (0 to 1 of its range). */
+export type ControlMove = { write: number } | { waiting: number } | undefined;
+
+const same = (a: number, b: number) => Math.abs(a - b) <= 1e-9 + Math.abs(b) * 1e-6;
+
+/**
+ * The hands on the controls. Everything is counted in shares of the control's scale, so a frequency turns evenly. A pot has a
+ * position and takes a control over once it reaches it, as a fader does (levels.ts); an encoder has none.
+ */
+export class ControlTurns {
+	/** Per encoder or pot: the control it is on, the place it left it at, and the pickup of a pot. */
+	private readonly states = new Map<number, { key: string; at?: number; pickup: Pickup; position?: number }>();
+
+	private stateOf(index: number, key: string) {
+		const old = this.states.get(index);
+		if (old?.key === key) return old;
+		const position = old?.position;
+		const state: { key: string; at?: number; pickup: Pickup; position?: number } = { key, pickup: { engaged: false, ...(position === undefined ? {} : { knob: position }) } };
+		this.states.set(index, state);
+		return state;
+	}
+
+	/** Where the control is. While its value is the one written last, exactly where the hand left it: a step can be wider than a turn. */
+	private place(at: number | undefined, { value, range }: DeviceControl): number {
+		return at !== undefined && same(fromNorm(range, at), value) ? at : toNorm(range, value);
+	}
+
+	encoder(index: number, turn: number, key: string, control: DeviceControl): ControlMove {
+		if (control.fixed) return undefined;
+		const state = this.stateOf(index, key);
+		state.at = Math.min(1, Math.max(0, this.place(state.at, control) + turn));
+		const write = fromNorm(control.range, state.at);
+		return same(write, control.value) ? undefined : { write };
+	}
+
+	pot(index: number, position: number, key: string, control: DeviceControl): ControlMove {
+		const state = this.stateOf(index, key);
+		state.position = position;
+		if (control.fixed) return undefined;
+		const step = pickup(state.pickup, { min: 0, max: 1 }, this.place(state.at, control), position);
+		state.pickup = step.state;
+		if (step.write === undefined) return { waiting: position };
+		state.at = step.write;
+		return { write: fromNorm(control.range, step.write) };
+	}
+}
+
+/** Where a control's arc starts and ends, 0 to 1. */
+export const arcOf = ({ range, value }: DeviceControl): [from: number, to: number] => [originNorm(range), toNorm(range, value)];

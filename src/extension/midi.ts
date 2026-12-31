@@ -191,6 +191,11 @@ export class MidiBridge implements Disposable {
 		capture.finish(data1);
 	}
 
+	/** A MIDI learn waits for a control. */
+	get learning(): boolean {
+		return !!this.capture;
+	}
+
 	/** Ends a waiting MIDI learn with 'cancelled': map mode went off, so a knob moved later must not map anything. */
 	cancelCapture(): void {
 		this.capture?.finish('cancelled');

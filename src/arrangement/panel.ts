@@ -30,6 +30,8 @@ export interface ArrangementPanelOptions {
 	mode: ArrangementMode;
 	/** Where the tools go. Without it the panel has a bar of its own for them, the song's name and the position. */
 	tools?: HTMLElement;
+	/** Where Back to Arrangement goes, when the tools are not in the panel's own bar. */
+	back?: HTMLElement;
 }
 
 export class ArrangementPanel {
@@ -44,7 +46,7 @@ export class ArrangementPanel {
 	private readonly pane: TimelinePane;
 	private readonly grid: SessionGrid;
 	private sessionFrame = 0;
-	/** A line for a moment in the toolbar: why a gesture was not done. */
+	/** A line for a moment: why a gesture was not done, or what it changed. It takes no focus and no click. */
 	private said: string | undefined;
 	private sayTimer: ReturnType<typeof setTimeout> | undefined;
 	private disposed = false;
@@ -60,6 +62,8 @@ export class ArrangementPanel {
 		const bar = this.element.appendChild(el('div', 'bar'));
 		this.songName = bar.appendChild(el('span', 'song'));
 		this.note = bar.appendChild(el('span', 'note'));
+		// Read out by a screen reader when it has finished what it says.
+		this.note.setAttribute('role', 'status');
 		bar.appendChild(el('span', 'spacer'));
 		this.readout = bar.appendChild(el('span', 'readout', ''));
 		this.readout.title = 'Bar and beat of the song while it plays';
@@ -74,7 +78,8 @@ export class ArrangementPanel {
 		this.pane = new TimelinePane(host, this.element);
 		(options.tools ?? bar).appendChild(this.pane.tools);
 		this.back = new BackButton(() => this.post({ type: 'release' }));
-		(options.tools ?? bar).before(this.back.root);
+		if (options.back) options.back.append(this.back.root);
+		else bar.before(this.back.root);
 		if (options.tools) {
 			// The strip says the song's position, and its tab the name.
 			this.element.classList.add('bare');
@@ -132,6 +137,8 @@ export class ArrangementPanel {
 			case 'clipFile':
 				takeMidiFile(state, message);
 				return;
+			case 'notice':
+				return this.say(message.text);
 			case 'showBar':
 				return this.pane.showBar(message.bar);
 			case 'clock':

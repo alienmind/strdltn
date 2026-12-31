@@ -188,6 +188,8 @@ svg { display: block; flex: none; }
 /* Grey text has too little contrast on the color of the picked row. */
 .results:focus .row:is(.cursor, .selected) :is(.word, .detail, .count) { color: inherit; }
 .row-icon { flex: none; padding: 0 3px; }
+/* The machine a kit's sounds come from, in place of an icon. */
+:is(.row, .nav-row) :is(.machine-photo, .machine-drawing) { flex: none; width: 34px; height: calc(var(--row) - 4px); background-position: center; background-size: contain; background-repeat: no-repeat; }
 .row-variation { padding-left: 24px; }
 .row-place { padding-left: 8px; }
 .row-place .label { flex: none; max-width: 75%; }

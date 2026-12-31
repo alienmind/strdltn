@@ -34,9 +34,8 @@ export function songOfAudio(audio: string, songs: ReadonlySet<string>): string |
 	return songs.has(song) ? song : undefined;
 }
 
-/** How many cycles a song's render takes: its header `// @length <cycles>`, else the length of its arrangement, else the default. */
+/** How many cycles a song's render takes: the length it says (`parseArrangement`), else the default. */
 export function renderCycles(code: string, fallback = DEFAULT_RENDER_CYCLES): number {
-	const match = /^\s*\/\/\s*@length\s+(\d+(?:\.\d+)?)\s*$/m.exec(code);
-	const cycles = match ? Number(match[1]) : (parseArrangement(lf(code)).lengthCycles ?? fallback);
+	const cycles = parseArrangement(lf(code)).lengthCycles ?? fallback;
 	return Number.isFinite(cycles) && cycles > 0 ? cycles : fallback;
 }

@@ -1,5 +1,6 @@
 // What the page of the web editor (src/web/) and the worker with the extension's host code say to each other.
 import type { FromMidiWorker, ToMidiWorker } from '../../desktop/midi-worker';
+import type { FromDisplay, ToDisplay } from '../../shared/controlSurface/screen/messages';
 
 export interface TabInfo {
 	id: number;
@@ -64,7 +65,8 @@ export type ToShell =
 	| { type: 'external'; url: string }
 	| { type: 'files'; files: FileInfo[] }
 	| { type: 'download'; name: string; data: Blob }
-	| { type: 'midi'; message: ToMidiWorker };
+	| { type: 'midi'; message: ToMidiWorker }
+	| { type: 'display'; message: ToDisplay };
 
 export type FileAction =
 	| { action: 'open'; path: string }
@@ -86,4 +88,5 @@ export type FromShell =
 	| { type: 'file'; request: FileAction }
 	| { type: 'song'; text: string; folder: string }
 	| { type: 'midi'; message: FromMidiWorker }
+	| { type: 'display'; message: FromDisplay }
 	| { type: 'flush' };

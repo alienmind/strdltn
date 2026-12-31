@@ -14,7 +14,7 @@ function withoutOffsets(view: RackView): RackView {
 		cards: view.cards.map((card) => ({
 			...card,
 			calls: card.calls.map((call) => ({ ...call, from: 0, to: 0, ...(call.followed ? { followed: { ...call.followed, after: 0 } } : {}) })),
-			params: card.params.map((param) => ({ ...param, from: param.from && 0, to: param.to && 0, insert: param.insert && { ...param.insert, at: 0 } })),
+			params: card.params.map((param) => ({ ...param, from: param.from && 0, to: param.to && 0, insert: param.insert && { ...param.insert, at: 0 }, list: param.list && { ...param.list, from: 0, to: 0 } })),
 			comment: card.comment && { ...card.comment, from: 0, to: 0 },
 			mapPlace: card.mapPlace && { ...card.mapPlace, from: 0, to: 0 },
 		})),

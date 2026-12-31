@@ -10,7 +10,7 @@
 // To change the behavior, add a case to rack.test.ts or generic.test.ts first.
 import { chainStatements, expressionOf, type MixerModel, readChains } from '../chains.ts';
 import { type AstNode as Node, parseSongWithComments } from '../ast.ts';
-import { type Followed, follow, followedText, sharedAt } from '../follow.ts';
+import { constNamed, type Followed, follow, followedText, sharedAt } from '../follow.ts';
 import { must } from '../must.ts';
 import { PATTERN_ADD, PATTERN_FX, patternFile, placeOf, PLACES, resolvedCalls, SILENT, SOURCE, SOURCE_TEXT } from './calls.ts';
 import { claimOf, COMPONENT_CARDS, componentCard } from './components/index.ts';
@@ -21,6 +21,7 @@ import { argParams, paramOf } from './params.ts';
 import { argSpec, KNOWN, saysRange, text } from './ranges.ts';
 import { type Bypassed, bypassedOf, type SpineItem, spineOf } from './spine.ts';
 import { chainPieces } from './summary.ts';
+import { curveOfText } from '../valueCurve.ts';
 import type { ComponentCard, ParamSpec, Rack, RackAddable, RackCall, RackCard, RackParam, RackSection, Signature } from './types.ts';
 
 export type Signatures = readonly Signature[];
@@ -92,6 +93,15 @@ function rootPlace(code: string, root: Node): Pick<RackParam, 'text' | 'from' | 
 	return arg && !more.length && !(arg as Followed).origin ? { text, from: arg.start, to: arg.end } : { text };
 }
 
+/** The list of values an argument is, or the const it names holds. */
+function listOf(code: string, param: RackParam): RackParam['list'] {
+	if (param.kind !== 'modulated' || param.text === undefined || param.from === undefined || param.to === undefined) return undefined;
+	if (curveOfText(param.text)) return { text: param.text, from: param.from, to: param.to };
+	const held = /^[A-Za-z_$][\w$]*$/.test(param.text) ? constNamed(code, param.text) : undefined;
+	const text = held && code.slice(held.from, held.to);
+	return held && curveOfText(text) ? { text: text ?? '', from: held.from, to: held.to, shared: { name: held.name, parts: held.parts } } : undefined;
+}
+
 /**
  * A card with a call of a const or a helper: no power LED, as a comment there would switch it off in every part that
  * uses it, and each argument written there says how many parts it changes.
@@ -102,6 +112,8 @@ function markFollowed(code: string, card: RackCard): void {
 		const at = param.from ?? param.insert?.at;
 		const shared = at === undefined ? undefined : sharedAt(code, at);
 		if (shared) param.shared = shared;
+		const list = listOf(code, param);
+		if (list) param.list = list;
 	}
 }
 

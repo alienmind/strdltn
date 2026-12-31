@@ -10,8 +10,9 @@
 // every bar, so only the first bar of a longer clip would play. This file reads that form; clipEdit.ts writes it. See
 // "Clips of a part" in doc/ARCHITECTURE.md.
 import { type AstNode as Node, parseExpression, parseSong } from './ast.ts';
-import { type Literal, miniOf, spine } from './callSpine.ts';
+import { type Literal, miniOf, spine, type SpineCall } from './callSpine.ts';
 import { chainStatements, expressionOf, readChains, walk } from './chains.ts';
+import { type DrumStrings, drumStringsOf } from './drumStrings.ts';
 import { follow } from './follow.ts';
 import { arrangeForm, isPartArrange } from './arrangeCut.ts';
 import { songSelectors } from './partRuns.ts';
@@ -37,6 +38,8 @@ export interface ClipEntry {
 	keyTo: number;
 	/** The clip's string. Undefined when the value is not a plain string in double quotes or backticks. */
 	literal?: Literal;
+	/** The value is strings with calls after them, `stack("bd*4", "hh*8".rev())`: drums whose rows play their own way. */
+	strings?: DrumStrings;
 }
 
 /** Where a new entry of the object goes: `before + 'KEY: "..."' + after` inserted at `at`. */
@@ -185,10 +188,17 @@ export function clipCycle(clips: Pick<PartClips, 'runs' | 'total'>, key: string 
 	return run?.key !== undefined && run.key === key ? at - run.start : 0;
 }
 
-/** The first key of the form `A`, `B`... `Z`, `A2`... that `taken` does not have. */
+/** The name of the first clip of part `part`, `kick` as `Kick`. The views show it before the part has clips, so a first cut renames nothing. */
+export function firstClip(part: string): string {
+	const words = part.split(/[^A-Za-z0-9]+/).map((word) => word.charAt(0).toUpperCase() + word.slice(1));
+	const key = words.join('').replace(/^\d+/, '');
+	return CLIP_KEY.test(key) ? key : 'A';
+}
+
+/** The first key of the form `A`, `B`... `Z`, `A2`... that `taken` does not have. The second clip of a part is `B`, whatever the first is called. */
 export function nextKey(taken: readonly string[]): string {
 	for (let round = 1; ; round++) {
-		for (let c = 0; c < 26; c++) {
+		for (let c = round === 1 && taken.length ? 1 : 0; c < 26; c++) {
 			const key = String.fromCharCode(65 + c) + (round > 1 ? round : '');
 			if (!taken.includes(key)) return key;
 		}
@@ -224,8 +234,9 @@ function formOf(code: string, program: Node, statement: Node, chain: number, nam
 	const calls = spine(follow(program, expression));
 	const head = calls?.[0];
 	if (!head || !GENERATORS.includes(head.name)) return { form: 'other', reason: `the part is built by code (${head?.name ?? 'not a chain of calls'}), not from one string` };
-	const call = head.name as GeneratorCall;
-	const arg = head.args[0];
+	const order = sliceOrder(code, calls);
+	const call = order ? 'n' : (head.name as GeneratorCall);
+	const arg = order ?? head.args[0];
 	// A string in a const or a helper is not this part's alone: a clip form written there would move other parts.
 	if (arg && !(statement.start <= arg.start && arg.end <= statement.end)) return { form: 'other', reason: `its ${call}(...) is in a const or a helper of the song, not in the part` };
 	if (isSelectorCall(arg)) return clipsForm(code, program, chain, call, arg);
@@ -235,13 +246,23 @@ function formOf(code: string, program: Node, statement: Node, chain: number, nam
 	return { form: 'plain', call, literal, arg: { from: arg.start, to: arg.end }, insertAt: commentsAbove(code, statement.start), name };
 }
 
+/**
+ * The order of the slices of a cut sample, `s("breaks165").slice(16, "0 3 [2 2]")`: that is what one clip of a break has
+ * and another has not, the sample is the same in all. Undefined when the sound itself is a pattern or picks clips.
+ */
+function sliceOrder(code: string, calls: SpineCall[]): Node | undefined {
+	const [head] = calls;
+	if (!head || !['s', 'sound'].includes(head.name) || !/^\s*\w+(:\d+)?\s*$/.test(miniOf(code, head.args[0])?.text ?? '')) return undefined;
+	return calls.find(({ name, args }) => (name === 'slice' || name === 'splice') && args.length === 2)?.args[1];
+}
+
 /** The strings of the clips a `"<...>".pickRestart(X)` argument chooses from, or undefined for any other argument. */
 export function selectorClipTexts(code: string, program: Node, node: Node | undefined): string[] | undefined {
 	if (!isSelectorCall(node)) return undefined;
 	const lookup = node.arguments[0];
 	const object = lookup?.type === 'Identifier' ? constObject(program, lookup.name)?.node : lookup?.type === 'ObjectExpression' ? lookup : undefined;
 	const entries = object && entriesOf(code, object);
-	return entries?.flatMap((entry: ClipEntry) => (entry.literal ? [entry.literal.text] : []));
+	return entries?.flatMap((entry: ClipEntry) => (entry.literal ? [entry.literal.text] : (entry.strings?.strings ?? []).map((s) => s.literal.text)));
 }
 
 /** `"<...>".pickRestart(X)`. */
@@ -341,7 +362,8 @@ function entriesOf(code: string, object: Node): ClipEntry[] | undefined {
 		const key = keyNode.type === 'Identifier' ? keyNode.name : keyNode.type === 'Literal' ? String(keyNode.value) : undefined;
 		if (key === undefined) return undefined;
 		const literal = miniOf(code, property.value);
-		entries.push({ key, keyFrom: keyNode.start, keyTo: keyNode.end, ...(literal ? { literal } : {}) });
+		const strings = literal ? undefined : drumStringsOf(code, property.value);
+		entries.push({ key, keyFrom: keyNode.start, keyTo: keyNode.end, ...(literal ? { literal } : {}), ...(strings ? { strings } : {}) });
 	}
 	return entries;
 }

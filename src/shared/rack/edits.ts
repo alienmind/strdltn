@@ -7,7 +7,10 @@
 import { isMapTarget } from './mapTargets.ts';
 import { chainStatements, type Edits, expressionOf, type MixerModel, readChains } from '../chains.ts';
 import type { FilterSlope } from '../filterCurve.ts';
+import { type Lfo, lfoExpression } from '../lfoShape.ts';
+import { readLfos } from '../lfo.ts';
 import { must } from '../must.ts';
+import { readCurve } from '../valueCurve.ts';
 import { PATTERN_ADD, PLACES } from './calls.ts';
 import { componentCard } from './components/index.ts';
 import { withStages } from './envelopeCard.ts';
@@ -109,6 +112,23 @@ export function rackTextEdits(code: string, chain: number, change: { card: strin
 	return missing ? { edits: [{ from: missing.at, to: missing.at, insert: missing.insert }] } : { refused: `${card.title} has no call to add ${param.name} to` };
 }
 
+/** The curve window: a list of values in place of a knob's number, or of the list it follows. */
+export function rackCurveEdits(code: string, chain: number, change: { card: string; param: string; value: string }, signatures: Signatures = []): Edits {
+	const rack = rackOrRefuse(code, chain, signatures);
+	if ('refused' in rack) return rack;
+	const card = rack.cards.find((c) => c.id === change.card);
+	const param = card && withStages(card).params.find((p) => p.name === change.param);
+	if (!card || !param || card.bypassed) return { refused: `No ${change.param} on ${change.card}` };
+	// Only a list of numbers: nothing that could end the string it is written in.
+	if (!readCurve(change.value)) return { refused: `${change.value} is no list of values` };
+	if (param.kind === 'text' || (param.kind === 'modulated' && !param.list)) return { refused: `${param.label} of ${card.title} is no list of values: edit it in the code` };
+	const written = `"${change.value}"`;
+	const at = param.list ?? param;
+	if (at.from !== undefined && at.to !== undefined) return { edits: [{ from: at.from, to: at.to, insert: written }] };
+	const missing = missingEdit(card, param, written);
+	return missing ? { edits: [{ from: missing.at, to: missing.at, insert: missing.insert }] } : { refused: `${card.title} has no call to add ${param.name} to` };
+}
+
 /** Maps a modulator to a control: its name goes into the call's object. */
 export function rackMapEdits(code: string, chain: number, cardId: string, control: string, signatures: Signatures = []): Edits {
 	const rack = rackOrRefuse(code, chain, signatures);
@@ -138,6 +158,29 @@ export function rackPinEdits(code: string, chain: number, cardId: string, name: 
 		return missing ? { edits: [{ from: missing.at, to: missing.at, insert: missing.insert }] } : { refused: `${card.title} has no call` };
 	}
 	return { refused: `${param.label} of ${card.title} is not a plain number` };
+}
+
+/**
+ * "Modulate (LFO)...": a wave in place of a knob's number, with what it replaced in the drawer's comment (lfo.ts). A wave
+ * the drawer wrote changes in place. Without `lfo`, what it replaced comes back.
+ */
+export function rackLfoEdits(code: string, chain: number, change: { card: string; param: string; lfo?: Lfo }, signatures: Signatures = []): Edits {
+	const rack = rackOrRefuse(code, chain, signatures);
+	if ('refused' in rack) return rack;
+	const card = rack.cards.find((c) => c.id === change.card);
+	const param = card && withStages(card).params.find((p) => p.name === change.param);
+	if (!card || !param || card.bypassed) return { refused: `No ${change.param} on ${change.card}` };
+	const written = (source: string) => (change.lfo ? `${lfoExpression(change.lfo)}/*lfo ${source}*/` : source);
+	const old = param.lfo ? readLfos(code).find((l) => l.from === param.from) : undefined;
+	if (old) return { edits: [{ from: old.from, to: old.to, insert: written(old.source) }] };
+	if (!change.lfo || param.kind === 'modulated' || param.kind === 'text') return { refused: `${param.label} of ${card.title} has no plain number or LFO` };
+	if (param.from !== undefined && param.to !== undefined) {
+		const source = code.slice(param.from, param.to);
+		if (source.includes('*/')) return { refused: `${param.label} holds */, which would end the comment` };
+		return { edits: [{ from: param.from, to: param.to, insert: written(source) }] };
+	}
+	const missing = missingEdit(card, param, written(formatRackValue(param, param.def)));
+	return missing ? { edits: [{ from: missing.at, to: missing.at, insert: missing.insert }] } : { refused: `${card.title} has no call to add ${param.name} to` };
 }
 
 /**

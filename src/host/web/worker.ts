@@ -12,13 +12,14 @@ import { documents } from './documents';
 import { fileAction } from './fileActions';
 import { files } from './files';
 import type { OwnEntry } from './fileTree';
-import { midiHeard } from './machine';
+import { displayHeard, midiHeard } from './machine';
 import { cancelTask, say } from './notices';
 import type { FromShell } from './protocol';
 import { openValues, settings, stores } from './settings';
 import { answered, onShell, post } from './shell';
 import { openSong } from './songsIn';
 import { opened, Store } from './store';
+import { texts } from './tabs';
 import { OPEN_TABS, window } from './window';
 
 /** The API of the tool, for the test of the page (`strdltn.web.api`). */
@@ -27,6 +28,10 @@ let api: StrdltnApi | undefined;
 function registerCommands(): void {
 	actions.register('strdltn.web.saveAll', () => documents.saveAll());
 	actions.register('strdltn.web.activeText', () => window.active?.place && documents.at(window.active.place)?.text);
+	actions.register('strdltn.web.goTo', async (offset: number) => {
+		const song = window.active?.place && documents.at(window.active.place);
+		if (song) await texts.open(song, offset);
+	});
 	actions.register('strdltn.web.ownSamples', async () => {
 		const song = window.active?.place && documents.at(window.active.place);
 		return song ? soundsNamed(song.text, await sampleNames(await samplesFolderOf(song))) : [];
@@ -84,6 +89,8 @@ async function receive(message: FromShell): Promise<void> {
 			return openSong(message.text, message.folder);
 		case 'midi':
 			return midiHeard.fire(message.message);
+		case 'display':
+			return displayHeard.fire(message.message);
 		case 'flush':
 			return void documents.saveAll();
 	}

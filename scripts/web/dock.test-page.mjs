@@ -20,13 +20,22 @@ export async function testDock({ js, click, shot, press, mouse }, { replaceText,
 	await replaceText(SONG);
 	await layout('Reset to the default');
 	const first = await kept();
-	await layout('Code and Session');
+	await layout('Code and Clips');
 	check('the code and the Session show beside each other', (await shows('both', `!!document.querySelector('.pane[data-view="session"] .slot.filled') && document.querySelector('.view-webview .cm-content').offsetWidth > 0`)) && Object.keys(await boxes()).join() === 'song,session,strdltn.devices', await boxes());
 	await shot('web-dock-session');
 	await js(`document.querySelector('.pane[data-view="session"] .slot.filled').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 700, clientY: 200 }))`);
 	await js(`[...document.querySelectorAll('.menu-item')].find((item) => item.textContent.trim() === 'Edit the clip').click()`);
 	check('a clip of that Session opens in the clip window', await shows('the window', `!!document.querySelector('.clip-window:not([hidden]) .clip-editor')`));
 	await click('.clip-window-close');
+	await js(`document.querySelector('.pane[data-view="session"] .slot.filled').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
+	check('a double click on a clip opens it too', await shows('the window', `!!document.querySelector('.clip-window:not([hidden]) .clip-editor')`));
+	await click('.clip-window-close');
+	await replaceText('// @length 4\nconst turns = (...clips) => arrange(...clips.map((clip) => [2, clip]))\n$made: s(turns("bd ~ ~ ~", "bd*4")).bank("RolandTR909")\n');
+	await shows('the part made by code', `document.querySelector('.pane[data-view="session"] .title:not(.scenes-title)')?.textContent.includes('made') && !!document.querySelector('.pane[data-view="session"] .slot.filled')`);
+	await js(`document.querySelector('.pane[data-view="session"] .slot.filled').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
+	check('a drum part made by code opens with its steps, not empty', await shows('the steps', `!!document.querySelector('.clip-window:not([hidden]) .clip-editor')`));
+	await click('.clip-window-close');
+	await replaceText(SONG);
 
 	await layout('Reset to the default');
 	const [x, y] = await middle('.panel-name[data-view="strdltn.mixer"]');
@@ -43,7 +52,7 @@ export async function testDock({ js, click, shot, press, mouse }, { replaceText,
 	await click('.panel-head[data-view="strdltn.mixer"] [data-act="full"]');
 	check('one view takes the full window', Object.keys(await boxes()).join() === 'strdltn.mixer', await boxes());
 	await press('Escape', 'Escape');
-	check('Escape puts it back', (await kept()) === before, await boxes());
+	check('Escape puts it back', await until('the layout', async () => (await kept()) === before).then(() => true, () => false), await boxes());
 	await sleep(100);
 	check('the layout is kept', await js(`localStorage.getItem('strdltn.dock').includes('strdltn.mixer')`));
 	await layout('Reset to the default');

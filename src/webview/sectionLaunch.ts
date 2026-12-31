@@ -54,7 +54,7 @@ export class SectionLaunch {
 	/** A launch waiting for its bar: from cycle `at` of the scheduler's timeline the song plays from cycle `to`. */
 	private pending: Jump | undefined;
 	/** The section that is repeated. */
-	private held: number | undefined;
+	private held: { section: number; label: string; to: number } | undefined;
 	private looped: LoopBars | undefined;
 	/** The scheduler's own pattern, kept behind its property `pattern` once a launch was asked for. */
 	private inner: Pat | undefined;
@@ -115,9 +115,9 @@ export class SectionLaunch {
 	/** Nothing waits and no scene stays any more: the song plays on from where it is. After a stop, from bar 1. */
 	release(): void {
 		this.drop();
-		const section = this.held;
+		const held = this.held;
 		this.held = undefined;
-		if (section !== undefined) this.deps.post({ type: 'jump', state: 'released', section, at: 0, to: 0 });
+		if (held) this.deps.post({ type: 'jump', state: 'released', section: held.section, at: 0, to: 0 });
 		this.goAround();
 	}
 
@@ -157,9 +157,38 @@ export class SectionLaunch {
 		const section = sections[jump.section];
 		// A song that says nowhere how long it is plays on, and so does one whose scene was taken out while it played.
 		if (!section || !(section.cycles > 0)) return this.release();
-		this.held = jump.section;
 		const to = launchTarget(sections, jump.section, Number(scheduler.lastEnd)) ?? jump.to;
+		this.held = { section: jump.section, label: section.label, to };
 		if (!this.pending) this.pending = { section: jump.section, at: to + section.cycles, to, again: true };
+	}
+
+	/**
+	 * The song was evaluated, and its new pattern plays from cycle `lands` (undefined: from the next tick). An edit can move the
+	 * scene that stays: scenes typed after a song of one scene make every later pass of it a bar of some other scene. So
+	 * the song goes on in the same scene, at the same bar of it, where the new song has it.
+	 */
+	evaluated(lands: number | undefined): void {
+		const scheduler = this.deps.scheduler();
+		if (!scheduler?.started || this.deps.follows?.()) return;
+		const { sections } = parseArrangement(this.deps.code());
+		const { pending, held } = this;
+		if (pending && !pending.again) {
+			this.pending = { ...pending, to: launchTarget(songSections(sections), pending.section, pending.at) ?? pending.to };
+			return;
+		}
+		if (!held || !pending) return;
+		// By name, as a scene typed before it moves its number.
+		const section = sections[held.section]?.label === held.label ? held.section : sections.findIndex((one) => one.label === held.label);
+		const found = sections[section];
+		// Renamed or taken out: its way back finds what is there now.
+		if (!found || !(found.cycles > 0)) return;
+		const at = Math.min(pending.at, lands ?? Number(scheduler.lastEnd));
+		const start = launchTarget(sections, section, at) ?? held.to;
+		if (section === held.section && start === held.to) {
+			if (at < start + found.cycles) this.pending = { ...pending, at: start + found.cycles };
+			return;
+		}
+		this.pending = { section, at, to: start + ((at - held.to) % found.cycles), again: section === held.section };
 	}
 
 	/**

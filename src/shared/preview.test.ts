@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEFAULT_PREVIEW_BPM, firstVariation, playedShareOf, previewBeat, previewCycleSeconds, previewPlan } from './preview.ts';
+import { DEFAULT_PREVIEW_BPM, DEFAULT_PREVIEW_LEVEL, firstVariation, playedShareOf, previewBeat, previewCycleSeconds, previewLevel, previewPlan } from './preview.ts';
 
 test('samples play their file, wrapped like superdough', () => {
 	const bd = { name: 'bd', type: 'sample', count: 2, urls: ['https://example/bd0.wav', 'https://example/bd1.wav'] };
@@ -30,6 +30,15 @@ test('previewCycleSeconds computes one loop clamped to [0.5, 4] s', () => {
 	assert.equal(previewCycleSeconds({ bpm: 128 }), 240 / 128);
 	assert.equal(previewCycleSeconds({ bpm: 30 }), 4);
 	assert.equal(previewCycleSeconds({ bpm: 600 }), 0.5);
+});
+
+test('the level of a preview is kept between 0 and 1, and is the default when it is not a number', () => {
+	assert.equal(previewLevel(0.35), 0.35);
+	assert.equal(previewLevel(0), 0);
+	assert.equal(previewLevel(4), 1);
+	assert.equal(previewLevel(-1), 0);
+	assert.equal(previewLevel(undefined), DEFAULT_PREVIEW_LEVEL);
+	assert.equal(previewLevel('1'), DEFAULT_PREVIEW_LEVEL);
 });
 
 test('the playhead runs over the share of the slice the preview plays', () => {

@@ -8,7 +8,7 @@ export type OpenedView = 'browser' | 'faders' | 'devices';
 export type SongKey =
 	/** Space: from the cursor, or stop. Shift+Space: on from where it stopped. */
 	| { do: 'play'; on?: boolean }
-	/** The other of the two views; the clip's window. */
+	/** The next of the code, the Arrangement and the Session; the clip's window. */
 	| { do: 'view' }
 	| { do: 'clip' }
 	| { do: 'open'; view: OpenedView }

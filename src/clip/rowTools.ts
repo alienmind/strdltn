@@ -2,16 +2,17 @@
 // and Swing: its length (also a drag across its cells), its rate, its direction, reverse, and swing. Each change sends
 // the whole new grid, as a click on a cell does; how each is written is in src/shared/stepRows.ts.
 import type { Drums } from '../shared/steps.ts';
-import { MAX_LENGTH, RATES, reverseRow, type RowDir, rowRate, setDir, setLength, setRate, setSwing, SWINGS } from '../shared/stepRows.ts';
+import { MAX_LENGTH, RATES, reverseRow, ROW_DIRS, type RowDir, rowRate, setDir, setLength, setRate, setSwing, SWINGS } from '../shared/stepRows.ts';
 import { el } from '../ui/dom.ts';
 import { createKnob } from '../ui/knob.ts';
 import { toolButton } from './state.ts';
 
-const DIRS: { dir: RowDir | undefined; label: string; tip: string }[] = [
-	{ dir: undefined, label: '\u2192', tip: 'Forward' },
-	{ dir: 'pingpong', label: '\u21c4', tip: 'Ping-pong: every second cycle backwards (.palindrome())' },
-	{ dir: 'random', label: '?', tip: 'Random: the steps of each cycle shuffled (.shuffle(n))' },
-];
+const TIPS: Record<RowDir | 'forward', string> = {
+	forward: 'Forward',
+	backward: 'Backward: every cycle from its end (.rev())',
+	pingpong: 'Alternate: every second cycle backwards (.palindrome())',
+	random: 'Random: the steps of each cycle shuffled (.shuffle(n))',
+};
 
 /** The tools for row `r` of `drums`; `commit` sends the new grid. */
 export function rowTools(drums: Drums, r: number, editable: boolean, commit: (next: Drums) => void): HTMLElement {
@@ -27,7 +28,7 @@ export function rowTools(drums: Drums, r: number, editable: boolean, commit: (ne
 	);
 	const rates = [...new Set([...RATES, drums.steps])].sort((a, b) => a - b);
 	box.appendChild(line('Rate', rates.map((n) => toolButton(`%${n}`, `${n} steps a cycle`, n === rate, () => commit(setRate(drums, r, n)), !editable))));
-	const dirs = DIRS.map((d) => toolButton(d.label, d.tip, d.dir === row.dir, () => commit(setDir(drums, r, d.dir)), !editable));
+	const dirs = ROW_DIRS.map((d) => toolButton(d.glyph, TIPS[d.dir ?? 'forward'], d.dir === row.dir, () => commit(setDir(drums, r, d.dir)), !editable));
 	const reverse = toolButton('Reverse', 'The steps of the row the other way round, in place', false, () => commit(reverseRow(drums, r)), !editable);
 	box.appendChild(line('Dir', [...dirs, reverse]));
 	return box;

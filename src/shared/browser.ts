@@ -26,11 +26,13 @@ export interface BrowserFilterState {
 export const BROWSER_VIEW = 'strdltn.browser';
 
 export type ToBrowser =
-	| { type: 'init'; items: CatalogItem[]; user: UserIndex; preview: boolean; filter: BrowserFilterState; flashEnabled?: boolean }
+	| { type: 'init'; items: CatalogItem[]; user: UserIndex; preview: boolean; previewLevel: number; filter: BrowserFilterState; flashEnabled?: boolean; /** The files live in the page: they are downloaded, not shown in a folder. */ downloads?: boolean }
 	/** `keeps`: sounds can be kept for a time without a network. */
 	| { type: 'items'; items: CatalogItem[]; keeps?: boolean }
 	| { type: 'user'; user: UserIndex }
 	| { type: 'preview'; on: boolean }
+	/** How loud the previews of this page are, 0 to 1. */
+	| { type: 'previewLevel'; level: number }
 	| { type: 'focusSearch' }
 	/** Plays a preview in this page, without the engine. */
 	| { type: 'playPreview'; plan: PreviewPlan }

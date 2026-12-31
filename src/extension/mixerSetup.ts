@@ -49,6 +49,7 @@ function mixerSongs(p: Parts): Pick<MixerActions, 'reveal' | 'moveSlider' | 'eva
 			void p.edits.revealOffset(document, offset);
 			// A click on a strip's name: the Rack shows that part.
 			p.rack.selectOffset(document, offset);
+			p.surfaceDevices.touchedElsewhere('faders');
 		},
 		moveSlider: (document, index, from, value) => {
 			const session = sessions.ready(document);

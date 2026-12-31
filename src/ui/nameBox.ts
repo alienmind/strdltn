@@ -9,8 +9,8 @@ export interface NameBoxPlace {
 	width: number;
 }
 
-/** Opens the field in `parent` (a positioned element). `done` gets the text, and says whether it is a name that can be used. */
-export function nameBox(parent: HTMLElement, place: NameBoxPlace, value: string, done: (text: string) => boolean, says = 'Name of the clip'): void {
+/** Opens the field in `parent` (a positioned element). `done` gets the text, and says whether it is a name that can be used; `closed` runs when the field is gone. */
+export function nameBox(parent: HTMLElement, place: NameBoxPlace, value: string, done: (text: string) => boolean, { says = 'Name of the clip', closed }: { says?: string; closed?: () => void } = {}): void {
 	const back = document.activeElement;
 	const input = parent.appendChild(el('input', 'name-box'));
 	input.type = 'text';
@@ -25,6 +25,7 @@ export function nameBox(parent: HTMLElement, place: NameBoxPlace, value: string,
 		open = false;
 		input.remove();
 		if (back instanceof HTMLElement && back.isConnected) back.focus();
+		closed?.();
 	};
 	const take = () => {
 		const text = input.value.trim();

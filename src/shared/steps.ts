@@ -3,7 +3,7 @@
 // Rows are written as a stack in one string, each in its shortest plain form: `bd*4`, `~ sd ~ sd`, `[~ hh]*4`, or
 // `bd(3,8,2)` for a row set by the Euclid ring. A string that was one sequence of different sounds (`bd sd hh`) stays
 // one sequence while no two sounds share a step. A row with its own length or rate is a polymeter in the string, and a
-// row that plays its own way (ping-pong, random, swing) is its own string in a `stack(...)` (stepRows.ts). See "Clip
+// row that plays its own way (a direction, swing, muted) is its own string in a `stack(...)` (stepRows.ts). See "Clip
 // editors" in doc/ARCHITECTURE.md.
 import type { ClipSource, TextEdit } from './clip.ts';
 import { euclid, findEuclid } from './euclid.ts';
@@ -20,8 +20,10 @@ export interface DrumRow {
 	euclid?: { k: number; n: number; r: number };
 	/** A row with its own length (`hits.length`), played at `rate` steps a cycle: `{bd ~ bd ~ ~}%16`. */
 	rate?: number;
-	/** Back and forth (`.palindrome()`) or shuffled (`.shuffle(n)`), written after the row's own string. */
-	dir?: 'pingpong' | 'random';
+	/** Backward (`.rev()`), back and forth (`.palindrome()`) or shuffled (`.shuffle(n)`), written after the row's own string. */
+	dir?: 'backward' | 'pingpong' | 'random';
+	/** Silent, its steps kept: `.hush()` after the row's own string. */
+	muted?: boolean;
 	/** `.swingBy(by, every)` after the row's own string. */
 	swing?: { by: number; every: number };
 }
@@ -62,7 +64,8 @@ export function readDrums(source: ClipSource): Drums | { error: string } {
 		if ('error' in one) return one;
 		read.push(one);
 	}
-	const steps = gridSteps(read.flatMap((r) => r.events));
+	// A reversed string plays a hit from where it ends, so there the ends have to fall on the grid.
+	const steps = gridSteps(read.flatMap((r, p) => (isReversed(pieces[p]) ? r.events.map((e) => ({ begin: e.end })) : r.events)));
 	if (typeof steps !== 'number') return steps;
 	const rows: DrumRow[] = [];
 	for (const [p, piece] of pieces.entries()) {
@@ -73,6 +76,8 @@ export function readDrums(source: ClipSource): Drums | { error: string } {
 	const main = pieces.findIndex((p) => !p.calls.length);
 	return { steps, rows, merged: main >= 0 && must(read[main], 'the main piece').merged };
 }
+
+const isReversed = (piece: Piece | undefined): boolean => !!piece?.calls.some((c) => c.name === 'rev');
 
 function piecesOf(source: ClipSource): Piece[] | { error: string } {
 	if (source.drumStrings) return source.drumStrings.strings.map((s) => ({ text: s.literal.text, calls: s.calls }));
@@ -99,7 +104,9 @@ function readPiece(text: string): ReadPiece | { error: string } {
 
 /** The rows of one string on the grid, in the order the string names them, with the calls after it. */
 function pieceRows(piece: Piece, read: ReadPiece, steps: number): DrumRow[] | { error: string } {
-	const rows = [...rowsOnGrid(read.events, steps), ...read.poly.map((row) => normalRow(row, steps))];
+	// `"hh*8".rev()` plays each hit at its end turned around: its step is the last one it lasts, so it reads as it sounds.
+	const played = isReversed(piece) ? read.events.map((e) => ({ ...e, begin: e.end - 1 / steps })) : read.events;
+	const rows = [...rowsOnGrid(played, steps), ...read.poly.map((row) => normalRow(row, steps))];
 	// A row written as `bd(3,8,2)` keeps its ring.
 	for (const item of read.items) {
 		if (item.t !== 'euclid' || item.node.t !== 'atom' || steps % item.n) continue;
@@ -115,6 +122,7 @@ function pieceRows(piece: Piece, read: ReadPiece, steps: number): DrumRow[] | { 
 		if (calls.shuffle !== undefined && calls.shuffle !== rowRate(row, steps)) return { error: `.shuffle(${calls.shuffle}) on a row of ${rowRate(row, steps)} steps a cycle is not read` };
 		if (calls.dir) row.dir = calls.dir;
 		if (calls.swing) row.swing = calls.swing;
+		if (calls.muted) row.muted = true;
 	}
 	return sorted;
 }
@@ -169,6 +177,22 @@ function matchesEuclid(hits: number[], k: number, n: number, r: number): boolean
 	return hits.every((h, i) => (i % every ? h === 0 : (h === 1) === pattern[i / every] && (h === 0 || h === 1)));
 }
 
+/** How many tokens the shortest repeating part of the line has: all of them when nothing repeats. */
+function repeatOf(tokens: string[]): number {
+	const n = tokens.length;
+	for (let candidate = 1; candidate < n; candidate++) if (n % candidate === 0 && tokens.every((t, i) => t === tokens[i % candidate])) return candidate;
+	return n;
+}
+
+/** The line with every hit one step long, `[bd ~ ~ ~]*4`: `.rev()` turns `bd*4` into itself, and this one step by step. */
+function stepByStep(tokens: string[]): string | undefined {
+	if (tokens.every((t) => t === '~')) return undefined;
+	const p = repeatOf(tokens);
+	const unit = tokens.slice(0, p).join(' ');
+	if (p === tokens.length) return unit;
+	return `${p > 1 ? `[${unit}]` : unit}*${tokens.length / p}`;
+}
+
 /** The shortest plain form of one line of tokens (`~` for a rest) over a cycle. */
 function compact(tokens: string[]): string | undefined {
 	const n = tokens.length;
@@ -179,15 +203,7 @@ function compact(tokens: string[]): string | undefined {
 		return list.filter((_, i) => i % g === 0);
 	};
 	const plain = reduce(tokens);
-	// The shortest repeating period.
-	let p = n;
-	for (let candidate = 1; candidate < n; candidate++) {
-		if (n % candidate) continue;
-		if (tokens.every((t, i) => t === tokens[i % candidate])) {
-			p = candidate;
-			break;
-		}
-	}
+	const p = repeatOf(tokens);
 	const reps = n / p;
 	if (reps > 1) {
 		const unit = reduce(tokens.slice(0, p));
@@ -200,7 +216,9 @@ function compact(tokens: string[]): string | undefined {
 /** One row as text: a polymeter for its own meter, its Euclid form when the ring set it (or it is long and is one exactly), else `compact`. */
 function rowText(row: DrumRow, steps: number): string | undefined {
 	if (ownMeter(row, steps)) return polyText(row, steps);
-	const plain = compact(row.hits.map((h) => stepWord(row.sound, h)));
+	const words = row.hits.map((h) => stepWord(row.sound, h));
+	if (row.dir === 'backward') return stepByStep(words);
+	const plain = compact(words);
 	if (!plain) return undefined;
 	const certain = row.hits.every((h) => h === 0 || h === 1);
 	if (certain && row.euclid && matchesEuclid(row.hits, row.euclid.k, row.euclid.n, row.euclid.r)) return euclidText(row.sound, row.euclid);
@@ -270,7 +288,7 @@ export function drumEdits(code: string, source: ClipSource, drums: Drums): { edi
 	if (source.drumStrings) return { edits: [{ from: source.drumStrings.from, to: source.drumStrings.to, insert: writeDrumCode(drums) }] };
 	const literal = source.literal!;
 	if (!drums.rows.some(playsOwnWay)) return { edits: [{ from: literal.from, to: literal.to, insert: writeDrums(drums) }] };
-	if (source.clip || source.off) return { refused: 'a row that plays its own way (ping-pong, random, swing) is its own string in a stack: not in a part in clip form or one that is off' };
+	if (source.off && !source.clip) return { refused: 'a row that plays its own way (a direction, swing, muted) is its own string in a stack: turn the notes of the part on first' };
 	return { edits: [{ from: literal.from - 1, to: literal.to + 1, insert: writeDrumCode(drums) }] };
 }
 

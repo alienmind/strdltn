@@ -36,6 +36,14 @@ export function columnState(cells: readonly SessionCell[], time: ColumnTime): Co
 	return { playing: lit(time.scene), queued: stops ? -2 : ownRow, launched: true };
 }
 
+/**
+ * The columns that play a cell of row `row` and go on with it: what the scene's button stops. One that already waits for
+ * another cell or for its stop is not among them, so the button answers a click at once.
+ */
+export function columnsOn(states: readonly ColumnState[], row: number): number[] {
+	return states.flatMap((state, column) => (state.playing === row && state.queued === undefined ? [column] : []));
+}
+
 /** The clip of a lane under bar `bar` of the song. */
 function clipUnder(lane: Lane, bar: number): Lane['clips'][number] | undefined {
 	return lane.clips.find((clip) => bar >= clip.start && bar < clip.start + clip.bars);

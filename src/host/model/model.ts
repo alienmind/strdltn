@@ -102,6 +102,8 @@ export interface Desk {
 	browse(address: string): Promise<boolean>;
 	/** Shows the user where a file is, in the files of the project or, with `outside`, where the computer keeps it. */
 	showFile(file: Place, options?: { outside?: boolean }): Promise<void>;
+	/** There is no folder to show outside the tool: `outside` gives the user a copy of the file. */
+	readonly downloads?: boolean;
 	/** Opens the place where a set of settings and views is imported. */
 	profiles(): Promise<void>;
 	/** Fetches sounds from the network for a time without one. Only where the tool keeps them itself. */

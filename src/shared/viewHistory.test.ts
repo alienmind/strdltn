@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { emptyHistory, HISTORY_SIZE, isViewMode, otherSongView, type Place, step, visit } from './viewHistory.ts';
+import { emptyHistory, HISTORY_SIZE, isViewMode, nextSongView, otherSongView, type Place, step, visit } from './viewHistory.ts';
 
 const at = (mode: Place['mode'], line?: number): Place => ({ uri: 'file:///a.strudel', mode, ...(line !== undefined ? { line } : {}) });
 
@@ -33,5 +33,6 @@ test('Tab swaps Arrangement and Session', () => {
 	assert.equal(otherSongView('arrangement'), 'session');
 	assert.equal(otherSongView('session'), 'arrangement');
 	assert.equal(otherSongView('strudel'), 'arrangement');
+	assert.deepEqual((['strudel', 'arrangement', 'session'] as const).map(nextSongView), ['arrangement', 'session', 'strudel']);
 	assert.ok(isViewMode('text') && !isViewMode('clip'));
 });

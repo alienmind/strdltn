@@ -18,6 +18,7 @@ import { Listening } from './listening.ts';
 import { Model, type Saved } from './model.ts';
 import { Picks } from './picks.ts';
 import { Player } from './player.ts';
+import { setPreviewLevel } from './preview.ts';
 import { Splitter } from './splitter.ts';
 import { Tree } from './tree.ts';
 
@@ -201,6 +202,7 @@ export class BrowserPage implements App {
 		switch (message.type) {
 			case 'init':
 				this.root.hidden = false;
+				setPreviewLevel(message.previewLevel);
 				return model.start(message);
 			case 'items':
 				model.items = message.items;
@@ -218,6 +220,8 @@ export class BrowserPage implements App {
 			case 'flashEnabled':
 				model.flashEnabled = message.on;
 				return this.draw();
+			case 'previewLevel':
+				return setPreviewLevel(message.level);
 			case 'focusSearch':
 				return this.focusSearch();
 			case 'playPreview':

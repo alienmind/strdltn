@@ -14,15 +14,19 @@ const CHANGE: Check = (value) => {
 	return isIndex(value.row) && (!('step' in value) || isIndex(value.step)) && (!('euclid' in value) || shape({ k: isIndex, n: isPositive, r: Number.isInteger })(value.euclid));
 };
 
+const lfo = shape({ shape: oneOf(...LFO_SHAPES), period: isPositive, min: isNumber, max: isNumber });
+
 const RACK: Checks = {
 	rackKnob: { changes: listOf(shape({ card: isText, param: isText, value: isNumber })), phase: oneOf('move', 'end'), ...chain },
 	rackPin: { card: isText, param: isText, ...chain },
+	rackLfo: { card: isText, param: isText, lfo: optional(lfo), ...chain },
 	rackBypass: { card: isText, ...chain },
 	rackOrder: { order: listOf(isText), ...chain },
 	rackAdd: { kind: isText, values: optional((value) => isFields(value) && Object.values(value).every(isNumber)), ...chain },
 	rackSlope: { slope: oneOf('12db', '24db', 'ladder'), ...chain },
 	rackModMap: { card: isText, control: isText, ...chain },
 	rackText: { card: isText, param: isText, value: isText, ...chain },
+	rackCurve: { card: isText, param: isText, value: isText, ...chain },
 	rackDistType: { card: isText, distType: isText, ...chain },
 	rackPad: { sound: isText, clip: optional(isText), ...chain },
 	rackStep: { change: CHANGE, clip: optional(isText), ...chain },
@@ -31,9 +35,10 @@ const RACK: Checks = {
 	rackMidiIn: { port: optional(isText), ...chain },
 	rackToggle: { button: muteOrSolo, ...chain },
 	rackPadMap: { sound: isText, ...chain },
+	rackTouch: { card: optional(isText), ...chain },
+	rackPads: { on: isFlag, ...chain },
 };
 
-const lfo = shape({ shape: oneOf(...LFO_SHAPES), period: isPositive, min: isNumber, max: isNumber });
 const MIXER: Checks = {
 	slider: { index: isIndex, value: isNumberText },
 	knob: { index: isIndex, toggle: optional(isFlag) },
@@ -79,6 +84,7 @@ const ARRANGEMENT: Checks = {
 	// Its bars are checked against the song's length where they are written (`gestureProblem` of clipEdit.ts).
 	clipEdit: { chain: isIndex, part: optional(isText), gesture: shape({ op: isText }), scenes: optional(isFlag) },
 	clipBlock: { gestures: listOf(shape({ chain: isIndex, part: optional(isText), gesture: shape({ op: isText }), slot: optional(isText) })), keep: optional(isFlag) },
+	partEdit: { op: oneOf('move', 'cut', 'copy', 'paste', 'duplicate', 'delete', 'rename', 'new'), column: isIndex, before: optional(isIndex), part: optional(isText), name: optional(isText), kind: optional(oneOf('drums', 'melody')) },
 	sceneEdit: { op: oneOf('duplicate', 'delete', 'length', 'insert', 'move', 'rename'), first: isIndex, last: isIndex, bars: optional(isPositive), at: optional(isIndex), label: optional(isText) },
 	timeEdit: { op: oneOf('repeat', 'move', 'remove', 'silence'), from: isIndex, to: isIndex, at: optional(isIndex), bars: optional(isPositive) },
 	clipLength: { chain: isIndex, part: optional(isText), start: isIndex, bars: isPositive, max: isPositive, scenes: optional(isFlag) },
@@ -87,14 +93,14 @@ const ARRANGEMENT: Checks = {
 	clipRename: { chain: isIndex, key: isText },
 	toggle: { chain: isIndex, button: muteOrSolo },
 	openClip: { chain: isIndex, bar: isNumber, clip: optional(isText) },
-	devices: { chain: isIndex },
+	devices: { chain: isIndex, quiet: optional(isFlag) },
 	automationPoints: { key: isText, points: listOf(isPoint) },
 	automationOn: { key: isText, on: isFlag },
 };
 
 const chance = within(0, 1);
 const note = shape({ start: isNumber, length: isPositive, pitch: isNumber, velocity: isNumber, chance, accidental: optional(isNumber) });
-const drumRow = shape({ sound: isText, hits: listOf(chance), euclid: optional(shape({ k: isIndex, n: isPositive, r: Number.isInteger })), rate: optional(isPositive), dir: optional(oneOf('pingpong', 'random')), swing: optional(shape({ by: isNumber, every: isPositive })) });
+const drumRow = shape({ sound: isText, hits: listOf(chance), euclid: optional(shape({ k: isIndex, n: isPositive, r: Number.isInteger })), rate: optional(isPositive), dir: optional(oneOf('backward', 'pingpong', 'random')), muted: optional(isFlag), swing: optional(shape({ by: isNumber, every: isPositive })) });
 const CLIP: Checks = {
 	notes: { notes: listOf(note), velocity: isFlag },
 	drums: { drums: shape({ steps: isPositive, rows: listOf(drumRow), merged: isFlag }), part: optional(shape({ label: isText, clip: optional(isText) })) },

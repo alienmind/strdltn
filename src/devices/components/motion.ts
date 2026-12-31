@@ -24,6 +24,11 @@ export class Motion {
 		document.addEventListener('visibilitychange', this.onVisibility);
 	}
 
+	/** The song's cycle, while it plays. */
+	get cycle(): number | undefined {
+		return this.playing ? this.place.now() : undefined;
+	}
+
 	/** `move` runs while `node` can be seen. */
 	add(node: Element, move: Move): void {
 		this.moves.set(node, move);

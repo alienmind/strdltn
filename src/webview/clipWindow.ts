@@ -28,6 +28,8 @@ export interface ClipWindowOptions {
 	/** Plays a sound once. */
 	preview(sound: string): void;
 	say(problem: string): void;
+	/** The window closed with the keys in it: they go back to the view behind it. */
+	left(): void;
 }
 
 const LOOKS: Record<ClipLook, string> = { notes: 'Notes', steps: 'Steps', sample: 'Sample', code: 'Code' };
@@ -89,8 +91,12 @@ export class ClipWindow {
 	}
 
 	close(): void {
+		const { activeElement } = document;
+		const held = !this.root.hidden && (activeElement === document.body || this.root.contains(activeElement));
 		if (this.editor) this.options.toHost({ type: 'clipEditorClosed' });
 		this.closed();
+		// Left with no view, the next Ctrl+R is the browser's: it loads the page again and the music stops.
+		if (held) this.options.left();
 	}
 
 	private closed(): void {
@@ -151,7 +157,7 @@ export class ClipWindow {
 		this.other?.dispose();
 		this.other = undefined;
 		this.otherPlace.replaceChildren();
-		if (look === 'code') this.other = showClipCode(this.otherPlace, { state, from: facts.from, to: facts.to, go: (offset) => (this.close(), this.options.go(offset)) });
+		if (look === 'code') this.other = showClipCode(this.otherPlace, { state, from: facts.text?.from ?? facts.from, to: facts.text?.to ?? facts.to, go: (offset) => (this.close(), this.options.go(offset)) });
 		if (look === 'sample' && facts.sound) this.other = showClipSample(this.otherPlace, facts.sound, this.options.preview);
 		this.drawHead(facts);
 		// Capture: Escape closes the window before the Arrangement or the code under it sees the key.
@@ -186,7 +192,10 @@ export class ClipWindow {
 	private follow(clip: string | undefined): void {
 		if (!this.facts || clip === this.facts.key) return;
 		this.asked = { clip, scenes: this.asked.scenes };
-		this.reread();
+		// Not `reread`: the other name is another clip here, not a new name of this one.
+		const now = this.read(this.facts.lane);
+		if (now && now.key === clip) this.take(now);
+		else this.reread();
 	}
 
 	/** The clip as the text has it now. A clip with a new name is the one that starts at the same bar. */
@@ -200,10 +209,15 @@ export class ClipWindow {
 			now = this.read(old.lane);
 			if (now?.key && this.editor) this.options.toHost({ type: 'clipEditor', message: { type: 'clip', clip: now.key } });
 		}
-		if (!now) return this.close();
+		if (now) this.take(now);
+		else this.close();
+	}
+
+	private take(now: ClipFacts): void {
+		const old = this.facts;
 		this.facts = now;
 		const wasEditing = this.look === 'notes' || this.look === 'steps';
-		if (now.look !== old.look && this.look === old.look) this.show(now.look);
+		if (now.look !== old?.look && this.look === old?.look) this.show(now.look);
 		else if (wasEditing) this.drawHead(now);
 		else this.display(this.look);
 	}

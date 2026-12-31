@@ -17,6 +17,6 @@ export function insertCode(editor: EditorView, what: Inserted): string | undefin
 		const typed = primary?.insert.trimEnd().length ?? 0;
 		editor.dispatch({ changes: edits, selection: { anchor: (primary?.from ?? from) + before + typed }, userEvent: 'input', scrollIntoView: true });
 	}
-	editor.focus();
+	if (!what.covered) editor.focus();
 	return part;
 }

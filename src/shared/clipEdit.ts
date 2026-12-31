@@ -1,7 +1,7 @@
 // The editing of a part's clips (partClips.ts) from the Arrangement and the Session, as Live edits clips: draw, move,
 // resize, delete, copy and paste, duplicate, add and rename. Each gesture returns the whole new code, so the host writes
 // it as one edit and one undo step (`singleEdit`). A part that is one plain string, `note("c2 eb2")`, is turned into
-// clip form by its first gesture, in the same edit: its string becomes clip A, played for the whole song.
+// clip form by its first gesture, in the same edit: its string becomes a clip named after the part, played for the whole song.
 import { type AstNode as Node, parseSong } from './ast.ts';
 import { spine } from './callSpine.ts';
 import { chainStatements, expressionOf } from './chains.ts';
@@ -10,7 +10,7 @@ import { clipBars, joinBars, plays } from './clipBars.ts';
 import { parseArrangement } from './controls.ts';
 import { follow } from './follow.ts';
 import { lcm, parseMini, period } from './mini.ts';
-import { CLIP_KEY, fitRuns, loopRuns, nextKey, overwrite, parseRuns, type PartClips, partForm, placeRuns, type Run, runAt, selectorsPicking, writeRuns } from './partClips.ts';
+import { CLIP_KEY, type ClipEntry, firstClip, fitRuns, loopRuns, nextKey, overwrite, parseRuns, type PartClips, partForm, placeRuns, type Run, runAt, selectorsPicking, writeRuns } from './partClips.ts';
 
 /** A gesture on the clips of one part. Bars count from 0, the song's first bar. */
 export type ClipGesture =
@@ -32,7 +32,10 @@ export type ClipGesture =
 	/** A new clip with no run yet, empty or with `text`. */
 	| { op: 'add'; text?: string }
 	/** `start`: a bar the clip plays, for a part whose clips have no names of their own yet. */
-	| { op: 'rename'; key: string; to: string; start?: number }
+	/** With `start` and `bars`, the name is for these bars only: the clip that plays elsewhere too keeps its name there. */
+	| { op: 'rename'; key: string; to: string; start?: number; bars?: number }
+	/** The clip at these bars is played elsewhere too: here it becomes a clip of its own, the same until it is edited. */
+	| { op: 'own'; start: number; bars: number }
 	/** Ctrl+E: the clip that plays at bar `at` becomes two, cut there. */
 	| { op: 'split'; at: number }
 	/** Ctrl+J: the clips from `start` on, side by side for `bars` bars, become one. */
@@ -48,12 +51,14 @@ export interface CopiedClip {
 	chain?: number;
 	key?: string;
 	text: string;
+	/** `text` is code, `stack("bd*4", "hh*8".rev())`, not the inside of a string. */
+	code?: true;
 	bars: number;
 	kind?: ClipKind;
 }
 
 /** The song after a gesture, and the clip it made or acted on; or why it was not done. */
-export type ClipEditResult = { code: string; key?: string } | { refused: string };
+export type ClipEditResult = { code: string; key?: string; /** The part is written in another form now: said to the user. */ notice?: string } | { refused: string };
 
 /** One edit that turns `before` into `after`: the text between their common start and their common end. */
 export function singleEdit(before: string, after: string): TextEdit {
@@ -105,8 +110,8 @@ function firstRunBars(code: string, text: string, total: number): number {
 }
 
 /**
- * Part `chain`, one plain string, in clip form: `const BASS = { A: "c2 eb2" }` above the part and its string replaced
- * by `"<A@total>".pickRestart(BASS)`, which plays the same for the song's `total` bars.
+ * Part `chain`, one plain string, in clip form: `const BASS = { Bass: "c2 eb2" }` above the part and its string replaced
+ * by `"<Bass@total>".pickRestart(BASS)`, which plays the same for the song's `total` bars.
  */
 export function toClipForm(code: string, chain: number, total: number): ClipEditResult {
 	const form = partForm(code, chain);
@@ -115,13 +120,14 @@ export function toClipForm(code: string, chain: number, total: number): ClipEdit
 	const moved = timeCall(code, chain);
 	if (moved) return { refused: `.${moved}() after the string plays its bars at another time: put it inside the string first` };
 	const name = clipsName(code, form.name);
+	const key = firstClip(form.name);
 	const quote = code[form.literal.from - 1] === '`' ? '`' : '"';
 	return {
 		code: apply(code, [
-			{ from: form.insertAt, to: form.insertAt, insert: `const ${name} = { A: ${quote}${form.literal.text}${quote} }\n` },
-			{ from: form.arg.from, to: form.arg.to, insert: `"${writeRuns([{ key: 'A', bars: Math.max(1, firstRunBars(code, form.literal.text, total)) }])}".pickRestart(${name})` },
+			{ from: form.insertAt, to: form.insertAt, insert: `const ${name} = { ${key}: ${quote}${form.literal.text}${quote} }\n` },
+			{ from: form.arg.from, to: form.arg.to, insert: `"${writeRuns([{ key, bars: Math.max(1, firstRunBars(code, form.literal.text, total)) }])}".pickRestart(${name})` },
 		]),
-		key: 'A',
+		key,
 	};
 }
 
@@ -139,7 +145,7 @@ export function clipGesture(code: string, chain: number, gesture: ClipGesture, t
 	if (form.form !== 'clips') return { refused: form.form === 'other' ? form.reason : 'the part could not be put in clip form' };
 	// The first conversion of a song with no length may write a run longer than the bars shown: none of it is cut off.
 	if (converted.code !== code) total = Math.max(total, form.clips.total);
-	if (gesture.op === 'rename') return rename(converted.code, form.clips, gesture.key, gesture.to);
+	if (gesture.op === 'rename') return renameAt(converted.code, form.clips, { ...gesture, key: converted.key ?? gesture.key }, total);
 	if (gesture.op === 'add') return addClip(converted.code, form.clips, gesture.text ?? '~');
 	if (gesture.op === 'draw') {
 		const added = addClip(converted.code, form.clips, '~');
@@ -153,6 +159,7 @@ export function clipGesture(code: string, chain: number, gesture: ClipGesture, t
 	const key = runAt(placeRuns(fitRuns(loopRuns(form.clips.runs, total), total)), gesture.start)?.key;
 	if (gesture.op === 'delete') return withRuns(converted.code, chain, total, (runs) => overwrite(runs, gesture.start, gesture.bars, undefined, total));
 	if (!key) return { refused: 'there is no clip at that bar' };
+	if (gesture.op === 'own') return ownClip(converted.code, form.clips, gesture, key, total);
 	return withRuns(converted.code, chain, total, (runs) => moved(runs, gesture, key, total), key);
 }
 
@@ -173,14 +180,75 @@ function withRuns(code: string, chain: number, total: number, change: (runs: Run
 	return { code: apply(code, [{ from, to, insert: writeRuns(change(runs)) }]), ...(key ? { key } : {}) };
 }
 
-/** A new clip `text` of the part, named `name` when that name is free. */
-function addClip(code: string, clips: PartClips, text: string, name?: string): ClipEditResult {
+/** Clip `key` once more under another name, played at these bars in its place: an edit of it leaves the other places as they are. */
+function ownClip(code: string, clips: PartClips, { start, bars }: Extract<ClipGesture, { op: 'own' }>, key: string, total: number): ClipEditResult {
+	const value = valueOf(code, clips.clips.find((clip) => clip.key === key));
+	if (!value) return { refused: `clip ${key} is not one plain string: copy it in the code` };
+	if (!playsElsewhere(clips, key, { start, bars }, total)) return { refused: `clip ${key} plays only here: edit it, nothing else changes` };
+	let number = 2;
+	while (clips.clips.some((clip) => clip.key === `${key}${number}`)) number++;
+	const added = addClip(code, clips, value.text, `${key}${number}`, value.code);
+	return 'refused' in added ? added : withRuns(added.code, clips.chain, total, (runs) => overwrite(runs, start, bars, added.key, total), added.key);
+}
+
+/** What clip `entry` holds: the text of its string, or its code when it is strings with calls after them. */
+function valueOf(code: string, entry: ClipEntry | undefined): Pick<CopiedClip, 'text' | 'code'> | undefined {
+	if (entry?.literal) return { text: entry.literal.text };
+	return entry?.strings && { text: code.slice(entry.strings.from, entry.strings.to), code: true };
+}
+
+/** Another name for clip `key`, at bars `start` to `start + bars` only when it plays elsewhere too: there it is a clip of its own then. */
+function renameAt(code: string, clips: PartClips, { key: shown, to, start, bars }: Extract<ClipGesture, { op: 'rename' }>, total: number): ClipEditResult {
+	// The view may still show the name from before the last edit: the clip that plays at these bars is the one meant.
+	const key = (start === undefined ? undefined : runAt(placeRuns(fitRuns(loopRuns(clips.runs, total), total)), start)?.key) ?? shown;
+	if (to === key) return { code, key };
+	if (!CLIP_KEY.test(to)) return { refused: 'a clip name is a letter, then letters and digits (no spaces)' };
+	if (start === undefined || bars === undefined) return rename(code, clips, key, to);
+	const entryOf = (name: string) => clips.clips.find((clip) => clip.key === name);
+	const value = valueOf(code, entryOf(key));
+	const named = valueOf(code, entryOf(to));
+	// The next of several cells that get the same name: the clip the first one made is theirs too.
+	const same = !!value && !!named && named.text === value.text && !named.code === !value.code;
+	if (entryOf(to) && !same) return { refused: `the part has another clip ${to} already` };
+	if (!value || (!named && !playsElsewhere(clips, key, { start, bars }, total))) return rename(code, clips, key, to);
+	const added = named ? { code, key: to } : addClip(code, clips, value.text, to, value.code);
+	if ('refused' in added) return added;
+	const placed = withRuns(added.code, clips.chain, total, (runs) => overwrite(runs, start, bars, to, total), to);
+	if ('refused' in placed) return placed;
+	const form = partForm(placed.code, clips.chain);
+	const left = form.form === 'clips' ? clear(placed.code, form.clips, { op: 'clear', key }, total) : placed;
+	return 'refused' in left ? left : { code: left.code, key: to };
+}
+
+/** Clip `key` plays at bars outside `start` to `start + bars` too. */
+function playsElsewhere(clips: PartClips, key: string, { start, bars }: { start: number; bars: number }, total: number): boolean {
+	return placeRuns(fitRuns(loopRuns(clips.runs, total), total)).some((run) => run.key === key && (run.start < start || run.start + run.bars > start + bars));
+}
+
+/** A new clip of the part, named `name` when that name is free: `text` is its string, or its code with `isCode`. */
+function addClip(code: string, clips: PartClips, text: string, name?: string, isCode = false): ClipEditResult {
 	const taken = clips.clips.map((clip) => clip.key);
 	const key = name !== undefined && !taken.includes(name) ? name : nextKey(taken);
 	const { at, before, after } = clips.add;
 	// A clip of several lines came from a backtick string: a double-quoted string cannot hold a line break.
-	const quoted = text.includes('\n') ? `\`${text}\`` : `"${text.replace(/"/g, "'")}"`;
-	return { code: apply(code, [{ from: at, to: at, insert: `${before}${key}: ${quoted}${after}` }]), key };
+	const quoted = isCode ? text : text.includes('\n') ? `\`${text}\`` : `"${text.replace(/"/g, "'")}"`;
+	const lines = clipLines(code, clips, `${key}: ${quoted}`);
+	return { code: apply(code, lines ?? [{ from: at, to: at, insert: `${before}${key}: ${quoted}${after}` }]), key };
+}
+
+/** Longer than this, the clips of a part are read one to a line. */
+const LIST_WIDTH = 100;
+
+/** The edits that write a one-line list of clips with `entry` behind them as a line for each; undefined while it fits in one. */
+function clipLines(code: string, clips: PartClips, entry: string): TextEdit[] | undefined {
+	const { at } = clips.add;
+	const [first] = clips.clips;
+	const start = code.lastIndexOf('\n', at - 1) + 1;
+	const width = (code.indexOf('\n', at) + 1 || code.length + 1) - 1 - start + entry.length + 2;
+	if (!clips.name || !first || first.keyFrom < start || width <= LIST_WIDTH) return undefined;
+	const spaces = (from: number) => /^[ \t]*/.exec(code.slice(from))?.[0].length ?? 0;
+	const breaks = clips.clips.map(({ keyFrom }) => ({ from: code.slice(0, keyFrom).trimEnd().length, to: keyFrom, insert: '\n  ' }));
+	return [...breaks, { from: at, to: at + spaces(at), insert: `,\n  ${entry}\n` }];
 }
 
 /** Clip `key` out of its bars, and out of the part's object when no selector that picks from it plays it any more. */
@@ -189,10 +257,11 @@ function clear(code: string, clips: PartClips, { key, start, bars }: Extract<Cli
 	if ('refused' in cleared) return cleared;
 	const form = partForm(cleared.code, clips.chain);
 	const entry = form.form === 'clips' ? form.clips.clips.find((clip) => clip.key === key) : undefined;
-	if (form.form !== 'clips' || !entry?.literal) return cleared;
+	const end = entry?.literal ? entry.literal.to + 1 : entry?.strings?.to;
+	if (form.form !== 'clips' || !entry || end === undefined) return cleared;
 	const selectors = form.clips.name ? selectorsPicking(cleared.code, form.clips.name) : [form.clips.selector];
 	if (selectors.some(({ text }) => parseRuns(text)?.some((run) => run.key === key) ?? true)) return cleared;
-	return { code: withoutEntry(cleared.code, entry.keyFrom, entry.literal.to + 1) };
+	return { code: withoutEntry(cleared.code, entry.keyFrom, end) };
 }
 
 /** The code without the entry of an object at `from` to `to`, and without the comma and the empty line it would leave. */
@@ -230,9 +299,8 @@ export function copyClip(code: string, chain: number, start: number, bars: numbe
 	const base = { chain, bars, ...(kind ? { kind } : {}) };
 	if (form.form === 'plain') return { ...base, text: form.literal.text };
 	const key = wanted ?? runAt(form.clips.runs, start % Math.max(1, form.clips.total))?.key;
-	const entry = form.clips.clips.find((clip) => clip.key === key);
-	if (!key || !entry?.literal) return { refused: 'there is no clip of one plain string at that bar' };
-	return { ...base, key, text: entry.literal.text };
+	const value = valueOf(code, form.clips.clips.find((clip) => clip.key === key));
+	return key && value ? { ...base, key, ...value } : { refused: 'there is no clip of one plain string at that bar' };
 }
 
 /** The clip of the part that plays `bars`, or a new one that does. */
@@ -287,13 +355,17 @@ function join(code: string, clips: PartClips, { start, bars }: Extract<ClipGestu
 
 function paste(code: string, clips: PartClips, { to, bars = 0 }: Extract<ClipGesture, { op: 'paste' }>, clip: CopiedClip, total: number): ClipEditResult {
 	const put = (into: string, key: string) => (to === undefined ? { code: into, key } : withRuns(into, clips.chain, total, (runs) => overwrite(runs, to, bars || clip.bars, key, total), key));
-	const own = to !== undefined && clip.chain === clips.chain ? clips.clips.find((entry) => entry.key === clip.key && entry.literal?.text === clip.text) : undefined;
+	const holds = (entry: ClipEntry) => {
+		const value = valueOf(code, entry);
+		return value?.text === clip.text && !value.code === !clip.code;
+	};
+	const own = to !== undefined && clip.chain === clips.chain ? clips.clips.find((entry) => entry.key === clip.key && holds(entry)) : undefined;
 	if (own) return put(code, own.key);
 	const into = clipKinds(code)[clips.chain];
 	if (clip.kind && into && clip.kind !== into) return { refused: `a ${clip.kind} clip does not go into a ${into} part` };
-	const same = clips.clips.find((entry) => entry.literal?.text === clip.text);
+	const same = clips.clips.find(holds);
 	if (same && to !== undefined) return put(code, same.key);
-	const added = addClip(code, clips, clip.text, clip.key);
+	const added = addClip(code, clips, clip.text, clip.key, clip.code);
 	if ('refused' in added || !added.key) return added;
 	return put(added.code, added.key);
 }
@@ -333,6 +405,7 @@ export function gestureProblem(gesture: ClipGesture, total: number, clipboard?: 
 			return at(gesture.start, gesture.bars) ?? fits(gesture.to, gesture.newBars);
 		case 'delete':
 		case 'join':
+		case 'own':
 		case 'copy':
 			return at(gesture.start, gesture.bars);
 	}

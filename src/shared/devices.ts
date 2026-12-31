@@ -1,7 +1,9 @@
 // Messages of the Devices view: between the engine (the webview that plays a song), the extension host, and the
 // Devices view in the bottom panel. A firmware runs in the engine's AudioWorklet; the view is another webview, so
 // everything goes through the host. See "Devices" in doc/ARCHITECTURE.md.
+import type { ArrangementSection } from './controls.ts';
 import type { FilterSlope } from './filterCurve.ts';
+import type { Lfo } from './lfoShape.ts';
 import type { DrumPart, SequenceChange } from './rack/drums.ts';
 import type { SampleRef } from './rack/sampler.ts';
 import type { PartHit } from './rack/hits.ts';
@@ -92,7 +94,9 @@ export type ToDevices =
 	/** What the calls of a part did, by card; `waiting`: the song's text is not evaluated yet. */
 	| { type: 'lens'; chain: number; cards: LensCards; waiting?: boolean }
 	/** MIDI map mode, for every Rack: the MAP button of Music Controls. */
-	| { type: 'rackMapMode'; on: boolean };
+	| { type: 'rackMapMode'; on: boolean }
+	/** The part whose Drum Rack the pads of a control surface play. Undefined: none. */
+	| { type: 'rackPads'; chain?: number };
 
 /** The notes around the call of each card with a face, by the card's id. */
 export type LensCards = Readonly<Record<string, LensData>>;
@@ -122,6 +126,8 @@ export interface RackView extends Rack {
 	sample?: SampleRef;
 	/** The song's cycles a second (`rackCps`): the Rack's pictures run at it. */
 	cps?: number;
+	/** The song's sections, or the bars the views show without any: how long a curve of values starts, and the names over it. */
+	sections?: ArrangementSection[];
 	/** The names of the other parts on this part's orbit, for the Orbit card. */
 	orbitPeers?: string[];
 }
@@ -170,6 +176,8 @@ export type FromDevices =
 	/** A Rack knob turned (`move`) or let go (`end`). A slider moves live on `move`; a plain number is written on `end`. */
 	| { type: 'rackKnob'; changes: RackChange[]; phase: 'move' | 'end'; chain?: number }
 	| { type: 'rackPin'; card: string; param: string; chain?: number }
+	/** A wave of the LFO drawer on a knob; without `lfo`, what it replaced comes back. */
+	| { type: 'rackLfo'; card: string; param: string; lfo?: Lfo; chain?: number }
 	| { type: 'rackBypass'; card: string; chain?: number }
 	/** The pattern FX cards in their new order, by id. */
 	| { type: 'rackOrder'; order: string[]; chain?: number }
@@ -178,6 +186,7 @@ export type FromDevices =
 	| { type: 'rackSlope'; slope: FilterSlope; chain?: number }
 	/** A choice of a card's menu, written as a string; `raw`: a list of numbers, written as it is. */
 	| { type: 'rackModMap'; card: string; control: string; chain?: number }
+	| { type: 'rackCurve'; card: string; param: string; value: string; chain?: number }
 	| { type: 'rackText'; card: string; param: string; value: string; raw?: boolean; chain?: number }
 	/** A type picked on the Distort card: `.disttype("<type>")`. */
 	| { type: 'rackDistType'; card: string; distType: string; chain?: number }
@@ -211,6 +220,10 @@ export type FromDevices =
 	| { type: 'rackLive'; chain?: number }
 	/** A of the part: armed for recording with no editor open, or the take ended. */
 	| { type: 'rackArm'; chain?: number }
+	/** A hand on a card, or beside the cards: the encoders of a control surface go to the device touched last. */
+	| { type: 'rackTouch'; card?: string; chain?: number }
+	/** The title of the Drum Rack: the pads of a control surface play it, or go back to the Session. */
+	| { type: 'rackPads'; on: boolean; chain?: number }
 	/** Map mode: a pad clicked; the host waits for a note on and writes `// @pads <sound>=<note>`. */
 	| { type: 'rackPadMap'; sound: string; chain?: number }
 	/** Escape ended map mode in the page. */

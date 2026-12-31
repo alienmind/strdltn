@@ -49,6 +49,7 @@ export async function testPhone(tab, base, check) {
 	check('a long press opens the menu of the clip', await shows('the menu', `!!document.querySelector('.menu .menu-item')`));
 	await touch('touchEnd');
 	check('the end of the press does not launch', await js(`!!document.querySelector('.menu')`));
+	check('nor does it open the clip', await js(`!document.querySelector('.clip-window:not([hidden])')`));
 	await click(`([...document.querySelectorAll('.menu-item')].find((one) => one.textContent === 'Devices'))`);
 	check('its Devices fill the page', (await shows('the devices', `document.querySelectorAll('.view-devices .panel.rack').length === 1`)) && (await only('panel')) && (await lit()) === 'devices', await parts());
 
@@ -72,6 +73,7 @@ export async function testPhone(tab, base, check) {
 	await shot('web-phone-faders');
 	await go('arrangement');
 	check('the timeline is one tap away', (await shows('the timeline', `document.querySelector('.timeline')?.offsetWidth > 100`)) && (await only('songs')) && (await shows('its button', `document.querySelector('.phone-view.active')?.dataset.view === 'arrangement'`)));
+	check('Undo and the menu stay in the strip while a clip is launched', await js(`['.undo', '.strip-more'].every((one) => { const button = document.querySelector('.strip-row ' + one); return !!button && button.getBoundingClientRect().right <= document.querySelector('.strip-row').getBoundingClientRect().right + 1; })`));
 	await shot('web-phone-arrangement');
 	await go('code');
 	check('so is the code', (await shows('the code', `document.querySelector('.view-webview .cm-content').offsetWidth > 100`)) && (await shows('its button', `document.querySelector('.phone-view.active')?.dataset.view === 'code'`)));

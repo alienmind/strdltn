@@ -1,8 +1,10 @@
 // One row of the Browser's list: a place, a sound, a song, a piece of code.
 import { type CatalogItem, colorsOf, opens } from '../shared/catalog.ts';
 import { DROP_MIME, dropLine } from '../shared/drop.ts';
+import { machineOf } from '../shared/rack/machines.ts';
 import { iconOf, sourceOf, variationLabel, wordOf } from '../shared/rowText.ts';
 import { el } from '../ui/dom.ts';
+import { machinePicture } from '../ui/machinePicture.ts';
 import { type App, type ItemRow, type Row, rowKey, variationOf } from './app.ts';
 import { button } from './button.ts';
 import { icon } from './icons.ts';
@@ -30,7 +32,8 @@ export function drawRow(app: App, row: Row, hooks: RowHooks): HTMLElement {
 }
 
 function placeRow({ post }: App, node: HTMLElement, place: Extract<Row, { type: 'place' }>['place'], hooks: RowHooks): void {
-	node.append(iconSpan(place.icon), el('span', 'label', place.label), el('span', 'detail'));
+	const machine = machineOf(place.bank);
+	node.append(machine ? machinePicture(machine) : iconSpan(place.icon), el('span', 'label', place.label), el('span', 'detail'));
 	if (place.title) node.title = place.title;
 	const actions = node.appendChild(el('span', 'actions'));
 	const { insert } = place;

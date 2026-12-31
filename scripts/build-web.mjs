@@ -14,6 +14,8 @@ const TOOL = 'dist-web';
 const PLAY = 'dist-play';
 const stamp = execFileSync('git', ['describe', '--tags', '--always', '--dirty'], { encoding: 'utf8' }).trim();
 
+const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+
 const shared = {
 	bundle: true,
 	minify: !process.argv.includes('--dev'),
@@ -21,7 +23,7 @@ const shared = {
 	// ESM, as in the extension: Hydra comes from a CDN with import().
 	format: 'esm',
 	target: 'es2022',
-	loader: { '.ttf': 'file', '.webp': 'dataurl' },
+	loader: { '.ttf': 'file', '.webp': 'file' },
 	assetNames: '[name]',
 	logLevel: 'warning',
 	// It names the web's side of the model for `#host`.
@@ -61,8 +63,8 @@ await Promise.all([
 	build({ ...shared, entryPoints: WORKLETS, outdir: TOOL, format: 'iife' }),
 	hostBuild('worker', 'src/host/web/worker.ts'),
 	hostBuild('preview-worker', 'src/host/web/previewWorker.ts'),
-	build({ ...shared, entryPoints: { editor: 'src/web/main.ts' }, outdir: TOOL, plugins: [projectModules(TOOL)] }),
-	build({ ...shared, entryPoints: { editor: 'src/web/play/main.ts' }, outdir: PLAY }),
+	build({ ...shared, entryPoints: { editor: 'src/web/main.ts' }, outdir: TOOL, define: { __BUILD__: JSON.stringify(stamp), __VERSION__: JSON.stringify(version) }, plugins: [projectModules(TOOL)] }),
+	build({ ...shared, entryPoints: { editor: 'src/web/play/main.ts' }, outdir: PLAY, define: { __BUILD__: JSON.stringify(stamp) } }),
 	writeFunctions(TOOL),
 ]);
 
@@ -78,7 +80,7 @@ for (const [from, to] of [
 	['doc/screenshot-stage.png', 'render.png'],
 ])
 	cpSync(from, `${TOOL}/welcome/${to}`);
-cpSync('src/devices/machines/CREDITS.txt', `${TOOL}/MACHINE-PHOTOS.txt`);
+cpSync('src/ui/machines/CREDITS.txt', `${TOOL}/MACHINE-PHOTOS.txt`);
 cpSync('src/web/index.html', `${TOOL}/index.html`);
 await writeApp(TOOL, shared);
 cpSync('src/web/play/index.html', `${PLAY}/index.html`);

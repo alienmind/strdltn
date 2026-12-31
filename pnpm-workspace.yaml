@@ -4,3 +4,5 @@ allowBuilds:
   # Its install script only checks for a prebuilt binary or compiles one with node-gyp. Only its
   # JavaScript is bundled; the binaries come from the fork's release (native.json, scripts/native.mjs).
   '@julusian/midi': false
+  # As above: the package brings the binaries that scripts/native.mjs copies.
+  usb: false

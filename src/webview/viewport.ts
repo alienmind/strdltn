@@ -7,7 +7,7 @@ import type { ArrangementMode, FromArrangement, ToArrangement } from '../shared/
 import type { SongKey } from '../shared/songKeys';
 import type { ToClipPopup } from '../shared/clipView';
 import type { FromWebview } from '../shared/protocol';
-import type { PageMode } from '../shared/viewHistory';
+import { nextSongView, type PageMode } from '../shared/viewHistory';
 import { PlayedCode } from '../shared/playedCode';
 import type { FromStrip } from '../shared/strip';
 import { Strip } from '../strip/strip';
@@ -59,6 +59,7 @@ export class Viewport {
 			go: (offset) => this.goTo(offset),
 			preview: options.preview,
 			say: options.say,
+			left: () => this.mode !== 'strudel' && this.panel?.focus(),
 		});
 	}
 
@@ -75,7 +76,7 @@ export class Viewport {
 			return;
 		}
 		if (!this.panel) {
-			this.panel = new ArrangementPanel({ root: this.box, post: (message) => this.fromPanel(message, this.mode === 'session' ? 'session' : 'arrangement'), state: this.options.state, mode, tools: this.strip.tools });
+			this.panel = new ArrangementPanel({ root: this.box, post: (message) => this.fromPanel(message, this.mode === 'session' ? 'session' : 'arrangement'), state: this.options.state, mode, tools: this.strip.tools, back: this.strip.back });
 			this.fromPanel({ type: 'ready' }, mode);
 		} else this.panel.setMode(mode);
 		this.strip.setMode(mode);
@@ -172,7 +173,7 @@ export class Viewport {
 			case 'open':
 				return { type: 'open', what: key.view };
 			case 'view':
-				return { type: 'view', mode: mode === 'session' ? 'arrangement' : 'session' };
+				return { type: 'view', mode: nextSongView(mode) };
 			case 'quantize':
 				return { type: 'quantize', value: key.value };
 			case 'play':

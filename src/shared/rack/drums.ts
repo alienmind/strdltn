@@ -12,7 +12,7 @@ import { type ClipSource, readClipSource } from '../clip.ts';
 import { drumBase } from '../gmDrums.ts';
 import { findTagComment, tagCommentEdit } from '../tagComment.ts';
 import { drumEdits, type DrumRow, type Drums, readDrums, ringOf, setEuclid, toggleStep } from '../steps.ts';
-import { reverseRow, type RowDir, setDir, setLength, setRate, setSwing } from '../stepRows.ts';
+import { isRowSoloed, reverseRow, type RowDir, setDir, setLength, setRate, setSwing } from '../stepRows.ts';
 import { callsHelp } from './help.ts';
 import type { FunctionDoc } from '../catalog.ts';
 import type { CardHelp, Rack } from './types.ts';
@@ -27,6 +27,9 @@ export interface SequenceRow {
 	rate?: number;
 	dir?: DrumRow['dir'];
 	swing?: DrumRow['swing'];
+	muted?: boolean;
+	/** The only row that is heard: the others are muted. */
+	soloed?: boolean;
 }
 
 export interface DrumPart {
@@ -73,8 +76,8 @@ export function readDrumPart(code: string, rack: Rack, clip?: string): DrumPart 
 	}
 	const rows = drums.rows.map((row, i): SequenceRow => {
 		const ring = ringOf(drums, i);
-		const { sound, hits, rate, dir, swing } = row;
-		return { sound, hits, ...(ring.euclid ? { euclid: { k: ring.k, n: ring.n, r: ring.r } } : {}), ...(rate ? { rate } : {}), ...(dir ? { dir } : {}), ...(swing ? { swing } : {}) };
+		const { sound, hits, rate, dir, swing, muted } = row;
+		return { sound, hits, ...(ring.euclid ? { euclid: { k: ring.k, n: ring.n, r: ring.r } } : {}), ...(rate ? { rate } : {}), ...(dir ? { dir } : {}), ...(swing ? { swing } : {}), ...(muted ? { muted } : {}), ...(isRowSoloed(drums, i) ? { soloed: true } : {}) };
 	});
 	return {
 		sequence: { ...base, steps: drums.steps, rows, editable: true },
@@ -87,6 +90,22 @@ export function readDrumPart(code: string, rack: Rack, clip?: string): DrumPart 
 export function padInUse(sounds: readonly string[], pad: string): boolean {
 	const base = drumBase(pad);
 	return sounds.some((s) => drumBase(s) === base);
+}
+
+/** Pads of the Drum Rack card: 4 by 4, as Live shows one page of its Drum Rack. */
+export const PADS = 16;
+
+/**
+ * The pads: the sounds of the machine, then the Sequence's sounds it has not; every sound in use keeps a pad. A row
+ * `bd:3` is played by the kit's `bd` pad, so it gets no second pad.
+ */
+export function padSounds(drums: DrumPart): string[] {
+	const { sounds, kit = [] } = drums.drumRack;
+	const all = [...new Set([...kit, ...sounds.filter((s) => !padInUse(kit, s))])];
+	if (all.length <= PADS) return all;
+	const used = all.filter((s) => padInUse(sounds, s));
+	const spare = all.filter((s) => !used.includes(s)).slice(0, Math.max(0, PADS - used.length));
+	return all.filter((s) => used.includes(s) || spare.includes(s)).slice(0, PADS);
 }
 
 /**
@@ -131,7 +150,7 @@ function changed(drums: Drums, change: Exclude<SequenceChange, { pad: string }>)
 	if ('length' in change) return whole(change.length) ? setLength(drums, row, change.length) : undefined;
 	if ('rate' in change) return whole(change.rate) ? setRate(drums, row, change.rate) : undefined;
 	if ('reverse' in change) return reverseRow(drums, row);
-	if ('dir' in change) return ['pingpong', 'random', 'forward'].includes(change.dir) ? setDir(drums, row, change.dir === 'forward' ? undefined : change.dir) : undefined;
+	if ('dir' in change) return ['backward', 'pingpong', 'random', 'forward'].includes(change.dir) ? setDir(drums, row, change.dir === 'forward' ? undefined : change.dir) : undefined;
 	if ('swing' in change) return Number.isFinite(change.swing) ? setSwing(drums, row, change.swing) : undefined;
 	return undefined;
 }

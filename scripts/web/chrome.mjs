@@ -27,6 +27,8 @@ export function serve(folder, site, port = 0) {
 	const root = resolve(folder);
 	const server = createServer((request, response) => {
 		const path = resolve(root, `.${decodeURIComponent(new URL(request.url, 'http://x').pathname)}`.replace(/\/$/, '/index.html'));
+		// A sound whose server never answers.
+		if (path.endsWith('hangs.wav')) return;
 		if (site.down) return request.socket.destroy();
 		if (site.signIn) return response.writeHead(403, { 'content-type': TYPES['.html'] }).end('<p>Sign in</p>');
 		try {
@@ -99,9 +101,9 @@ function driver({ send }) {
 	return {
 		js,
 		mouse,
-		/** `selector`, or an expression that gives the element. */
+		/** `selector`, for the first element in sight that has it, or an expression that gives the element. */
 		click: async (selector) => {
-			const place = await js(`(() => { const node = ${/^[(]/.test(selector) ? selector : `document.querySelector(${JSON.stringify(selector)})`}; if (!node) return null; node.scrollIntoView({ block: 'nearest' }); const r = node.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+			const place = await js(`(() => { const node = ${/^[(]/.test(selector) ? selector : `(() => { const all = [...document.querySelectorAll(${JSON.stringify(selector)})]; return all.find((one) => one.getClientRects().length) ?? all[0]; })()`}; if (!node) return null; node.scrollIntoView({ block: 'nearest' }); const r = node.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
 			if (!place) throw new Error(`nothing to click: ${selector}`);
 			await mouse(...place);
 		},

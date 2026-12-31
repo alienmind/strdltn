@@ -77,7 +77,7 @@ test('C13: a part in clip form plays each clip for its bars on upstream, an empt
 	const added = clipGesture(deleted.code, 0, { op: 'draw', start: 6, bars: 2 }, 8);
 	assert.ok(!('refused' in added), 'refused' in added ? added.refused : '');
 	const withNotes = added.code.replace(`${added.key}: "~"`, `${added.key}: "g2*2"`);
-	assert.match(withNotes, /"<A@4 ~@2 B@2>"\.pickRestart\(BASS\)/);
+	assert.match(withNotes, /"<Bass@4 ~@2 B@2>"\.pickRestart\(BASS\)/);
 	const song = await play(withNotes, 8);
 	const bass = song.parts.find((p) => p.chain === '$bass')!;
 	const notesIn = (from: number, to: number) => bass.haps.filter((h) => h.begin >= from && h.begin < to).map((h) => h.value.note);

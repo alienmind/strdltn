@@ -4,7 +4,9 @@ import test from 'node:test';
 import { clipGesture } from './clipEdit.ts';
 import { keepScenes, parseArrangement } from './controls.ts';
 import { partForms } from './partClips.ts';
+import { sceneEdit } from './sceneEdit.ts';
 import { listedScenes, scenesComment } from './scenes.ts';
+import { songLengthEdits } from './songLength.ts';
 
 const labels = (code: string) => parseArrangement(code).sections.map((s) => `${s.label}@${s.start}`);
 const SONG = `const BASS = { A: "c2" }
@@ -23,6 +25,22 @@ test('a list whose bars are not those of the clips is left alone', () => {
 	assert.equal(listedScenes('// INTRO 4, DROP 8 = 12 bars\n', 16), undefined);
 	assert.equal(listedScenes('// INTRO 4, DROP 8 = 16 bars\n', 16), undefined);
 	assert.deepEqual(labels(`// INTRO 4, DROP 8 = 12 bars\n${SONG}`), ['S1@0', 'S2@8']);
+});
+
+test('a scene typed into the list of a song of loops counts, whatever the sum and the header still say', () => {
+	const loops = '// @length 32\n// INTRO 16, KICK 16, DROP 8 = 32 bars\n$a: s("bd*4")\n';
+	assert.deepEqual(labels(loops), ['INTRO@0', 'KICK@16', 'DROP@32']);
+	assert.equal(parseArrangement(loops).lengthCycles, 40);
+	const shorter = songLengthEdits(loops, 20);
+	assert.ok('edits' in shorter);
+	const code = [...shorter.edits].sort((a, b) => b.from - a.from).reduce((out, edit) => out.slice(0, edit.from) + edit.insert + out.slice(edit.to), loops);
+	assert.equal(code, '// @length 20\n// INTRO 16, KICK 4 = 20 bars\n$a: s("bd*4")\n');
+	const cut = clipGesture(loops, 0, { op: 'clear', key: 'A', start: 16, bars: 16 }, 40);
+	assert.ok('code' in cut);
+	assert.deepEqual(labels(cut.code), labels(loops));
+	const second = sceneEdit(loops, { op: 'delete', first: 1, last: 1 });
+	assert.ok('code' in second);
+	assert.match(second.code, /^\/\/ @length 24\n\/\/ INTRO 16, DROP 8 = 24 bars\n/);
 });
 
 test('a clip taken out of a scene leaves the scenes as they were', () => {

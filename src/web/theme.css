@@ -2,6 +2,8 @@
    those of its dark theme. The page's own parts use them too, so everything reads as one. */
 :root {
 	color-scheme: dark;
+	/* A bar with a width of its own ignores the rules at the end of this sheet. */
+	--scroll-bar: auto;
 	--vscode-foreground: #cccccc;
 	--vscode-descriptionForeground: #9d9d9d;
 	--vscode-errorForeground: #f85149;
@@ -74,3 +76,11 @@
 	--vscode-charts-orange: #d18616;
 	--vscode-charts-purple: #b180d7;
 }
+
+/* The scroll bars keep their room and show only near the pointer (scrollBars.ts). */
+::-webkit-scrollbar { width: 9px; height: 9px; background: transparent; }
+::-webkit-scrollbar-button { display: none; }
+::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 5px; background: transparent content-box; }
+.near-bar::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--vscode-foreground) 38%, transparent); }
+.near-bar::-webkit-scrollbar-thumb:is(:hover, :active) { background-color: color-mix(in srgb, var(--vscode-foreground) 62%, transparent); }

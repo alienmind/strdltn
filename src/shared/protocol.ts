@@ -125,7 +125,7 @@ export type ToWebview =
 	/** Ends the measurement that runs now, with the whole bars it has. */
 	| { type: 'measureAudioStop' }
 	| { type: 'stop' }
-	| { type: 'preview'; name: string; index: number }
+	| { type: 'preview'; name: string; index: number; /** 0 to 1. */ level: number }
 	/** `bare` replaces `text` when the cursor is inside a string: the name alone, not a call. `bank` adds/updates `.bank("...")` when inserting inside `s("...")`. */
 	| { type: 'insert'; text: string; bare?: string; argument?: InsertArgument; bank?: string }
 	/** Puts the cursor at an offset of the code, from a click on a strip of the Mixer. */

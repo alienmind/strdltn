@@ -6,6 +6,7 @@ import type { ArrangementSection } from './controls.ts';
 import type { AutomationView, Point } from './automation.ts';
 import type { ClipLaunchView } from './clipLaunch';
 import type { ClipGesture } from './clipEdit.ts';
+import type { PartKind } from './emptyPart.ts';
 import type { BlockGesture } from './sessionBlock.ts';
 import type { SampleFile, SamplePlace } from './sampleClip.ts';
 import type { SongKey } from './songKeys.ts';
@@ -51,6 +52,8 @@ export interface ChainActivity {
 
 /** What the engine sends after it sampled the parts of an evaluation. */
 export interface ActivityReport {
+	/** The code that was sampled: the song's text can be newer (keepPreviews.ts). */
+	code?: string;
 	sections: ArrangementSection[];
 	/** The bars that were queried, ascending. */
 	sampled: number[];
@@ -356,6 +359,8 @@ export type ToArrangement =
 	| { type: 'rings'; rings: RingView[] }
 	/** The answer to `clipMidi` `drag`: the clip at these bars as a .mid file, base64. */
 	| { type: 'clipFile'; chain: number; start: number; bars: number; name: string; data: string }
+	/** A line for the user over the view. It takes no focus and goes away by itself. */
+	| { type: 'notice'; text: string }
 	/** Asks the page for a `state` report. For the integration test. */
 	| { type: 'report' }
 	/** Scroll the timeline so this bar is at its left (a section picked from the list). */
@@ -390,6 +395,11 @@ export type FromArrangement =
 	| { type: 'clipEdit'; chain: number; part?: string; gesture: ClipGesture; scenes?: boolean }
 	/** Gestures on several cells of the Session, written as one edit. `keep`: what they copy stays for a later paste. */
 	| { type: 'clipBlock'; gestures: BlockGesture[]; keep?: boolean }
+	/**
+	 * The part of a column of the Session: `move`, `paste` and `duplicate` put it in front of column `before`. `part`: as of
+	 * `clipEdit`; a paste names no part. `name`: of `rename`. `new` puts an empty part of kind `kind` behind the others.
+	 */
+	| { type: 'partEdit'; op: 'move' | 'cut' | 'copy' | 'paste' | 'duplicate' | 'delete' | 'rename' | 'new'; column: number; before?: number; part?: string; name?: string; kind?: PartKind }
 	/** Whole scenes of the song: again, taken out, or longer and shorter; without `bars` the host asks how long. */
 	| { type: 'sceneEdit'; op: 'duplicate' | 'delete' | 'length' | 'insert' | 'move' | 'rename'; first: number; last: number; bars?: number; /** `move`: the bar the scenes go in front of. */ at?: number; /** `rename`. */ label?: string }
 	/** A time command: bars of all parts again, elsewhere, or taken out, or silent bars put in (without `bars` the host asks how many). */
@@ -414,7 +424,8 @@ export type FromArrangement =
 	 */
 	| { type: 'openClip'; chain: number; bar: number; clip?: string; generated?: boolean }
 	/** The title of a part in the Session: the Devices view shows that part. */
-	| { type: 'devices'; chain: number }
+	/** The devices of a part, brought to the front; with `quiet` only when their view is open. */
+	| { type: 'devices'; chain: number; quiet?: boolean }
 	/** A sound for a new part: the Browser. */
 	| { type: 'addPart' }
 	/** A lane after an edit of its breakpoints (sent on mouse-up). No points: the lane is taken out. */

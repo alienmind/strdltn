@@ -1,0 +1,2 @@
+@import '../shared/tokens.css';
+.song-problem { text-decoration: underline wavy var(--vscode-editorError-foreground, var(--strdltn-red)) 1px; text-underline-offset: 3px; }

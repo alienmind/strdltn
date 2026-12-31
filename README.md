@@ -9,7 +9,7 @@
 [Strudel](https://strudel.cc) is a language for making music with code. strdltn puts the real Strudel in an editor and adds
 faders, devices, clips, a piano roll and a sound browser around it.
 
-**[Website](https://www.strdltn.com)** | **[In your browser](https://livecode.strdltn.com)** (needs a sign-in until 0.9.0 is out) |
+**[Website](https://www.strdltn.com)** | **[In your browser](https://livecode.strdltn.com)** |
 **[VS Code extension](https://marketplace.visualstudio.com/items?itemName=alienmind.strdltn)** |
 **[Manual](doc/USERMANUAL.md)** | **[Videos](https://www.youtube.com/@AlienMindzZz)**
 
@@ -39,26 +39,25 @@ Click a picture to open the video on YouTube.
 - **Code** with the Strudel editor: sliders, scopes and piano rolls between the lines.
 - **Mix** in the Faders: volume, mute, solo, meters, sidechain cables, macros, snapshots and LFOs.
 - **Shape the sound** in the Devices: a card with knobs for every Strudel function, and filters and envelopes you drag.
-- **Launch clips** and scenes in the Session, or lay the song out on the timeline of the Arrangement. Copy, paste and duplicate
+- **Launch clips** and scenes in the Clips view, or lay the song out on the timeline of the Arrangement. Copy, paste and duplicate
   with the usual keys.
 - **Edit a clip** in one window: piano roll, drum steps, the shape of a sample, or its code.
 - **Find sounds** in the Browser: samples, drum machines, synths, songs and snippets, with one search. Click to hear, drag to use.
 - **Use your own samples:** drop an audio file on a clip, the timeline or the code.
-- **Play with MIDI:** map knobs and record a keyboard. Launching clips from a Launchkey is an experiment, off by default. So is
-  Push 3, which we have not tried on a device yet.
+- **Play with MIDI:** map knobs and record a keyboard. Launch clips from a Launchkey or a Push, which shows your song
+  on its screen.
 - **Record** what you hear, render the song to WAV, MP3 or MIDI, and record knob moves as automation.
 - **Play FM-1 synths** from [The Firmware Hub](https://thefirmwarehub.com), with their own screens and buttons.
 - **Learn** with a guided tour and a game of 20 stages that listens to your code.
 
-![The Session: a column of clips for each part, and the scenes at the right](doc/screenshot-session.png)
+![The Clips view: a column of clips for each part, and the scenes at the right](doc/screenshot-session.png)
 
 ## Install
 
 **VS Code:** search for `strdltn` in the Extensions view and press Install. Or take the `.vsix` from the
 [releases](https://github.com/alienmind/strdltn/releases) and choose "Install from VSIX..." there. The betas are only in the releases.
 
-**Browser:** open [livecode.strdltn.com](https://livecode.strdltn.com). It opens for everybody with the release of 0.9.0. To run it
-yourself today, see [CONTRIBUTING.md](CONTRIBUTING.md) (`pnpm web`).
+**Browser:** open [livecode.strdltn.com](https://livecode.strdltn.com). To run it yourself, see [CONTRIBUTING.md](CONTRIBUTING.md) (`pnpm web`).
 
 **First sound:** make a file called `song.strudel`, type `s("bd sd, hh*4")`, click in the code and press Ctrl+Enter. Ctrl+. stops it.
 

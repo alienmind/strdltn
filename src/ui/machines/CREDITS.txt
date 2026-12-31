@@ -1,4 +1,4 @@
-Photos of drum machines and synths, src/devices/machines/*.webp
+Photos of drum machines and synths, src/ui/machines/*.webp
 
 All from Wikimedia Commons (commons.wikimedia.org). Each was cut out of its background, the bright ones were
 made darker, and all were made small. A changed photo keeps the license of its original.

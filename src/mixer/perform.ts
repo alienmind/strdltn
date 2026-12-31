@@ -1,14 +1,12 @@
-// The Macro bar of the Faders view (8 macro knobs, 8 snapshot slots and Morph) and the LFO
-// drawer. The host keeps the macros and snapshots and moves the sliders; this page draws
-// them and sends what the hands do. See "Macros and snapshots" and "LFO drawer" under
-// "Mixer" in doc/ARCHITECTURE.md.
-import type { ClockSnapshot } from '../shared/controls.ts';
-import { LFO_SHAPES, type Lfo, lfoExpression, lfoValue } from '../shared/lfoShape.ts';
+// The Macro bar of the Faders view: 8 macro knobs, 8 snapshot slots and Morph. The host keeps the macros and snapshots
+// and moves the sliders; this page draws them and sends what the hands do. See "Macros and snapshots" under "Mixer" in
+// doc/ARCHITECTURE.md.
 import type { SongPerformance } from '../shared/macros.ts';
 import { el } from '../ui/dom.ts';
+import { foldButton } from '../ui/fold.ts';
 import { createKnob } from '../ui/knob.ts';
 import { showMenu } from '../ui/menu.ts';
-import { closePopover, isOpen, openPopover, placeUnder } from '../ui/popover.ts';
+import { closePopover, openPopover, placeUnder } from '../ui/popover.ts';
 import { post } from './dom.ts';
 
 /** What the Macro bar needs from the rest of the page. */
@@ -17,6 +15,9 @@ export interface MacroHost {
 	strips: HTMLElement;
 	/** Map mode changed: the faders show which sliders the chosen macro moves. */
 	changed(): void;
+	/** Whether the hand opened or folded the macro knobs. Undefined: neither yet. */
+	open(): boolean | undefined;
+	setOpen(open: boolean): void;
 }
 
 export class MacroBar {
@@ -88,7 +89,7 @@ export class MacroBar {
 	/** For the page's report. */
 	counts(): { macros: number; macrosMapped: number; snapshots: number; snapshotsFilled: number } {
 		return {
-			macros: this.root.querySelectorAll('.macro').length,
+			macros: this.performance?.macros.length ?? 0,
 			macrosMapped: this.performance?.macros.filter((m) => m.mappings.length).length ?? 0,
 			snapshots: this.root.querySelectorAll('.slot').length,
 			snapshotsFilled: this.performance?.snapshots.filter(Boolean).length ?? 0,
@@ -120,8 +121,7 @@ export class MacroBar {
 		const perf = this.performance;
 		this.root.replaceChildren();
 		if (!perf) return;
-		const macros = this.root.appendChild(el('div', 'macros'));
-		perf.macros.forEach((macro, i) => macros.appendChild(this.macroKnob(macro, i)));
+		this.macros(perf);
 		const map = this.root.appendChild(el('button', `tool map${this.mapping !== undefined ? ' on' : ''}`, this.mapping !== undefined ? `Assigning M${this.mapping + 1}` : 'Assign'));
 		map.title =
 			this.mapping !== undefined
@@ -129,10 +129,30 @@ export class MacroBar {
 				: 'Assign: choose a macro, then click the faders it should move. MIDI knobs are mapped with MIDI MAP in the menu of Music Controls';
 		map.addEventListener('click', () => this.setMapping(this.mapping === undefined ? 0 : undefined));
 
+		this.slots(perf);
+		this.morph(perf);
+	}
+
+	/** The knobs, or one word for them while nothing is mapped: empty knobs only take room from the faders. */
+	private macros(perf: SongPerformance): void {
+		const open = this.mapping !== undefined || (this.host.open() ?? perf.macros.some((macro) => macro.mappings.length));
+		const fold = this.root.appendChild(foldButton(open, 'macro-fold', 'Macros'));
+		fold.title = open ? 'Fold the macro knobs' : 'Show the 8 macro knobs: each moves several faders at once';
+		fold.disabled = this.mapping !== undefined;
+		fold.addEventListener('click', () => {
+			this.host.setOpen(!open);
+			this.draw();
+		});
+		if (!open) return;
+		const macros = this.root.appendChild(el('div', 'macros'));
+		perf.macros.forEach((macro, i) => macros.appendChild(this.macroKnob(macro, i)));
+	}
+
+	private slots(perf: SongPerformance): void {
 		const slots = this.root.appendChild(el('div', 'slots'));
 		slots.appendChild(el('span', 'bar-label', 'Snapshots'));
 		perf.snapshots.forEach((snapshot, i) => {
-			const slot = slots.appendChild(el('button', `slot${snapshot ? ' filled' : ''}${i === this.target ? ' target' : ''}`, String(i + 1)));
+			const slot = slots.appendChild(el('button', `slot${snapshot ? ' filled' : ''}${snapshot && i === this.target && this.morphAmount > 0 ? ' target' : ''}`, String(i + 1)));
 			slot.title = snapshot
 				? `Snapshot ${i + 1}: ${Object.keys(snapshot.values).length} sliders. Click to recall, right-click to store again or clear`
 				: `Empty. Click to store every slider of the song here`;
@@ -159,6 +179,9 @@ export class MacroBar {
 				]);
 			});
 		});
+	}
+
+	private morph(perf: SongPerformance): void {
 		const morph = this.root.appendChild(el('label', 'morph'));
 		morph.appendChild(el('span', 'bar-label', 'Morph'));
 		const range = morph.appendChild(el('input'));
@@ -174,6 +197,7 @@ export class MacroBar {
 		range.addEventListener('input', () => {
 			this.morphAmount = Number(range.value) / 100;
 			out.textContent = `${range.value}%`;
+			this.root.querySelectorAll('.slot').forEach((slot, i) => slot.classList.toggle('target', i === this.target && this.morphAmount > 0));
 			post({ type: 'morph', slot: this.target, amount: this.morphAmount });
 		});
 	}
@@ -277,154 +301,5 @@ export class MacroBar {
 			});
 		}
 		placeUnder(pop, at);
-	}
-}
-
-// ---- LFO drawer ---------------------------------------------------------------------------
-
-let drawer: HTMLElement | undefined;
-let drawerFrame = 0;
-
-export function closeLfo(): void {
-	if (isOpen(drawer)) closePopover();
-}
-
-/** The song's cycle now, from the last clock of the engine; undefined while it does not play. */
-export type ClockReader = () => ClockSnapshot | undefined;
-
-export interface LfoTarget {
-	/** "gain of drums". */
-	title: string;
-	initial: Lfo;
-	/** Apply a new LFO to a slider... */
-	slider?: number;
-	chain?: number;
-	/** ...or edit LFO number `existing` of the song. */
-	existing?: number;
-}
-
-/**
- * "Modulate (LFO)...": the wave, its rate in cycles and its range, with the curve of one
- * turn and a playhead on the song's clock. Apply writes it in place of the slider.
- */
-export function openLfo(target: LfoTarget, at: { left: number; bottom: number; top?: number }, clock: ClockReader): void {
-	const lfo: Lfo = { ...target.initial };
-	const pop = el('div', 'popover lfo');
-	drawer = pop;
-	openPopover(pop, () => {
-		cancelAnimationFrame(drawerFrame);
-		drawer = undefined;
-	});
-	pop.appendChild(el('div', 'pop-title', `LFO on ${target.title}`));
-	const shapes = pop.appendChild(el('div', 'shapes'));
-	const shapeButtons = LFO_SHAPES.map((shape) => {
-		const button = shapes.appendChild(el('button', 'pill', shape));
-		button.addEventListener('click', () => {
-			lfo.shape = shape;
-			update();
-		});
-		return button;
-	});
-	const fields = pop.appendChild(el('div', 'lfo-fields'));
-	const field = (label: string, value: number, title: string, set: (n: number) => void, min?: number) => lfoField(fields, { label, value, title, min }, (n) => {
-		set(n);
-		update();
-	});
-	field('Rate', lfo.period, 'Cycles for one turn of the wave: 4 is .slow(4), 0.25 is .fast(4)', (n) => n > 0 && (lfo.period = n), 0.0625);
-	field('Min', lfo.min, 'The lowest value', (n) => (lfo.min = n));
-	field('Max', lfo.max, 'The highest value', (n) => (lfo.max = n));
-	const canvas = pop.appendChild(el('canvas', 'lfo-preview'));
-	const code = pop.appendChild(el('code', 'lfo-code'));
-	lfoActions(pop, target, lfo);
-	function update(): void {
-		shapeButtons.forEach((button, i) => button.classList.toggle('on', LFO_SHAPES[i] === lfo.shape));
-		code.textContent = lfoExpression(lfo);
-	}
-	function frame(): void {
-		if (!drawer) return;
-		drawPreview(canvas, lfo, clock());
-		drawerFrame = requestAnimationFrame(frame);
-	}
-	update();
-	placeUnder(pop, at);
-	frame();
-}
-
-/** A number field of the LFO drawer. `changed` gets each valid number as it is typed. */
-function lfoField(fields: HTMLElement, f: { label: string; value: number; title: string; min?: number }, changed: (n: number) => void): HTMLInputElement {
-	const wrap = fields.appendChild(el('label', 'lfo-field'));
-	wrap.appendChild(el('span', '', f.label));
-	const input = wrap.appendChild(el('input', 'num'));
-	input.type = 'number';
-	input.step = 'any';
-	if (f.min !== undefined) input.min = String(f.min);
-	input.value = String(f.value);
-	wrap.title = f.title;
-	input.addEventListener('input', () => {
-		const n = Number(input.value);
-		if (Number.isFinite(n) && (f.min === undefined || n >= f.min)) changed(n);
-	});
-	return input;
-}
-
-/** Remove (for an LFO of the song), Cancel and Apply. */
-function lfoActions(pop: HTMLElement, target: LfoTarget, lfo: Lfo): void {
-	const actions = pop.appendChild(el('div', 'pop-actions'));
-	if (target.existing !== undefined) {
-		const remove = actions.appendChild(el('button', 'tool', 'Remove LFO'));
-		remove.title = 'Put the slider back';
-		remove.addEventListener('click', () => {
-			post({ type: 'lfoEdit', index: target.existing! });
-			closeLfo();
-		});
-	}
-	actions.appendChild(el('span', 'spacer'));
-	const cancel = actions.appendChild(el('button', 'tool', 'Cancel'));
-	cancel.addEventListener('click', closeLfo);
-	const apply = actions.appendChild(el('button', 'tool accent', 'Apply'));
-	apply.addEventListener('click', () => {
-		if (target.existing !== undefined) post({ type: 'lfoEdit', index: target.existing, lfo: { ...lfo } });
-		else if (target.slider !== undefined) post({ type: 'lfo', slider: target.slider, chain: target.chain, lfo: { ...lfo } });
-		closeLfo();
-	});
-}
-
-/** One turn of the wave (at least one cycle), its range at the left, and where the song is in it. */
-function drawPreview(canvas: HTMLCanvasElement, lfo: Lfo, clock: ClockSnapshot | undefined): void {
-	const dpr = devicePixelRatio;
-	const width = (canvas.width = Math.max(1, Math.round(canvas.clientWidth * dpr)));
-	const height = (canvas.height = Math.max(1, Math.round(canvas.clientHeight * dpr)));
-	const g = canvas.getContext('2d')!;
-	g.clearRect(0, 0, width, height);
-	const style = getComputedStyle(canvas);
-	const span = Math.max(1, lfo.period);
-	const now = clock ? clock.cycle + ((Date.now() - clock.at) / 1000) * clock.cps : undefined;
-	const start = now === undefined ? 0 : Math.floor(now / span) * span;
-	const lo = Math.min(lfo.min, lfo.max);
-	const hi = Math.max(lfo.min, lfo.max);
-	const pad = 6 * dpr;
-	const y = (v: number) => (hi === lo ? height / 2 : height - pad - ((v - lo) / (hi - lo)) * (height - 2 * pad));
-	// The cycles as faint lines.
-	g.fillStyle = 'rgba(128, 128, 128, .25)';
-	for (let c = 1; c < span; c++) g.fillRect(Math.round((c / span) * width), 0, Math.max(1, dpr), height);
-	g.strokeStyle = style.color;
-	g.lineWidth = 1.5 * dpr;
-	g.beginPath();
-	const steps = Math.max(64, Math.round(width / dpr));
-	for (let i = 0; i <= steps; i++) {
-		const cycle = start + (i / steps) * span;
-		const px = (i / steps) * width;
-		const py = y(lfoValue(lfo, cycle));
-		if (i) g.lineTo(px, py);
-		else g.moveTo(px, py);
-	}
-	g.stroke();
-	if (now !== undefined) {
-		const px = ((now - start) / span) * width;
-		g.fillStyle = style.getPropertyValue('--playhead').trim() || style.color;
-		g.fillRect(Math.round(px), 0, Math.max(1, Math.round(dpr)), height);
-		g.beginPath();
-		g.arc(px, y(lfoValue(lfo, now)), 3 * dpr, 0, Math.PI * 2);
-		g.fill();
 	}
 }

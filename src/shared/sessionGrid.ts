@@ -4,6 +4,7 @@
 // their rows; its clips that no section plays get rows of their own below the scenes, one per key, still launchable.
 import type { Lane } from './arrangement.ts';
 import type { ArrangementSection } from './controls.ts';
+import { firstClip } from './partClips.ts';
 import type { ColumnState } from './sessionColumn.ts';
 
 export type SessionCell =
@@ -84,6 +85,12 @@ export function cellOf(lane: Lane | undefined, sections: readonly ArrangementSec
 /** The cells of one part's column, by row. */
 export function columnCells(lane: Lane | undefined, sections: readonly ArrangementSection[], rows: readonly SessionRow[]): SessionCell[] {
 	return rows.map((row) => cellOf(lane, sections, row));
+}
+
+/** The name of the clip in a cell: its key, or the one a part of one plain string gets with its first cut. None for the other cells. */
+export function clipLabel(cell: SessionCell | undefined, lane: Lane | undefined, part = ''): string | undefined {
+	if (cell?.kind === 'clip') return cell.key;
+	return cell?.kind === 'section' && cell.filled && lane?.form === 'plain' ? firstClip(part) : undefined;
 }
 
 /** The row of clip `key` in a column: `prefer` when it holds that key (the cell that was clicked), else the first. */

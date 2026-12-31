@@ -8,7 +8,8 @@ import { type ClockSnapshot, parseArrangement } from '../shared/controls';
 import { type ClipLaunch, type ClipLaunchView, launchSpan } from '../shared/clipLaunch';
 import { soloClipCode } from '../shared/clipEdit';
 import type { SampleFile, SamplePlace } from '../shared/sampleClip';
-import { loopRuns, partForm, partForms, placeRuns } from '../shared/partClips';
+import { clipFacts } from '../shared/clipFacts';
+import { loopRuns, partForm, placeRuns } from '../shared/partClips';
 import { partLanes, type PartLanes } from '../shared/partLanes';
 import type { RingView } from '../shared/controlSurface/ring';
 import type { SurfaceSession } from '../shared/controlSurface/sessionPads';
@@ -41,7 +42,7 @@ export interface ArrangementActions {
 	/** The Browser on its first screen, to pick a sound for a new part. */
 	addPart(): void;
 	/** The Devices view on a part: a click on its title in the Session. */
-	devices(chain: number): void;
+	devices(chain: number, quiet: boolean): void;
 	/** Shows the code at `offset` in the song's editor: a double click on a clip of a part made by code. */
 	reveal(document: Song, offset: number): void;
 	/** Evaluates the song again if it plays, so an edit of its clips is heard. */
@@ -106,7 +107,7 @@ export class ArrangementView {
 		private readonly output: Log,
 		private readonly actions: ArrangementActions,
 	) {
-		this.writer = new ClipWriter(output, { lanes: (song) => this.partLanes(song).lanes, evaluate: (song) => actions.evaluate(song) });
+		this.writer = new ClipWriter(output, { lanes: (song) => this.partLanes(song).lanes, evaluate: (song) => actions.evaluate(song), notice: (song, text) => this.post({ type: 'notice', text }, song), columns: (song, order) => this.moveRows(song, order) });
 		ends.push(
 			tabs.onChange(() => this.follow()),
 			texts.onFront(() => this.follow()),
@@ -139,7 +140,9 @@ export class ArrangementView {
 		else this.pageSurfaces.delete(key);
 		this.wantActivity();
 		if (!post) return;
-		this.sendTo(key);
+		// What was launched or stopped while the page showed the code.
+		if (key === this.document?.key) this.greet();
+		else this.sendTo(key);
 	}
 
 	/**
@@ -331,12 +334,12 @@ export class ArrangementView {
 				return this.launchClip(message.chain, message.section, message.clip, message.row);
 			case 'clipEdit':
 			case 'clipBlock':
+			case 'partEdit':
 			case 'sceneEdit':
 			case 'timeEdit':
 			case 'clipLength':
 			case 'clipRename':
-				if (this.document) this.edit(this.document, message);
-				return;
+				return void (this.document && this.edit(this.document, message));
 			case 'dropSamples': {
 				const part = message.chain === undefined ? undefined : this.partLanes().parts[message.chain];
 				const chain = part && part.member === undefined ? part.chain : undefined;
@@ -354,7 +357,7 @@ export class ArrangementView {
 			case 'addPart':
 				return this.actions.addPart();
 			case 'devices':
-				return this.showDevices(message.chain);
+				return this.showDevices(message.chain, message.quiet);
 			case 'automationPoints':
 				if (this.document) void this.actions.automationPoints(this.document, message.key, message.points);
 				return;
@@ -373,8 +376,8 @@ export class ArrangementView {
 	/** A page that just opened gets the song and what plays in it. */
 	private greet(): void {
 		this.send();
-		if (this.launches.length) this.post({ type: 'clipLaunches', launches: this.launches, rows: [...this.launchRows] });
-		if (this.held !== undefined) this.postHeld();
+		this.post({ type: 'clipLaunches', launches: this.launches, rows: [...this.launchRows] });
+		this.postHeld();
 		if (this.document) this.tellTime(this.document);
 	}
 
@@ -421,18 +424,31 @@ export class ArrangementView {
 	}
 
 	/** What the hand does to the clips and the scenes, written into the song. */
-	private edit(song: Song, message: Extract<FromArrangement, { type: 'clipEdit' | 'clipBlock' | 'sceneEdit' | 'timeEdit' | 'clipLength' | 'clipRename' }>): void {
+	private edit(song: Song, message: Extract<FromArrangement, { type: 'clipEdit' | 'clipBlock' | 'partEdit' | 'sceneEdit' | 'timeEdit' | 'clipLength' | 'clipRename' }>): void {
 		if (message.type === 'clipEdit') void this.writer.gesture(song, message.chain, message.gesture, message.part, message.scenes);
 		else if (message.type === 'clipBlock') void this.writer.block(song, message.gestures, message.keep);
+		else if (message.type === 'partEdit') void this.writer.part(song, message);
 		else if (message.type === 'sceneEdit') void this.writer.scenes(song, message);
 		else if (message.type === 'timeEdit') void this.writer.time(song, message);
 		else if (message.type === 'clipLength') void this.writer.length(song, message);
 		else void this.writer.rename(song, message.chain, message.key);
 	}
 
-	private showDevices(part: number): void {
+	/** The columns changed places: the cell a part was launched from is in its column of now. */
+	private moveRows(song: Song, order: readonly (number | undefined)[]): void {
+		if (song !== this.document) return;
+		const rows = new Map(this.launchRows);
+		this.launchRows.clear();
+		order.forEach((old, column) => {
+			const row = old === undefined ? undefined : rows.get(old);
+			if (row !== undefined) this.launchRows.set(column, row);
+		});
+		this.post({ type: 'clipLaunches', launches: this.launches, rows: [...this.launchRows] });
+	}
+
+	private showDevices(part: number, quiet = false): void {
 		const chain = this.partLanes().parts[part]?.chain;
-		if (chain !== undefined) this.actions.devices(chain);
+		if (chain !== undefined) this.actions.devices(chain, quiet);
 	}
 
 	/**
@@ -477,7 +493,8 @@ export class ArrangementView {
 		const text = document.text;
 		const part = this.partLanes().parts[chain];
 		if (!part) return;
-		if (part.member === undefined && partForms(text)[part.chain]?.form !== 'other') return this.actions.openClip(document, part.chain, bar, clip);
+		// The page asks for an editor by the same reading. A part made by code may still have one, which shows what plays.
+		if (clipFacts(text, chain, { clip, bar })?.editor) return this.actions.openClip(document, part.chain, bar, clip);
 		this.actions.reveal(document, part.from);
 	}
 

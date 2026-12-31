@@ -25,9 +25,10 @@ export async function testCurve({ js, click, press, shot, mouse }, { text, repla
 	};
 	const caret = (part) => js(`${VIEW}.dispatch({ selection: { anchor: ${VIEW}.state.doc.toString().indexOf(${JSON.stringify(part)}) + 2 } })`);
 
-	// The names of the panel are drawn again now and then: a click in that moment is lost.
+	// A part of the dock that is gone for now keeps its names, hidden.
+	const devices = `([...document.querySelectorAll('.panel-name[data-view="strdltn.devices"]')].find((name) => name.checkVisibility()))`;
 	for (let i = 0; i < 6 && !(await js(`!!document.querySelector('.rack-knob')?.checkVisibility()`)); i++) {
-		await click('.panel-name[data-view="strdltn.devices"]');
+		await click(devices);
 		await sleep(500);
 	}
 	await replaceText(SONG);
@@ -40,9 +41,7 @@ export async function testCurve({ js, click, press, shot, mouse }, { text, repla
 		await click('.rack-knob[data-param="gain"] .curve-open');
 		await sleep(300);
 	}
-	const under = (selector) => js(`(() => { const node = document.querySelector(${JSON.stringify(selector)}); const r = node?.getBoundingClientRect(); return node && [r.x, r.y, r.width, document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.outerHTML.slice(0, 160)]; })()`);
-	const opened = await shows('the window', `document.querySelector('.curve-window input.num')?.value === '8'`);
-	check('it opens the curve window, with the bars of the list', opened, opened ? '' : [await under('.panel-name[data-view="strdltn.devices"]'), await under('.curve-open')]);
+	check('it opens the curve window, with the bars of the list', await shows('the window', `document.querySelector('.curve-window input.num')?.value === '8'`));
 	await shot('web-curve');
 	await stroke([1, 0.9], [1, 0.9], 8);
 	check('a stroke changes one bar of the list in the const', await written('the list', /const LEVELS = "<0\.1 0\.\d+ 0\.1@2 0\.2@4>"/), await text());

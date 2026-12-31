@@ -3,6 +3,7 @@
 import './page.css';
 import { sourceUrl } from '../../shared/appVersion';
 import { songFromLink } from '../../shared/shareLink';
+import { countVisit } from '../countVisit';
 import { byId } from './elements';
 import { LinkDialog } from './linkDialog';
 import { Player } from './player';
@@ -28,9 +29,7 @@ class PlayPage {
 			error: (message) => this.evaluated(message),
 			warn: (message) => this.say(message),
 		});
-		this.bar.showSong(text);
-		this.linked.hidden = !fromLink;
-		this.showProblem(problem);
+		this.shown(text, fromLink, problem);
 		this.listen();
 	}
 
@@ -82,9 +81,14 @@ class PlayPage {
 	private async openAddress(): Promise<void> {
 		const { text, fromLink, problem } = await songOfAddress();
 		this.player.open(text);
+		this.shown(text, fromLink, problem);
+	}
+
+	private shown(text: string, fromLink: boolean, problem: string | undefined): void {
 		this.bar.showSong(text);
 		this.linked.hidden = !fromLink;
 		this.showProblem(problem);
+		void countVisit(fromLink ? text : undefined);
 	}
 
 	private showProblem(message: string | undefined): void {

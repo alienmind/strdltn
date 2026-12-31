@@ -5382,6 +5382,10 @@ static files for any web server, and a second, small page that only plays a song
 it on http://localhost:4190. `pnpm test:web` drives both
 in a headless Chrome (`pnpm test:web tool`, `phone`, `app` or `play` for one). Neither is part of the `.vsix`.
 
+A visit is counted on our own two addresses only (`src/shared/visitCount.ts`, `src/web/countVisit.ts`): a picture of one pixel asked of
+GoatCounter, with no script of theirs in the page. Its path is `/livecode` or `/play`, and `/play/song/<code>` for a song from a link. The code
+is the first 10 hex characters of the SHA-256 of the song, so the same song has the same code and the text is not sent.
+
 It is a top-level page, so Chromium gives its audio thread real-time priority. There are no frames in it: the views are
 elements of the one page, and a song that plays costs one audio context and one set of globals.
 

@@ -1037,6 +1037,9 @@ this manual. From the project's source, `pnpm web` builds it and serves it at ht
 - **Sounds that are not in the link.** Your own samples, firmwares and MIDI parts stay with you. Share lists each with the parts and
   lines that use it (a click goes there) and asks what plays instead: a synth, a sound you type, or the part muted. Your song is not
   changed.
+- **What we count.** On livecode.strdltn.com and play.strdltn.com, that the page was opened, with
+  [GoatCounter](https://www.goatcounter.com/help/privacy) and without cookies. For a song from a link we also count a short code made
+  from it, to see how often a track is opened. The song itself is not sent. A copy of the page on another server counts nothing.
 - **Only in VS Code:** the native editor and its stage, plugins on the master, Run Native and flashing for the FM-1, copies of
   sample packs in the project, and the performance check.
 

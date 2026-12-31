@@ -33,6 +33,8 @@ export type ClipGesture =
 	| { op: 'add'; text?: string }
 	/** `start`: a bar the clip plays, for a part whose clips have no names of their own yet. */
 	| { op: 'rename'; key: string; to: string; start?: number }
+	/** The clip at these bars is played elsewhere too: here it becomes a clip of its own, the same until it is edited. */
+	| { op: 'own'; start: number; bars: number }
 	/** Ctrl+E: the clip that plays at bar `at` becomes two, cut there. */
 	| { op: 'split'; at: number }
 	/** Ctrl+J: the clips from `start` on, side by side for `bars` bars, become one. */
@@ -153,6 +155,7 @@ export function clipGesture(code: string, chain: number, gesture: ClipGesture, t
 	const key = runAt(placeRuns(fitRuns(loopRuns(form.clips.runs, total), total)), gesture.start)?.key;
 	if (gesture.op === 'delete') return withRuns(converted.code, chain, total, (runs) => overwrite(runs, gesture.start, gesture.bars, undefined, total));
 	if (!key) return { refused: 'there is no clip at that bar' };
+	if (gesture.op === 'own') return ownClip(converted.code, form.clips, gesture, key, total);
 	return withRuns(converted.code, chain, total, (runs) => moved(runs, gesture, key, total), key);
 }
 
@@ -171,6 +174,18 @@ function withRuns(code: string, chain: number, total: number, change: (runs: Run
 	const runs = fitRuns(loopRuns(form.clips.runs, total), total);
 	const { from, to } = form.clips.selector;
 	return { code: apply(code, [{ from, to, insert: writeRuns(change(runs)) }]), ...(key ? { key } : {}) };
+}
+
+/** Clip `key` once more under another name, played at these bars in its place: an edit of it leaves the other places as they are. */
+function ownClip(code: string, clips: PartClips, { start, bars }: Extract<ClipGesture, { op: 'own' }>, key: string, total: number): ClipEditResult {
+	const text = clips.clips.find((clip) => clip.key === key)?.literal?.text;
+	if (text === undefined) return { refused: `clip ${key} is not one plain string: copy it in the code` };
+	const elsewhere = placeRuns(fitRuns(loopRuns(clips.runs, total), total)).some((run) => run.key === key && (run.start < start || run.start + run.bars > start + bars));
+	if (!elsewhere) return { refused: `clip ${key} plays only here: edit it, nothing else changes` };
+	let number = 2;
+	while (clips.clips.some((clip) => clip.key === `${key}${number}`)) number++;
+	const added = addClip(code, clips, text, `${key}${number}`);
+	return 'refused' in added ? added : withRuns(added.code, clips.chain, total, (runs) => overwrite(runs, start, bars, added.key, total), added.key);
 }
 
 /** A new clip `text` of the part, named `name` when that name is free. */
@@ -333,6 +348,7 @@ export function gestureProblem(gesture: ClipGesture, total: number, clipboard?: 
 			return at(gesture.start, gesture.bars) ?? fits(gesture.to, gesture.newBars);
 		case 'delete':
 		case 'join':
+		case 'own':
 		case 'copy':
 			return at(gesture.start, gesture.bars);
 	}

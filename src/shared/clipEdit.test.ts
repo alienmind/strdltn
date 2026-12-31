@@ -145,3 +145,19 @@ test('the solo code of a clip keeps the declarations and plays the clip for long
 	assert.equal(solo, 'const BASS = { A: "c2 ~ c2 eb2", B: "g2 f2" }\nnote("<B@1024>".pickRestart(BASS)).s("sawtooth")\n');
 	assert.equal(soloClipCode(SONG, 0, 'Z'), undefined);
 });
+
+test('a cut sample gets its clips in the order of the slices', () => {
+	const out = code(toClipForm('$breaks: s("breaks165").slice(16, "0 3 [2 2]").gain(.2)\n', 0, 8));
+	assert.equal(out, 'const BREAKS = { A: "0 3 [2 2]" }\n$breaks: s("breaks165").slice(16, "<A@8>".pickRestart(BREAKS)).gain(.2)\n');
+});
+
+test('a clip of several places becomes a clip of its own in one', () => {
+	const song = 'const B = { Main: "0 1", Main2: "5" }\n$b: s("breaks165").slice(8, "<Main@4 Main@4 ~@4>".pickRestart(B))\n';
+	const out = clipGesture(song, 0, { op: 'own', start: 4, bars: 4 }, 12);
+	assert.equal(code(out), 'const B = { Main: "0 1", Main2: "5", Main3: "0 1" }\n$b: s("breaks165").slice(8, "<Main@4 Main3@4 ~@4>".pickRestart(B))\n');
+	assert.equal('key' in out && out.key, 'Main3');
+	assert.ok('refused' in clipGesture(code(out), 0, { op: 'own', start: 4, bars: 4 }, 12));
+	assert.ok('refused' in clipGesture(song, 0, { op: 'own', start: 8, bars: 4 }, 12));
+	// One run over two scenes is cut where the scene is.
+	assert.equal(selectorOf(code(clipGesture('const B = { A: "0" }\n$b: n("<A@8>".pickRestart(B))\n', 0, { op: 'own', start: 4, bars: 4 }, 8))), '<A@4 A2@4>');
+});

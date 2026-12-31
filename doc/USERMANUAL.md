@@ -525,6 +525,10 @@ press on a phone) offers the same. Shift with an arrow key or a click selects se
 that plays in several scenes leaves only that one, and a pasted clip is as long as the scene it goes in. When an edit would
 move the scenes, they are written into the song as a comment, `// INTRO 4, VERSE 8 = 12 bars`.
 
+A clip that you duplicate or paste is the same clip in several scenes, so an edit of it changes all of them. To change it in one
+scene only, right-click it there and pick **Make it a clip of its own**. The clips of a break cut with `.slice(16, "0 3 2 ...")`
+are the orders of its slices.
+
 Click a scene's name, at the right, to launch it. It plays again and again until you launch another one, as in Live, so you
 can play the song live, scene by scene: the next scene is selected, so Enter launches it. **Back to Arrangement**, which lights beside Undo and Redo, lets the song play on from there, with
 every part back in it. A song that says nowhere how long it is does not stay in a scene.

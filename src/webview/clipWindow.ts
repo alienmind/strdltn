@@ -151,7 +151,7 @@ export class ClipWindow {
 		this.other?.dispose();
 		this.other = undefined;
 		this.otherPlace.replaceChildren();
-		if (look === 'code') this.other = showClipCode(this.otherPlace, { state, from: facts.from, to: facts.to, go: (offset) => (this.close(), this.options.go(offset)) });
+		if (look === 'code') this.other = showClipCode(this.otherPlace, { state, from: facts.text?.from ?? facts.from, to: facts.text?.to ?? facts.to, go: (offset) => (this.close(), this.options.go(offset)) });
 		if (look === 'sample' && facts.sound) this.other = showClipSample(this.otherPlace, facts.sound, this.options.preview);
 		this.drawHead(facts);
 		// Capture: Escape closes the window before the Arrangement or the code under it sees the key.

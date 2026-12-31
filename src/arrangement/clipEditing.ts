@@ -248,6 +248,7 @@ export class ClipEditor {
 			{ label: 'Join', run: key('j'), disabled: !pick?.range || !ours },
 			{ label: 'Crop to the picked bars', run: () => pick && void this.crop(pick), disabled: !pick?.range || !ours },
 			{ label: 'Rename', run: key('r'), disabled: !pick || !ours },
+			{ label: 'Make it a clip of its own', run: () => pick && this.send(lane, { op: 'own', start: pick.start, bars: pick.bars }), disabled: !pick || !ours },
 			{ label: 'Length...', run: () => pick && this.host.post({ type: 'clipLength', chain: lane, part: state.lanes[lane]?.chain, start: pick.start, bars: pick.bars, max: songBars(state.sections) - pick.start }), disabled: !pick || !ours },
 			'separator',
 			{ label: 'Add a sample here...', run: () => void pickAudio().then((files) => files.length && this.addSamples({ lane, bar }, files)) },

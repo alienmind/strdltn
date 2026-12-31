@@ -198,12 +198,20 @@ export class GridEdits {
 						{ label: 'Edit the clip', run: () => this.post({ type: 'openClip', chain: column, bar, clip: cell.key }) },
 						{ label: 'Rename', run: () => this.grid.rename(place, cell.key) },
 						...length,
+						...(section ? [this.ownEntry(place, section)] : []),
 						'separator',
 					]
 				: cell.kind === 'section' && this.grid.song.lanes[column]?.form
 					? [{ label: 'Edit the clip', run: () => this.post({ type: 'openClip', chain: column, bar }) }, ...length, 'separator']
 					: [];
 		return [...clip, ...this.editEntries(), 'separator', ...more];
+	}
+
+	/** A clip of several scenes is one clip: this gives the scene its own, to be changed alone. */
+	private ownEntry(place: CellPlace, section: ArrangementSection): MenuEntry {
+		const lane = this.grid.song.lanes[place.column];
+		const bars = this.barsOf(place, section) ?? section.cycles;
+		return { label: 'Make it a clip of its own', disabled: !lane, run: () => lane && this.post({ type: 'clipEdit', chain: place.column, part: lane.chain, gesture: { op: 'own', start: section.start, bars }, scenes: true }) };
 	}
 
 	sceneMenu(row: number): MenuEntry[] {

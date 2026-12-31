@@ -30,3 +30,13 @@ test('how a clip is shown', () => {
 	assert.equal(clipFacts(SONG, 9, {}), undefined);
 	assert.equal(laneOfChain(SONG, 1), 1);
 });
+
+test('where the string of a clip is in the code', () => {
+	const textOf = (lane: number, asked = {}) => {
+		const at = clipFacts(SONG, lane, asked)?.text;
+		return at && SONG.slice(at.from, at.to);
+	};
+	assert.equal(textOf(0, { clip: 'High' }), 'c3*4');
+	assert.equal(textOf(2), 'pad');
+	assert.equal(textOf(3), undefined);
+});

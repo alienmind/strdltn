@@ -10,7 +10,7 @@
 // every bar, so only the first bar of a longer clip would play. This file reads that form; clipEdit.ts writes it. See
 // "Clips of a part" in doc/ARCHITECTURE.md.
 import { type AstNode as Node, parseExpression, parseSong } from './ast.ts';
-import { type Literal, miniOf, spine } from './callSpine.ts';
+import { type Literal, miniOf, spine, type SpineCall } from './callSpine.ts';
 import { chainStatements, expressionOf, readChains, walk } from './chains.ts';
 import { follow } from './follow.ts';
 import { arrangeForm, isPartArrange } from './arrangeCut.ts';
@@ -224,8 +224,9 @@ function formOf(code: string, program: Node, statement: Node, chain: number, nam
 	const calls = spine(follow(program, expression));
 	const head = calls?.[0];
 	if (!head || !GENERATORS.includes(head.name)) return { form: 'other', reason: `the part is built by code (${head?.name ?? 'not a chain of calls'}), not from one string` };
-	const call = head.name as GeneratorCall;
-	const arg = head.args[0];
+	const order = sliceOrder(code, calls);
+	const call = order ? 'n' : (head.name as GeneratorCall);
+	const arg = order ?? head.args[0];
 	// A string in a const or a helper is not this part's alone: a clip form written there would move other parts.
 	if (arg && !(statement.start <= arg.start && arg.end <= statement.end)) return { form: 'other', reason: `its ${call}(...) is in a const or a helper of the song, not in the part` };
 	if (isSelectorCall(arg)) return clipsForm(code, program, chain, call, arg);
@@ -233,6 +234,16 @@ function formOf(code: string, program: Node, statement: Node, chain: number, nam
 	if (!literal) return { form: 'other', reason: `its ${call}(...) is made by code, not written as one string` };
 	if (/^\s*~\s*$/.test(literal.text)) return { form: 'other', reason: `the ${call}s are not one plain string` };
 	return { form: 'plain', call, literal, arg: { from: arg.start, to: arg.end }, insertAt: commentsAbove(code, statement.start), name };
+}
+
+/**
+ * The order of the slices of a cut sample, `s("breaks165").slice(16, "0 3 [2 2]")`: that is what one clip of a break has
+ * and another has not, the sample is the same in all. Undefined when the sound itself is a pattern or picks clips.
+ */
+function sliceOrder(code: string, calls: SpineCall[]): Node | undefined {
+	const [head] = calls;
+	if (!head || !['s', 'sound'].includes(head.name) || !/^\s*\w+(:\d+)?\s*$/.test(miniOf(code, head.args[0])?.text ?? '')) return undefined;
+	return calls.find(({ name, args }) => (name === 'slice' || name === 'splice') && args.length === 2)?.args[1];
 }
 
 /** The strings of the clips a `"<...>".pickRestart(X)` argument chooses from, or undefined for any other argument. */

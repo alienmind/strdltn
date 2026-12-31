@@ -101,7 +101,7 @@ export class ClipWriter {
 	async scenes(song: Song, message: Extract<FromArrangement, { type: 'sceneEdit' }>): Promise<void> {
 		const { op, first, last, bars } = message;
 		const { sections } = parseArrangement(song.text);
-		const length = op === 'length' ? (bars ?? (await this.askBars(`Length of ${sections[first]?.label ?? 'the scene'} in bars`, sections[first]?.cycles ?? 1, MAX_SONG_LENGTH))) : 0;
+		const length = op === 'length' ? (bars ?? (await this.askBars(`Length of ${sections[first]?.label ?? 'the scene'} in bars`, sections[first]?.cycles ?? 4, MAX_SONG_LENGTH))) : 0;
 		if (length === undefined) return;
 		return this.moveBars(song, `${op} of scene ${first + 1}`, (text) => {
 			if (op === 'rename') return renameScene(text, first, message.label ?? '');

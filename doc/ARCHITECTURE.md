@@ -2943,7 +2943,14 @@ once) says what a part is: `clips` (the first call of the chain is `note`, `n`, 
 one plain string in double quotes or backticks: its first edit turns it into clip form), or `other` with the reason (built
 by code, `part(...)` lists, a selector of another shape, the off form `"~"/*off ...*/`). `parseRuns` reads a selector:
 `<`, then tokens `KEY` or `KEY@n` or `~@n` with whole bar counts, then `>`. A key is a letter, then letters and digits: a
-digit first would make mini-notation pick by index.
+digit first would make mini-notation pick by index. The clip of a cut sample is the order of its slices, not the name of the
+sample (`sliceOrder`): `s("breaks165").slice(16, "<Main@8 Chop@8>".pickRestart(BREAKS))`, and the same for `.splice`.
+
+**A clip in several scenes** is one string, so an edit of it is heard in all of them. "Make it a clip of its own" (the `own`
+gesture of `clipEdit.ts`) writes the string once more under a free name (`Main2`) and plays that at the bars of the one scene.
+
+**A song without scenes** has its loop as the first one: a length given to it writes `// @length 16` and `// S1 16 = 16 bars`, a
+name the same with 4 bars, and a new or a second scene writes two of 4 bars (`firstScenes` in `src/shared/sceneEdit.ts`).
 
 **Sections.** A song with no `arrange()` and no `// @length` takes its sections from the selectors: one section from
 each bar where any selector changes run to the next (`selectorBounds`), named from a comment that lists them by index

@@ -82,6 +82,11 @@ export class Launches {
 		this.evals.arm(code, this.timing);
 	}
 
+	/** The evaluation went well: the scene that stays goes on in the new song. */
+	evaluated(): void {
+		this.sections.evaluated(this.evals.landsAt);
+	}
+
 	/** A stop: what waits is dropped, the next play starts from bar 1 with the newest code. */
 	drop(): void {
 		this.clips.clear();

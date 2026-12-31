@@ -60,7 +60,7 @@ class CurveWindow {
 		this.root.setAttribute('aria-label', target.title);
 		this.root.append(this.header(), this.canvas, this.code);
 		this.canvas.tabIndex = 0;
-		this.canvas.title = 'Draw the values with the mouse. Left and Right pick a bar, Up and Down change it, Shift for fine steps';
+		this.canvas.title = 'Draw the values with the mouse, with Shift one level. Left and Right pick a bar, Up and Down change it, Shift for fine steps';
 		this.canvas.addEventListener('pointerdown', (event) => this.stroke(event));
 		this.canvas.addEventListener('keydown', (event) => this.key(event));
 	}
@@ -159,6 +159,7 @@ class CurveWindow {
 		this.canvas.setPointerCapture(event.pointerId);
 		const hand = new AbortController();
 		let last = this.at(event);
+		const first = last;
 		const draw = (to: Cell) => {
 			this.curve = { ...this.curve, cells: drawLine(this.curve.cells, last, to).map((value, i) => (between(i, last.cell, to.cell) ? this.fit(value) : value)) };
 			last = to;
@@ -167,7 +168,7 @@ class CurveWindow {
 		};
 		draw(last);
 		const { signal } = hand;
-		this.canvas.addEventListener('pointermove', (move) => draw(this.at(move)), { signal });
+		this.canvas.addEventListener('pointermove', (move) => draw({ ...this.at(move), ...(move.shiftKey ? { value: first.value } : {}) }), { signal });
 		for (const end of ['pointerup', 'pointercancel'] as const) {
 			this.canvas.addEventListener(end, () => (hand.abort(), this.commit(this.curve)), { signal });
 		}
@@ -202,6 +203,7 @@ class CurveWindow {
 		const { clientWidth: width, clientHeight: height } = this.canvas;
 		if (!width || !height) return;
 		fitCanvas(this.canvas, width, height);
+		this.canvas.dataset.top = String(this.top);
 		const g = cssContext(this.canvas);
 		g.clearRect(0, 0, width, height);
 		const style = getComputedStyle(this.canvas);

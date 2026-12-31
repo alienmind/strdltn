@@ -1,6 +1,8 @@
 // A list of numbers as a row of bars the hand can draw (src/ui/curveWindow.ts): `"<0.12@4 0.18@4 0.22>"`, a value per bar of
 // the song, or `"[.14 .09 .14 .14]*4"`, a value per step of one bar. Written back in the same form, equal neighbours as one.
 
+import { stepFor } from './numberStep.ts';
+
 export interface ValueCurve {
 	/** What one cell lasts: a bar of the song, or a step of every bar. */
 	unit: 'bar' | 'step';
@@ -128,9 +130,10 @@ export function topOf(cells: readonly number[], most = Number.POSITIVE_INFINITY)
 	return Number(Math.max(high, Math.min(most, round)).toPrecision(6));
 }
 
-/** A drawn value, with as many digits as the eye can place on a drawing `top` high. */
+/** A drawn value on steps of about a hundredth of a drawing `top` high: finer ones only make the list in the code long. */
 export function drawnValue(value: number, top: number): number {
-	return Number(value.toFixed(Math.max(0, 2 - Math.floor(Math.log10(top)))));
+	const step = stepFor(top / 2);
+	return Number((Math.round(value / step) * step).toPrecision(6));
 }
 
 /** The cells after the hand went from one point to another: each one passed gets the height the line has there. */

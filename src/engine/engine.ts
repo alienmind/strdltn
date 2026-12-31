@@ -117,7 +117,7 @@ export class Engine {
 				this.sound.evaluated(code);
 				this.error = undefined;
 				this.stage.afterEval(pattern, this.repl.scheduler, code, meta?.miniLocations ?? []);
-				this.controls.sync();
+				this.controls.evaluated();
 				this.plugins.transportChanged();
 				hooks.evaluated();
 			},

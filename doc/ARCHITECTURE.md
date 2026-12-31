@@ -2907,6 +2907,11 @@ is expected from reading the Cyclist, not listened to.
 
 ### Quantized launch
 
+**A scene that stays while the song is edited.** `SectionLaunch` holds a scene by its place in time. An edit can move that
+place: a song of one scene of 16 bars that gets twelve more has some other scene at every later pass of the first. So after each
+evaluation (`evaluated`) the scene is looked up again by its name, and the song goes on at the same bar of it, where the new
+song has it, on the cycle where the new pattern starts. A launch that waits is aimed again the same way.
+
 A seek moves the scheduler at once and cuts into a beat; a scene launch waits for the next boundary of the global
 launch quantization (above; a bar line at the default 1 Bar). The cyclist of
 @strudel/core 1.2.6 asks `this.pattern.queryArc(begin, end)` once a tick (about 50 ms) and times each hap from

@@ -380,6 +380,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			if (mode === 'stage') fillDock(meta?.widgets ?? []);
 			showErrorToast(undefined);
 			viewport().evaluated();
+			launches.evaluated();
 			syncMasterLimiter();
 			songPlugins.transportChanged();
 			postClock();

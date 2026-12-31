@@ -62,7 +62,8 @@ test('the drawing is as high as the values need', () => {
 	assert.equal(topOf([0]), 1);
 	assert.equal(topOf([1200]), 2000);
 	assert.equal(drawnValue(0.23456, 1), 0.23);
-	assert.equal(drawnValue(812.4, 2000), 812);
+	assert.equal(drawnValue(812.4, 2000), 820);
+	assert.equal(drawnValue(0.0875, 0.2), 0.088);
 });
 
 test('more bars go on as the last one, more steps keep the shape', () => {

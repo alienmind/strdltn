@@ -691,7 +691,7 @@ order of the sound:
 | Turn a knob on a `slider(...)` | The sound changes at once, the number in the code a moment later |
 | Turn a knob on a plain number | The code changes when you let go. Right click, **Pin as slider**, makes it a slider |
 | Right-click a knob, **Modulate (LFO)** | A wave moves the knob: pick its shape, its rate in cycles and its range. Right-click again to change it or to take it out |
-| Click `<>` under a knob, or right-click a knob, **Draw a curve...** | A window with one bar per bar of the song, or per step of a bar. Draw the values with the mouse: a list such as `"<0.12@4 0.18@4>"` is written for you. `<>` shows under every knob that follows such a list |
+| Click `<>` under a knob, or right-click a knob, **Draw a curve...** | A window with one bar per bar of the song, or per step of a bar. Draw the values with the mouse, with Shift held one level over many bars: a list such as `"<0.12@4 0.18@4>"` is written for you. `<>` shows under every knob that follows such a list |
 | Click the power light of a card | The effect is off: its calls go into a `/* comment */`. Again: back on |
 | **+ Add effect** | Adds an effect with its default values |
 | Drag a node on the filter curve | Left and right is the frequency, up and down the resonance. The curve shows all filters of the part over its live sound |

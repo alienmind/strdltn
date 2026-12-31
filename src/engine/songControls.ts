@@ -63,6 +63,12 @@ export class SongControls {
 		tagParts<TaggedPattern>(strudelCore.Pattern.prototype as { p?: never }, { wrap: (label, pattern) => this.launches.clips.wrap(label, pattern as never) as unknown as TaggedPattern });
 	}
 
+	/** The evaluation went well: a scene that stays goes on in the new song. */
+	evaluated(): void {
+		this.launches.evaluated();
+		this.sync();
+	}
+
 	/** The next evaluation lands at once for an edit from a view (`at: 'now'`), else on the song's boundary. */
 	next(at: EvalTiming | undefined): void {
 		this.launches.next(at);

@@ -226,7 +226,12 @@ export async function testTool(tab, base, check) {
 	// ---- nothing open
 	for (let open = await js(`document.querySelectorAll('.tab').length`); open; open--) {
 		await click('.tab .tab-close');
-		await shows('one tab less', `document.querySelectorAll('.tab').length < ${open}`);
+		const less = `document.querySelectorAll('.tab').length < ${open}`;
+		const drop = named('dialog button', 'Do not save');
+		// A song that is in no file asks first.
+		await shows('one tab less, or the question', `${less} || !!${drop}`);
+		if (await js(`!!${drop}`)) await click(drop);
+		await shows('one tab less', less);
 	}
 	await shows('the empty page', `!document.querySelector('.nothing-open').hidden`);
 	await shot('web-tool-nothing-open');

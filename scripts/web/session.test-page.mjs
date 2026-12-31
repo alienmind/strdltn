@@ -79,6 +79,8 @@ export async function testSession({ js, click, shot, press, mouse }, { text, rep
 	/** The button of a scene: play, or a square that stops what plays in its row. */
 	async function testSceneStop() {
 		const square = (row) => `document.querySelectorAll('.session .scene')[${row}].classList.contains('stops')`;
+		await click('.strip .stop');
+		await shows('stopped', `!document.querySelector('.strip .play.on')`);
 		await replaceText(SONG);
 		await shows('three scenes', `document.querySelectorAll('.session .scene').length === 3 && document.querySelectorAll('.session .slot.filled').length === 5`);
 		check('a scene that does not play has a play button', !(await js(square(1))));

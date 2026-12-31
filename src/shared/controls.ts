@@ -205,8 +205,7 @@ export function parseArrangement(code: string): { lengthCycles?: number; section
 		const total = best.reduce((sum, s) => sum + s.cycles, 0);
 		return { lengthCycles: validHeader ?? total, sections: best, lengthFixed: ARRANGED_LENGTH };
 	}
-	// Where no part says how long the song is, a scene typed into the list makes it longer than its header still says.
-	const named = validHeader ? (listedScenes(code, validHeader) ?? (selectorBounds(code) ? undefined : listedScenes(code))) : undefined;
+	const named = validHeader ? (listedScenes(code, validHeader) ?? typedScenes(code)) : undefined;
 	if (named) return { lengthCycles: songLength(named), sections: named };
 	if (validHeader) return { lengthCycles: validHeader, sections: [{ label: `${validHeader} bars`, start: 0, cycles: validHeader }] };
 	const fromSelectors = selectorSections(code);
@@ -261,6 +260,12 @@ function songSectionsOf(code: string, statements: AnyNode[], numberLists: Map<st
 	const found = partSections(own);
 	// Two parts with a filter that moves over the song say how long it is. Its scenes are the ones it lists.
 	return listedOf(code) ? { sections: [], partLength: songLength(found.sections) || found.partLength } : found;
+}
+
+/** The scenes of a list longer or shorter than the header still says: one typed by hand. The clips, where there are any, agree with it. */
+function typedScenes(code: string): ArrangementSection[] | undefined {
+	const found = selectorBounds(code);
+	return found ? listedOf(code, found) : listedScenes(code);
 }
 
 /** The scenes a comment of the song lists, when they are as long as its selectors. */

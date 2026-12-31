@@ -35,6 +35,9 @@ test('a scene typed into the list of a song of loops counts, whatever the sum an
 	assert.ok('edits' in shorter);
 	const code = [...shorter.edits].sort((a, b) => b.from - a.from).reduce((out, edit) => out.slice(0, edit.from) + edit.insert + out.slice(edit.to), loops);
 	assert.equal(code, '// @length 20\n// INTRO 16, KICK 4 = 20 bars\n$a: s("bd*4")\n');
+	const cut = clipGesture(loops, 0, { op: 'clear', key: 'A', start: 16, bars: 16 }, 40);
+	assert.ok('code' in cut);
+	assert.deepEqual(labels(cut.code), labels(loops));
 	const second = sceneEdit(loops, { op: 'delete', first: 1, last: 1 });
 	assert.ok('code' in second);
 	assert.match(second.code, /^\/\/ @length 24\n\/\/ INTRO 16, DROP 8 = 24 bars\n/);

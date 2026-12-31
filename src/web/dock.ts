@@ -165,7 +165,7 @@ const side = () => group('browser', 'files');
 /** Every layout holds every view: the ones it does not show are hidden at a sensible place. */
 export const LAYOUTS: Readonly<Record<string, Dock>> = {
 	Default: { tree: split('row', [[side(), 0.26], [split('column', [[split('row', [[group('song'), 0.5], [group('arrangement', 'session'), 0.5]]), 0.62], [below(), 0.38]]), 0.74]]), hidden: ['arrangement', 'session'] },
-	'Code and Session': { tree: split('row', [[side(), 0.22], [split('column', [[split('row', [[group('song'), 0.5], [group('session', 'arrangement'), 0.5]]), 0.62], [below(), 0.38]]), 0.78]]), hidden: ['arrangement', 'browser', 'files'] },
+	'Code and Clips': { tree: split('row', [[side(), 0.22], [split('column', [[split('row', [[group('song'), 0.5], [group('session', 'arrangement'), 0.5]]), 0.62], [below(), 0.38]]), 0.78]]), hidden: ['arrangement', 'browser', 'files'] },
 	Arrange: { tree: split('row', [[side(), 0.22], [split('column', [[group('arrangement'), 0.45], [split('row', [[group('song'), 0.5], [group('session'), 0.5]]), 0.3], [below(), 0.25]]), 0.78]]), hidden: ['session', 'browser', 'files'] },
 	Mix: { tree: split('row', [[side(), 0.22], [split('column', [[split('row', [[group('session', 'arrangement'), 0.6], [group('song'), 0.4]]), 0.45], [split('row', [[group('strdltn.mixer'), 0.6], [group('strdltn.devices', 'strdltn.visuals', 'output'), 0.4]]), 0.55]]), 0.78]]), hidden: ['arrangement', 'browser', 'files'] },
 	'Code alone': { tree: split('row', [[side(), 0.26], [split('column', [[split('row', [[group('song'), 0.5], [group('arrangement', 'session'), 0.5]]), 0.62], [below(), 0.38]]), 0.74]]), hidden: DOCK_VIEWS.filter((view) => view !== 'song') },

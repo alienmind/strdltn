@@ -229,6 +229,10 @@ In the menu:
 - **Notes light up.** The part of a pattern that is sounding is outlined in the code.
 - **Hydra.** `await initHydra()` draws [Hydra](https://hydra.ojack.xyz) visuals behind the
   code, driven by your pattern.
+- **Errors.** A missing bracket or quote is underlined a moment after you stop typing. After a play, so is a function or a sound that
+  does not exist. Rest the pointer on it to read what is wrong, and often the name you meant.
+- **Names of your own.** The completion, the help and the signature also know what your song defines at its top:
+  after `const bend = (f, p) => ...`, typing `ben` offers `bend(f, p)`.
 - **Track colors.** Every labeled part has a thin color bar beside its lines, the same color
   as its strip in the Faders view.
 - **Errors.** A mistake in the code shows a message at the bottom of the editor, and the
@@ -370,8 +374,10 @@ The Faders view reads your code. It never needs the song to play.
   such as `all(x => x.djf(DJ))` that acts on the whole song, or a slider nothing uses at
   all. A slider nothing uses is dimmed and says "not used": it changes nothing until a chain
   uses it.
-- **Track colors.** Each strip has a color bar on top, the same color as the bar beside its
-  lines in the code. A click on it picks another color, from the palette or any other, and writes
+- **The menu of a strip.** Right-click a strip: show it in the code, its color, a gain fader put in or taken out, the scope, the
+  sidechain cables, and on a fader an LFO.
+- **Track colors.** Each strip has its color on top and as a dot beside its name, the same color as the bar beside its
+  lines in the code. A click on the dot picks another color, from the palette or any other, and writes
   `// @color <name>` (or its hex code) above the chain. In the code that color is a square: a click
   on it opens the same colors; **Auto** takes it off. The palette icon in the view's title bar writes the automatic colors
   of every chain into the song.
@@ -386,7 +392,7 @@ The Faders view reads your code. It never needs the song to play.
 | Dot beside the name | The part ducks another or is ducked; the tooltip says which |
 | Stack and bus | On a part made of `stack(...)`: "stack 3" unfolds a strip for each of its patterns, "bus 5" lists the effects on the whole stack |
 | Peak number | The loudest moment of the last 3 seconds, in dB below full scale. A dash before any sound. Orange once it went over 0 dB (clipping); a click clears it |
-| Meter and gain fader | Two bars, left and right, from 0 down to 60 dB. The triangle in the part's color is the gain fader: drag it. A click on it without a drag takes the gain fader out of the code |
+| Meter and gain fader | Two bars, left and right, from 0 down to 60 dB. The triangle in the part's color is the gain fader: drag it, with Shift finely, or turn the wheel over it. A double click sets the default. A right click has the rest |
 | Value | The gain. Click it to type a number: Enter sets it, Escape leaves it. On a part whose gain has no slider it shows what the code has (`.29`, "+ fader" for a pattern, "+ gain" for none), and a click puts a fader on it: the chain's own constant if one is named after it and unused (`KICK` for kick), else a `slider(...)` in its `.gain()` |
 | Inner faders | One for each other slider, with its label above and its value below. The constant's name is in the tooltip |
 | Knob mark | Beside the track when a MIDI knob is mapped, or with the pointer on the fader: maps a MIDI knob to that slider (section 6) |
@@ -419,7 +425,7 @@ when the kick hits.
 
 ### Macros, snapshots and LFOs
 
-- **Macros.** The eight knobs above the strips each turn several sliders at once. Press **Assign**, then click the faders a
+- **Macros.** Eight knobs that each turn several sliders at once. They are folded until one is used: click **Macros** above the strips. Press **Assign**, then click the faders a
   macro should turn. In the code a macro is a slider that the others read through `.range()`.
 - **Snapshots.** Eight buttons store the value of every slider of the song, as `// @snapshot` lines. A click brings one
   back, and **MORPH** goes from where you are toward it.
@@ -448,25 +454,25 @@ that the strips scroll.
 ### Placing the Faders view
 
 The window button in the Faders view's title floats it in a window of its own; the dock button,
-or closing that window, puts it back. The Faders view comes to the front when a song starts, unless the song tab shows the Arrangement or the Session, or the Devices tab is in front.
+or closing that window, puts it back. The Faders view comes to the front when a song starts, unless the song tab shows the Arrangement or the Clips view, or the Devices tab is in front.
 
-### The Arrangement and the Session
+### The Arrangement and the Clips view
 
-The Arrangement and the Session are two modes of the song's own tab: Arrange and Clips in Music Controls, or Ctrl+Alt+A and
-Ctrl+Alt+S, switch to them, and Tab goes round the code, the Arrangement and the Session. Space plays and stops the song in both. The tools of the Arrangement (automation, snap, follow, zoom) are
-in the same row. The Arrangement shows the song on a timeline, a lane per part; the Session shows parts as columns. A part can hold
+The Arrangement and the Clips view are two modes of the song's own tab: Arrange and Clips in Music Controls, or Ctrl+Alt+A and
+Ctrl+Alt+S, switch to them, and Tab goes round the code, the Arrangement and the Clips view. Space plays and stops the song in both. The tools of the Arrangement (automation, snap, follow, zoom) are
+in the same row. The Arrangement shows the song on a timeline, a lane per part; the Clips view shows parts as columns. A part can hold
 several clips, as a column of Live's Session view does:
 
     const BASS = { A: "c2 ~ c2 eb2", B: "<f2 ab2> ~ c3 g2" }
     $bass: note("<A@4 A@8 B@8>".pickRestart(BASS)).s("sawtooth")
 
 `A@4` plays clip A for 4 bars, `~@4` is 4 silent bars. A part with one plain string turns into this form on its first
-edit: its clip has the name of the part (`Kick` for `$kick`), which the Session shows from the start. Each gesture in the Arrangement is one Ctrl+Z:
+edit: its clip has the name of the part (`Kick` for `$kick`), which the Clips view shows from the start. Each gesture in the Arrangement is one Ctrl+Z:
 
 | Do this | What happens |
 |---|---|
 | Click in a lane | The cursor, a white line, goes to the nearest bar line. A clip under it is picked. Space plays from the cursor |
-| Drag the title of a clip | Moves it; with Ctrl at the drop, a copy. Over the **Clips** button the Session comes up: drop it on a scene, and it plays there as long as the scene |
+| Drag the title of a clip | Moves it; with Ctrl at the drop, a copy. Over the **Clips** button the Clips view comes up: drop it on a scene, and it plays there as long as the scene |
 | Drag the edge of a clip | Makes it longer or shorter |
 | Drag over a lane, or Shift and a click or an arrow key | Picks bars, or several clips |
 | Ctrl+E | Splits the clip at the cursor, or at both ends of the picked bars |
@@ -516,7 +522,7 @@ split it: each instrument gets a track, with a clip where it plays. It compares 
 nothing when one differs. One Ctrl+Z brings the old song back. "strdltn: Split the song into tracks" in the Command Palette does it
 at any time. Past the end of the song, when it loops, a pattern longer than its section can start at another place than before.
 
-In the Session
+In the Clips view
 a part in this form has a cell per clip: click it to play that clip from the next boundary of the Quantization (the
 next bar at 1 Bar; the title of the scenes' column counts down to it), and again to stop it there. Double-click a clip to edit it, and an empty
 cell for a new clip, Ctrl+R to rename the clips of the selected cells and no others. Drag a clip to another cell to move it, with Ctrl for a copy. The arrow keys move the selection from cell to cell, Enter plays the selected one, and
@@ -552,7 +558,7 @@ cells it goes last. In the code the part moves with the comments above it. It ne
 of its own; in another song it brings the `const` lines it needs. A voice of a `stack(...)` moves inside its stack, and becomes a part of
 its own when you drag it out.
 
-**How long a clip is.** In the Arrangement drag its right edge, or right-click it and pick **Length...**. In the Session a clip is as
+**How long a clip is.** In the Arrangement drag its right edge, or right-click it and pick **Length...**. In the Clips view a clip is as
 long as its scene: **Length...** in its menu makes it stop earlier, and the scene's own makes the scene longer.
 
 Songs arranged with `part(...)` lists play as before, but their clips are not
@@ -561,7 +567,7 @@ edited here: the toolbar says why.
 ### The piano roll and the step sequencer
 
 The button beside a melody or drum part, left of its line, opens the part in the clip window over the song. So does a double
-click on its clip in the Arrangement or the Session, or **Edit the clip** in its menu. Escape closes it.
+click on its clip in the Arrangement or the Clips view, or **Edit the clip** in its menu. Escape closes it.
 
 - **Piano roll:** draw, move and stretch notes, and set their velocity.
 - **Step sequencer:** a row per drum. + under the part's name adds a row for another sound, - takes the selected row out. A click sets or clears a step; a step can have a chance, and a row can be a Euclid ring.
@@ -664,10 +670,11 @@ follows once you play.
 
 ### Launchkey and Push
 
-An experiment, off by default: `strdltn.experimental.controlSurfaces`. A Novation Launchkey MK3, a Push 2 or a Push 3 on this computer
-plays the song in front. Close Ableton Live first, which uses the same port. On the web connect MIDI in the status line; Chrome asks for permission.
+A Novation Launchkey MK3, a Push 2 or a Push 3 on this computer
+plays the song in front. Close Ableton Live first, which uses the same port, or turn the setting
+`strdltn.experimental.controlSurfaces` off to leave the device to it. On the web connect MIDI in the status line; Chrome asks for permission.
 
-- **Pads** launch and stop the clips inside the frame drawn in the Session. The buttons right of the pads launch scenes. The arrows of
+- **Pads** launch and stop the clips inside the frame drawn in the Clips view. The buttons right of the pads launch scenes. The arrows of
   the device move the frame; on Push, Octave and Page move it by its whole size.
 - **Encoders** (Push) and **knobs** (Launchkey) follow the view you used last: the levels of the parts with the Faders, the knobs of the
   picked device with the Devices. On Push, Mix and Device change the view, the buttons over the display pick a device, and Page left and
@@ -802,11 +809,11 @@ it turns the camera on.
 - **Your samples.** Audio files in `samples/` are sounds, with no setup. A folder
   `samples/kick/` becomes `s("kick")`, and `s("kick:1")` is its second file. New files show
   up within seconds.
-- **Drop a sample on a song.** Drop an audio file from your computer on a cell of the Session, on a lane of the
+- **Drop a sample on a song.** Drop an audio file from your computer on a cell of the Clips view, on a lane of the
   Arrangement, on the code of a clip, in its step editor or on the code. It is copied into `samples/`, listed in
   `strudel.json`, and the song gets the code that plays it. On a part of sounds (`s(...)`) it is a clip of that part; on a
   part of notes, or on an empty place, it is a part of its own. A right click (a long press on a phone) has "Add a
-  sample...". In the web editor the files are kept in the browser, and Share says which sounds others will not hear.
+  sample...". In the web editor the files are kept in the browser, and Share lists the sounds others will not hear.
 - **Sharing a song with its samples.** A `strudel.json` in the samples folder lists them, so
   `samples('github:<you>/<repo>/main/<path>')` loads them from GitHub. The demo does this for
   its vocals, so it plays when pasted into strudel.cc.
@@ -838,7 +845,7 @@ s("bd*4, ~ cp ~ cp, [~ oh]*4").bank("RolandTR909")
 | Orange peak number | Faders, above a meter | The level went over 0 dB and clipped. Click to clear |
 | Green pump meter | Under M and S | The chain has `._scope()`; grey and flat when it has not |
 | Blue faders | Faders, inner sliders | Sliders other than the gain: filters, effects, sends |
-| White triangle on a meter | Faders | The gain fader. Dim when the chain has none: click to add one |
+| Triangle on a meter | Faders | The gain fader. A chain without one has a button in its place: click it to add one |
 | Blue M or S | Faders | The chain is muted or soloed |
 | Blue border | Faders, a whole strip | That strip is soloed |
 | Dim strip | Faders | The chain is muted, or no song is in front (Master) |
@@ -857,9 +864,9 @@ s("bd*4, ~ cp ~ cp, [~ oh]*4").bank("RolandTR909")
 | Ctrl+Enter | Play, or update the playing song |
 | Ctrl+. | Stop the song in front; again, stop a song in another tab |
 | Ctrl+S | Save. A song that has no file yet asks for a name |
-| Ctrl+Alt+A, Ctrl+Alt+S | Show the song as Arrangement, as Session |
+| Ctrl+Alt+A, Ctrl+Alt+S | Show the song as Arrangement, as Clips |
 | Alt+Left, Alt+Right | Back and forward between the views of the song |
-| Tab | In the Strudel editor: on to the Arrangement, then the Session, then back to the code. After Escape, Tab moves to the next button |
+| Tab | In the Strudel editor: on to the Arrangement, then the Clips view, then back to the code. After Escape, Tab moves to the next button |
 | Right click on selected notes | **Notes as numbers** writes `g#4@2 ~` as `68@2 ~`, **Numbers as notes** the other way |
 | Right click on a list of values, or on the number of a call such as `.gain(.2)` | **Draw a curve...** opens the same window as `<>` in the Rack. A list in a `const` works too, and changes every part that reads it |
 | Ctrl+Alt+H | Hot-swap the sound under the cursor: Up and Down try others in the playing song, Enter keeps, Escape puts it back |
@@ -874,12 +881,12 @@ s("bd*4, ~ cp ~ cp, [~ oh]*4").bank("RolandTR909")
 
 On a Mac, Cmd in place of Ctrl.
 
-The Arrangement, the Session and the piano roll take the keys of Ableton Live, while the focus is in them:
+The Arrangement, the Clips view and the piano roll take the keys of Ableton Live, while the focus is in them:
 
-| Key | In the Arrangement and the Session |
+| Key | In the Arrangement and the Clips view |
 |---|---|
 | Space, Shift+Space | Play from the cursor or stop; play on from where the song stopped |
-| Tab, Shift+Tab or F12 | On to the Session, then the code, then the Arrangement; open the clip. After Escape, Tab moves to the next button as everywhere |
+| Tab, Shift+Tab or F12 | On to the Clips view, then the code, then the Arrangement; open the clip. After Escape, Tab moves to the next button as everywhere |
 | F1 to F8, S | Mute parts 1 to 8; solo the part in hand |
 | F10 | Back to Arrangement |
 | Ctrl+6, 7, 8, 9, 0 | Quantization 1/16, 1/8, 1/4, 1 Bar, None |
@@ -900,7 +907,7 @@ The Arrangement, the Session and the piano roll take the keys of Ableton Live, w
 | A, U | Show or hide the automation; fold its lanes |
 | Ctrl+Shift+F or F | Follow the song |
 
-| Key | In the Session |
+| Key | In the Clips view |
 |---|---|
 | Arrow keys, Page Up and Down, Home, End | Go to a cell. Shift selects several |
 | Ctrl+click | Select a cell without playing it. Shift+click then selects up to another one |
@@ -1025,7 +1032,11 @@ this manual. From the project's source, `pnpm web` builds it and serves it at ht
   on a scene's name shows Name, its length and Duplicate. Hold a clip and drag it to move or copy it. The menu beside Play
   has - and + for the tempo. In the piano roll a tap writes a note, and buttons make it higher, lower, copy or delete it.
 - **MIDI** works in browsers with Web MIDI, such as Chrome and Edge: click **MIDI** in the status line once to allow it.
-- **Share** makes a link that holds the whole song. **Open in strudel.cc** shows the song there, in a new tab. A song that comes by a link never plays by itself.
+- **Share** makes a link that holds the whole song. It opens on [play.strdltn.com](https://play.strdltn.com), a page that only plays.
+  **Open in strudel.cc** shows the song there, in a new tab. A song that comes by a link never plays by itself.
+- **Sounds that are not in the link.** Your own samples, firmwares and MIDI parts stay with you. Share lists each with the parts and
+  lines that use it (a click goes there) and asks what plays instead: a synth, a sound you type, or the part muted. Your song is not
+  changed.
 - **Only in VS Code:** the native editor and its stage, plugins on the master, Run Native and flashing for the FM-1, copies of
   sample packs in the project, and the performance check.
 
@@ -1034,7 +1045,7 @@ One tab at a time: a second tab of the page says that the first is open.
 **The layout.** On a computer or a tablet any view can be beside any other. Drag a view's name to a side of another view, or into its
 tabs: the blue area shows where it goes. Drag the line between two views to change their sizes. A double click on a name, or the button
 with the two arrows, gives the view the full window; Escape puts it back. The layout button at the left shows and closes views (the
-Arrangement and the Session can stand beside the code), has ready layouts such as **Code and Session**, saves yours under a name, and
+Arrangement and the Clips view can stand beside the code), has ready layouts such as **Code and Clips**, saves yours under a name, and
 resets to the default. The browser remembers it. A phone shows one view at a time.
 
 ## This manual as a PDF

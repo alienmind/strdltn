@@ -221,13 +221,13 @@ export const TOUR_SECTIONS: TourSection[] = [
 			{
 				id: 'session',
 				target: { view: 'editor', selector: '.strip-view[data-view="session"]', where: 'Clips, in the strip on top of the song' },
-				say: 'Now the Session: Clips, next to it.',
+				say: 'Now Clips, next to it.',
 				watch: 'A column per part and a row per section, as in Live.',
 				until: { kind: 'message', view: 'editor', any: [{ type: 'viewMode', mode: 'session' }] },
 			},
 			{
 				id: 'launch',
-				target: { view: 'editor', selector: '.session .slot', where: 'a cell of the Session grid' },
+				target: { view: 'editor', selector: '.session .slot', where: 'a cell of the Clips view' },
 				say: 'Click a cell of a part: it loops from the next bar. Click it again to stop it.',
 				watch: 'A launch waits for the next bar, so the music stays in time.',
 				until: { kind: 'message', view: 'editor', any: [{ type: 'arrangement', message: { type: 'launchClip' } }] },

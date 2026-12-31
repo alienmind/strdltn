@@ -412,7 +412,7 @@
 			},
 			{
 				"command": "strdltn.view.session",
-				"title": "strdltn: Session",
+				"title": "strdltn: Clips",
 				"icon": {
 					"light": "media/modes/session-light.svg",
 					"dark": "media/modes/session-dark.svg"
@@ -430,7 +430,7 @@
 			},
 			{
 				"command": "strdltn.view.toggleArrangementSession",
-				"title": "strdltn: Switch Arrangement and Session"
+				"title": "strdltn: Switch Arrangement and Clips"
 			},
 			{
 				"command": "strdltn.view.sections",
@@ -890,8 +890,8 @@
 					},
 					"strdltn.experimental.controlSurfaces": {
 						"type": "boolean",
-						"default": false,
-						"description": "Experimental: a Novation Launchkey MK3, Ableton Push 2 or Push 3 plugged into this computer plays the Session. Its pads launch and stop the clips inside the frame drawn in the Session, and its faders or encoders move the gains of those parts. The Launchkey's knobs stay free for .knob(21) to .knob(28) in a song. A Push is used in its User mode. In VS Code it needs a local window on the desktop."
+						"default": true,
+						"description": "A Novation Launchkey MK3, Ableton Push 2 or Push 3 plugged into this computer plays the song in front. Turn it off to keep the device for another program. Its pads launch and stop the clips inside the frame drawn in the Clips view, and its faders or encoders move the gains of those parts. The Launchkey's knobs stay free for .knob(21) to .knob(28) in a song. A Push is used in its User mode. In VS Code it needs a local window on the desktop."
 					},
 					"strdltn.experimental.samplePrefetch": {
 						"type": "boolean",

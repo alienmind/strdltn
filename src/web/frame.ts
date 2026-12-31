@@ -18,7 +18,7 @@ export const VIEW_NAMES: Readonly<Record<DockView, string>> = {
 	files: 'Files',
 	song: 'Song',
 	arrangement: 'Arrangement',
-	session: 'Session',
+	session: 'Clips',
 	'strdltn.devices': 'strdltn::Devices',
 	'strdltn.mixer': 'strdltn::Faders',
 	'strdltn.visuals': 'strdltn::Visuals',

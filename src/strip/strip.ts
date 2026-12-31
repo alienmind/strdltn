@@ -24,7 +24,7 @@ type Post = (message: FromControls) => void;
 type Show = (state: ControlsState) => void;
 
 const VIEWS: readonly { mode: PageMode; icon: 'session' | 'arrangement' | 'code'; word: string; title: string }[] = [
-	{ mode: 'session', icon: 'session', word: 'Clips', title: 'Session: the clips of each part, a row per scene (Ctrl+Alt+S)' },
+	{ mode: 'session', icon: 'session', word: 'Clips', title: 'Clips: the clips of each part, a row per scene (Ctrl+Alt+S)' },
 	{ mode: 'arrangement', icon: 'arrangement', word: 'Arrange', title: 'Arrangement: the song on a timeline (Ctrl+Alt+A)' },
 	{ mode: 'strudel', icon: 'code', word: 'Code', title: 'Code: the song as it is written' },
 ];

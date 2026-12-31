@@ -192,7 +192,7 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 
 	private play(part: string | undefined): void {
 		if (part !== undefined && !this.p.controlSurfaces.connected) {
-			return void notices.hint('strdltn: no control surface is connected. Turn on "strdltn.experimental.controlSurfaces" to play the pads of a Push or a Launchkey', 6000);
+			return void notices.hint('strdltn: no control surface is connected. Plug in a Push or a Launchkey to play these sounds on its pads. The setting is "strdltn.experimental.controlSurfaces"', 6000);
 		}
 		this.setPads(part);
 	}

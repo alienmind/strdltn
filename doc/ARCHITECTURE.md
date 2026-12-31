@@ -679,7 +679,7 @@ lists them by index (`//   0 COUNTDOWN  1 INTRO ...`, `sectionNames`), else S1, 
 Record Automation is described under "Automation".
 
 **Layout.** Every strip puts its parts in the same seven rows of one grid (`.strips` in `mixer.css`; strips and groups are
-subgrids of it): color bar (a click writes `// @color <name>`), header with fold arrow, name and duck mark, stack row, faders,
+subgrids of it): color bar, header with fold arrow, color dot (a click opens the colors and writes `// @color <name>`), name and duck mark, stack row, faders,
 LFO chips, buttons (M, S, L, A; LIM on Master), scope. A row that no strip in sight uses has no height, the faders take
 all that is left (at least 110px, then the strips scroll), and every meter starts and ends at the same height, also inside
 a group and on Master. A fader has three rows of its own: the peak of a metered one or the label of a slider, the track, the
@@ -702,7 +702,7 @@ and LIM) and the font Inter (`fonts/inter.css`). `mixer.css` has one scale of te
 captions) and one of corners (3, 5 and 8px). Popovers and menus keep the colors of VS Code's own. No strip animates on
 hover or on a level: the Faders are the most expensive view to draw on a slow PC.
 
-**Track colors (`src/shared/colors.ts`).** Curated 14-color Ableton-inspired palette fixed across themes. `readChains()` parses `// @color <name|#rrggbb>` comments directly above chains (allowing intervening comment lines; a blank line breaks the link) and deterministically auto-assigns unused palette colors to chains without one. Clicking a strip's top color bar writes, updates, or clears `// @color` in one undo step (`colorEdit`), and **Save Colors** writes missing comments in one batch (`assignMissingColorEdits`). The same color renders as a 3px vertical bar in both editors' gutter (`lineActionMap` / `lineActionSvg`), in Mixer strips and scopes, and as the owning-chain swatch on Devices panels.
+**Track colors (`src/shared/colors.ts`).** Curated 14-color Ableton-inspired palette fixed across themes. `readChains()` parses `// @color <name|#rrggbb>` comments directly above chains (allowing intervening comment lines; a blank line breaks the link) and deterministically auto-assigns unused palette colors to chains without one. The dot beside a strip's name writes, updates, or clears `// @color` in one undo step (`colorEdit`), and **Save Colors** writes missing comments in one batch (`assignMissingColorEdits`). The same color renders as a 3px vertical bar in both editors' gutter (`lineActionMap` / `lineActionSvg`), in Mixer strips and scopes, and as the owning-chain swatch on Devices panels.
 
 **A color in the code.** In the Strudel editor a `// @color` line shows its color as a square (`src/webview/colorSquares.ts`). A hex code hides behind its square and comes back while the cursor is on it; a palette name stays beside the square. The text of the song is not changed by this. A click opens the picker (`src/ui/colorPicker.ts`, the one of the Faders too): the palette, a field of shades with a hue bar, and the code to type. A swatch writes its name and closes; the field writes `#rrggbb` when the hand lets go, one undo step each. The browser's own color window is not used: it takes the focus of the page, and a popover closes on that.
 
@@ -804,9 +804,8 @@ cable is held, as for a fader. The integration test sends the drop messages on t
 scratch song and reads the text; the drag gesture itself is tested by hand.
 
 **M, S and the gain toggle.** M and S are two buttons above the scope, blue when on. The
-gain toggle has no button since 2026-11-22: a click on the gain fader's triangle without
-moving it (`clickToToggle` in `src/mixer/chainStrip.ts`) takes the gain fader out, and a chain
-without one shows a dim triangle at the bottom of the meter that puts one in. Each
+gain toggle is in the menu of the strip (`menu` in `src/mixer/chainStrip.ts`, a right click), with the color, the scope, the
+code and the cables; a chain without a gain fader has a button in its place that puts one in. Each
 click is an edit of the code made by the host from the text as it is at that moment
 (`toggledLabel`, `labelEdit`, `gainEdit` in `src/shared/chains.ts`), written into the
 document with a `WorkspaceEdit`. The editor takes it as any edit from outside (see "Text
@@ -817,7 +816,7 @@ reads the labels only on evaluation. G adds `.gain(slider(1, 0, 1))` at the end 
 chain's own spine, makes a fixed `.gain(0.8)` a slider, or scales a gain that is not a
 number, `.gain(KICK)` becoming `.gain(KICK.mul(slider(1, 0, 1)))`: a second `.gain()` after
 it would win and silence the knob. G off removes the
-`.gain(...)` call that holds the fader, or gives a scaled gain back as it was. A chain without a gain fader shows the dim triangle. The integration test clicks all three on a scratch song (`zz-mixer-test.strudel`)
+`.gain(...)` call that holds the fader, or gives a scaled gain back as it was. The integration test clicks all three on a scratch song (`zz-mixer-test.strudel`)
 and reads the text after each click.
 
 Sliders are counted in the order of the code, the same order as the transpiler's widgets,
@@ -847,6 +846,12 @@ sag, the constants of ableton-rackutils. The layer is inside the scrolling
 strip area, 1 pixel big with `overflow: visible`: sized to the scroll area, as first
 written, it made the scroll area grow by its own size. Labels sit near the target end; at
 the middle of the curve the labels of cables from one jack covered each other.
+
+**The hand on a fader** (`src/mixer/faderHand.ts`). Our own drag in place of the range input's, with the arithmetic of the knobs
+(`src/shared/knobMath.ts`): a press beside the handle takes it there, Shift is fine, the wheel moves a notch, a double click sets the
+default of the call it feeds (`KNOWN` in `src/shared/rack/ranges.ts`). A finger takes the fader anywhere on its meter, up or down;
+sideways it scrolls the strips (`touch-action: pan-x`). While a hand or the wheel has it, a new model waits. The fader itself is
+`src/mixer/fader.ts`; its input has an `aria-label`.
 
 **Faders.** A fader moves the sound and writes the number, as described under
 "Sliders". While it is held, a model sent from the host waits, so a redraw does not pull
@@ -934,8 +939,9 @@ acorn for the preview), tests in `lfo.test.ts`.
 
 ### Macros and snapshots
 
-The Macro bar sits under the toolbar of the Faders view: 8 macro knobs, Map, 8 snapshot
-slots and Morph.
+The Macro bar is in the line of the song's name in the Faders view: 8 macro knobs, Assign, 8 snapshot
+slots and Morph. The knobs are folded until a macro is mapped or the user opens them (view state). The Morph target has its
+frame only while Morph is above 0.
 
 A macro turns several sliders of the song at once, each over a range of its own: at the macro's 0 the slider is at the
 mapping's `min`, at 1 at `max`, and `min` above `max` turns it the other way. Map lights red: click a macro, then click
@@ -2715,6 +2721,20 @@ The pure parts are in `src/shared/functionHelp.ts` (`wordAt`, `inStringOrComment
 beside it. VS Code's text editor has a `HoverProvider` (`src/extension/functionHover.ts`); the Strudel editor has a CodeMirror
 `hoverTooltip` (`src/webview/functionHover.ts`) that asks the host with `functionDoc {id, name}` and keeps each answer for
 the page's life. A question unanswered in 2 s shows nothing.
+
+**The song's own names.** `songNames` (`src/shared/songNames.ts`) scans the top level for `const`, `let`, `var` and `function`, with the
+parameters of a function and its line, in the form of a `FunctionDoc`, so the hover, the signature and the completion of both
+editors take them as they take upstream's functions. It is a scan because it is asked while the line does not parse. In the
+Strudel editor `src/webview/ownNames.ts` puts them beside upstream's completion: that takes no other source and two completions
+in one editor are refused, so upstream's own source is read out of the extension it makes, and both go into one of ours.
+
+**Errors in the code.** `src/webview/songProblems.ts` underlines the syntax error 300 ms after the typing stops (`explainError`). After
+an evaluation, also a failed one, it underlines what `unknownWords` (`src/shared/songWords.ts`) finds: names, methods and sounds
+that nothing in the page answers to, with the nearest known name (`nearest.ts`). The known names come from the page at that
+moment, as `register()` and `samples()` add to them. In doubt a name counts as known: a method only when its chain starts with a string or a Strudel
+function and the song has no Hydra, a sound only once the default packs are there and every bank is written out. None of
+the shipped songs gets a mark for a function or method Strudel has (checked on 2026-12-31). VS Code's text editor gets the syntax through `typingErrors.ts` and the
+error of an evaluation as before.
 
 **Signature help.** While the cursor is inside a call's parentheses, both editors show the call (`delay(level)`) with the
 argument being typed in bold, that argument's type and description, and the first line of what the function does.
@@ -5089,7 +5109,7 @@ What we learned from it:
 
 ## Control surfaces
 
-`strdltn.experimental.controlSurfaces` (off by default) lets a Novation Launchkey MK3, an Ableton Push 2 or a Push 3 play
+`strdltn.experimental.controlSurfaces` (on by default) lets a Novation Launchkey MK3, an Ableton Push 2 or a Push 3 play
 the song in front: its pads hold a frame of cells of the Session, its faders or encoders the gains of those parts. The
 frame is drawn in the Session as Live draws one around the clips a surface controls. The profiles are written from the
 makers' documents. The Launchkey's works on a Launchkey 88 MK3. The Push's screen and encoders were tried on a Push 3, its pads on a
@@ -5490,11 +5510,16 @@ server of their own, so their commands are hidden.
 base64url of the zlib-compressed text, which we write, and the older URL-encoded base64, which we read too. What a link
 unpacks to is limited to 2 MB. A song is a program and a link comes from anybody, so a song from a link never plays by
 itself. The editor writes it as a file of its own under `shared/` and makes its address short again. The files are of the same
-origin, so a linked song that is played can read them.
+origin, so a linked song that is played can read them: a notice says so, and Share on `livecode.strdltn.com` makes links to
+`play.strdltn.com`, another origin that keeps nothing.
+
+**What a link leaves out.** `shareCheck` (`src/shared/shareCheck.ts`) lists the user's samples, firmwares and MIDI parts of a song, each with
+its parts and lines, and what to start with: a synth for notes, the same hit of a TR-909 for a drum, else silence. `withInstead` writes the
+choices into the copy in the link, with a comment for each on top. The song is not changed. A name the song computes can only be muted or kept.
 
 **The page that only plays** (`src/web/play/`) has a song, Play, Stop, Share and a way to open a link. Its editor is
 upstream's `StrudelMirror`, read-only, with the scope and the sounds of our other pages (`src/webview/engineScope.ts`,
-`songSounds.ts`). It keeps nothing: the song stays in the address, and `firmware()` only says that its part is silent.
+`songSounds.ts`). It keeps nothing: the song stays in the address, "Source" leads to the commit of the build, and `firmware()` only says that its part is silent.
 
 ## Release
 

@@ -39,7 +39,7 @@ ordinary Strudel. Copy the song into strudel.cc and it plays there.
 ![The Arrangement with a lane per part and its clips, over the Faders with a strip per part and their level meters](screenshot-arrangement.png)
 
 - **Arrangement**: the song on a timeline, a lane per part. Draw, move, stretch and copy its clips.
-- **Session**: a grid of the same clips. Launch one, or a whole scene, on the next bar.
+- **Clips**: a grid of the same clips. Launch one, or a whole scene, on the next bar.
 - **Piano roll and step sequencer**: open any clip and edit its notes, or record a MIDI keyboard into it.
 - **Faders**: a mixer strip per part, with level meters, mute, solo and sidechain cables you drag.
 - **Automation, LFOs and macros**: ride a fader while the song plays, and the move is in the code.
@@ -47,7 +47,7 @@ ordinary Strudel. Copy the song into strudel.cc and it plays there.
 
 ![A step sequencer with the song's drums, a row each, beside a Euclid ring](screenshot-steps.png)
 
-![The Session: a column per part and a row per section, with the clips that play lit](screenshot-session.png)
+![The Clips view: a column per part and a row per section, with the clips that play lit](screenshot-session.png)
 
 ## Learn Strudel
 

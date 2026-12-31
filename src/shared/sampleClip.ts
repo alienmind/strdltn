@@ -110,7 +110,7 @@ export function placeSample(code: string, place: SamplePlace, sample: SampleClip
 
 /** The song with clip `key` of a part (its one string, without a key) playing the sample instead. */
 export function replaceBySample(code: string, chain: number, key: string | undefined, sample: SampleClip): ClipEditResult {
-	if (!takesSamples(code, chain)) return { refused: 'this part plays notes or a drum bank: drop the sample on an empty place of the Session or the Arrangement for a part of its own' };
+	if (!takesSamples(code, chain)) return { refused: 'this part plays notes or a drum bank: drop the sample on an empty place of the Clips view or the Arrangement for a part of its own' };
 	const form = partForm(code, chain);
 	const literal = form.form === 'plain' ? form.literal : form.form === 'clips' ? form.clips.clips.find((clip) => clip.key === key)?.literal : undefined;
 	if (!literal) return { refused: 'the clip is not one plain string' };

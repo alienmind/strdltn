@@ -20,7 +20,7 @@ export async function testDock({ js, click, shot, press, mouse }, { replaceText,
 	await replaceText(SONG);
 	await layout('Reset to the default');
 	const first = await kept();
-	await layout('Code and Session');
+	await layout('Code and Clips');
 	check('the code and the Session show beside each other', (await shows('both', `!!document.querySelector('.pane[data-view="session"] .slot.filled') && document.querySelector('.view-webview .cm-content').offsetWidth > 0`)) && Object.keys(await boxes()).join() === 'song,session,strdltn.devices', await boxes());
 	await shot('web-dock-session');
 	await js(`document.querySelector('.pane[data-view="session"] .slot.filled').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 700, clientY: 200 }))`);

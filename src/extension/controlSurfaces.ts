@@ -1,5 +1,5 @@
-// Control surfaces on the song in front: pads launch and stop through the same calls as a click in the Session, faders
-// move the gains as a drag in the Faders view does. On with `strdltn.experimental.controlSurfaces`. What a device's
+// Control surfaces on the song in front: pads launch and stop through the same calls as a click in the Clips view, faders
+// move the gains as a drag in the Faders view does. On unless `strdltn.experimental.controlSurfaces` is off. What a device's
 // messages mean and what its lights show is in src/shared/controlSurface/.
 import { desk, type Disposable, notices, settings, type Song } from '#host';
 import type { SurfaceHost, SurfaceRack } from '../shared/controlSurface/controller';
@@ -66,7 +66,7 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 
 	/** Connects or lets go as the setting says. In a remote window the devices are at another computer. */
 	private follow(): void {
-		const on = settings.get<boolean>(`strdltn.${SETTING}`, false) && !desk.about.remote;
+		const on = settings.get<boolean>(`strdltn.${SETTING}`, true) && !desk.about.remote;
 		if (on === !!this.surfaces) return;
 		this.surfaces?.dispose();
 		this.surfaces = on ? this.connect(new BridgeSurfaceMidi(this.p.midi), (names) => this.screen.follow(names.some(isPush))) : undefined;

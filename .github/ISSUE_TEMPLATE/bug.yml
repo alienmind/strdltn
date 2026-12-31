@@ -1,0 +1,39 @@
+name: Bug
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: The steps to see it again help the most.
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - Web page, on a computer
+        - Web page, on a phone or a tablet
+        - VS Code
+        - GitHub Codespaces
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: In the line at the bottom of the web page, or beside the extension in VS Code. Your system and browser too.
+    validations:
+      required: true
+  - type: textarea
+    id: song
+    attributes:
+      label: The song, if it needs one
+      render: javascript
+  - type: textarea
+    id: log
+    attributes:
+      label: The lines of Output > strdltn, if there are any
+      render: text

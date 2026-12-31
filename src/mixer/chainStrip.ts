@@ -79,7 +79,7 @@ export class ChainStrip {
 			...own,
 			...(own.length ? ['separator' as const] : []),
 			{ label: 'Show in the code', run: () => post({ type: 'reveal', chain: index }) },
-			{ label: 'Color...', run: () => this.page.colors.show(strip.querySelector<HTMLElement>('.color-dot') ?? strip, index, chain) },
+			{ label: 'Color...', run: () => this.page.colors.show(strip.querySelector<HTMLElement>('.track-dot') ?? strip, index, chain) },
 			{ label: chain.gain === undefined ? 'Put a fader on the gain' : 'Take the gain fader out of the code', run: () => toggle('gain') },
 			{ label: chain.scope ? 'Take the scope out of the code' : 'Add a scope to the code', run: () => toggle('scope') },
 			{ label: this.page.cables.shown ? 'Back to the faders' : 'Show the sidechain cables', run: () => post({ type: 'turn' }) },
@@ -96,7 +96,7 @@ export class ChainStrip {
 		fold.addEventListener('click', () => {
 			this.page.setOpen(chain.name, !open);
 		});
-		const dot = head.appendChild(el('button', 'color-dot'));
+		const dot = head.appendChild(el('button', 'track-dot'));
 		dot.title = `Track color: ${chain.colorName ?? chain.color ?? 'auto'}${chain.colorExplicit ? '' : ' (auto)'}. Click to change`;
 		dot.setAttribute('aria-label', 'Track color');
 		dot.addEventListener('click', (event) => {

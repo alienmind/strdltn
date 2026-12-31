@@ -21,6 +21,7 @@ export async function testFaders({ js, click, press, shot, mouse }, { text, repl
 	check('the part at the cursor has a strip with its fader', there, await js(`document.querySelector('.view-mixer')?.innerText`));
 	if (!there) return;
 	check('a fader says its name', (await js(`${lane}.getAttribute('aria-label')`)) === 'gain of bass');
+	check('the dot of the color is in the line of the name, beside it', await js(`(() => { const [dot, name] = ['.track-dot', '.name'].map((one) => document.querySelector('.view-mixer .strip[data-chain="0"] header ' + one).getBoundingClientRect()); return dot.right <= name.left + 1 && dot.top >= name.top - 2 && dot.bottom <= name.bottom + 2; })()`));
 	check('the macro knobs are folded while nothing is mapped', await js(`!!document.querySelector('.view-mixer .macro-fold') && !document.querySelector('.view-mixer .macro') && document.querySelectorAll('.view-mixer .slot').length === 8`));
 	await shot('web-faders');
 

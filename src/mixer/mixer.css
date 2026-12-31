@@ -119,8 +119,8 @@ button:disabled { cursor: default; opacity: .35; }
 	height: 4px;
 	background: var(--track-color, var(--strdltn-line-strong));
 }
-.color-dot { flex: none; width: 14px; height: 14px; border: 2px solid var(--strdltn-panel); border-radius: 50%; background: var(--track-color, var(--strdltn-line-strong)); }
-.color-dot:hover { border-color: var(--strdltn-text); }
+.track-dot { flex: none; width: 14px; height: 14px; border: 2px solid var(--strdltn-panel); border-radius: 50%; background: var(--track-color, var(--strdltn-line-strong)); }
+.track-dot:hover { border-color: var(--strdltn-text); }
 .strip button:focus-visible, .bar button:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--strdltn-blue)); outline-offset: 1px; }
 .strip.master .color-bar {
 	background: linear-gradient(90deg, var(--strdltn-play), var(--strdltn-warn), var(--strdltn-rec));
@@ -463,7 +463,7 @@ output.value:hover, .add-gain:hover { border-color: var(--strdltn-dim); }
 	.ms .head-btn { width: auto; max-width: none; height: 36px; font-size: 13px; }
 	/* The fader is up and down, the strips scroll sideways. */
 	.meter-well, .sub-well, .fader input[type='range'] { touch-action: pan-x; }
-	.color-dot { width: 32px; height: 32px; border-width: 8px; }
+	.track-dot { width: 32px; height: 32px; border-width: 8px; }
 	.slot, .macro-fold { min-width: 32px; height: 32px; }
 	.turn { width: 44px; height: 36px; }
 	.turn svg { width: 20px; height: 20px; }

@@ -1,6 +1,8 @@
 // The service worker of the web editor: it keeps all files of one version, so the installed app starts without a network.
-// A new version is fetched beside the old one and waits until the user takes it (app.ts). The sounds that were heard are
+// A new version is fetched beside the old one and waits until the user takes it (app.ts). From then on the old worker answers
+// with the files of the new version too, since the browser may not let it go yet. The sounds that were heard are
 // kept too, apart from the versions: a song plays without a network the sounds it played with one.
+import { takenVersion, takeVersion, type VersionQuestion } from '../../shared/appVersion';
 import { isOld, keptAs, SOUND_CACHE, stamped } from '../../shared/offlineSounds';
 
 interface Lasting extends Event {
@@ -8,12 +10,13 @@ interface Lasting extends Event {
 }
 interface Asked extends Lasting {
 	readonly request: Request;
+	readonly clientId: string;
 	respondWith(answer: Promise<Response>): void;
 }
 interface AppScope {
 	addEventListener(type: 'install' | 'activate', listener: (event: Lasting) => void): void;
 	addEventListener(type: 'fetch', listener: (event: Asked) => void): void;
-	addEventListener(type: 'message', listener: (event: MessageEvent) => void): void;
+	addEventListener(type: 'message', listener: (event: Lasting & MessageEvent<VersionQuestion>) => void): void;
 	skipWaiting(): Promise<void>;
 	readonly location: Location;
 }
@@ -48,7 +51,35 @@ async function removeOld(): Promise<void> {
 	await Promise.all(names.filter((name) => name.startsWith(OURS) && name !== CACHE).map((name) => caches.delete(name)));
 }
 
-const kept = async (address: string): Promise<Response | undefined> => (await caches.open(CACHE)).match(address, { ignoreVary: true });
+/** The cache of the version that is taken. Asked again when a page opens: all files of one page are of one version. */
+let taken: Promise<string> | undefined;
+
+async function takenCache(): Promise<string> {
+	const name = OURS + ((await takenVersion(caches)) ?? __APP__.version);
+	return (await caches.has(name)) ? name : CACHE;
+}
+
+async function kept(address: string): Promise<Response | undefined> {
+	return (await caches.open(await (taken ??= takenCache()))).match(address, { ignoreVary: true });
+}
+
+/** The browser let the version before go: this one is the newest, whoever asked for it. */
+async function activate(): Promise<void> {
+	await takeVersion(caches, __APP__.version);
+	await removeOld();
+}
+
+async function answer(event: Lasting & MessageEvent<VersionQuestion>): Promise<void> {
+	if (event.data === 'leave') {
+		const { id } = event.source as unknown as { id: string };
+		loading.get(id)?.abort();
+		loading.delete(id);
+		return;
+	}
+	if (event.data === 'take') await takeVersion(caches, __APP__.version);
+	event.ports[0]?.postMessage(__APP__.version);
+	if (event.data === 'take') await scope.skipWaiting();
+}
 
 async function file(request: Request, address: string): Promise<Response> {
 	return (await kept(address)) ?? fetch(request);
@@ -56,6 +87,7 @@ async function file(request: Request, address: string): Promise<Response> {
 
 /** The page is the kept one, as all its files are. The server is asked first, only to see whether it wants a sign-in. */
 async function page(request: Request): Promise<Response> {
+	taken = undefined;
 	const own = await kept(PAGE);
 	if (!own) return fetch(request);
 	const answer = await fetch(request, { signal: AbortSignal.timeout(START_MS) }).catch(() => undefined);
@@ -63,9 +95,18 @@ async function page(request: Request): Promise<Response> {
 	return signIn ? answer : own;
 }
 
+/** One for each page: a server that never answers keeps this worker alive, also after its page is gone. */
+const loading = new Map<string, AbortController>();
+
+function untilLeft(client: string): AbortSignal {
+	const own = loading.get(client) ?? new AbortController();
+	loading.set(client, own);
+	return own.signal;
+}
+
 /** From the network, and kept. */
-async function fetchAndKeep(request: Request, address: string): Promise<Response> {
-	const answer = await fetch(request);
+async function fetchAndKeep({ request, clientId }: Asked, address: string): Promise<Response> {
+	const answer = await fetch(request, { signal: untilLeft(clientId) });
 	if (!answer.ok || answer.type === 'opaque') return answer;
 	const cache = await caches.open(SOUND_CACHE);
 	// A full disk keeps nothing more: the sound plays all the same.
@@ -76,16 +117,16 @@ async function fetchAndKeep(request: Request, address: string): Promise<Response
 /** A sound: the kept copy at once, and a new one behind it when that is old. A list: a new one, the kept one without a network. */
 async function sound(event: Asked, address: string, kind: 'sound' | 'list'): Promise<Response> {
 	const own = await (await caches.open(SOUND_CACHE)).match(address, { ignoreVary: true });
-	if (!own) return fetchAndKeep(event.request, address);
-	if (kind === 'list') return fetchAndKeep(event.request, address).then((answer) => (answer.ok ? answer : own), () => own);
+	if (!own) return fetchAndKeep(event, address);
+	if (kind === 'list') return fetchAndKeep(event, address).then((answer) => (answer.ok ? answer : own), () => own);
 	// Without a network the kept one stays.
-	if (isOld(own)) event.waitUntil(fetchAndKeep(event.request, address).catch(() => undefined));
+	if (isOld(own)) event.waitUntil(fetchAndKeep(event, address).catch(() => undefined));
 	return own;
 }
 
 scope.addEventListener('install', (event) => event.waitUntil(install()));
-scope.addEventListener('activate', (event) => event.waitUntil(removeOld()));
-scope.addEventListener('message', ({ data }) => data === 'take' && void scope.skipWaiting());
+scope.addEventListener('activate', (event) => event.waitUntil(activate()));
+scope.addEventListener('message', (event) => event.waitUntil(answer(event)));
 scope.addEventListener('fetch', (event) => {
 	const { request } = event;
 	if (request.method !== 'GET') return;
@@ -93,6 +134,6 @@ scope.addEventListener('fetch', (event) => {
 	const address = origin + pathname;
 	const kind = origin === scope.location.origin || request.headers.has('range') ? undefined : keptAs(request.url);
 	if (request.mode === 'navigate' && (address === PAGE || address === `${PAGE}index.html`)) event.respondWith(page(request));
-	else if (files.has(address)) event.respondWith(file(request, address));
+	else if (files.has(address) || address.startsWith(PAGE)) event.respondWith(file(request, address));
 	else if (kind) event.respondWith(sound(event, address, kind));
 });

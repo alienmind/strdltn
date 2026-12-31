@@ -5453,9 +5453,14 @@ the engine samples, with the clips launched and stopped by hand; the view change
 the build and a version made of their content. The service worker keeps them in one cache per version, so the page
 starts without a network. A new build is fetched beside the running one. A page that was only opened, or that is in the
 background with no sound, saves the songs and restarts with it by itself; one in use says "New version" in the status line, and a
-click does the same. Chrome lets the old service worker go only when it is idle: in most runs of the
-test that took a second, in some about 35 (measured in Chrome 159), and a message to the old one in between only makes it later.
-So the status line says "Restarting..." and the songs are saved once more before the page loads again. A page behind a sign-in must still get to that sign-in, so the first
+click does the same. The change does not wait for the browser: Chrome keeps the old service worker as long as one of its
+requests has no answer, so one sound from a slow server was enough to hold the old version (measured in Chrome 159: 1.7 s
+without such a request, not within 45 s with one). `src/shared/appVersion.ts` therefore keeps the name of the taken version in a cache of its own,
+`strdltn-taken`. The new worker writes its name there when the page asks (`take`), the page loads again, and the old worker answers
+from the cache with that name until the browser lets it go; `leave` tells it to drop what the page still loads. With the hanging
+request the change now takes under a second. The page knows its own version from a `<meta>` that `app.mjs` writes, so it does not take
+a waiting worker of the same version for a new one. The version in the status line (`versionLabel`: the number, and the commit
+between two releases) looks for a new one on a click and restarts with it, except while a song plays: then it shows "New version". A page behind a sign-in must still get to that sign-in, so the first
 request of a visit asks the server and goes by its answer only when that is a redirect or a refusal; else the kept page
 opens. 
 

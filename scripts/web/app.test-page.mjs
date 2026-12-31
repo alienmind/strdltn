@@ -52,8 +52,15 @@ export async function testApp(tab, base, check) {
 	// A page in use keeps its version until its user takes the new one.
 	await js(`${EDITOR}.focus()`);
 	await press('End', 'End', 2);
-	const version = (name) => (site.files['service-worker.js'] = readFileSync('dist-web/service-worker.js', 'utf8').replace(/version:"\w+"/, `version:"${name}"`));
-	version('the-next-one');
+	const version = (name) => {
+		const [, own] = /version:"(\w+)"/.exec(readFileSync('dist-web/service-worker.js', 'utf8'));
+		for (const file of ['service-worker.js', 'index.html']) site.files[file] = readFileSync(`dist-web/${file}`, 'utf8').replace(own, name);
+	};
+	const TAG = `([...document.querySelectorAll('.status-item')].find((one) => /^v\\d/.test(one.textContent)))`;
+	check('the status line has the version', await js(`!!${TAG}`));
+	await click(TAG);
+	check('a click on it says that it is the newest', await holds('the notice', `[...document.querySelectorAll('.notice')].some((one) => one.textContent.includes('is the newest version'))`));
+	version('thenextone');
 	site.files['editor.css'] = `${readFileSync('dist-web/editor.css', 'utf8')}\n:root { --next-version: yes; }`;
 	await js(`navigator.serviceWorker.getRegistration().then((one) => one.update())`);
 	check('a new version says so', await holds('the sign', `!!${SIGN}`, 30_000));
@@ -61,14 +68,20 @@ export async function testApp(tab, base, check) {
 	const isNew = `getComputedStyle(document.documentElement).getPropertyValue('--next-version').trim() === 'yes'`;
 	check('and waits', !(await js(isNew)));
 	await write('\n// written just before the restart');
+	// Chrome does not let the old service worker go while it waits for an answer.
+	await js(`void fetch('http://localhost:' + location.port + '/hangs.wav').catch(() => 0)`);
 	await click(SIGN);
-	check('a click restarts with it', (await holds('the new file', isNew, 60_000)) && (await started()));
+	check('a click restarts with it, also while a sound still loads', (await holds('the new file', isNew, 15_000)) && (await started()));
 	check('the last letters are there', await holds('the line', `${EDITOR}.innerText.includes('just before the restart')`), await js(`${EDITOR}.innerText`));
-	check('one version is kept', (await js(`caches.keys().then((all) => all.filter((name) => name.startsWith('strdltn-app-')).join())`)) === 'strdltn-app-the-next-one');
+	check('one version is kept', await holds('the old one gone', `caches.keys().then((all) => all.filter((name) => name.startsWith('strdltn-app-')).join() === 'strdltn-app-thenextone')`, 60_000));
 	site.files['editor.css'] = `${readFileSync('dist-web/editor.css', 'utf8')}\n:root { --next-version: again; }`;
-	version('the-third-one');
+	version('thethirdone');
 	await load(base);
-	check('a page that was only opened takes the next version by itself', (await holds('the third version', `getComputedStyle(document.documentElement).getPropertyValue('--next-version').trim() === 'again'`, 60_000)) && (await started()));
+	check('a page that was only opened takes the next version by itself', (await holds('the third version', `getComputedStyle(document.documentElement).getPropertyValue('--next-version').trim() === 'again'`, 30_000)) && (await started()));
 	check('with the song', await holds('the line', `${EDITOR}.innerText.includes('just before the restart')`));
+	site.files['editor.css'] = `${readFileSync('dist-web/editor.css', 'utf8')}\n:root { --next-version: last; }`;
+	version('thefourthone');
+	await click(TAG);
+	check('a click on the version gets the newest', (await holds('the fourth version', `getComputedStyle(document.documentElement).getPropertyValue('--next-version').trim() === 'last'`, 30_000)) && (await started()));
 	check('no error in the page', !tab.problems.length, tab.problems.slice(0, 3));
 }

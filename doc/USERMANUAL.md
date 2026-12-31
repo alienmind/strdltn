@@ -1012,6 +1012,8 @@ this manual. From the project's source, `pnpm web` builds it and serves it at ht
   full, and how much they take. Installing the page as an app helps. A downloaded copy is the only sure one.
 - **A new version** comes by itself when you open the page, or while it is in the background and nothing plays. While you work
   the status line says "New version", and a click restarts with it. Your songs are saved first.
+- **Which version you have** is at the right of the status line, on a phone behind the dots. A click looks for a newer one and restarts
+  with it. While a song plays it only shows "New version", so the sound does not stop.
 - **On a phone** one part fills the screen. The bar at the bottom has the Browser (the strdltn logo), the clips, the arrangement, the
   code, the devices and the faders. Music Controls are at the top, under the song's name; the dots beside them have the rest.
 - **A track by taps.** On a touch screen you need no keyboard, though one works as on a computer. **+ Part** in the Clips view opens the

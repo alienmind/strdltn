@@ -27,6 +27,8 @@ export function serve(folder, site, port = 0) {
 	const root = resolve(folder);
 	const server = createServer((request, response) => {
 		const path = resolve(root, `.${decodeURIComponent(new URL(request.url, 'http://x').pathname)}`.replace(/\/$/, '/index.html'));
+		// A sound whose server never answers.
+		if (path.endsWith('hangs.wav')) return;
 		if (site.down) return request.socket.destroy();
 		if (site.signIn) return response.writeHead(403, { 'content-type': TYPES['.html'] }).end('<p>Sign in</p>');
 		try {

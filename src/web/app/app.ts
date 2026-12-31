@@ -1,5 +1,6 @@
 // The web editor as an app: it can be installed, it starts without a network, and it says when a new version is there.
 // The files of a version are kept by the service worker (worker.ts).
+import { takenVersion, type VersionQuestion, versionLabel } from '../../shared/appVersion';
 import type { Host } from '../host';
 import type { Prompts } from '../prompts';
 import type { StatusBar } from '../statusBar';
@@ -10,7 +11,25 @@ interface InstallEvent extends Event {
 	readonly userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
+/** Written by the build: the number of the version, and the commit it was made from. */
+declare const __VERSION__: string;
+declare const __BUILD__: string;
+
 const LOOK_MS = 60 * 60 * 1000;
+const ANSWER_MS = 3000;
+/** The version of this page, as its service worker calls it (scripts/web/app.mjs). */
+const OWN = document.querySelector<HTMLMetaElement>('meta[name="strdltn-version"]')?.content;
+const TRIED = 'strdltn.triedVersion';
+
+/** Undefined when the worker says nothing. */
+function ask(worker: ServiceWorker, question: VersionQuestion): Promise<string | undefined> {
+	return new Promise((done) => {
+		const { port1, port2 } = new MessageChannel();
+		port1.onmessage = ({ data }) => done(String(data));
+		setTimeout(() => done(undefined), ANSWER_MS);
+		worker.postMessage(question, [port2]);
+	});
+}
 
 export class App {
 	private looked = Date.now();
@@ -18,6 +37,8 @@ export class App {
 	private taken = false;
 	/** Whether the user did something on the page. Until then nothing is lost when it starts again. */
 	private touched = false;
+	/** Whether the user asked for the newest version, so it is not only shown when it comes. */
+	private wanted = false;
 
 	constructor(
 		private readonly host: Host,
@@ -25,6 +46,7 @@ export class App {
 		private readonly prompts: Prompts,
 		private readonly playing: () => boolean,
 	) {
+		this.tag();
 		window.addEventListener('beforeinstallprompt', (event) => this.offer(event as InstallEvent));
 		if (matchMedia('(display-mode: standalone)').matches) this.stay();
 		for (const hand of ['pointerdown', 'keydown']) window.addEventListener(hand, () => (this.touched = true), { capture: true, once: true });
@@ -39,10 +61,10 @@ export class App {
 			const registration = await serviceWorker.register('service-worker.js', { updateViaCache: 'none' });
 			this.watch(registration);
 			registration.addEventListener('updatefound', () => this.watch(registration));
-			serviceWorker.addEventListener('controllerchange', () => this.changed());
+			serviceWorker.addEventListener('controllerchange', () => void this.changed());
 			document.addEventListener('visibilitychange', () => {
 				this.look(registration);
-				if (this.unseen && registration.waiting) void this.take(registration.waiting);
+				if (this.unseen && registration.waiting) void this.arrived(registration.waiting);
 			});
 		} catch (error) {
 			// The editor runs as before, it only needs the network to start.
@@ -61,14 +83,24 @@ export class App {
 	private watch({ installing, waiting }: ServiceWorkerRegistration): void {
 		// The first one of all is not a new version.
 		if (!navigator.serviceWorker.controller) return;
-		if (waiting) return this.arrived(waiting);
-		installing?.addEventListener('statechange', () => installing.state === 'installed' && this.arrived(installing));
+		if (waiting) void this.arrived(waiting);
+		// Both at once: the page has the one that waits already, and the next one comes.
+		installing?.addEventListener('statechange', () => installing.state === 'installed' && void this.arrived(installing));
 	}
 
 	/** A page that was only opened goes to the new version by itself: a sign at its foot is easily missed on a phone. */
-	private arrived(next: ServiceWorker): void {
+	private async arrived(next: ServiceWorker): Promise<void> {
+		const version = await ask(next, 'version');
+		// The page has it already, only the browser did not let the old worker go yet.
+		if (version === OWN) return;
+		const { wanted } = this;
+		this.wanted = false;
 		this.newVersion(() => this.restart(next));
-		if (!this.touched || this.unseen) void this.take(next);
+		if (wanted && !this.playing()) return this.restart(next);
+		if ((this.touched && !this.unseen) || version === sessionStorage.getItem(TRIED)) return;
+		// Once: a version whose files are gone must not start the page again and again.
+		if (version) sessionStorage.setItem(TRIED, version);
+		if (await this.saved()) await this.take(next);
 	}
 
 	/** In the background with no sound: nobody notices a restart, and the songs are saved before it. */
@@ -76,17 +108,29 @@ export class App {
 		return document.hidden && !this.playing();
 	}
 
-	private async take(next: ServiceWorker): Promise<void> {
-		if ((await this.host.ask('strdltn.web.saveAll')) === true) next.postMessage('take');
+	private async saved(): Promise<boolean> {
+		return (await this.host.ask('strdltn.web.saveAll')) === true;
 	}
 
-	/** Another version serves the page now. It starts again when the user asked for that, has not used it yet, or does not see it. */
-	private changed(): void {
-		if (this.taken || !this.touched || this.unseen) return void this.reload();
+	/** The page starts again at once with the files of `next`. The browser changes the worker when it likes, which may be minutes later. */
+	private async take(next: ServiceWorker): Promise<void> {
+		this.taken = true;
+		// Without an answer the page starts again when the worker has changed.
+		if (!(await ask(next, 'take'))) return;
+		// What this page still loads would hold the old worker, and with it the files of the old version.
+		navigator.serviceWorker.controller?.postMessage('leave' satisfies VersionQuestion);
+		await this.reload();
+	}
+
+	/** Another worker serves the page now, for this tab or from another one. */
+	private async changed(): Promise<void> {
+		if ((await takenVersion(caches)) === OWN) return;
+		if (this.taken || !this.touched || this.unseen) return this.reload();
 		this.newVersion(() => this.restart());
 	}
 
 	private newVersion(run: () => Promise<void>): void {
+		this.status.say('');
 		this.sign?.remove();
 		this.sign = this.status.own('$(refresh) New version', 'A new version of strdltn is here. Click to restart with it: your files are saved first, and the sound stops', () => void run());
 		this.sign.classList.add('on', 'new-version');
@@ -94,18 +138,47 @@ export class App {
 
 	/** `next` is the version that waits. Without it the version has changed already, from another tab. */
 	private async restart(next?: ServiceWorker): Promise<void> {
-		if ((await this.host.ask('strdltn.web.saveAll')) !== true) return void this.prompts.notice('Not everything could be saved, so the new version waits. Download your songs from the Files view.', 'error');
-		this.taken = true;
-		if (next?.state !== 'installed') return location.reload();
-		// Chrome lets the old version go when it is idle: at once, or after about 35 seconds (measured). A message to it only makes that later.
+		if (!(await this.saved())) return void this.prompts.notice('Not everything could be saved, so the new version waits. Download your songs from the Files view.', 'error');
 		this.sign?.replaceChildren('Restarting...');
-		next.postMessage('take');
+		if (next?.state === 'installed') return this.take(next);
+		location.reload();
 	}
 
-	/** What was written while the old version went is saved too. */
+	/** What was written since the first save is saved too. */
 	private async reload(): Promise<void> {
-		await this.host.ask('strdltn.web.saveAll');
+		await this.saved();
 		location.reload();
+	}
+
+	/** The version, always in the status line. A click looks for a newer one and restarts with it. */
+	private tag(): void {
+		const label = versionLabel(__VERSION__, __BUILD__);
+		this.status.own(label, `strdltn ${label}. Click to look for a new version`, () => void this.update(label));
+	}
+
+	private async update(label: string): Promise<void> {
+		const registration = await navigator.serviceWorker?.getRegistration();
+		if (!registration?.active) return void this.prompts.notice(`This is strdltn ${label}. The page keeps no version here: load it again to get the newest one.`);
+		this.looked = Date.now();
+		this.wanted = true;
+		this.status.say('Looking for a new version...');
+		try {
+			await registration.update();
+		} catch {
+			this.wanted = false;
+			return void this.prompts.notice('The server did not answer, so there is no way to know if there is a new version.', 'warning');
+		}
+		const { installing, waiting } = registration;
+		if (installing) {
+			this.status.say('Getting the new version...', 60_000);
+			// A download that breaks off ends here. The next click tries again.
+			installing.addEventListener('statechange', () => installing.state === 'redundant' && this.wanted && void this.prompts.notice('The new version could not be loaded. Try again later.', 'warning'));
+			return;
+		}
+		if (waiting && (await ask(waiting, 'version')) !== OWN) return this.arrived(waiting);
+		this.wanted = false;
+		this.status.say('');
+		void this.prompts.notice(`strdltn ${label} is the newest version.`);
 	}
 
 	private offer(event: InstallEvent): void {

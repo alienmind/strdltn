@@ -14,6 +14,8 @@ const TOOL = 'dist-web';
 const PLAY = 'dist-play';
 const stamp = execFileSync('git', ['describe', '--tags', '--always', '--dirty'], { encoding: 'utf8' }).trim();
 
+const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+
 const shared = {
 	bundle: true,
 	minify: !process.argv.includes('--dev'),
@@ -61,7 +63,7 @@ await Promise.all([
 	build({ ...shared, entryPoints: WORKLETS, outdir: TOOL, format: 'iife' }),
 	hostBuild('worker', 'src/host/web/worker.ts'),
 	hostBuild('preview-worker', 'src/host/web/previewWorker.ts'),
-	build({ ...shared, entryPoints: { editor: 'src/web/main.ts' }, outdir: TOOL, plugins: [projectModules(TOOL)] }),
+	build({ ...shared, entryPoints: { editor: 'src/web/main.ts' }, outdir: TOOL, define: { __BUILD__: JSON.stringify(stamp), __VERSION__: JSON.stringify(version) }, plugins: [projectModules(TOOL)] }),
 	build({ ...shared, entryPoints: { editor: 'src/web/play/main.ts' }, outdir: PLAY }),
 	writeFunctions(TOOL),
 ]);

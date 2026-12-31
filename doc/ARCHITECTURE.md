@@ -619,7 +619,8 @@ with the text, without comments, spaces and slider numbers (a slider is heard at
 
 **Where an insert goes.** `insertPlan` (`src/shared/newPart.ts`), used by both editors. Inside a part, a string or a selection, the text
 goes there. A sound inserted on the title, a comment or behind a finished line becomes a part of its own, `$name:`, at the end of
-the song, because typed there it would break the line or never play. `SongEdits.sayInserted` says the new part's name.
+the song, because typed there it would break the line or never play. With the Arrangement or the Session in front of the code (`covered`)
+it does so wherever the cursor is, since nobody sees the cursor. `SongEdits.sayInserted` says the new part's name.
 
 **Errors in words.** `explainError` (`src/shared/errorWords.ts`) looks for the usual mistakes behind a syntax error (a bracket or a
 quote not closed, one bracket too many, a missing comma) and gives a sentence and the place. The parser reports where it gave up, which is

@@ -4,7 +4,7 @@ import { insertPlan } from './newPart.ts';
 
 const SONG = '// @title Mine\nsetcpm(120/4)\n\n$drums: s("bd*4")\n  .gain(.8)\n';
 const COWBELL = { text: 's("cowbell")', bare: 'cowbell' };
-const after = (code: string, at: number, what: { text: string; bare?: string }, to = at) => {
+const after = (code: string, at: number, what: { text: string; bare?: string; covered?: boolean }, to = at) => {
 	const { edits, part } = insertPlan(code, at, to, what);
 	const text = [...edits].sort((a, b) => b.from - a.from).reduce((out, edit) => out.slice(0, edit.from) + edit.insert + out.slice(edit.to), code);
 	return { text, part };
@@ -51,4 +51,11 @@ test('in code that does not parse only a comment counts as outside', () => {
 	const broken = '// @title A\n$a: s("bd"\n';
 	assert.equal(after(broken, 0, COWBELL).part, '$cowbell');
 	assert.equal(after(broken, broken.length - 1, COWBELL).part, undefined);
+});
+
+test('behind the Clips view a sound is a new part wherever the cursor is, also inside a string', () => {
+	const made = { text: `${SONG}\n$cowbell: s("cowbell")\n`, part: '$cowbell' };
+	for (const at of [0, SONG.indexOf('bd*4'), SONG.length]) assert.deepEqual(after(SONG, at, { ...COWBELL, covered: true }), made);
+	assert.deepEqual(after(SONG, 3, { ...COWBELL, covered: true }, 20), made);
+	assert.equal(after(SONG, 0, { text: '.lpf(300)', covered: true }).text, `.lpf(300)${SONG}`);
 });

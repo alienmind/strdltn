@@ -587,7 +587,7 @@ function applyFromHost(changes: unknown): void {
 }
 
 function insert(what: Inserted): void {
-	if (mirror) post({ type: 'inserted', part: insertCode(mirror.editor, what) });
+	if (mirror) post({ type: 'inserted', part: insertCode(mirror.editor, { ...what, covered: viewport().mode !== 'strudel' }) });
 }
 
 /**

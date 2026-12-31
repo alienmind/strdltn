@@ -16,6 +16,8 @@ export interface Inserted {
 	bare?: string;
 	argument?: InsertArgument;
 	bank?: string;
+	/** The Arrangement or the Session is in front of the code: nobody sees where the cursor is. */
+	covered?: boolean;
 }
 
 /** Code that sounds by itself and has no label yet. */
@@ -23,18 +25,19 @@ const SOUND = /^\s*(?:s|sound|note|n|freq)\s*\(/;
 /** Lines that stand alone: a labelled part, a comment, a constant, the tempo or the samples. */
 const STATEMENT = /^\s*(?:[\w$]+\s*:(?!:)|\/\/|(?:const|let)\s|(?:setcpm|setcps|samples|firmware|midimaps)\s*\()/;
 
-export function insertPlan(code: string, from: number, to: number, { text, bare, argument, bank }: Inserted): InsertPlan {
+export function insertPlan(code: string, from: number, to: number, { text, bare, argument, bank, covered }: Inserted): InsertPlan {
 	const here = (): InsertPlan => ({ edits: chooseInsertEdits(code, from, to, text, bare, argument, bank) });
 	const sounds = SOUND.test(text);
-	if (from !== to || insideString(code, from) || (!sounds && !STATEMENT.test(text))) return here();
+	const alone = sounds || STATEMENT.test(text);
+	if (!alone || (!covered && (from !== to || insideString(code, from)))) return here();
 	const model = readChains(code);
-	const inPart = !('error' in model) && model.chains.some((chain) => chain.from < from && from < chain.to);
+	const inPart = !covered && !('error' in model) && model.chains.some((chain) => chain.from < from && from < chain.to);
 	// Code half typed cannot say where its parts are: only a comment is surely none.
-	if (sounds && (inPart || ('error' in model && !onComment(code, from)))) return here();
+	if (sounds && !covered && (inPart || ('error' in model && !onComment(code, from)))) return here();
 	const part = sounds ? uniqueLabel(bare?.split(':')[0] || 'part', code) : undefined;
 	const line = `${part ? `${part}: ` : ''}${text.trim()}`;
 	const [start, stop] = lineAround(code, from);
-	if (!inPart && !code.slice(start, stop).trim()) return { edits: [{ from: start, to: stop, insert: line }], part };
+	if (!covered && !inPart && !code.slice(start, stop).trim()) return { edits: [{ from: start, to: stop, insert: line }], part };
 	const last = code.trimEnd().length;
 	const end: InsertEdit = { from: last, to: code.length, insert: `${last ? '\n\n' : ''}${line}\n` };
 	// A song without labels plays its last expression, and only the labelled ones once there is a label.

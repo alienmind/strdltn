@@ -12,6 +12,7 @@
 import { type AstNode as Node, parseExpression, parseSong } from './ast.ts';
 import { type Literal, miniOf, spine, type SpineCall } from './callSpine.ts';
 import { chainStatements, expressionOf, readChains, walk } from './chains.ts';
+import { type DrumStrings, drumStringsOf } from './drumStrings.ts';
 import { follow } from './follow.ts';
 import { arrangeForm, isPartArrange } from './arrangeCut.ts';
 import { songSelectors } from './partRuns.ts';
@@ -37,6 +38,8 @@ export interface ClipEntry {
 	keyTo: number;
 	/** The clip's string. Undefined when the value is not a plain string in double quotes or backticks. */
 	literal?: Literal;
+	/** The value is strings with calls after them, `stack("bd*4", "hh*8".rev())`: drums whose rows play their own way. */
+	strings?: DrumStrings;
 }
 
 /** Where a new entry of the object goes: `before + 'KEY: "..."' + after` inserted at `at`. */
@@ -185,10 +188,17 @@ export function clipCycle(clips: Pick<PartClips, 'runs' | 'total'>, key: string 
 	return run?.key !== undefined && run.key === key ? at - run.start : 0;
 }
 
-/** The first key of the form `A`, `B`... `Z`, `A2`... that `taken` does not have. */
+/** The name of the first clip of part `part`, `kick` as `Kick`. The views show it before the part has clips, so a first cut renames nothing. */
+export function firstClip(part: string): string {
+	const words = part.split(/[^A-Za-z0-9]+/).map((word) => word.charAt(0).toUpperCase() + word.slice(1));
+	const key = words.join('').replace(/^\d+/, '');
+	return CLIP_KEY.test(key) ? key : 'A';
+}
+
+/** The first key of the form `A`, `B`... `Z`, `A2`... that `taken` does not have. The second clip of a part is `B`, whatever the first is called. */
 export function nextKey(taken: readonly string[]): string {
 	for (let round = 1; ; round++) {
-		for (let c = 0; c < 26; c++) {
+		for (let c = round === 1 && taken.length ? 1 : 0; c < 26; c++) {
 			const key = String.fromCharCode(65 + c) + (round > 1 ? round : '');
 			if (!taken.includes(key)) return key;
 		}
@@ -252,7 +262,7 @@ export function selectorClipTexts(code: string, program: Node, node: Node | unde
 	const lookup = node.arguments[0];
 	const object = lookup?.type === 'Identifier' ? constObject(program, lookup.name)?.node : lookup?.type === 'ObjectExpression' ? lookup : undefined;
 	const entries = object && entriesOf(code, object);
-	return entries?.flatMap((entry: ClipEntry) => (entry.literal ? [entry.literal.text] : []));
+	return entries?.flatMap((entry: ClipEntry) => (entry.literal ? [entry.literal.text] : (entry.strings?.strings ?? []).map((s) => s.literal.text)));
 }
 
 /** `"<...>".pickRestart(X)`. */
@@ -352,7 +362,8 @@ function entriesOf(code: string, object: Node): ClipEntry[] | undefined {
 		const key = keyNode.type === 'Identifier' ? keyNode.name : keyNode.type === 'Literal' ? String(keyNode.value) : undefined;
 		if (key === undefined) return undefined;
 		const literal = miniOf(code, property.value);
-		entries.push({ key, keyFrom: keyNode.start, keyTo: keyNode.end, ...(literal ? { literal } : {}) });
+		const strings = literal ? undefined : drumStringsOf(code, property.value);
+		entries.push({ key, keyFrom: keyNode.start, keyTo: keyNode.end, ...(literal ? { literal } : {}), ...(strings ? { strings } : {}) });
 	}
 	return entries;
 }

@@ -4,7 +4,7 @@ import type { FromArrangement } from '../shared/arrangement.ts';
 import type { ArrangementSection } from '../shared/controls.ts';
 import { blockCells, type BlockGesture, type CellBlock, type CellPlace, slotOf } from '../shared/sessionBlock.ts';
 import { type CellEdit, cellEditOf, cellGestures, type GridEdit } from '../shared/sessionEdit.ts';
-import { isFilled, type SessionCell, type SessionRow } from '../shared/sessionGrid.ts';
+import { clipLabel, isFilled, type SessionCell, type SessionRow } from '../shared/sessionGrid.ts';
 import { type MenuEntry, showMenuUnder } from '../ui/menu.ts';
 import type { GridSong } from './grid.ts';
 import type { HandButton } from './handBar.ts';
@@ -18,7 +18,8 @@ export interface EditedGrid {
 	select(from: CellPlace, to: CellPlace): void;
 	addClip(place: CellPlace): void;
 	addSamples(place: CellPlace): void;
-	rename(place: CellPlace, key: string): void;
+	/** Asks a name in the cell `place` for the clips of `places`. */
+	rename(place: CellPlace, key: string, places: readonly CellPlace[]): void;
 	renameScene(row: number): void;
 	/** The titles, which know whether a whole part was copied last. */
 	readonly heads: { holdsPart: boolean; paste(before: number): void };
@@ -46,14 +47,36 @@ export class GridEdits {
 	key(event: KeyboardEvent): boolean {
 		const { top: row, left: column } = this.grid.block();
 		const ctrl = event.ctrlKey || event.metaKey;
-		const cell = this.grid.cellAt({ row, column });
-		if (ctrl && event.key.toLowerCase() === 'r' && cell?.kind === 'clip') {
-			this.grid.rename({ row, column }, cell.key);
-			return true;
-		}
+		if (ctrl && event.key.toLowerCase() === 'r' && this.rename({ row, column })) return true;
 		const edit = cellEditOf(event);
 		if (edit) this.run(edit);
 		return !!edit;
+	}
+
+	/** A name for the clip of cell `place`, and for those of the other selected cells when it is one of them. */
+	private rename(place: CellPlace): boolean {
+		const block = this.grid.block();
+		const selected = blockCells(block, this.grid.song.tracks.length);
+		const inside = selected.some((cell) => cell.row === place.row && cell.column === place.column);
+		const named = (cell: CellPlace) => clipLabel(this.grid.cellAt(cell), this.grid.song.lanes[cell.column], this.grid.song.tracks[cell.column]?.name);
+		const key = named(place);
+		if (key === undefined) return false;
+		this.grid.rename(place, key, inside ? selected.filter((cell) => named(cell) !== undefined) : [place]);
+		return true;
+	}
+
+	/** The clips of `places` named `to`. A clip that plays in other scenes too keeps its name there. */
+	renameTo(places: readonly CellPlace[], to: string): void {
+		this.send(
+			places.flatMap((place) => {
+				const lane = this.grid.song.lanes[place.column];
+				const key = clipLabel(this.grid.cellAt(place), lane, this.grid.song.tracks[place.column]?.name);
+				const section = this.sectionOf(place.row);
+				if (!lane || key === undefined) return [];
+				return [{ chain: place.column, part: lane.chain, gesture: { op: 'rename' as const, key, to, ...(section ? { start: section.start, bars: section.cycles } : {}) } }];
+			}),
+			false,
+		);
 	}
 
 	run(edit: GridEdit): void {
@@ -196,13 +219,13 @@ export class GridEdits {
 			cell.kind === 'clip'
 				? [
 						{ label: 'Edit the clip', run: () => this.post({ type: 'openClip', chain: column, bar, clip: cell.key }) },
-						{ label: 'Rename', run: () => this.grid.rename(place, cell.key) },
+						{ label: 'Rename', run: () => this.rename(place) },
 						...length,
 						...(section ? [this.ownEntry(place, section)] : []),
 						'separator',
 					]
 				: cell.kind === 'section' && this.grid.song.lanes[column]?.form
-					? [{ label: 'Edit the clip', run: () => this.post({ type: 'openClip', chain: column, bar }) }, ...length, 'separator']
+					? [{ label: 'Edit the clip', run: () => this.post({ type: 'openClip', chain: column, bar }) }, ...(clipLabel(cell, this.grid.song.lanes[column], '') === undefined ? [] : [{ label: 'Rename', run: () => this.rename(place) }]), ...length, 'separator']
 					: [];
 		return [...clip, ...this.editEntries(), 'separator', ...more];
 	}

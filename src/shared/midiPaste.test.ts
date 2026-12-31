@@ -26,7 +26,7 @@ test('a melody goes into a melody part as a clip', () => {
 test('a part made by code gets no clip: the notes become a new part in clip form', () => {
 	const result = pasted(SONG, 1, 4, melody);
 	assert.equal(result.part, 'bass1');
-	assert.match(result.code, /\/\/ keep\n\$bass1: note\("<~@4 A@2 ~@2>"\.pickRestart\(\{ A: "[^"]+" \}\)\)\.s\("triangle"\)\n$/);
+	assert.match(result.code, /\/\/ keep\n\$bass1: note\("<~@4 Bass1@2 ~@2>"\.pickRestart\(\{ Bass1: "[^"]+" \}\)\)\.s\("triangle"\)\n$/);
 	const model = readChains(result.code);
 	assert.ok(!('error' in model));
 	assert.equal(model.chains.length, 3);
@@ -36,13 +36,13 @@ test('a part made by code gets no clip: the notes become a new part in clip form
 test('drums do not go into a melody part', () => {
 	const result = pasted(SONG, 0, 0, drums);
 	assert.equal(result.part, 'kit');
-	assert.match(result.code, /\$kit: s\("<A ~@7>"/);
+	assert.match(result.code, /\$kit: s\("<Kit ~@7>"/);
 });
 
 test('a clip is cut at the end of the song, and the cut is said', () => {
 	const result = pasted(SONG, undefined, 7, melody);
 	assert.equal(result.cut, 1);
-	assert.match(result.code, /<~@7 A>/);
+	assert.match(result.code, /<~@7 Bass1>/);
 });
 
 test('a name in use gets a number, a name without letters is midi', () => {

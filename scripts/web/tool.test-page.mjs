@@ -3,6 +3,7 @@ import { testStrip } from './strip.test-page.mjs';
 import { deflateSync } from 'node:zlib';
 import { sleep, until } from './chrome.mjs';
 import { testDock } from './dock.test-page.mjs';
+import { testRows } from './rows.test-page.mjs';
 import { testSamples } from './samples.test-page.mjs';
 import { testSession } from './session.test-page.mjs';
 
@@ -155,6 +156,7 @@ export async function testTool(tab, base, check) {
 	await click('.strip-view[data-view="code"]');
 	const first = await text();
 	await testSession(tab, { text, replaceText, shows, check });
+	await testRows(tab, { text, replaceText, shows, check });
 	await testSamples(tab, { text, replaceText, shows, check });
 	await testDock(tab, { replaceText, shows, check });
 	await replaceText(first);

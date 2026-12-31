@@ -57,8 +57,8 @@ test('a string in a const says how many parts it changes, and makes no clips the
 test('a drum part through a helper gets clips at the call', () => {
 	const result = clipGesture(KIT, 0, { op: 'delete', start: 1, bars: 1 }, 4);
 	assert.ok('code' in result);
-	assert.match(result.code, /\$kick: kit\("<A ~ A@2>"\.pickRestart\(\w+\)\)\.gain/);
-	assert.equal(readClipSource(result.code, 0)?.clip, 'A');
+	assert.match(result.code, /\$kick: kit\("<Kick ~ Kick@2>"\.pickRestart\(\w+\)\)\.gain/);
+	assert.equal(readClipSource(result.code, 0)?.clip, 'Kick');
 });
 
 test('the Rack shows the calls of a helper, with where each number is written', () => {

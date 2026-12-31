@@ -118,7 +118,7 @@
 .pad-note { font-size: 8px; line-height: 1; opacity: .7; }
 
 /* The Sequence: the part's string as a step grid, one row per sound. */
-.rack-card.sequence { width: 340px; }
+.rack-card.sequence { width: 400px; }
 .seq-clips { display: flex; gap: 2px; overflow: hidden; }
 .seq-text { display: none; font-family: var(--vscode-editor-font-family, monospace); font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Every row one height, whatever the number of rows; more rows than fit scroll, with a thin bar. */
@@ -137,7 +137,12 @@
 .seq-cell:hover:not(:disabled) { outline: 1px solid var(--strdltn-text); }
 /* The cells past the end of a row with its own length; a drag across the cells moves the end. */
 .seq-cell.beyond { opacity: .35; background: transparent; outline: 1px dashed var(--strdltn-line-strong); outline-offset: -1px; }
-.seq-meter { margin-left: 2px; font-weight: 400; color: var(--strdltn-dim); }
+.seq-marks { flex: none; display: grid; grid-template-columns: minmax(18px, auto) repeat(3, 11px); align-items: center; gap: 2px; font-size: 9px; text-align: center; color: var(--strdltn-dim); }
+.seq-mark { border-radius: 2px; line-height: 13px; white-space: nowrap; }
+.seq-mark.on { color: var(--strdltn-text); }
+.seq-mark.mute.on { background: var(--strdltn-mute); color: var(--strdltn-on-accent); }
+.seq-mark.solo.on { background: var(--strdltn-solo); color: var(--strdltn-on-accent); }
+.seq-row.muted > .seq-cells, .seq-row.muted > .seq-sound { opacity: .4; }
 /* Folded, the Sequence shows its string on one line instead of a slice. */
 .rack-card.sequence.collapsed { width: auto !important; max-width: 240px; padding: 0 8px 6px; }
 .rack-card.sequence.collapsed > .card-head { flex-direction: row; height: 24px; padding: 0; }

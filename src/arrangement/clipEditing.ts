@@ -385,8 +385,8 @@ export class ClipEditor {
 		nameBox(this.surface, place, clip.key ?? '', (text) => {
 			const to = clipName(text);
 			if (!to) this.host.say(NO_NAME);
-			// A part of one plain string becomes clip A by its first edit.
-			else this.send(lane, { op: 'rename', key: clip.key ?? 'A', to, start: clip.start });
+			// A part of one plain string has a clip with a name from this edit on: the host knows which.
+			else this.send(lane, { op: 'rename', key: clip.key ?? '', to, start: clip.start, bars: clip.bars });
 			return !!to;
 		});
 		return true;

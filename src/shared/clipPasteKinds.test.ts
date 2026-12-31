@@ -20,5 +20,5 @@ test('C6: the same paste into another melody part is written', () => {
 	const song = `${SONG}$lead: note("c4 e4").s("square")\n`;
 	const result = clipGesture(song, 2, { op: 'paste', to: 2 }, 8, copied(song, 0, 0, 2));
 	assert.ok(!('refused' in result), 'refused' in result ? result.refused : '');
-	assert.match(result.code, /const LEAD = \{ A: "c4 e4", B: "c2 eb2 g2 bb2" \}/);
+	assert.match(result.code, /const LEAD = \{ Lead: "c4 e4", B: "c2 eb2 g2 bb2" \}/);
 });

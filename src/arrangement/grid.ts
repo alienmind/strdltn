@@ -15,7 +15,7 @@ import type { ArrangementSection } from '../shared/controls.ts';
 import { countdownLabel } from '../shared/quantize.ts';
 import { clipProgress, type ColumnState, columnState, runProgress } from '../shared/sessionColumn.ts';
 import { blockOf, type CellBlock, type CellPlace, inBlock } from '../shared/sessionBlock.ts';
-import { columnCells, isFilled, pressCell, type SessionCell, type SessionRow, sessionRows } from '../shared/sessionGrid.ts';
+import { clipLabel, columnCells, isFilled, pressCell, type SessionCell, type SessionRow, sessionRows } from '../shared/sessionGrid.ts';
 import type { SamplePlace } from '../shared/sampleClip.ts';
 import { pickAudio, readSamples, takeAudioDrops } from '../ui/audioFiles.ts';
 import { el } from '../ui/dom.ts';
@@ -261,15 +261,14 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 		}, { says: 'Name of the scene', closed: () => this.drawWaiting() });
 	}
 
-	/** The name of a clip, typed in its cell. */
-	rename({ row, column }: CellPlace, key: string): void {
-		const slot = this.button({ row, column });
-		const lane = this.song.lanes[column];
-		if (!slot || !lane) return;
+	/** The name of the clips of `places`, typed in the first one's cell. */
+	rename(place: CellPlace, key: string, places: readonly CellPlace[]): void {
+		const slot = this.button(place);
+		if (!slot) return;
 		nameBox(this.grid, { left: slot.offsetLeft, top: slot.offsetTop + 2, width: slot.offsetWidth }, key, (text) => {
 			const to = clipName(text);
 			if (!to) this.say(NO_NAME);
-			else this.post({ type: 'clipEdit', chain: column, part: lane.chain, gesture: { op: 'rename', key, to }, scenes: true });
+			else this.edits.renameTo(places, to);
 			return !!to;
 		}, { closed: () => this.drawWaiting() });
 	}
@@ -375,7 +374,7 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 		const section = this.rows[row]?.label ?? '';
 		if (filled) {
 			slot.appendChild(el('span', 'tri'));
-			slot.appendChild(el('span', 'label', cell.kind === 'clip' ? cell.key : cell.kind === 'code' ? 'code' : section));
+			slot.appendChild(el('span', 'label', cell.kind === 'code' ? 'code' : (clipLabel(cell, this.song.lanes[column], track.name) ?? section)));
 		}
 		slot.title = cellTitle(track.name, cell, section, this.rows[row]?.section !== undefined);
 		slot.addEventListener('click', (event) => {

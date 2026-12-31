@@ -4,7 +4,7 @@ import { chainStatements, readChains } from './chains.ts';
 import { clipKinds } from './clip.ts';
 import { clipGesture } from './clipEdit.ts';
 import { clipText, type MidiInstrument } from './midiClip.ts';
-import { partForm, writeRuns } from './partClips.ts';
+import { firstClip, partForm, writeRuns } from './partClips.ts';
 
 /** The sound of a new melody part: an oscillator of the engine, so it needs no sample pack. */
 const NEW_SOUND = 'triangle';
@@ -39,10 +39,11 @@ function newPart(code: string, instrument: MidiInstrument, text: string, at: { t
 	const model = readChains(code);
 	if ('error' in model) return { refused: 'the code does not parse right now' };
 	const part = partNameFor(instrument.name, model.chains.map((c) => c.name));
-	const selector = writeRuns([{ bars: at.to }, { key: 'A', bars: at.bars }, { bars: at.total - at.to - at.bars }]);
+	const key = firstClip(part);
+	const selector = writeRuns([{ bars: at.to }, { key, bars: at.bars }, { bars: at.total - at.to - at.bars }]);
 	const call = instrument.kind === 'drums' ? 's' : 'note';
 	const sound = instrument.kind === 'drums' ? '' : `.s("${NEW_SOUND}")`;
-	const line = `$${part}: ${call}("${selector}".pickRestart({ A: "${text}" }))${sound}`;
+	const line = `$${part}: ${call}("${selector}".pickRestart({ ${key}: "${text}" }))${sound}`;
 	const end = chainStatements(code).at(-1)?.end ?? code.trimEnd().length;
 	// After the rest of the last part's line, so a comment there stays with its part.
 	const newline = code.indexOf('\n', end);

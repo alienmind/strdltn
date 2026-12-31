@@ -99,7 +99,7 @@ const ARRANGEMENT: Checks = {
 
 const chance = within(0, 1);
 const note = shape({ start: isNumber, length: isPositive, pitch: isNumber, velocity: isNumber, chance, accidental: optional(isNumber) });
-const drumRow = shape({ sound: isText, hits: listOf(chance), euclid: optional(shape({ k: isIndex, n: isPositive, r: Number.isInteger })), rate: optional(isPositive), dir: optional(oneOf('pingpong', 'random')), swing: optional(shape({ by: isNumber, every: isPositive })) });
+const drumRow = shape({ sound: isText, hits: listOf(chance), euclid: optional(shape({ k: isIndex, n: isPositive, r: Number.isInteger })), rate: optional(isPositive), dir: optional(oneOf('backward', 'pingpong', 'random')), muted: optional(isFlag), swing: optional(shape({ by: isNumber, every: isPositive })) });
 const CLIP: Checks = {
 	notes: { notes: listOf(note), velocity: isFlag },
 	drums: { drums: shape({ steps: isPositive, rows: listOf(drumRow), merged: isFlag }), part: optional(shape({ label: isText, clip: optional(isText) })) },

@@ -6,7 +6,7 @@
 // (`.s("vibefm1:<id>")`, any text with `fm1:`) gets the place of the firmware's panel right after it.
 import type { DrumPart, SequenceChange, SequenceRow } from '../../shared/rack/drums.ts';
 import { hitStep, stepAt } from '../../shared/rack/hits.ts';
-import { RATES, rowBadge, SWINGS } from '../../shared/stepRows.ts';
+import { lengthLabel, RATES, ROW_DIRS, rowBadge, rowDir, SWINGS } from '../../shared/stepRows.ts';
 import { el, svgEl } from '../../ui/dom.ts';
 import { flash } from '../../ui/flash.ts';
 import { showMenu } from '../../ui/menu.ts';
@@ -64,24 +64,35 @@ function rowMenu(event: MouseEvent, row: SequenceRow, index: number, steps: numb
 		{ heading: 'Rate' },
 		...[...new Set([...RATES, steps])].sort((a, b) => a - b).map((n) => ({ label: mark(n === rate, `${n} steps a cycle`), run: () => send({ row: index, rate: n }) })),
 		{ heading: 'Direction' },
-		{ label: mark(!row.dir, 'Forward'), run: () => send({ row: index, dir: 'forward' }) },
-		{ label: mark(row.dir === 'pingpong', 'Ping-pong'), run: () => send({ row: index, dir: 'pingpong' }) },
-		{ label: mark(row.dir === 'random', 'Random'), run: () => send({ row: index, dir: 'random' }) },
+		...ROW_DIRS.map((d) => ({ label: mark(d.dir === row.dir, d.name), run: () => send({ row: index, dir: d.dir ?? 'forward' }) })),
 		{ heading: 'Swing' },
 		...SWINGS.filter((_, i) => i % 2 === 0).map((by) => ({ label: mark(Math.abs(by - swing) < 0.01, by ? `${Math.round(by * 100)}%` : 'Off'), run: () => send({ row: index, swing: by }) })),
 	]);
 }
 
-/** One row: its name (with its badge, its menu and its ring), and its cells, a click a step and a drag its end. */
+/** The row's length, direction, M and S as the step sequencer's buttons show them. They are changed there. */
+function marks(row: SequenceRow, steps: number): HTMLElement {
+	const box = el('span', 'seq-marks');
+	box.title = `${row.hits.length} steps, ${rowDir(row).name.toLowerCase()}${row.muted ? ', muted' : row.soloed ? ', solo' : ''}. Expand to change them`;
+	box.append(
+		el('span', `seq-mark${row.rate ? ' on' : ''}`, lengthLabel(row, steps)),
+		el('span', `seq-mark${row.dir ? ' on' : ''}`, rowDir(row).glyph),
+		el('span', `seq-mark mute${row.muted ? ' on' : ''}`, 'M'),
+		el('span', `seq-mark solo${row.soloed ? ' on' : ''}`, 'S'),
+	);
+	return box;
+}
+
+/** One row: its name (with its menu and its ring), its marks, and its cells, a click a step and a drag its end. */
 function gridRow(box: HTMLElement, row: SequenceRow, index: number, sequence: Sequence, columns: number, act: { send(change: SequenceChange): void; hold(): void }): void {
 	const { send } = act;
-	const line = box.appendChild(el('div', 'seq-row'));
+	const line = box.appendChild(el('div', `seq-row${row.muted ? ' muted' : ''}`));
 	const name = line.appendChild(el('span', 'seq-sound', row.sound));
 	const short = rowBadge(row, sequence.steps);
-	if (short) name.appendChild(el('span', 'seq-meter', short));
 	name.title = `${row.sound}${short ? ` (${short})` : ''}${sequence.editable ? '. Right-click: rate, direction, swing, reverse. Drag across the cells: where the row ends' : ''}`;
 	if (sequence.editable) name.addEventListener('contextmenu', (event) => rowMenu(event, row, index, sequence.steps, send));
 	if (row.euclid) name.appendChild(ring(row, index, sequence, send));
+	line.appendChild(marks(row, sequence.steps));
 	const cells = line.appendChild(el('div', 'seq-cells'));
 	cells.style.gridTemplateColumns = `repeat(${columns}, 1fr)`;
 	const buttons = Array.from({ length: columns }, (_, step) => {

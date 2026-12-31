@@ -53,7 +53,7 @@ export function openingClip(clips: PartClips, at: { asked?: string; cursor?: num
 
 /** The clip whose entry in the clips object (its key, its string) holds offset `offset` of the code. */
 export function clipEntryAt(clips: PartClips, offset: number): string | undefined {
-	return clips.clips.find((c) => c.keyFrom <= offset && offset <= (c.literal ? c.literal.to + 1 : c.keyTo))?.key;
+	return clips.clips.find((c) => c.keyFrom <= offset && offset <= (c.literal ? c.literal.to + 1 : (c.strings?.to ?? c.keyTo)))?.key;
 }
 
 /** The key of the selector run (`Build@8`) the cursor is on. */

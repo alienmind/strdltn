@@ -7,7 +7,7 @@ import type { ArrangementMode, FromArrangement, ToArrangement } from '../shared/
 import type { SongKey } from '../shared/songKeys';
 import type { ToClipPopup } from '../shared/clipView';
 import type { FromWebview } from '../shared/protocol';
-import type { PageMode } from '../shared/viewHistory';
+import { nextSongView, type PageMode } from '../shared/viewHistory';
 import { PlayedCode } from '../shared/playedCode';
 import type { FromStrip } from '../shared/strip';
 import { Strip } from '../strip/strip';
@@ -173,7 +173,7 @@ export class Viewport {
 			case 'open':
 				return { type: 'open', what: key.view };
 			case 'view':
-				return { type: 'view', mode: mode === 'session' ? 'arrangement' : 'session' };
+				return { type: 'view', mode: nextSongView(mode) };
 			case 'quantize':
 				return { type: 'quantize', value: key.value };
 			case 'play':

@@ -48,7 +48,12 @@ export function step(history: History, by: -1 | 1): { history: History; place?: 
 	return { history: { ...history, at }, place: history.places[at] };
 }
 
-/** Arrangement and Session swap, as Tab does in Live; from code, Arrangement. */
+/** Where Tab goes from a page of the song: the code, the Arrangement, the Session, and round again. */
+export function nextSongView(mode: PageMode): PageMode {
+	return mode === 'strudel' ? 'arrangement' : mode === 'arrangement' ? 'session' : 'strudel';
+}
+
+/** Arrangement and Session swap; from code, Arrangement. */
 export function otherSongView(mode: ViewMode): ViewMode {
 	return mode === 'arrangement' ? 'session' : 'arrangement';
 }

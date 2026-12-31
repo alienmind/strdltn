@@ -3,7 +3,7 @@ import test from 'node:test';
 import { round, upstreamEvents, upstreamSong } from '../test/upstream.ts';
 import { type ClipSource, readClipSource, type TextEdit } from './clip.ts';
 import { type Drums, drumEdits, readDrums, setEuclid, setSteps, toggleStep, writeDrumCode, writeDrums } from './steps.ts';
-import { reverseRow, rowBadge, setDir, setLength, setRate, setSwing } from './stepRows.ts';
+import { isRowSoloed, playedStep, reverseRow, rowBadge, setDir, setLength, setMuted, setRate, setSwing, toggleRowSolo } from './stepRows.ts';
 import { must } from './must.ts';
 
 function apply(code: string, edits: TextEdit[]): string {
@@ -124,7 +124,14 @@ test('rows that cannot be read or written stay read-only', () => {
 	assert.ok('error' in readDrums(source('$d: s("hh*8".shuffle(4))')));
 	assert.ok('error' in readDrums(source('$d: s("{bd [sd sd]}%16")')));
 	assert.ok('error' in readDrums(source('$d: s(stack("<bd sd>", "hh*8".palindrome()))')));
-	// A part in clip form keeps its length and rate in its string, but cannot split a row out.
+	// Swing before `.rev()` is turned around with the hits: a row cannot say that.
+	assert.ok('error' in readDrums(source('$d: s("hh*8".swingBy(0.2, 8).rev())')));
+	// Notes that are off are kept as one string in a comment.
+	const off = '$d: s("~"/*off "bd*4, hh*8"*/)';
+	assert.ok('refused' in drumEdits(off, source(off), setDir(drums(off), 1, 'pingpong')));
+});
+
+test('a clip of a part holds rows that play their own way', async () => {
 	const clips = '$d: s("<X@8>".pickRestart({ X: "bd*4, hh*8" }))';
 	const s = readClipSource(clips, 0)!;
 	const d = readDrums(s);
@@ -132,7 +139,21 @@ test('rows that cannot be read or written stay read-only', () => {
 	const short = drumEdits(clips, s, setLength(d, 1, 3));
 	assert.ok('edits' in short);
 	assert.equal(apply(clips, short.edits), '$d: s("<X@8>".pickRestart({ X: "bd*4, {hh ~ hh}%16" }))');
-	assert.ok('refused' in drumEdits(clips, s, setDir(d, 1, 'pingpong')));
+	const split = drumEdits(clips, s, setMuted(setDir(d, 1, 'backward'), 0, true));
+	assert.ok('edits' in split);
+	const code = apply(clips, split.edits);
+	assert.equal(code, '$d: s("<X@8>".pickRestart({ X: stack("bd*4".hush(), "[hh ~]*8".rev()) }))');
+	const back = drums(code);
+	assert.deepEqual(back.rows.map((r) => [r.sound, r.dir, r.muted]), [['bd', undefined, true], ['hh', 'backward', undefined]]);
+	assert.deepEqual(back.rows[1]?.hits, d.rows[1]?.hits);
+	// Upstream plays it: no kick, and the hats one sixteenth later than forward.
+	const song = await upstreamSong(code, 1);
+	assert.equal(song.error, undefined);
+	assert.deepEqual(must(song.parts[0], 'parts[0]').haps.map((h) => `${h.value.s} ${round(h.begin * 16)}`).sort(), ['hh 1', 'hh 11', 'hh 13', 'hh 15', 'hh 3', 'hh 5', 'hh 7', 'hh 9']);
+	// Every row forward and heard: one string again.
+	const again = drumEdits(code, source(code), setMuted(setDir(back, 1, undefined), 0, false));
+	assert.ok('edits' in again);
+	assert.equal(apply(code, again.edits), clips);
 });
 
 test('a stack of strings is a drum part, without a bank too', () => {
@@ -147,4 +168,27 @@ test('a row says its own meter and way of playing in a badge', () => {
 	const d = setSwing(setDir(setRate(setLength(drums(BEAT), 0, 5), 0, 32), 0, 'pingpong'), 0, 0.2);
 	assert.equal(rowBadge(must(d.rows[0], 'rows[0]'), d.steps), '5/32 ⇄ sw');
 	assert.equal(rowBadge(must(d.rows[1], 'rows[1]'), d.steps), '');
+});
+
+test('a backward row reads and writes as upstream plays it, and the playhead follows', async () => {
+	for (const text of ['"hh*8"', '"hh(3,8)"', '"hh ~ ~ hh"', '"{hh ~ ~ ~ hh}%16"']) {
+		const code = `$d: s(${text}.rev())`;
+		const row = must(drums(code).rows[0], 'rows[0]');
+		const written = write(code, drums(code));
+		const starts = async (song: string) => must((await upstreamSong(song, 3)).parts[0], 'parts[0]').haps.map((h) => round(h.begin * 16)).sort((a, b) => a - b);
+		const heard = await starts(code);
+		assert.deepEqual(await starts(written), heard, text);
+		const drawn = Array.from({ length: 48 }, (_, at) => at).filter((at) => (row.hits[must(playedStep(row, 16, at / 16), 'a step')] ?? 0) > 0);
+		assert.deepEqual(drawn, heard, text);
+	}
+});
+
+test('solo of a row mutes the others, and a second press brings them back', () => {
+	const solo = toggleRowSolo(setMuted(drums(BEAT), 1, true), 1);
+	assert.deepEqual(solo.rows.map((r) => !!r.muted), [true, false, true]);
+	assert.equal(isRowSoloed(solo, 1), true);
+	const code = write(BEAT, solo);
+	assert.equal(code, '$d: s(stack("bd*4".hush(), "~ sd ~ sd", "hh*8".hush()))');
+	assert.equal(isRowSoloed(drums(code), 1), true);
+	assert.equal(write(code, toggleRowSolo(drums(code), 1)), '$d: s("bd*4, ~ sd ~ sd, hh*8")');
 });

@@ -27,10 +27,8 @@ import { addFirmware, deviceRequest, firmwareTransport, initSongFirmware, previe
 import { initTutorial, setTutorialHud, tutorialExtension, verifyFromPage } from './tutorial';
 import { initLimiter, setMasterLimiter, syncMasterLimiter } from './limiter';
 import { foldParts, partBlocksExtension } from './partFold';
-import { noCompletionInComments } from './commentCompletion';
 import { codeDrop } from './codeDrop';
-import { colorSquares } from './colorSquares';
-import { slashComment } from './slashComment';
+import { codeHand } from './codeHand';
 import { LineActionsGutter } from './lineActionsGutter';
 import { readPlaces } from './songPanes';
 import { Viewport } from './viewport';
@@ -437,7 +435,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			}),
 		),
 	});
-	mirror.editor.dispatch({ effects: StateEffect.appendConfig.of([slashComment(), noCompletionInComments(), colorSquares(), codeDrop(post, () => mirror.editor, showErrorToast), EditorView.updateListener.of((update: { docChanged: boolean }) => void (update.docChanged && songViewport?.changed()))]) });
+	mirror.editor.dispatch({ effects: StateEffect.appendConfig.of([codeHand(post, showErrorToast), codeDrop(post, () => mirror.editor, showErrorToast), EditorView.updateListener.of((update: { docChanged: boolean }) => void (update.docChanged && songViewport?.changed()))]) });
 
 	installTestHook({
 		editor: () => mirror.editor,

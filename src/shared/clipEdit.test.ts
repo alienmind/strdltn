@@ -24,12 +24,12 @@ const selectorOf = (text: string, chain = 0) => [...text.matchAll(/"(<[^"]*>)"\.
 
 test('a plain part turns into clip form, above its comments, playing the same for the whole song', () => {
 	const out = code(toClipForm(SONG, 1, 12));
-	assert.match(out, /\nconst LEAD = \{ A: "c4 e4 g4" \}\n\/\/ @color red\n\$lead: note\("<A@12>"\.pickRestart\(LEAD\)\)\.s\("square"\)/);
+	assert.match(out, /\nconst LEAD = \{ Lead: "c4 e4 g4" \}\n\/\/ @color red\n\$lead: note\("<Lead@12>"\.pickRestart\(LEAD\)\)\.s\("square"\)/);
 });
 
 test('a name the song uses already is not taken', () => {
 	const out = code(toClipForm('const HATS = 1\n$hats: s("hh*8")\n', 0, 4));
-	assert.match(out, /const HATS_CLIPS = \{ A: "hh\*8" \}/);
+	assert.match(out, /const HATS_CLIPS = \{ Hats: "hh\*8" \}/);
 });
 
 test('move, resize, delete and duplicate write the runs', () => {
@@ -48,10 +48,10 @@ test('a selector shorter than the song is written out to its end before the edit
 
 test('a plain string of 3 bars in a song with no length gets a run where both start together again', () => {
 	const song = '$bass: note("<c2 eb2 g2>").s("sawtooth")\n';
-	assert.match(code(toClipForm(song, 0, 32)), /"<A@96>"\.pickRestart/);
-	assert.match(code(toClipForm(`// @length 32\n${song}`, 0, 32)), /"<A@32>"\.pickRestart/);
+	assert.match(code(toClipForm(song, 0, 32)), /"<Bass@96>"\.pickRestart/);
+	assert.match(code(toClipForm(`// @length 32\n${song}`, 0, 32)), /"<Bass@32>"\.pickRestart/);
 	const pasted = code(clipGesture(song, 0, { op: 'paste', to: 4 }, 32, { text: 'c3', bars: 4 }));
-	assert.equal(selectorOf(pasted), '<A@4 B@4 A@88>');
+	assert.equal(selectorOf(pasted), '<Bass@4 B@4 Bass@88>');
 });
 
 test('a part whose string is moved in time by a call after it is not put in clip form', () => {
@@ -68,15 +68,15 @@ test('a double click on empty space draws a new empty clip', () => {
 test('the first edit of a plain part converts it and edits it in one go', () => {
 	const result = clipGesture(SONG, 1, { op: 'delete', start: 4, bars: 4 }, 12);
 	const out = code(result);
-	assert.match(out, /const LEAD = \{ A: "c4 e4 g4" \}/);
-	assert.equal(selectorOf(out, 1), '<A@4 ~@4 A@4>');
+	assert.match(out, /const LEAD = \{ Lead: "c4 e4 g4" \}/);
+	assert.equal(selectorOf(out, 1), '<Lead@4 ~@4 Lead@4>');
 });
 
 test('paste into the same part reuses the clip; into another part of the same kind adds it', () => {
 	assert.equal(selectorOf(code(clipGesture(SONG, 0, { op: 'paste', to: 4 }, 12, copied(SONG, 0, 8, 4)))), '<A@4 B@4 B@4>');
 	const other = code(clipGesture(SONG, 1, { op: 'paste', to: 0 }, 12, copied(SONG, 0, 8, 4)));
-	assert.match(other, /const LEAD = \{ A: "c4 e4 g4", B: "g2 f2" \}/);
-	assert.equal(selectorOf(other, 1), '<B@4 A@8>');
+	assert.match(other, /const LEAD = \{ Lead: "c4 e4 g4", B: "g2 f2" \}/);
+	assert.equal(selectorOf(other, 1), '<B@4 Lead@8>');
 });
 
 test('a drum clip does not go into a melody part', () => {
@@ -148,7 +148,7 @@ test('the solo code of a clip keeps the declarations and plays the clip for long
 
 test('a cut sample gets its clips in the order of the slices', () => {
 	const out = code(toClipForm('$breaks: s("breaks165").slice(16, "0 3 [2 2]").gain(.2)\n', 0, 8));
-	assert.equal(out, 'const BREAKS = { A: "0 3 [2 2]" }\n$breaks: s("breaks165").slice(16, "<A@8>".pickRestart(BREAKS)).gain(.2)\n');
+	assert.equal(out, 'const BREAKS = { Breaks: "0 3 [2 2]" }\n$breaks: s("breaks165").slice(16, "<Breaks@8>".pickRestart(BREAKS)).gain(.2)\n');
 });
 
 test('a list of clips too long for one line gets a line for each', () => {
@@ -169,4 +169,32 @@ test('a clip of several places becomes a clip of its own in one', () => {
 	assert.ok('refused' in clipGesture(song, 0, { op: 'own', start: 8, bars: 4 }, 12));
 	// One run over two scenes is cut where the scene is.
 	assert.equal(selectorOf(code(clipGesture('const B = { A: "0" }\n$b: n("<A@8>".pickRestart(B))\n', 0, { op: 'own', start: 4, bars: 4 }, 8))), '<A@4 A2@4>');
+});
+
+test('a clip of strings with calls is copied, made its own and cleared like one string', () => {
+	const beat = 'const KICK = { A: stack("bd*4", "hh*8".rev()) }\n$kick: s("<A@4 ~@4>".pickRestart(KICK))\n';
+	const clip = copyClip(beat, 0, 0, 4);
+	assert.ok(!('refused' in clip));
+	const pasted = clipGesture(beat, 0, { op: 'paste', to: 4 }, 8, clip);
+	assert.ok('code' in pasted);
+	assert.match(pasted.code, /"<A@4 A@4>"/);
+	const own = clipGesture(pasted.code, 0, { op: 'own', start: 4, bars: 4 }, 8);
+	assert.ok('code' in own);
+	assert.match(own.code, /\{ A: stack\("bd\*4", "hh\*8"\.rev\(\)\), A2: stack\("bd\*4", "hh\*8"\.rev\(\)\) \}/);
+	const cleared = clipGesture(own.code, 0, { op: 'clear', key: 'A', start: 0, bars: 4 }, 8);
+	assert.ok('code' in cleared);
+	assert.match(cleared.code, /const KICK = \{ A2: stack\("bd\*4", "hh\*8"\.rev\(\)\) \}/);
+});
+
+test('a new name at some bars is for those bars only', () => {
+	const song = '// @length 12\n$kick: s("bd*4")\n';
+	const first = clipGesture(song, 0, { op: 'rename', key: 'Kick', to: 'Four', start: 4, bars: 4 }, 12);
+	assert.equal(code(first), 'const KICK = { Kick: "bd*4", Four: "bd*4" }\n// @length 12\n$kick: s("<Kick@4 Four@4 Kick@4>".pickRestart(KICK))\n');
+	// The next cells with the same name share the clip, and the old one goes with its last bar.
+	const all = [0, 8].reduce((text, start) => code(clipGesture(text, 0, { op: 'rename', key: 'Kick', to: 'Four', start, bars: 4 }, 12)), code(first));
+	assert.equal(all, 'const KICK = { Four: "bd*4" }\n// @length 12\n$kick: s("<Four@4 Four@4 Four@4>".pickRestart(KICK))\n');
+	// A name that another clip has is refused.
+	assert.ok('refused' in clipGesture(SONG, 0, { op: 'rename', key: 'A', to: 'B', start: 0, bars: 4 }, 12));
+	// The only bars of a clip: its entry gets the name.
+	assert.match(code(clipGesture(SONG, 0, { op: 'rename', key: 'B', to: 'Drop', start: 8, bars: 4 }, 12)), /\{ A: "c2 ~ c2 eb2", Drop: "g2 f2" \}/);
 });

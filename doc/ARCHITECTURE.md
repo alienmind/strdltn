@@ -2678,7 +2678,7 @@ upstream's `BlockWidget` gives every view the same canvas element, so with a can
 back from the other in its mutation observer, without end, and the page froze (measured on 2026-12-26 with
 `strdltn.visuals.inEditor` on, 3 of 3 runs; not after the fix, 1 run).
 
-Keys: in the Arrangement and the Session the page answers Space (play, stop), Tab (the other view) and Shift+Tab (the clip
+Keys: in the Arrangement and the Session the page answers Space (play, stop), Tab (`nextSongView`: the code, the Arrangement, the Session, and round again; in the code it is a key of `src/webview/codeHand.ts`) and Shift+Tab (the clip
 window of the part at the cursor, Live's Device and Clip View) itself (`src/arrangement/songKeys.ts`, message `songKey`),
 not VS Code's keybindings. A field keeps its keys; a button in focus is pressed with Enter. After Escape, Tab moves the focus as on
 any page until another key is pressed, so a user without a mouse can leave the view; Ctrl+Alt+A and Ctrl+Alt+S show the Arrangement and the Session; Alt+Left and
@@ -3072,8 +3072,11 @@ and never writes. Measured in a probe on 2026-11-30: with the part's selector al
 launch of a clip with no run its meter showed -12 to -17 dB. Expected, not tested: a `slider()` in that code plays its
 written value, not where the slider is now. A double click on an empty cell in a scene's row adds an empty clip and plays it over
 that section (`draw` with the section's start and length, one edit), so it lands in that row; below the scenes it adds a
-clip with no run (`add`). A plain part turns into clip form either way. Ctrl+R on a clip renames it through an
-input box. Measured in a probe on 2026-11-30 on `strdltn-template/demo.strudel` and `strdltn-template/examples/12-video.strudel`: after a
+clip with no run (`add`). A plain part turns into clip form either way. Ctrl+R on a clip renames it in its
+cell, for the bars of the selected cells only (`rename` with `start` and `bars`, `renameAt` in `src/shared/clipEdit.ts`): a clip that
+plays elsewhere too gets a second entry in the object, the next cell with the same new name shares it, and an entry that no
+bar plays any more goes. The first clip of a plain part is named after the part (`firstClip`), and the Session shows
+that name before the part has clips (`clipLabel`). Measured in a probe on 2026-11-30 on `strdltn-template/demo.strudel` and `strdltn-template/examples/12-video.strudel`: after a
 click on the scene OUTRO every lit cell, in the bottom-panel view (since removed) and in the song's viewport, was on the OUTRO row.
 
 **The Devices follow.** A click on a cell or a title, or an arrow key, sends `devices` with `quiet`: the Devices show that part when
@@ -3308,34 +3311,40 @@ refused when the string has become `< >` meanwhile. The snap of the piano roll s
 ### Rows with their own length, rate and direction
 
 Each row of a drum grid can play its own way, as Live's per-lane Steps, Rate, Dir and Swing, and stays plain Strudel
-(`src/shared/stepRows.ts`; fields `rate`, `dir` and `swing` of `DrumRow`, the row's length is `hits.length`):
+(`src/shared/stepRows.ts`; fields `rate`, `dir`, `swing` and `muted` of `DrumRow`, the row's length is `hits.length`):
 
 | Setting | Written as | Where |
 |---|---|---|
 | Length (a drag across the row's cells to its last step) and rate (8, 16, 32 steps a cycle, or the grid's) | A polymeter: `{bd ~ bd ~ ~}%16` loops 5 steps at 16 a cycle, so rows of different lengths make polyrhythms | In the part's one string, also in a part in clip form |
 | Reverse | The row's steps turned around in place | In the string |
-| Ping-pong, random, swing | `.palindrome()`, `.shuffle(rate)`, `.swingBy(by, rate / 2)` after the row's own string | The sound becomes `s(stack("bd*4, ~ sd", "hh*8".palindrome()))` |
+| Backward, alternate, random, swing, muted | `.rev()`, `.palindrome()`, `.shuffle(rate)`, `.swingBy(by, rate / 2)`, `.hush()` after the row's own string | The sound becomes `s(stack("bd*4, ~ sd", "hh*8".palindrome()))`, and a clip `{ Beat: stack(...) }` |
 
-A call cannot reach one row inside a string, so a row with a direction or swing is split out as its own string, with
+A call cannot reach one row inside a string, so a row with a direction or swing, or a muted one, is split out as its own string, with
 its calls, in a `stack(...)` that replaces the argument of `s`. The rows keep their order: the rows between two split
 rows share one string (`stack("bd*4", "~ sd ~ sd".swingBy(0.2, 8), "hh*8")`), and when every row plays forward again
 the part goes back to one string. `readClipSource` reads such an argument as `drumStrings` (each string and the calls
-after it); `readDrums` reads all strings onto one grid and gives each string's rows its calls. Only `.palindrome()`,
+after it); `readDrums` reads all strings onto one grid and gives each string's rows its calls. Only `.rev()`, `.hush()`, `.palindrome()`,
 `.shuffle(n)` with n the row's steps a cycle, and `.swingBy(x, n)` are read; any other call after a string makes the
-part read-only with the reason. A part in clip form or one that is off cannot split a row out: the edit is refused
-with the reason. A row of the grid's length at the grid's rate is a plain row again (`normalRow`).
+part read-only with the reason. A clip can hold such a `stack(...)` too: `ClipEntry.strings` (`src/shared/drumStrings.ts`), and
+copy, paste, rename and a clip of its own carry its code; a cut inside the clip or a join is refused. A plain part whose notes are off
+cannot split a row out, as its string waits in a comment. A row of the grid's length at the grid's rate is a plain row again (`normalRow`).
 
 Measured against upstream 1.2.6 in `stepRows.test.ts` and `mini.test.ts`: our reader plays polymeters as upstream
 does (a lane's step `i` of cycle `c` is its item `(c * per + i) % length`, in that item's cycle
 `floor((c * per + i) / length)`). `swingBy(x, n)` delays the second half of each of n slices by x half slices, so x is a
 part of one step when n is half the row's rate, and 0.333 is upstream's `swing` (a triplet shuffle). `palindrome`
 reverses every second cycle of the pattern: on a polymeter row that is the row's own second cycle turned around, not a
-mirror of the first.
+mirror of the first. `.rev()` plays a hit from where it ends, so `"bd*4".rev()` is `"bd*4"`: a backward row is written with every hit
+one step long (`[bd ~ ~ ~]*4`), and a string with `.rev()` is read from the ends of its hits, which keeps what a song by
+hand plays. `playedStep` gives the step of a row for the playheads.
 
-The step sequencer shows the selected row's length (a knob, besides the drag), rate, direction, Reverse and swing under
+Strudel has no solo inside a string: S on a row mutes the others of its part, and shows lit while they all are (`isRowSoloed`).
+
+Length, direction, M and S are four buttons beside the name of every row (`src/clip/rowButtons.ts`), and plain signs in the Rack's
+Sequence. The step sequencer shows the selected row's length (a knob, besides the drag), rate, direction, Reverse and swing under
 its Euclid ring (`src/clip/rowTools.ts`); the Rack's Sequence has the drag and a right-click menu on the row's name.
-Both draw the cells past a row's end dim (`beyond`), widen every row of a part to its longest row, and put a short badge
-on the row's name (`rowBadge`: `5/16`, a ping-pong arrow, `?`, `sw`). The hand on a row is `rowGestures`
+Both draw the cells past a row's end dim (`beyond`), widen every row of a part to its longest row, and say how it plays in the
+tooltip of its name (`rowBadge`). The hand on a row is `rowGestures`
 (`src/ui/stepDrag.ts`): the row takes the pointer, so a click is taken from pointerup, a drag to another cell sets the
 length, and a keyboard click (detail 0) still reaches the cell. The playhead of a row with its own length is its step in
 its loop, counted from the cycles since the clip's first (`clipCycles`). Both editors read the empty rows of `// @drums`

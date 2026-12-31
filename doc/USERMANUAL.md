@@ -453,7 +453,7 @@ or closing that window, puts it back. The Faders view comes to the front when a 
 ### The Arrangement and the Session
 
 The Arrangement and the Session are two modes of the song's own tab: Arrange and Clips in Music Controls, or Ctrl+Alt+A and
-Ctrl+Alt+S, switch to them, and Tab switches between the two. Space plays and stops the song in both. The tools of the Arrangement (automation, snap, follow, zoom) are
+Ctrl+Alt+S, switch to them, and Tab goes round the code, the Arrangement and the Session. Space plays and stops the song in both. The tools of the Arrangement (automation, snap, follow, zoom) are
 in the same row. The Arrangement shows the song on a timeline, a lane per part; the Session shows parts as columns. A part can hold
 several clips, as a column of Live's Session view does:
 
@@ -461,7 +461,7 @@ several clips, as a column of Live's Session view does:
     $bass: note("<A@4 A@8 B@8>".pickRestart(BASS)).s("sawtooth")
 
 `A@4` plays clip A for 4 bars, `~@4` is 4 silent bars. A part with one plain string turns into this form on its first
-edit. Each gesture in the Arrangement is one Ctrl+Z:
+edit: its clip has the name of the part (`Kick` for `$kick`), which the Session shows from the start. Each gesture in the Arrangement is one Ctrl+Z:
 
 | Do this | What happens |
 |---|---|
@@ -472,7 +472,7 @@ edit. Each gesture in the Arrangement is one Ctrl+Z:
 | Ctrl+E | Splits the clip at the cursor, or at both ends of the picked bars |
 | Ctrl+J | Joins the picked clips into one |
 | Ctrl+Shift+J | Crops the clip to its picked bars |
-| Ctrl+R | Renames the clip: type, Enter. A clip that plays in several places has one name, so it changes in all of them |
+| Ctrl+R | Renames the clip: type, Enter. A clip that plays in other places too keeps its name there: the renamed one is a clip of its own from then on |
 | Delete, Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+D | Delete, cut, copy, paste at the cursor, duplicate |
 | Arrow keys | Move the cursor by a bar or to the next lane |
 | Double click empty space | A new empty clip of one bar |
@@ -519,7 +519,7 @@ at any time. Past the end of the song, when it loops, a pattern longer than its 
 In the Session
 a part in this form has a cell per clip: click it to play that clip from the next boundary of the Quantization (the
 next bar at 1 Bar; the title of the scenes' column counts down to it), and again to stop it there. Double-click a clip to edit it, and an empty
-cell for a new clip, Ctrl+R to rename one. Drag a clip to another cell to move it, with Ctrl for a copy. The arrow keys move the selection from cell to cell, Enter plays the selected one, and
+cell for a new clip, Ctrl+R to rename the clips of the selected cells and no others. Drag a clip to another cell to move it, with Ctrl for a copy. The arrow keys move the selection from cell to cell, Enter plays the selected one, and
 Ctrl+X, Ctrl+C, Ctrl+V and Delete cut, copy, paste and delete its clip, and Ctrl+D puts it in the scene below; a right click (a long
 press on a phone) offers the same. Ctrl+click selects a cell without playing it. Shift with an arrow key or a click selects several cells, and the keys act on all of them. A cell is one scene: a clip
 that plays in several scenes leaves only that one, and a pasted clip is as long as the scene it goes in. When an edit would
@@ -561,6 +561,8 @@ click on its clip in the Arrangement or the Session, or **Edit the clip** in its
 
 - **Piano roll:** draw, move and stretch notes, and set their velocity.
 - **Step sequencer:** a row per drum. + under the part's name adds a row for another sound, - takes the selected row out. A click sets or clears a step; a step can have a chance, and a row can be a Euclid ring.
+  Four small buttons are beside each name: how many steps the row has before it starts again (rows of different lengths make a polyrhythm), its
+  direction (forward, backward, alternate, random), **M** and **S**, for this row alone. The Sequence of the Devices shows them too, **Expand** opens them.
 - **Rec** records your MIDI keyboard, or the computer keyboard from A to K, into the part after a bar of count-in, on the
   grid. REC IN and OVR in Music Controls say from where, and whether it adds or replaces.
 - **Render part .mid** writes the part as a MIDI file.
@@ -852,6 +854,8 @@ s("bd*4, ~ cp ~ cp, [~ oh]*4").bank("RolandTR909")
 | Ctrl+S | Save. A song that has no file yet asks for a name |
 | Ctrl+Alt+A, Ctrl+Alt+S | Show the song as Arrangement, as Session |
 | Alt+Left, Alt+Right | Back and forward between the views of the song |
+| Tab | In the Strudel editor: on to the Arrangement, then the Session, then back to the code. After Escape, Tab moves to the next button |
+| Right click on selected notes | **Notes as numbers** writes `g#4@2 ~` as `68@2 ~`, **Numbers as notes** the other way |
 | Ctrl+Alt+H | Hot-swap the sound under the cursor: Up and Down try others in the playing song, Enter keeps, Escape puts it back |
 | Ctrl+Alt+V | In a tutorial stage: play it and check it |
 | Ctrl+Alt+M | Switch between the Strudel editor and the native editor |
@@ -869,7 +873,7 @@ The Arrangement, the Session and the piano roll take the keys of Ableton Live, w
 | Key | In the Arrangement and the Session |
 |---|---|
 | Space, Shift+Space | Play from the cursor or stop; play on from where the song stopped |
-| Tab, Shift+Tab or F12 | Change to the other one; open the clip. After Escape, Tab moves to the next button as everywhere |
+| Tab, Shift+Tab or F12 | On to the Session, then the code, then the Arrangement; open the clip. After Escape, Tab moves to the next button as everywhere |
 | F1 to F8, S | Mute parts 1 to 8; solo the part in hand |
 | F10 | Back to Arrangement |
 | Ctrl+6, 7, 8, 9, 0 | Quantization 1/16, 1/8, 1/4, 1 Bar, None |

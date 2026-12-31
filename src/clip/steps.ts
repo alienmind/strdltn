@@ -7,11 +7,12 @@
 import type { DrumGroup } from '../shared/drumScene.ts';
 import { euclid } from '../shared/euclid.ts';
 import { must } from '../shared/must.ts';
-import { addRow, cycleChance, type Drums, ringOf, removeRow, ringSizes, setEuclid, setSteps, STEP_COUNTS, toggleStep } from '../shared/steps.ts';
-import { rowBadge, rowRate, setLength } from '../shared/stepRows.ts';
+import { addRow, cycleChance, type DrumRow, type Drums, ringOf, removeRow, ringSizes, setEuclid, setSteps, STEP_COUNTS, toggleStep } from '../shared/steps.ts';
+import { playedStep, rowBadge, setLength } from '../shared/stepRows.ts';
 import { el, svgEl } from '../ui/dom.ts';
 import { showMenuUnder } from '../ui/menu.ts';
 import { rowGestures } from '../ui/stepDrag.ts';
+import { rowButtons } from './rowButtons.ts';
 import { rowTools, stepKnob } from './rowTools.ts';
 import { type ClipHost, clipCycles, clipPosition, toolButton } from './state.ts';
 
@@ -27,9 +28,7 @@ interface Drawn {
 	steps: number;
 	cells: HTMLElement[][];
 	leds: HTMLElement[];
-	hits: number[][];
-	/** Steps a cycle of each row: the grid's, or the row's own rate. */
-	rates: number[];
+	rows: DrumRow[];
 }
 
 export class StepSequencer {
@@ -118,7 +117,7 @@ export class StepSequencer {
 		const rows = box.appendChild(el('div', 'part-rows'));
 		const drums = this.drumsOf(g);
 		if (drums && g === this.current && this.editable(g)) head.append(this.rowButtons(g, drums));
-		const drawn: Drawn = { steps: drums?.steps ?? 16, cells: [], leds: [], hits: [], rates: [] };
+		const drawn: Drawn = { steps: drums?.steps ?? 16, cells: [], leds: [], rows: drums?.rows ?? [] };
 		if (!drums?.rows.length) {
 			rows.appendChild(el('div', 'empty', group.note ?? 'No sounds to show.'));
 			return drawn;
@@ -126,12 +125,10 @@ export class StepSequencer {
 		// A row longer than the grid widens every row of its part, so the columns stay one under the other.
 		const columns = Math.max(drums.steps, ...drums.rows.map((row) => row.hits.length));
 		rows.style.setProperty('--cell', cellSize(columns));
-		drums.rows.forEach((row, r) => {
+		drums.rows.forEach((_, r) => {
 			const line = this.drawRow(rows, g, drums, r, columns);
 			drawn.cells.push(line.cells);
 			drawn.leds.push(line.led);
-			drawn.hits.push(row.hits);
-			drawn.rates.push(rowRate(row, drums.steps));
 		});
 		return drawn;
 	}
@@ -167,7 +164,8 @@ export class StepSequencer {
 		rows.style.setProperty('--cell', cellSize(columns));
 		for (let i = 0; i < LANES; i++) {
 			const line = rows.appendChild(el('div', 'row'));
-			line.appendChild(el('div', 'head'));
+			const lead = line.appendChild(el('div', 'row-lead'));
+			lead.append(el('div', 'head'), el('div', 'row-buttons'));
 			const strip = line.appendChild(el('div', 'cells'));
 			for (let s = 0; s < columns; s++) strip.appendChild(el('div', `lane-cell${s % 4 === 0 && s ? ' group' : ''}`));
 		}
@@ -176,12 +174,13 @@ export class StepSequencer {
 	private drawRow(parent: HTMLElement, g: number, drums: Drums, r: number, columns: number): { cells: HTMLElement[]; led: HTMLElement } {
 		const editable = this.editable(g);
 		const row = must(drums.rows[r], 'the drawn row');
-		const line = parent.appendChild(el('div', `row${g === this.ring.group && r === this.ring.row ? ' selected' : ''}`));
-		const head = line.appendChild(el('button', 'head'));
+		const line = parent.appendChild(el('div', `row${g === this.ring.group && r === this.ring.row ? ' selected' : ''}${row.muted ? ' muted' : ''}`));
+		const lead = line.appendChild(el('div', 'row-lead'));
+		const head = lead.appendChild(el('button', 'head'));
 		const led = head.appendChild(el('span', 'led'));
 		head.appendChild(el('span', 'sound', row.sound));
 		const badge = rowBadge(row, drums.steps);
-		if (badge) head.appendChild(el('span', 'meter', badge));
+		lead.appendChild(rowButtons(drums, r, row, editable, (next) => this.commit(g, next)));
 		head.title = `${row.sound}${badge ? ` (${badge})` : ''}: select for the Euclid ring and the row's length, rate, direction and swing`;
 		head.addEventListener('click', () => {
 			this.ring = { group: g, row: r };
@@ -303,10 +302,10 @@ export class StepSequencer {
 		if (now === this.lastStep) return;
 		for (const drawn of this.drawn) {
 			drawn.cells.forEach((cells, r) => {
-				const length = drawn.hits[r]?.length ?? 1;
-				const step = now < 0 ? -1 : Math.floor((now * (drawn.rates[r] ?? 1)) / 64) % length;
+				const row = drawn.rows[r];
+				const step = now < 0 || !row ? -1 : (playedStep(row, drawn.steps, now / 64) ?? -1);
 				cells.forEach((cell, s) => cell.classList.toggle('now', s === step));
-				drawn.leds[r]?.classList.toggle('lit', step >= 0 && (drawn.hits[r]?.[step] ?? 0) > 0);
+				drawn.leds[r]?.classList.toggle('lit', step >= 0 && !row?.muted && (row?.hits[step] ?? 0) > 0);
 			});
 		}
 		this.lastStep = now;

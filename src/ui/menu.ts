@@ -19,6 +19,8 @@ function build(entries: readonly MenuEntry[], className: string): HTMLElement {
 				button.setAttribute('aria-checked', String(entry.checked));
 			}
 			button.disabled = !!entry.disabled;
+			// The focus stays in the view: gone with the menu, the next key would go to nobody, or on the web to the browser.
+			button.addEventListener('mousedown', (event) => event.preventDefault());
 			button.addEventListener('click', () => {
 				closePopover();
 				entry.run();

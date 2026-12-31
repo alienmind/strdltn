@@ -108,13 +108,14 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 			const place = this.cellOf(event.target);
 			if (place && (event.shiftKey || (event.button === 2 && this.selectsMany() && inBlock(this.block(), place)))) event.preventDefault();
 		});
-		// In the capture phase: a click with Shift selects and launches nothing.
+		// In the capture phase: a click with Shift or Ctrl selects and launches nothing.
 		this.root.addEventListener('click', (event) => {
-			const place = event.shiftKey || this.placing ? this.cellOf(event.target) : undefined;
+			const alone = event.ctrlKey || event.metaKey;
+			const place = event.shiftKey || alone || this.placing ? this.cellOf(event.target) : undefined;
 			if (!place) return;
 			event.stopPropagation();
 			if (this.placing) this.putAt(place, this.placing.scenes);
-			else this.select(this.anchor, place);
+			else this.select(alone && !event.shiftKey ? place : this.anchor, place);
 		}, true);
 		takeAudioDrops(
 			this.root,

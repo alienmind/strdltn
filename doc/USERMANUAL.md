@@ -521,7 +521,7 @@ a part in this form has a cell per clip: click it to play that clip from the nex
 next bar at 1 Bar; the title of the scenes' column counts down to it), and again to stop it there. Double-click a clip to edit it, and an empty
 cell for a new clip, Ctrl+R to rename one. Drag a clip to another cell to move it, with Ctrl for a copy. The arrow keys move the selection from cell to cell, Enter plays the selected one, and
 Ctrl+X, Ctrl+C, Ctrl+V and Delete cut, copy, paste and delete its clip, and Ctrl+D puts it in the scene below; a right click (a long
-press on a phone) offers the same. Shift with an arrow key or a click selects several cells, and the keys act on all of them. A cell is one scene: a clip
+press on a phone) offers the same. Ctrl+click selects a cell without playing it. Shift with an arrow key or a click selects several cells, and the keys act on all of them. A cell is one scene: a clip
 that plays in several scenes leaves only that one, and a pasted clip is as long as the scene it goes in. When an edit would
 move the scenes, they are written into the song as a comment, `// INTRO 4, VERSE 8 = 12 bars`.
 
@@ -879,6 +879,7 @@ The Arrangement, the Session and the piano roll take the keys of Ableton Live, w
 | Key | In the Session |
 |---|---|
 | Arrow keys, Page Up and Down, Home, End | Go to a cell. Shift selects several |
+| Ctrl+click | Select a cell without playing it. Shift+click then selects up to another one |
 | Enter, Ctrl+Enter | Launch; stop the part |
 | Ctrl+I, Ctrl+Shift+I | A new empty scene; a new scene of what plays |
 | Ctrl+Shift+M | A new empty clip |

@@ -667,8 +667,8 @@ plays the song in front. Close Ableton Live first, which uses the same port. On 
   picked device with the Devices. On Push, Mix and Device change the view, the buttons over the display pick a device, and Page left and
   right show its next controls. A knob of the Launchkey that a song uses with `.knob(21)` to `.knob(28)` stays with the song.
 - **Drum pads.** Click the title Drum Rack in the Devices: the pads play its sounds. A click elsewhere gives them back to the clips.
-- **Push's screen** shows the picked device or the levels, on the web in Chrome and Edge: click "Push screen" in the status line once and
-  pick the device. In VS Code it stays dark.
+- **Push's screen** shows the picked device or the levels. In VS Code it needs nothing. On the web it works in Chrome and Edge: click
+  "Push screen" in the status line once and pick the device.
 
 ## 8. The Devices panel
 

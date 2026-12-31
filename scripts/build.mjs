@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { context } from 'esbuild';
 import { writeContent } from './content.mjs';
 import { writeFunctions } from './functions.mjs';
+import { USB_BINARY_ENV } from '../src/shared/nativeBinaries.ts';
 import { copyNative } from './native.mjs';
 
 // A production build writes no source maps. Without this, maps from an earlier
@@ -28,6 +29,14 @@ const midiLoader = {
 	name: 'midi-loader',
 	setup(build) {
 		build.onResolve({ filter: /load-native\.js$/ }, (args) => (/[\\/]@julusian[\\/]midi[\\/]/.test(args.importer) ? { path: resolve('src/desktop/midiLoader.ts') } : undefined));
+	},
+};
+
+/** In the thread of a Push's screen, node-usb loads its binary from the path the host gives, not from beside the bundle. */
+const usbLoader = {
+	name: 'usb-loader',
+	setup(build) {
+		build.onLoad({ filter: /[\\/]usb[\\/]dist[\\/]usb[\\/]bindings\.js$/ }, () => ({ contents: `module.exports = require(process.env.${USB_BINARY_ENV});`, loader: 'js' }));
 	},
 };
 
@@ -73,6 +82,16 @@ const builds = [
 		format: 'cjs',
 		target: 'node20',
 		plugins: [midiLoader],
+	},
+	{
+		...shared,
+		// The thread that draws and sends the screen of a Push (src/extension/surfaceScreen.ts).
+		entryPoints: ['src/desktop/display-worker.ts'],
+		outfile: 'dist/display-worker.cjs',
+		platform: 'node',
+		format: 'cjs',
+		target: 'node20',
+		plugins: [usbLoader],
 	},
 	{
 		...shared,

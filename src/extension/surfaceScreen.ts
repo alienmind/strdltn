@@ -1,8 +1,10 @@
 // What the screen of a connected Push shows: our logo when it comes, then the devices or the levels its encoders turn.
 // The picture is drawn and sent by a thread, on the web by the page (src/shared/controlSurface/screen/).
-import { type Disposable, type Log, type Thread, threads } from '#host';
+import { desktop } from '#desktop';
+import { type Disposable, home, type Log, type Thread, threads } from '#host';
 import type { FromDisplay, ToDisplay } from '../shared/controlSurface/screen/messages';
 import type { ScreenView } from '../shared/controlSurface/screen/view';
+import { USB, USB_BINARY_ENV } from '../shared/nativeBinaries';
 
 const LOOK_MS = 50;
 /** The logo stays this long, or until a hand touches the device. */
@@ -16,18 +18,16 @@ export class SurfaceScreen implements Disposable {
 
 	constructor(
 		private readonly view: () => ScreenView,
-		private readonly output: Pick<Log, 'line'>,
+		private readonly output: Log,
 	) {}
 
 	/** A Push came or went. */
 	follow(on: boolean): void {
 		if (on === !!this.thread) return;
 		if (!on) return this.end();
-		try {
-			this.thread = threads.start('display-worker');
-		} catch (error) {
-			return this.output.line(`Push screen: ${(error as Error).message}`);
-		}
+		const binary = desktop?.bundledBinary(home.tool.at('dist').disk, USB, this.output);
+		if (desktop && !binary) return;
+		this.thread = threads.start('display-worker', binary ? { variables: { [USB_BINARY_ENV]: binary } } : {});
 		this.thread.onMessage((message) => this.heard(message as FromDisplay));
 		this.thread.onFail((error) => this.output.line(`Push screen: ${error.message}`));
 		this.logoUntil = Date.now() + LOGO_MS;

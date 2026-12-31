@@ -30,7 +30,6 @@ export const machine: Machine = {
 
 export const threads: Threads = {
 	start(name, { data, variables, memoryMb } = {}) {
-		if (name === 'display-worker') throw new Error('its picture needs the web version for now');
 		const worker = new Worker(home.tool.at('dist', `${name}.cjs`).disk, {
 			workerData: data,
 			...(variables ? { env: { ...process.env, ...variables } } : {}),

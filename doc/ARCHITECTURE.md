@@ -5122,7 +5122,10 @@ bits over USB. A Push 3 takes the same with its own product number (tried on a P
 of the screen (`ScreenView`) every 50 ms and sends it on when it changed; the thread `display-worker` draws and sends it,
 again each second, because the display goes black after 2. Our logo shows for 4 seconds when the device comes or until it
 is touched. On the web that thread is the page, by WebUSB: the browser asks which device the page may use, after a click
-on "Push screen" in the status line, once. Live has the display while it runs. The desktop version has no such thread yet.
+on "Push screen" in the status line, once. Live has the display while it runs. On the desktop it is a worker of its own
+(`src/desktop/display-worker.ts`) with node-usb, whose binary for each system is in `dist/native/` (`USB_PREBUILDS` in
+`src/shared/nativeBinaries.ts`; its npm package brings them). The same `PushScreen` sends the pictures, because node-usb has the calls of WebUSB.
+While another program has the display, the worker asks again every 5 seconds.
 
 **Ports.** `MidiBridge.openSurface` opens both ports in the MIDI worker and answers when they are open. What the device
 sends goes to its controller alone, so its pads are never recorded as notes nor learned as a knob. A control the surface

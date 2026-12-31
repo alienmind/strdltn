@@ -1,15 +1,15 @@
 // Puts the native binaries of native.json into dist/native/: each release archive is downloaded once into
 // .strdltn/tmp/native/ (a filled cache builds offline), checked against its sha256 in native.json, and the `.node`
-// inside it is checked again before it is copied. A sum that does not match fails the build. With --attest (CI) it
+// inside it is checked again before it is copied. The binaries of node-usb come with its npm package. A sum that does not match fails the build. With --attest (CI) it
 // also runs `gh attestation verify` on every archive, which needs `gh` and GH_TOKEN.
 //
 // `node scripts/native.mjs [--attest]` alone, or `copyNative()` from scripts/build.mjs.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
-import { checkSha256, missingNotices, NATIVE_DIR, nativePlan, parseNativeManifest, sha256 } from '../src/shared/nativeBinaries.ts';
+import { bundledNativeFile, checkSha256, missingNotices, NATIVE_DIR, nativePlan, parseNativeManifest, sha256, USB, USB_PREBUILDS } from '../src/shared/nativeBinaries.ts';
 import { readTar } from '../src/shared/tar.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -68,7 +68,9 @@ export async function copyNative(dist = join(root, 'dist'), options = { attest: 
 		checkSha256(binary, file.sums.node, `${file.asset}: ${file.entry}`);
 		writeFileSync(join(out, file.file), binary);
 	}
-	console.log(`native: ${plan.length} binaries in ${out}`);
+	const usb = Object.entries(USB_PREBUILDS);
+	for (const [key, path] of usb) copyFileSync(join(root, 'node_modules', 'usb', 'prebuilds', path), join(out, bundledNativeFile(USB, key)));
+	console.log(`native: ${plan.length + usb.length} binaries in ${out}`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await copyNative(undefined, { attest: process.argv.includes('--attest') });

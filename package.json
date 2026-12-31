@@ -1253,7 +1253,8 @@
 		"fflate": "0.8.2",
 		"marked": "18.2.1",
 		"oxlint": "^1.95.0",
-		"typescript": "^7.0.2"
+		"typescript": "^7.0.2",
+		"usb": "2.19.2"
 	},
 	"dependencies": {
 		"@codemirror/language": "6.13.1"

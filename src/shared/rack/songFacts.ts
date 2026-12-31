@@ -2,7 +2,9 @@
 // on its orbit, and each part's MIDI out and in. The host reads them once per refresh (src/extension/rack.ts).
 //
 // To change the behavior, add a case to songFacts.test.ts first.
+import { songSections } from '../arrangement.ts';
 import type { MixerChain } from '../chains.ts';
+import { type ArrangementSection, parseArrangement } from '../controls.ts';
 import type { RackMidi } from '../devices.ts';
 import { readMidiIn } from '../midiIn.ts';
 import { readMidiRoutes } from '../midiRoutes.ts';
@@ -26,6 +28,9 @@ export function orbitPeers(chains: readonly MixerChain[], chain: number): string
 	if (orbit === undefined) return [];
 	return chains.flatMap((other, index) => (index !== chain && other.orbit === orbit && !other.bare ? [other.name] : []));
 }
+
+/** The song's sections, for the curve window. */
+export const sectionsOf = (text: string): ArrangementSection[] => songSections(parseArrangement(text).sections);
 
 /** The MIDI out (port and channel) and in of each of `chains`, as the code writes them. */
 export function partMidi(text: string, chains: readonly number[]): Map<number, Pick<RackMidi, 'out' | 'in'>> {

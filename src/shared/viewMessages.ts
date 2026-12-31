@@ -26,6 +26,7 @@ const RACK: Checks = {
 	rackSlope: { slope: oneOf('12db', '24db', 'ladder'), ...chain },
 	rackModMap: { card: isText, control: isText, ...chain },
 	rackText: { card: isText, param: isText, value: isText, ...chain },
+	rackCurve: { card: isText, param: isText, value: isText, ...chain },
 	rackDistType: { card: isText, distType: isText, ...chain },
 	rackPad: { sound: isText, clip: optional(isText), ...chain },
 	rackStep: { change: CHANGE, clip: optional(isText), ...chain },

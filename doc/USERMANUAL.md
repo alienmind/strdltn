@@ -691,6 +691,7 @@ order of the sound:
 | Turn a knob on a `slider(...)` | The sound changes at once, the number in the code a moment later |
 | Turn a knob on a plain number | The code changes when you let go. Right click, **Pin as slider**, makes it a slider |
 | Right-click a knob, **Modulate (LFO)** | A wave moves the knob: pick its shape, its rate in cycles and its range. Right-click again to change it or to take it out |
+| Click `<>` under a knob, or right-click a knob, **Draw a curve...** | A window with one bar per bar of the song, or per step of a bar. Draw the values with the mouse: a list such as `"<0.12@4 0.18@4>"` is written for you. `<>` shows under every knob that follows such a list |
 | Click the power light of a card | The effect is off: its calls go into a `/* comment */`. Again: back on |
 | **+ Add effect** | Adds an effect with its default values |
 | Drag a node on the filter curve | Left and right is the frequency, up and down the resonance. The curve shows all filters of the part over its live sound |
@@ -856,6 +857,7 @@ s("bd*4, ~ cp ~ cp, [~ oh]*4").bank("RolandTR909")
 | Alt+Left, Alt+Right | Back and forward between the views of the song |
 | Tab | In the Strudel editor: on to the Arrangement, then the Session, then back to the code. After Escape, Tab moves to the next button |
 | Right click on selected notes | **Notes as numbers** writes `g#4@2 ~` as `68@2 ~`, **Numbers as notes** the other way |
+| Right click on a list of values, or on the number of a call such as `.gain(.2)` | **Draw a curve...** opens the same window as `<>` in the Rack. A list in a `const` works too, and changes every part that reads it |
 | Ctrl+Alt+H | Hot-swap the sound under the cursor: Up and Down try others in the playing song, Enter keeps, Escape puts it back |
 | Ctrl+Alt+V | In a tutorial stage: play it and check it |
 | Ctrl+Alt+M | Switch between the Strudel editor and the native editor |
@@ -1017,7 +1019,7 @@ this manual. From the project's source, `pnpm web` builds it and serves it at ht
   on a scene's name shows Name, its length and Duplicate. Hold a clip and drag it to move or copy it. The menu beside Play
   has - and + for the tempo. In the piano roll a tap writes a note, and buttons make it higher, lower, copy or delete it.
 - **MIDI** works in browsers with Web MIDI, such as Chrome and Edge: click **MIDI** in the status line once to allow it.
-- **Share** makes a link that holds the whole song. A song that comes by a link never plays by itself.
+- **Share** makes a link that holds the whole song. **Open in strudel.cc** shows the song there, in a new tab. A song that comes by a link never plays by itself.
 - **Only in VS Code:** the native editor and its stage, plugins on the master, Run Native and flashing for the FM-1, copies of
   sample packs in the project, and the performance check.
 

@@ -22,7 +22,9 @@ export function openShare(text: string | undefined, own: readonly string[], open
 	if (text === undefined) dialog.body.append(el('p', 'detail', 'Open a song to get its link.'));
 	else {
 		const ours = songLink(text, `${location.origin}/`);
-		dialog.body.append(link('This page', ours), link('strudel.cc', songLink(text, STRUDEL_CC)));
+		const theirs = songLink(text, STRUDEL_CC);
+		const go = Object.assign(el('a', 'plain first link-go', 'Open in strudel.cc'), { href: theirs, target: '_blank', rel: 'noopener noreferrer' });
+		dialog.body.append(link('This page', ours), link('strudel.cc', theirs), go);
 		note.textContent = `The link holds the whole song: ${ours.length} characters.`;
 		if (own.length) dialog.body.append(el('p', 'detail', `Your own samples are not in the link: ${own.join(', ')}. Others hear them once the samples folder is on GitHub and the song loads it with samples('github:...').`));
 	}

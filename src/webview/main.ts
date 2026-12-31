@@ -435,7 +435,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			}),
 		),
 	});
-	mirror.editor.dispatch({ effects: StateEffect.appendConfig.of([codeHand(post, showErrorToast), codeDrop(post, () => mirror.editor, showErrorToast), EditorView.updateListener.of((update: { docChanged: boolean }) => void (update.docChanged && songViewport?.changed()))]) });
+	mirror.editor.dispatch({ effects: StateEffect.appendConfig.of([codeHand(post, { say: showErrorToast, replay: () => void (playing() && play()) }), codeDrop(post, () => mirror.editor, showErrorToast), EditorView.updateListener.of((update: { docChanged: boolean }) => void (update.docChanged && songViewport?.changed()))]) });
 
 	installTestHook({
 		editor: () => mirror.editor,

@@ -52,7 +52,7 @@ export async function testDock({ js, click, shot, press, mouse }, { replaceText,
 	await click('.panel-head[data-view="strdltn.mixer"] [data-act="full"]');
 	check('one view takes the full window', Object.keys(await boxes()).join() === 'strdltn.mixer', await boxes());
 	await press('Escape', 'Escape');
-	check('Escape puts it back', (await kept()) === before, await boxes());
+	check('Escape puts it back', await until('the layout', async () => (await kept()) === before).then(() => true, () => false), await boxes());
 	await sleep(100);
 	check('the layout is kept', await js(`localStorage.getItem('strdltn.dock').includes('strdltn.mixer')`));
 	await layout('Reset to the default');

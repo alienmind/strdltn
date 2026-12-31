@@ -6,3 +6,9 @@ export function shownValue(value: number, param: Pick<RackParam, 'log' | 'step' 
 	const number = whole ? Math.round(value).toString() : value.toFixed(Math.abs(value) >= 10 ? 1 : 2);
 	return param.unit ? `${number} ${param.unit}` : number;
 }
+
+/** A knob that follows a pattern: `<>` for a list in mini-notation, whose text is too long for the place, else its code. */
+export function shownPattern(param: Pick<RackParam, 'text' | 'list'>): string {
+	if (param.list || /^["'`]/.test(param.text ?? '')) return '<>';
+	return param.text ?? 'pattern';
+}

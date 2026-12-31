@@ -884,6 +884,22 @@ list (`BrowserView.setMidiPorts`). `MidiBridge.onOut` gives every event a song s
 for a note LED. Hardware MIDI needs the extension host on the user's machine: `vscode.env.remoteName` is set in a
 Codespace or any remote window.
 
+### Curve window
+
+A value that changes over time is a list in mini-notation: `"<0.12@4 0.18@4>"`, a value per bar, or `"[.14 .09]*8"`, a value per step of
+a bar. `src/ui/curveWindow.ts` draws it as bars that the mouse paints, one edit of the code per stroke, one undo. It knows no
+host: `openCurve` gets the curve, the range, the sections and a `change(text)`.
+
+| Opened from | Code |
+|---|---|
+| `<>` under a knob of the Rack, "Draw a curve..." in the menu of a knob | `src/devices/components/curveKnob.ts`, the message `rackCurve`, `rackCurveEdits` in `src/shared/rack/edits.ts` |
+| A right click in the Strudel editor on a list, or on the number of a call the Rack knows | `src/webview/codeCurve.ts`, which writes in the editor itself |
+
+`src/shared/valueCurve.ts` reads and writes the two forms (`readCurve`, `writeCurve`). Rests, nested groups and signals are no curve, and
+notes, sample numbers and slices are not offered. A plain number starts as equal bars over the whole song. A `slider(...)` it is drawn over is
+replaced; undo brings it back. The names of the sections stand over the bars only when the list is as long as the song, since a shorter one
+repeats. The window stays open while the Rack draws itself again: `closeMenu` closes a menu and no other popover.
+
 ### LFO drawer
 
 A right-click on a fader of the Faders view (a part's or a global
@@ -2336,7 +2352,7 @@ The range always grows to hold the value written. A knob on a `slider(...)` take
 |---|---|---|
 | `slider` | `slider(...)` in the call, or a `const` that holds one slider | Moves live on every step through the path of a fader (`MixerView.moveSlider`): the engine changes the sound, the inline slider and the fader follow, the number is written 150 ms later |
 | `literal` | A number, or a string that is one number (`"800"`) | Changes nothing while held; on mouse-up (or 150 ms after the last wheel notch) the number is written in place, in its quotes for a string, as one edit, and the song is evaluated where it plays. Right-click: Pin as slider writes `slider(value, min, max)` with the knob's range, Modulate (LFO) a wave in place of the number ("LFO drawer") |
-| `modulated` | A pattern or a signal (`sine.range(...)`, `"<400 800>"`) | None: the knob is dimmed and shows the code under it. Right-click on a wave of the LFO drawer: Change the LFO |
+| `modulated` | A pattern or a signal (`sine.range(...)`, `"<400 800>"`) | None: the knob is dimmed and shows the code under it, `<>` in place of a string. `<>` on a plain list of numbers (`RackParam.list`, also one a `const` holds) opens the curve window. Right-click on a wave of the LFO drawer: Change the LFO |
 | `text` | A name or mini-notation: `s`, `vowel`, `ftype`, `duck`, a string argument of a generic card | Shown as code, edited in the code |
 | `missing` | The card has no such call yet, or its call no such argument | Written on mouse-up, after the card's last call, or as the call's next argument |
 

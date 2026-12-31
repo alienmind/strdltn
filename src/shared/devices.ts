@@ -1,6 +1,7 @@
 // Messages of the Devices view: between the engine (the webview that plays a song), the extension host, and the
 // Devices view in the bottom panel. A firmware runs in the engine's AudioWorklet; the view is another webview, so
 // everything goes through the host. See "Devices" in doc/ARCHITECTURE.md.
+import type { ArrangementSection } from './controls.ts';
 import type { FilterSlope } from './filterCurve.ts';
 import type { Lfo } from './lfoShape.ts';
 import type { DrumPart, SequenceChange } from './rack/drums.ts';
@@ -125,6 +126,8 @@ export interface RackView extends Rack {
 	sample?: SampleRef;
 	/** The song's cycles a second (`rackCps`): the Rack's pictures run at it. */
 	cps?: number;
+	/** The song's sections, or the bars the views show without any: how long a curve of values starts, and the names over it. */
+	sections?: ArrangementSection[];
 	/** The names of the other parts on this part's orbit, for the Orbit card. */
 	orbitPeers?: string[];
 }
@@ -183,6 +186,7 @@ export type FromDevices =
 	| { type: 'rackSlope'; slope: FilterSlope; chain?: number }
 	/** A choice of a card's menu, written as a string; `raw`: a list of numbers, written as it is. */
 	| { type: 'rackModMap'; card: string; control: string; chain?: number }
+	| { type: 'rackCurve'; card: string; param: string; value: string; chain?: number }
 	| { type: 'rackText'; card: string; param: string; value: string; raw?: boolean; chain?: number }
 	/** A type picked on the Distort card: `.disttype("<type>")`. */
 	| { type: 'rackDistType'; card: string; distType: string; chain?: number }

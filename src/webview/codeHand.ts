@@ -1,5 +1,5 @@
 // What the hand can do in the Strudel editor beside typing: `//` over a selection, Tab to the next view of the song, and a
-// right click on selected notes.
+// right click on selected notes or on a value to draw.
 import { acceptCompletion } from '@codemirror/autocomplete';
 import type { Extension } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
@@ -8,6 +8,7 @@ import type { FromWebview } from '../shared/protocol';
 import { nextSongView } from '../shared/viewHistory';
 import { type MenuEntry, showMenu } from '../ui/menu';
 import { colorSquares } from './colorSquares';
+import { type CodeHandHost, curveEntry } from './codeCurve';
 import { noCompletionInComments } from './commentCompletion';
 import { slashComment } from './slashComment';
 
@@ -50,23 +51,27 @@ async function paste(view: EditorView, say: (problem: string) => void): Promise<
 	}
 }
 
-/** A right click on selected notes: their numbers, or their names. On anything else the menu is the browser's own. */
-function noteMenu(say: (problem: string) => void): Extension {
+/** A right click on selected notes (their numbers, or their names) or on a value (its curve). Elsewhere the menu is the browser's own. */
+function codeMenu(host: CodeHandHost): Extension {
 	return EditorView.domEventHandlers({
 		contextmenu(event, view) {
 			const at = view.posAtCoords({ x: event.clientX, y: event.clientY });
 			const { ranges } = view.state.selection;
-			if (at === null || !ranges.some((range) => range.from <= at && at <= range.to)) return false;
-			const pieces = ranges.map((range) => view.state.sliceDoc(range.from, range.to));
+			if (at === null) return false;
+			const inside = ranges.some((range) => !range.empty && range.from <= at && at <= range.to);
+			const pieces = inside ? ranges.map((range) => view.state.sliceDoc(range.from, range.to)) : [];
 			const offered = (['numbers', 'names'] as const).filter((to) => pieces.some((piece) => translateNotes(piece, to) !== undefined));
-			if (!offered.length) return false;
+			const curve = curveEntry(view, at, host);
+			if (!offered.length && !curve) return false;
+			const nothing = ranges.every((range) => range.empty);
 			event.preventDefault();
 			const entries: MenuEntry[] = [
+				...(curve ? [curve] : []),
 				...offered.map((to) => ({ label: LABELS[to], run: () => translate(view, to) })),
 				'separator',
-				{ label: 'Cut', run: () => clipboard(view, 'cut') },
-				{ label: 'Copy', run: () => clipboard(view, 'copy') },
-				{ label: 'Paste', run: () => void paste(view, say) },
+				{ label: 'Cut', disabled: nothing, run: () => clipboard(view, 'cut') },
+				{ label: 'Copy', disabled: nothing, run: () => clipboard(view, 'copy') },
+				{ label: 'Paste', run: () => void paste(view, host.say) },
 			];
 			showMenu(event.clientX, event.clientY, entries);
 			return true;
@@ -74,6 +79,6 @@ function noteMenu(say: (problem: string) => void): Extension {
 	});
 }
 
-export function codeHand(post: (message: FromWebview) => void, say: (problem: string) => void): Extension {
-	return [slashComment(), noCompletionInComments(), colorSquares(), nextViewKey(post), noteMenu(say)];
+export function codeHand(post: (message: FromWebview) => void, host: CodeHandHost): Extension {
+	return [slashComment(), noCompletionInComments(), colorSquares(), nextViewKey(post), codeMenu(host)];
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Edits } from '../chains.ts';
 import { readChains } from '../chains.ts';
-import { engineLabel, formatRackValue, rackAddEdits, rackBypassEdits, rackOrderEdits, rackPinEdits, rackSlopeEdits, rackValueEdits } from './edits.ts';
+import { engineLabel, formatRackValue, rackAddEdits, rackBypassEdits, rackCurveEdits, rackOrderEdits, rackPinEdits, rackSlopeEdits, rackValueEdits } from './edits.ts';
 import { readRack } from './read.ts';
 import { must } from '../must.ts';
 
@@ -191,4 +191,18 @@ test('a stack and a bare song have a Source card; engine labels follow the anony
 	assert.ok(!('error' in model));
 	assert.deepEqual([0, 1, 2].map((i) => engineLabel(model, i)), ['$#0', '$grp', '$#1']);
 	assert.equal(readRack('s("bd").lpf(300)', 0)!.cards.length, 2);
+});
+
+test('a drawn curve replaces the number, the list a knob follows, or the call the card lacks', () => {
+	const draw = (song: string, param: string, value = '<0.2@4 0.4>') => {
+		const card = readRack(song, 0)!.cards.find((c) => c.params.some((p) => p.name === param))!;
+		return rackCurveEdits(song, 0, { card: card.id, param, value });
+	};
+	assert.equal(apply('$a: s("saw").gain(.3)\n', draw('$a: s("saw").gain(.3)\n', 'gain')), '$a: s("saw").gain("<0.2@4 0.4>")\n');
+	assert.equal(apply('$a: s("saw").gain("<.1 .2>")\n', draw('$a: s("saw").gain("<.1 .2>")\n', 'gain')), '$a: s("saw").gain("<0.2@4 0.4>")\n');
+	const shared = 'const G = "<.1 .2>"\n$a: s("saw").gain(G)\n';
+	assert.equal(apply(shared, draw(shared, 'gain')), 'const G = "<0.2@4 0.4>"\n$a: s("saw").gain(G)\n');
+	assert.equal(apply('$a: s("saw").lpf(800)\n', draw('$a: s("saw").lpf(800)\n', 'lpq')), '$a: s("saw").lpf(800).lpq("<0.2@4 0.4>")\n');
+	assert.ok('refused' in draw('$a: s("saw").gain(sine)\n', 'gain'));
+	assert.ok('refused' in draw('$a: s("saw").gain(.3)\n', 'gain', '1").hush("'));
 });

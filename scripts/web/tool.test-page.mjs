@@ -3,6 +3,7 @@ import { testStrip } from './strip.test-page.mjs';
 import { deflateSync } from 'node:zlib';
 import { sleep, until } from './chrome.mjs';
 import { testDock } from './dock.test-page.mjs';
+import { testCurve } from './curve.test-page.mjs';
 import { testRows } from './rows.test-page.mjs';
 import { testSamples } from './samples.test-page.mjs';
 import { testSession } from './session.test-page.mjs';
@@ -157,6 +158,7 @@ export async function testTool(tab, base, check) {
 	const first = await text();
 	await testSession(tab, { text, replaceText, shows, check });
 	await testRows(tab, { text, replaceText, shows, check });
+	await testCurve(tab, { text, replaceText, shows, check });
 	await testSamples(tab, { text, replaceText, shows, check });
 	await testDock(tab, { replaceText, shows, check });
 	await replaceText(first);
@@ -197,6 +199,7 @@ export async function testTool(tab, base, check) {
 	await click('.rail-button[title^="Share"]');
 	const links = await until('the links', () => js(`(() => { const all = [...document.querySelectorAll('dialog .field')].map((one) => one.value); return all.length > 2 && all; })()`)).catch(() => []);
 	check('Share gives a link here and to strudel.cc', links[0]?.startsWith(`${base}#~`) && links[1]?.startsWith('https://strudel.cc/#~'), links);
+	check('a button opens the song in strudel.cc, in a tab of its own', await js(`(() => { const go = document.querySelector('dialog .link-go'); return go?.target === '_blank' && go.href === document.querySelectorAll('dialog .field')[1].value; })()`));
 	await shot('web-tool-share');
 	await press('Escape', 'Escape');
 	await js(`location.hash = '#~broken'`);

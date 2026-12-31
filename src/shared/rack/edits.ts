@@ -10,6 +10,7 @@ import type { FilterSlope } from '../filterCurve.ts';
 import { type Lfo, lfoExpression } from '../lfoShape.ts';
 import { readLfos } from '../lfo.ts';
 import { must } from '../must.ts';
+import { readCurve } from '../valueCurve.ts';
 import { PATTERN_ADD, PLACES } from './calls.ts';
 import { componentCard } from './components/index.ts';
 import { withStages } from './envelopeCard.ts';
@@ -107,6 +108,23 @@ export function rackTextEdits(code: string, chain: number, change: { card: strin
 	const root = card.kind === 'source' && code.slice(param.from, param.to) === param.text ? /^(\w+)\([\s\S]*\)$/.exec(param.text?.trim() ?? '')?.[1] : undefined;
 	const written = root ? `${root}(${text})` : text;
 	if (param.from !== undefined && param.to !== undefined) return { edits: [{ from: param.from, to: param.to, insert: written }] };
+	const missing = missingEdit(card, param, written);
+	return missing ? { edits: [{ from: missing.at, to: missing.at, insert: missing.insert }] } : { refused: `${card.title} has no call to add ${param.name} to` };
+}
+
+/** The curve window: a list of values in place of a knob's number, or of the list it follows. */
+export function rackCurveEdits(code: string, chain: number, change: { card: string; param: string; value: string }, signatures: Signatures = []): Edits {
+	const rack = rackOrRefuse(code, chain, signatures);
+	if ('refused' in rack) return rack;
+	const card = rack.cards.find((c) => c.id === change.card);
+	const param = card && withStages(card).params.find((p) => p.name === change.param);
+	if (!card || !param || card.bypassed) return { refused: `No ${change.param} on ${change.card}` };
+	// Only a list of numbers: nothing that could end the string it is written in.
+	if (!readCurve(change.value)) return { refused: `${change.value} is no list of values` };
+	if (param.kind === 'text' || (param.kind === 'modulated' && !param.list)) return { refused: `${param.label} of ${card.title} is no list of values: edit it in the code` };
+	const written = `"${change.value}"`;
+	const at = param.list ?? param;
+	if (at.from !== undefined && at.to !== undefined) return { edits: [{ from: at.from, to: at.to, insert: written }] };
 	const missing = missingEdit(card, param, written);
 	return missing ? { edits: [{ from: missing.at, to: missing.at, insert: missing.insert }] } : { refused: `${card.title} has no call to add ${param.name} to` };
 }

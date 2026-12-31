@@ -1,0 +1,22 @@
+/* The curve window (curveWindow.ts). The canvas reads its colors from these properties. */
+.popover.curve-window {
+	--curve-color: var(--strdltn-mark);
+	--curve-empty: var(--strdltn-neutral-ghost);
+	--curve-line: var(--strdltn-neutral-subtle);
+	--curve-line-strong: var(--strdltn-neutral-bold);
+	--curve-text: var(--strdltn-dim);
+	--curve-pick: var(--strdltn-text);
+	box-sizing: border-box;
+	width: min(1100px, 92vw);
+	max-height: 92vh;
+	color: var(--strdltn-text);
+}
+.curve-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.curve-readout { flex: 1; min-width: 90px; padding-left: 8px; color: var(--strdltn-dim); font-variant-numeric: tabular-nums; }
+.popover.curve-window .curve-head input.num { width: 48px; text-align: center; }
+.curve-bars { display: block; flex: 1 1 auto; width: 100%; height: min(300px, 55vh); min-height: 60px; border-radius: 3px; background: var(--strdltn-surface-recessed); cursor: crosshair; touch-action: none; }
+.curve-bars:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--strdltn-blue)); }
+.curve-code { overflow: hidden; color: var(--strdltn-dim); font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+/* The way into it, in place of the value of a knob that follows a list. */
+.rack-knob .curve-open { padding: 1px 8px; border: 1px solid var(--strdltn-line-strong); border-radius: 4px; background: var(--strdltn-raised); color: var(--device-mark, var(--strdltn-mark)); font-family: var(--vscode-editor-font-family, monospace); font-size: 10px; font-weight: 700; line-height: 1.3; cursor: pointer; }
+.rack-knob .curve-open:hover { border-color: currentColor; }

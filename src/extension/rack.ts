@@ -2,7 +2,7 @@ import { type Disposable, notices, project, type Song, songs, tabs, texts } from
 import { type Edits, labelEdit, type MixerModel, readChains } from '../shared/chains';
 import type { FromDevices, RackPageState, RackView, ToDevices } from '../shared/devices';
 import { curveReport } from '../shared/filterCurve';
-import { clampRackValue, engineLabel, formatRackValue, rackAddEdits, rackBypassEdits, rackLfoEdits, rackMapEdits, rackOrderEdits, rackPinEdits, rackSlopeEdits, rackTextEdits, rackValueEdits } from '../shared/rack/edits';
+import { clampRackValue, engineLabel, formatRackValue, rackAddEdits, rackBypassEdits, rackCurveEdits, rackLfoEdits, rackMapEdits, rackOrderEdits, rackPinEdits, rackSlopeEdits, rackTextEdits, rackValueEdits } from '../shared/rack/edits';
 import { distortTypeEdits } from '../shared/rack/distortion';
 import type { FunctionDoc } from '../shared/catalog';
 import { type DrumPart, readDrumPart, sequenceEdits, withDrumHelp } from '../shared/rack/drums';
@@ -14,7 +14,7 @@ import type { Rack, RackChange } from '../shared/rack/types';
 import { drumKit, type Generator, readGenerator } from '../shared/generator';
 import { generatorToggleEdits, liveEdits, midiInEdits } from '../shared/midiIn';
 import { midiRouteEdits, unmidiEdits } from '../shared/midiRoutes';
-import { orbitPeers, partMidi, rackCps } from '../shared/rack/songFacts';
+import { orbitPeers, partMidi, rackCps, sectionsOf } from '../shared/rack/songFacts';
 import { readPads } from '../shared/padMap';
 import { chainsInSight, spectrumLabels } from '../shared/rack/sight';
 import { chainsInRanges, chosenChains } from '../shared/selection';
@@ -294,7 +294,7 @@ export class RackHost {
 		const marks = { ...(part?.muted ? { muted: true } : {}), ...(part?.solo ? { solo: true } : {}), ...this.partState(document, rack.chain) };
 		const sample = sampleOfPart(rack, this.actions.catalog());
 		const peers = orbitPeers(this.model?.chains ?? [], rack.chain);
-		return { ...rack, ...marks, song: document.name, playing: this.actions.isPlaying(document), cps: rackCps(this.model?.tempo, this.clockCps), midi, ...(this.stale ? { stale: true } : {}), ...(generator ? { generator } : {}), ...(drums ? { drums } : {}), ...(sample ? { sample } : {}), ...(peers.length ? { orbitPeers: peers } : {}) };
+		return { ...rack, ...marks, song: document.name, playing: this.actions.isPlaying(document), cps: rackCps(this.model?.tempo, this.clockCps), sections: sectionsOf(document.text), midi, ...(this.stale ? { stale: true } : {}), ...(generator ? { generator } : {}), ...(drums ? { drums } : {}), ...(sample ? { sample } : {}), ...(peers.length ? { orbitPeers: peers } : {}) };
 	}
 
 	/** The part's take when it is the one armed, its pads' notes, and the CC of each knob mapped (`.knob(cc)`), for map mode. */
@@ -461,6 +461,8 @@ export class RackHost {
 				return this.write(document, text, `slope ${message.slope}`, rackSlopeEdits(text, chain, message.slope, this.actions.signatures()));
 			case 'rackText':
 				return this.write(document, text, `choose ${message.param} ${message.value}`, rackTextEdits(text, chain, message, this.actions.signatures()));
+			case 'rackCurve':
+				return this.write(document, text, `curve ${message.card}.${message.param}`, rackCurveEdits(text, chain, message, this.actions.signatures()));
 			case 'rackModMap':
 				return this.write(document, text, `map to ${message.control}`, rackMapEdits(text, chain, message.card, message.control, this.actions.signatures()));
 			case 'rackDistType':

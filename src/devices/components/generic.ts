@@ -11,9 +11,10 @@ import { createKnob, type Knob } from '../../ui/knob.ts';
 import { openLfo } from '../../ui/lfoDrawer.ts';
 import type { Anchor } from '../../ui/popover.ts';
 import { showMenu, showMenuUnder } from '../../ui/menu.ts';
-import { shownValue } from '../../shared/rack/shownValue.ts';
+import { shownPattern, shownValue } from '../../shared/rack/shownValue.ts';
 import { lfoFor } from '../../shared/rack/lfoKnob.ts';
 import { headLine, inHeadLine } from '../../shared/rack/headLine.ts';
+import { curveButton, curveItem } from './curveKnob.ts';
 import { callsLine } from './generatorCard.ts';
 import { titleHelp } from './help.ts';
 import type { Motion } from './motion.ts';
@@ -89,7 +90,7 @@ const knobTitle = (card: RackCard, param: RackParam): string => ownTitle(card, p
 
 function ownTitle(card: RackCard, param: RackParam): string {
 	const call = `.${param.call ?? param.name.replace(/#\d+$/, '')}()`;
-	if (param.kind === 'modulated') return `${call} follows ${param.text}: a pattern or a signal, so the knob does not change it. ${param.lfo ? 'Right-click to change the LFO' : 'Edit it in the code'}`;
+	if (param.kind === 'modulated') return `${call} follows ${param.text}: a pattern or a signal, so the knob does not change it. ${param.lfo ? 'Right-click to change the LFO' : param.list ? 'Click <> to draw it' : 'Edit it in the code'}`;
 	if (card.bypassed) return `${card.title} is bypassed. Turn it on to change ${param.label}`;
 	if (param.kind === 'slider') return `${param.label}: a slider, so it moves the sound at once. Drag up or down, Shift for fine, double-click for ${param.def}`;
 	if (param.kind === 'missing') return `${param.label}: not in the code yet. Turn it and ${param.insert ? `${call} gets it` : `${call} is written`} when you let go. Right-click to pin it as a slider`;
@@ -120,7 +121,7 @@ function knob(card: RackCard, param: RackParam, host: GenericHost): HTMLElement 
 		size: 42,
 		enabled: param.kind !== 'modulated' && !card.bypassed,
 		// A pattern moves it: its code says more than a number.
-		format: (value) => (param.kind === 'modulated' ? (param.text ?? 'pattern') : shownValue(value, param)),
+		format: (value) => (param.kind === 'modulated' ? shownPattern(param) : shownValue(value, param)),
 		onInput: (value) => {
 			if (param.kind === 'slider') send(value, 'move');
 			host.moved(card, param, value);
@@ -133,6 +134,7 @@ function knob(card: RackCard, param: RackParam, host: GenericHost): HTMLElement 
 			if (card.bypassed) return;
 			const items = [
 				...lfoItem(card, param, host, { left: event.clientX, bottom: event.clientY }),
+				...curveItem(card, param, host, control.root),
 				...(param.kind !== 'slider' && param.kind !== 'modulated' ? [{ label: 'Pin as slider', run: () => host.post({ type: 'rackPin', card: card.id, param: param.name }) }] : []),
 				...(param.kind !== 'modulated' ? [{ label: `Reset to default (${param.def})`, run: () => reset() }] : []),
 			];
@@ -144,6 +146,7 @@ function knob(card: RackCard, param: RackParam, host: GenericHost): HTMLElement 
 		send(param.def, 'end');
 	};
 	control.root.dataset.param = param.name;
+	curveButton(control.root, card, param, host);
 	signalKnob(control, param, host.motion, (value) => host.moved(card, param, value));
 	host.knobAdded(card, param, control);
 	return control.root;

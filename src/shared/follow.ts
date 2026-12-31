@@ -155,6 +155,11 @@ const constUses = textMemo((code: string): ConstUse[] => {
 	return [...constants].map(([name, init]) => ({ name, from: init.start, to: init.end, parts: parts.filter((names) => names.has(name)).length }));
 }, { shared: true });
 
+/** The const `name` of the song: where its value is, and how many parts read it. */
+export function constNamed(code: string, name: string): (SharedCode & { from: number; to: number }) | undefined {
+	return constUses(code).find((use) => use.name === name);
+}
+
 /** The const that holds `offset`, for code outside the part that reads it. Undefined inside a part. */
 export function sharedAt(code: string, offset: number): SharedCode | undefined {
 	const found = constUses(code).find((use) => use.from <= offset && offset < use.to);

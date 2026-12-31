@@ -60,6 +60,8 @@ export interface RackParam {
 	/** Where the argument is in the code. */
 	from?: number;
 	to?: number;
+	/** The list of values a `modulated` one follows, `"<0.2@4 0.5>"`, here or in the const it names: the curve window draws it. */
+	list?: { text: string; from: number; to: number; shared?: SharedCode };
 	/** The argument is in a const or a helper of the song: an edit changes every part that reads it. */
 	shared?: SharedCode;
 	/** A missing argument of a call: written at `at`, between `before` (`, `) and `after`. Without it a missing knob is a new call. */

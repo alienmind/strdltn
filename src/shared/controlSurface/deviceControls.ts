@@ -5,7 +5,7 @@ import type { RackView } from '../devices.ts';
 import { type Pickup, pickup } from '../knob.ts';
 import { fromNorm, type KnobRange, originNorm, toNorm } from '../knobMath.ts';
 import { melodyClaims } from '../rack/calls.ts';
-import { shownValue } from '../rack/shownValue.ts';
+import { shownPattern, shownValue } from '../rack/shownValue.ts';
 import type { RackCard, RackParam } from '../rack/types.ts';
 
 /** The controls a surface has at once: Push's encoders, a Launchkey's pots. */
@@ -64,7 +64,7 @@ function controlOf(card: RackCard, param: RackParam, live: LiveValue): DeviceCon
 		label: param.label,
 		value,
 		range: { min: param.min, max: param.max, ...(param.log ? { log: true } : {}), ...(param.step ? { step: param.step } : {}) },
-		text: param.kind === 'modulated' ? (param.text ?? 'pattern') : shownValue(value, param),
+		text: param.kind === 'modulated' ? shownPattern(param) : shownValue(value, param),
 		...(fixed ? { fixed } : {}),
 		...(param.slider === undefined ? {} : { slider: param.slider }),
 	};

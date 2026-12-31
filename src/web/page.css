@@ -226,6 +226,7 @@ body {
 .pick-row:has(.tick) { grid-template-columns: 14px auto 1fr; }
 .tick { width: 12px; height: 12px; border: 1px solid var(--strdltn-line-strong); border-radius: 3px; }
 .picked .tick { background: var(--vscode-button-background); }
+.link-go { align-self: flex-end; justify-self: end; text-decoration: none; }
 .link-row { display: grid; grid-template-columns: 90px 1fr auto; gap: 8px; align-items: center; }
 
 .setting-list h3 { margin: 18px 0 6px; font-size: 14px; }

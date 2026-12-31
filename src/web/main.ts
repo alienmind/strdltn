@@ -9,6 +9,7 @@ import './phone.css';
 import { el } from '../ui/dom';
 import { showMenuUnder } from '../ui/menu';
 import { Actions } from './actions';
+import { countVisit } from './countVisit';
 import { App } from './app/app';
 import type { DockView } from './dock';
 import { FilesView } from './filesView';
@@ -81,6 +82,7 @@ class WebEditor {
 		longPressMenus(part('shell'));
 		const { song, problem } = fromAddress();
 		const light = fromLightEditor();
+		void countVisit(song?.text);
 		this.host.post({ type: 'start', base: new URL('.', document.baseURI).href, songs: [light, song].filter((one) => one !== undefined), ...(this.frame.small ? { opensIn: 'session' as const } : {}) });
 		if (problem) void this.prompts.notice(problem, 'error');
 		this.onlyOnce();

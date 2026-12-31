@@ -83,7 +83,7 @@ const ARRANGEMENT: Checks = {
 	// Its bars are checked against the song's length where they are written (`gestureProblem` of clipEdit.ts).
 	clipEdit: { chain: isIndex, part: optional(isText), gesture: shape({ op: isText }), scenes: optional(isFlag) },
 	clipBlock: { gestures: listOf(shape({ chain: isIndex, part: optional(isText), gesture: shape({ op: isText }), slot: optional(isText) })), keep: optional(isFlag) },
-	partEdit: { op: oneOf('move', 'cut', 'copy', 'paste', 'duplicate', 'delete'), column: isIndex, before: optional(isIndex), part: optional(isText) },
+	partEdit: { op: oneOf('move', 'cut', 'copy', 'paste', 'duplicate', 'delete', 'rename'), column: isIndex, before: optional(isIndex), part: optional(isText), name: optional(isText) },
 	sceneEdit: { op: oneOf('duplicate', 'delete', 'length', 'insert', 'move', 'rename'), first: isIndex, last: isIndex, bars: optional(isPositive), at: optional(isIndex), label: optional(isText) },
 	timeEdit: { op: oneOf('repeat', 'move', 'remove', 'silence'), from: isIndex, to: isIndex, at: optional(isIndex), bars: optional(isPositive) },
 	clipLength: { chain: isIndex, part: optional(isText), start: isIndex, bars: isPositive, max: isPositive, scenes: optional(isFlag) },

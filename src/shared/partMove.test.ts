@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { copyPart, movePart, type PartEdit, pastePart, removePart } from './partMove.ts';
+import { copyPart, movePart, type PartEdit, pastePart, removePart, renamePart } from './partMove.ts';
 import { readChains } from './chains.ts';
 import { songParts } from './songParts.ts';
 
@@ -104,6 +104,17 @@ test('partMove: into another song a part brings what it reads', () => {
 	assert.ok(code.indexOf('const root') < code.indexOf('const line'));
 	assert.ok(code.indexOf('const line') < code.indexOf('$bass:'));
 	assert.equal(names(done(pastePart('', copied, 0)).code), 'bass');
+});
+
+test('partMove: a new name keeps mute and solo, and is free', () => {
+	assert.equal(done(renamePart('$sine: s("sine")\r\n', 0, 'ring')).code, '$ring: s("sine")\r\n');
+	assert.equal(done(renamePart('_$sine: s("sine")', 0, 'my ring')).code, '_$my_ring: s("sine")');
+	assert.equal(done(renamePart('S$sine: s("sine")', 0, '$ring')).code, 'S$ring: s("sine")');
+	assert.equal(done(renamePart('$: s("bd")\n$: s("hh")', 1, 'hats')).code, '$: s("bd")\n$hats: s("hh")');
+	assert.deepEqual(done(renamePart(COLORED, 1, 'tops')).order, [0, 1, 2]);
+	assert.ok('refused' in renamePart(COLORED, 1, 'kick'));
+	assert.ok('refused' in renamePart(COLORED, 1, '9'));
+	assert.ok('refused' in renamePart('s("bd")', 0, 'kick'));
 });
 
 test('partMove: what cannot be done says why', () => {

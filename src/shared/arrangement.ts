@@ -396,9 +396,9 @@ export type FromArrangement =
 	| { type: 'clipBlock'; gestures: BlockGesture[]; keep?: boolean }
 	/**
 	 * The part of a column of the Session: `move`, `paste` and `duplicate` put it in front of column `before`. `part`: as of
-	 * `clipEdit`; a paste names no part.
+	 * `clipEdit`; a paste names no part. `name`: of `rename`.
 	 */
-	| { type: 'partEdit'; op: 'move' | 'cut' | 'copy' | 'paste' | 'duplicate' | 'delete'; column: number; before?: number; part?: string }
+	| { type: 'partEdit'; op: 'move' | 'cut' | 'copy' | 'paste' | 'duplicate' | 'delete' | 'rename'; column: number; before?: number; part?: string; name?: string }
 	/** Whole scenes of the song: again, taken out, or longer and shorter; without `bars` the host asks how long. */
 	| { type: 'sceneEdit'; op: 'duplicate' | 'delete' | 'length' | 'insert' | 'move' | 'rename'; first: number; last: number; bars?: number; /** `move`: the bar the scenes go in front of. */ at?: number; /** `rename`. */ label?: string }
 	/** A time command: bars of all parts again, elsewhere, or taken out, or silent bars put in (without `bars` the host asks how many). */

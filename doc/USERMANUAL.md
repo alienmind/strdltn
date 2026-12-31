@@ -542,7 +542,7 @@ the song as a number cannot be moved: a notice says so.
 The Devices show the part whose cell or title you clicked last.
 
 A whole part is edited on its title, at the top of its column. Drag the title to move the part left or right, with Ctrl for a copy.
-Click it, then Ctrl+X, Ctrl+C, Ctrl+D and Delete cut, copy, duplicate and delete the part, and Ctrl+Left and Ctrl+Right move it. After a
+Click it, then Ctrl+X, Ctrl+C, Ctrl+D and Delete cut, copy, duplicate and delete the part, Ctrl+R renames it, and Ctrl+Left and Ctrl+Right move it. After a
 cut or a copy, Ctrl+V on a title or a cell, or **Paste** in the menu of a right click, puts the part in front of that column; beside the
 cells it goes last. In the code the part moves with the comments above it. It never goes above a `const` that it reads. A pasted copy gets a name that is free, and clips
 of its own; in another song it brings the `const` lines it needs. A voice of a `stack(...)` moves inside its stack, and becomes a part of

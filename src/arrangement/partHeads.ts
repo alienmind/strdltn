@@ -1,10 +1,11 @@
 // The titles of the Session's columns, one per part, as Live's track headers: a click selects the part, the keys and the menu
-// cut, copy, paste, duplicate and delete it, and a drag moves the column. The host moves the part's code (src/shared/partMove.ts).
+// cut, copy, paste, duplicate, rename and delete it, and a drag moves the column. The host moves the part's code (src/shared/partMove.ts).
 import type { ArrangementTrack, FromArrangement } from '../shared/arrangement.ts';
 import type { CellPlace } from '../shared/sessionBlock.ts';
 import { cellEditOf, type GridEdit } from '../shared/sessionEdit.ts';
 import { el } from '../ui/dom.ts';
 import { type MenuEntry, showMenu } from '../ui/menu.ts';
+import { nameBox } from '../ui/nameBox.ts';
 import { isTouch } from '../ui/touch.ts';
 import { CellDrag } from './cellDrag.ts';
 
@@ -18,6 +19,8 @@ export interface HeadedGrid {
 	cellOf(target: EventTarget | null): CellPlace | undefined;
 	/** The keys go down into column `column`. */
 	enter(column: number): void;
+	/** Draws the song that came while a name was typed. */
+	drawWaiting(): void;
 }
 
 /** The row of the titles, above the first of the cells. */
@@ -73,7 +76,7 @@ export class PartHeads {
 
 	private title(track: ArrangementTrack, column: number): HTMLElement {
 		const title = el('div', `title part${track.muted ? ' muted' : ''}`, track.name || '(song)');
-		title.title = `${track.label}. Drag it to move the part. Click it, then Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+D or Delete for the whole part, Ctrl+Left and Right to move it. Right click: more`;
+		title.title = `${track.label}. Drag it to move the part. Click it, then Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+D or Delete for the whole part, Ctrl+R for its name, Ctrl+Left and Right to move it. Right click: more`;
 		title.tabIndex = -1;
 		if (track.color) title.style.setProperty('--track-color', track.color);
 		// A phone has no cursor in sight that would choose the part of the Devices.
@@ -127,11 +130,25 @@ export class PartHeads {
 		else this.edit(edit, column, edit === 'duplicate' ? column + 1 : undefined);
 	}
 
+	/** The name of a part, typed over its title. */
+	private rename(column: number): void {
+		const title = this.titles[column];
+		const track = this.grid.song.tracks[column];
+		const part = this.grid.song.lanes[column]?.chain;
+		if (!title?.parentElement || !track) return;
+		const place = { left: title.offsetLeft, top: title.offsetTop + 2, width: title.offsetWidth };
+		nameBox(title.parentElement, place, track.name, (name) => {
+			this.post({ type: 'partEdit', op: 'rename', column, name, ...(part === undefined ? {} : { part }) });
+			return true;
+		}, { says: 'Name of the part', closed: () => this.grid.drawWaiting() });
+	}
+
 	private key(event: KeyboardEvent, column: number): void {
 		const edit = cellEditOf(event);
 		const by = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
 		const to = column + by;
 		if (edit) this.run(edit, column);
+		else if (event.key.toLowerCase() === 'r' && (event.ctrlKey || event.metaKey)) this.rename(column);
 		else if (by && (event.ctrlKey || event.metaKey)) {
 			if (to >= 0 && to < this.titles.length) this.edit('move', column, by < 0 ? to : to + 1);
 		} else if (by) this.select(to);
@@ -157,6 +174,7 @@ export class PartHeads {
 			entry('Paste part here', 'paste'),
 			entry('Duplicate part', 'duplicate'),
 			entry('Delete part', 'delete'),
+			{ label: 'Rename', run: on(() => this.rename(column)) },
 			'separator',
 			{ label: 'Move left', disabled: column === 0, run: on(() => this.edit('move', column, column - 1)) },
 			{ label: 'Move right', disabled: column === last, run: on(() => this.edit('move', column, column + 2)) },

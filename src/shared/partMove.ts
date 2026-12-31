@@ -260,16 +260,42 @@ function needsOf(code: string, statement: Node): Declared[] {
 	return others.filter((node) => found.has(node)).map((node) => ({ names: namesOf(node), text: code.slice(node.start, node.end) }));
 }
 
+/** The name in a label, without `$` and the signs of mute and solo. */
+const bareLabel = (label: string) => label.replace(/^(_+|S(?=\$))/, '').replace(/_+$/, '').replace(/^\$/, '');
+
 /** The label of a pasted part: its own when it is free, else the next number. Mute and solo stay. */
 function freeLabel(label: string, used: readonly string[]): string {
-	const bare = (one: string) => one.replace(/^(_+|S(?=\$))/, '').replace(/_+$/, '').replace(/^\$/, '');
-	const name = bare(label);
-	const taken = new Set(used.map(bare));
+	const name = bareLabel(label);
+	const taken = new Set(used.map(bareLabel));
 	if (!name || !taken.has(name)) return label;
 	const base = name.replace(/\d+$/, '') || name;
 	let n = 2;
 	while (taken.has(`${base}${n}`)) n++;
 	return label.replace(name, () => `${base}${n}`);
+}
+
+/** Column `column` called `typed`. Mute and solo, which are in the label too, stay as they are. */
+export function renamePart(song: string, column: number, typed: string): PartEdit {
+	const to = typed.trim().replace(/^\$/, '').replace(/[\s-]+/g, '_').replace(/_+$/, '');
+	if (!/^[\p{L}][\p{L}\p{N}_]*$/u.test(to)) return { refused: 'a part has a name of letters and digits, a letter first' };
+	return onLines(song, (code) => {
+		const parts = songParts(code);
+		const part = parts[column];
+		if (!part) return NO_PARSE;
+		if (part.member !== undefined) return { refused: 'a voice of a stack has no name of its own: move it out of the stack first' };
+		const label = chainStatements(code)[part.chain]?.label;
+		if (!label) return { refused: 'the song has one part without a name: put `$name:` in front of it first' };
+		const names = labelsOf(code).filter((one) => one !== label.name).map(bareLabel);
+		if (names.includes(to)) return { refused: `the song has a part ${to} already` };
+		const name = bareLabel(label.name);
+		const next = name ? label.name.replace(name, () => to) : label.name.replace('$', () => `$${to}`);
+		return { code: code.slice(0, label.start) + next + code.slice(label.end), order: parts.map((_, i) => i) };
+	});
+}
+
+function labelsOf(code: string): string[] {
+	const model = readChains(code);
+	return 'error' in model ? [] : model.chains.map((chain) => chain.label);
 }
 
 /** The clips objects (`"<...>".pickRestart(NAME)`) a part reads: a copy gets its own, so an edit of one leaves the other alone. */

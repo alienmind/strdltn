@@ -300,7 +300,7 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 	}
 
 	/** The song that came while a name was typed. */
-	private drawWaiting(): void {
+	drawWaiting(): void {
 		const next = this.waiting;
 		this.waiting = undefined;
 		if (next) this.draw(...next);

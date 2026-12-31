@@ -59,6 +59,7 @@ export class Viewport {
 			go: (offset) => this.goTo(offset),
 			preview: options.preview,
 			say: options.say,
+			left: () => this.mode !== 'strudel' && this.panel?.focus(),
 		});
 	}
 

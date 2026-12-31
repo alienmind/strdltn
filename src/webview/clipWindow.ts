@@ -28,6 +28,8 @@ export interface ClipWindowOptions {
 	/** Plays a sound once. */
 	preview(sound: string): void;
 	say(problem: string): void;
+	/** The window closed with the keys in it: they go back to the view behind it. */
+	left(): void;
 }
 
 const LOOKS: Record<ClipLook, string> = { notes: 'Notes', steps: 'Steps', sample: 'Sample', code: 'Code' };
@@ -89,8 +91,12 @@ export class ClipWindow {
 	}
 
 	close(): void {
+		const { activeElement } = document;
+		const held = !this.root.hidden && (activeElement === document.body || this.root.contains(activeElement));
 		if (this.editor) this.options.toHost({ type: 'clipEditorClosed' });
 		this.closed();
+		// Left with no view, the next Ctrl+R is the browser's: it loads the page again and the music stops.
+		if (held) this.options.left();
 	}
 
 	private closed(): void {

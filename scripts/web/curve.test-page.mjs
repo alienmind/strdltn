@@ -25,6 +25,7 @@ export async function testCurve({ js, click, press, shot, mouse }, { text, repla
 	};
 	const caret = (part) => js(`${VIEW}.dispatch({ selection: { anchor: ${VIEW}.state.doc.toString().indexOf(${JSON.stringify(part)}) + 2 } })`);
 
+	await click('.panel-name[data-view="strdltn.devices"]');
 	await replaceText(SONG);
 	await js(`${EDITOR}.focus()`);
 	await caret('$growl');
@@ -55,4 +56,5 @@ export async function testCurve({ js, click, press, shot, mouse }, { text, repla
 	await stroke([7, 0], [7, 0], 8);
 	check('its strokes write a list in its place', first && (await written('the next one', /\.gain\("<0\.\d+ 0\.2@6 0>"\)/)), await text());
 	await press('Escape', 'Escape');
+	check('the keys go to the code again', await shows('the focus', `document.activeElement === ${EDITOR}`));
 }

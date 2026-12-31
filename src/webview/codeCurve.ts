@@ -42,7 +42,9 @@ export function curveEntry(view: EditorView, offset: number, host: CodeHandHost)
 	};
 	const highest = Math.max(...place.curve.cells);
 	const lowest = Math.min(...place.curve.cells);
-	const run = () =>
+	const run = () => {
+		// The menu took the focus. The window gives it back to the code when it closes.
+		view.focus();
 		openCurve({
 			title: spec ? `${spec.label} (.${place.name})` : place.name,
 			curve: place.curve,
@@ -53,5 +55,6 @@ export function curveEntry(view: EditorView, offset: number, host: CodeHandHost)
 			sections,
 			change,
 		});
+	};
 	return { label: 'Draw a curve...', run };
 }

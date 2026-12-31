@@ -66,7 +66,12 @@ class CurveWindow {
 	}
 
 	open(): void {
-		openPopover(this.root, () => this.resized.disconnect());
+		const before = document.activeElement;
+		openPopover(this.root, () => {
+			this.resized.disconnect();
+			// The keys go on where they went before: Tab in the code still shows the next view. By its tag: on the web `document.body` is the view's own box.
+			if (before instanceof HTMLElement && before.isConnected && document.activeElement?.tagName === 'BODY') before.focus({ preventScroll: true });
+		});
 		const { width, height } = this.root.getBoundingClientRect();
 		this.root.style.left = `${Math.max(4, (window.innerWidth - width) / 2)}px`;
 		this.root.style.top = `${Math.max(4, (window.innerHeight - height) / 2)}px`;

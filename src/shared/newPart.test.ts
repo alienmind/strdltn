@@ -31,6 +31,12 @@ test('inside a part it is typed at the cursor', () => {
 	assert.equal(after(SONG, SONG.indexOf('bd*4'), COWBELL).text, SONG.replace('bd', 'cowbellbd'));
 });
 
+test('inside a part but behind a finished call it is a part at the end, not a broken chain', () => {
+	const made = { text: `${SONG}\n$cowbell: s("cowbell")\n`, part: '$cowbell' };
+	for (const at of [SONG.indexOf('\n  .gain'), SONG.indexOf('gain'), SONG.indexOf('.8') + 1]) assert.deepEqual(after(SONG, at, COWBELL), made);
+	assert.equal(after('$a: stack(s("hh"), )\n', 19, COWBELL).text, '$a: stack(s("hh"), s("cowbell"))\n');
+});
+
 test('a song without labels keeps playing beside the new part', () => {
 	assert.equal(after('// @title A\ns("bd*4")\n', 0, COWBELL).text, '// @title A\n$: s("bd*4")\n\n$cowbell: s("cowbell")\n');
 });

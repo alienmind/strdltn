@@ -1,5 +1,5 @@
-// Where an insert of the Browser goes. Inside a part it types at the cursor. Anywhere else, in the header, on a comment or
-// behind a finished line, a sound typed at the cursor would spoil that line and not play: it gets a part of its own.
+// Where an insert of the Browser goes. Inside a part it types at the cursor, where an argument can
+// stand. Anywhere else, in the header, on a comment or behind a finished call, a sound typed at the cursor would spoil that line and not play: it gets a part of its own.
 import { readChains } from './chains.ts';
 import { chooseInsertEdits, type InsertArgument, type InsertEdit, insideString } from './context.ts';
 import { uniqueLabel } from './drop.ts';
@@ -25,13 +25,16 @@ const SOUND = /^\s*(?:s|sound|note|n|freq)\s*\(/;
 /** Lines that stand alone: a labelled part, a comment, a constant, the tempo or the samples. */
 const STATEMENT = /^\s*(?:[\w$]+\s*:(?!:)|\/\/|(?:const|let)\s|(?:setcpm|setcps|samples|firmware|midimaps)\s*\()/;
 
+/** What stands before a place where a sound can be typed: behind `s("bd")` it would only break the chain. */
+const OPEN = /[([{,:=?+\-*/&|!<>]$/;
+
 export function insertPlan(code: string, from: number, to: number, { text, bare, argument, bank, covered }: Inserted): InsertPlan {
 	const here = (): InsertPlan => ({ edits: chooseInsertEdits(code, from, to, text, bare, argument, bank) });
 	const sounds = SOUND.test(text);
 	const alone = sounds || STATEMENT.test(text);
 	if (!alone || (!covered && (from !== to || insideString(code, from)))) return here();
 	const model = readChains(code);
-	const inPart = !covered && !('error' in model) && model.chains.some((chain) => chain.from < from && from < chain.to);
+	const inPart = !covered && !('error' in model) && OPEN.test(code.slice(0, from).trimEnd()) && model.chains.some((chain) => chain.from < from && from < chain.to);
 	// Code half typed cannot say where its parts are: only a comment is surely none.
 	if (sounds && !covered && (inPart || ('error' in model && !onComment(code, from)))) return here();
 	const part = sounds ? uniqueLabel(bare?.split(':')[0] || 'part', code) : undefined;

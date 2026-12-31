@@ -618,7 +618,7 @@ A click in the strip is a click in the song's page, so Play there should also un
 with the text, without comments, spaces and slider numbers (a slider is heard at once). `Strip.setChanged` puts a dot on the lit Play.
 
 **Where an insert goes.** `insertPlan` (`src/shared/newPart.ts`), used by both editors. Inside a part, a string or a selection, the text
-goes there. A sound inserted on the title, a comment or behind a finished line becomes a part of its own, `$name:`, at the end of
+goes there. A sound inserted on the title, a comment or behind a finished call (also in the middle of a chain) becomes a part of its own, `$name:`, at the end of
 the song, because typed there it would break the line or never play. With the Arrangement or the Session in front of the code (`covered`)
 it does so wherever the cursor is, since nobody sees the cursor. `SongEdits.sayInserted` says the new part's name.
 

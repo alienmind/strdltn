@@ -268,7 +268,7 @@ export class RackHost {
 			const drums = readDrumPart(text, rack, clip);
 			if (!drums) return [];
 			const kit = drumKit(this.actions.catalog(), drums.drumRack.bank);
-			return [[rack.chain, withDrumHelp({ ...drums, drumRack: { ...drums.drumRack, kit } }, this.actions.signatures())] as const];
+			return [[rack.chain, withDrumHelp({ ...drums, drumRack: { ...drums.drumRack, kit: kit.length ? kit : (drums.drumRack.kit ?? []) } }, this.actions.signatures())] as const];
 		}));
 		this.midi = partMidi(text, this.racks.map((rack) => rack.chain));
 		this.send();

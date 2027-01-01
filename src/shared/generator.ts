@@ -1,6 +1,7 @@
 // What a part plays, as the first cards of its Rack show it: the notes of a melody, or the sounds, steps and Euclid
 // rhythms of a drum part, with its drum machine. Read from the code, as the clip editor reads it (clip.ts, pianoroll.ts,
 // steps.ts), and written back the same way.
+import { machineOf } from './rack/machines.ts';
 import type { CatalogItem } from './catalog.ts';
 import { chainStatements, type Edits, expressionOf, spineCall } from './chains.ts';
 import { type ClipSource, readClipSource } from './clip.ts';
@@ -82,11 +83,12 @@ export function bankEdits(code: string, chain: number, bank: string): Edits {
 export function drumKit(items: readonly CatalogItem[], bank: string | undefined): string[] {
 	const kit = new Set<string>();
 	// The sound list names a bank in lower case (`rolandtr909_bd`); Strudel finds it in any case.
-	const wanted = bank?.toLowerCase();
+	// A short name (`tr909`) is the same machine, which is listed by its full one.
+	const names = bank === undefined ? undefined : [bank, machineOf(bank)?.bank ?? bank].map((name) => name.toLowerCase());
 	for (const item of items) {
 		if (item.kind !== 'sound') continue;
 		const label = item.label.toLowerCase();
-		if (wanted ? item.bank?.toLowerCase() === wanted : !item.bank && label in GM_DRUMS) kit.add(label);
+		if (names ? names.includes(item.bank?.toLowerCase() ?? '') : !item.bank && label in GM_DRUMS) kit.add(label);
 	}
 	const note = (sound: string) => GM_DRUMS[sound] ?? GM_DRUM_DEFAULT;
 	return [...kit].sort((a, b) => note(a) - note(b) || a.localeCompare(b));

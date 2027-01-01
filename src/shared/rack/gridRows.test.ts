@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sequenceEdits, type SequenceChange } from './drums.ts';
+import { padSounds, readDrumPart, sequenceEdits, type SequenceChange } from './drums.ts';
 import { cellsOf } from './gridRows.ts';
+import { readRack } from './read.ts';
 
 const after = (string: string, change: SequenceChange): string => {
 	const code = `$d: s("${string}")`;
@@ -50,4 +51,11 @@ test('a change names the sound: a new one gets its row, its length and its first
 	assert.match(write({ sound: 'bd', fresh: 16, edit: { step: 0 } }), /^bd/);
 	assert.match(write({ sound: 'bd', fresh: 32, edit: { step: 4 } }), /^\{~ ~ ~ ~ bd .*\}%16$/);
 	assert.equal(write({ sound: 'bd', edit: { solo: true } }), 'Not a change of bd', 'nothing but a step makes a row');
+});
+
+test('an empty clip has the sounds of the other clips on its pads', () => {
+	const code = 'const K = { Main: "bd*4, hh*8", B: "~" }\n$kick: s("<Main@8>".pickRestart(K)).bank("mine")\n';
+	const rack = readRack(code, 0);
+	assert.ok(rack);
+	assert.deepEqual(padSounds(readDrumPart(code, rack, 'B') ?? { drumRack: { sounds: [] } }), ['bd', 'hh']);
 });

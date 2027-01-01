@@ -50,6 +50,7 @@ test('the kit of a drum machine: its sounds from the sound list in any case, kic
 	const item = (label: string, bank?: string) => ({ id: `sound:${label}`, kind: 'sound', label, bank }) as unknown as CatalogItem;
 	const items = [item('sd', 'rolandtr909'), item('bd', 'rolandtr909'), item('hh', 'rolandtr808'), item('bd'), item('piano')];
 	assert.deepEqual(drumKit(items, 'RolandTR909'), ['bd', 'sd']);
+	assert.deepEqual(drumKit(items, 'tr909'), ['bd', 'sd'], 'the short name of the same machine');
 	assert.deepEqual(drumKit(items, undefined), ['bd']);
 });
 

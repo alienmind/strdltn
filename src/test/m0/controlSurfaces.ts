@@ -240,7 +240,7 @@ async function pushClips(t: Ctx): Promise<unknown> {
 	expectTrue('CS24', 'and it plays from the next bar', await launched('B'));
 	await until(() => api.surfaceState().device?.part === 'kick', 3000);
 	hand(device.button(NOTE));
-	await until(() => !!api.surfaceState().pads?.includes('bd'), 3000);
+	expectTrue('CS24', 'an empty clip has the sounds of the part on its pads', await until(() => api.surfaceState().pads?.[0] === 'bd', 3000));
 	hand([...device.press(0, 7), ...device.press(0, 0)]);
 	expectTrue('CS24', 'the steps go into the new clip, the other stays', await has(/Main: "bd\*4",\s+B: "[^"~]*bd/));
 	hand(device.button(DUPLICATE));

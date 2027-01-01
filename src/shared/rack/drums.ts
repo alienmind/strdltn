@@ -81,9 +81,11 @@ export function readDrumPart(code: string, rack: Rack, clip?: string): DrumPart 
 		const { sound, hits, rate, dir, swing, muted } = row;
 		return { sound, hits, ...(ring.euclid ? { euclid: { k: ring.k, n: ring.n, r: ring.r } } : {}), ...(rate ? { rate } : {}), ...(dir ? { dir } : {}), ...(swing ? { swing } : {}), ...(muted ? { muted } : {}), ...(isRowSoloed(drums, i) ? { soloed: true } : {}) };
 	});
+	// An empty clip still has the sounds of the other ones on its pads, also when the machine is not in the sound list.
+	const others = [...new Set((source.clips ?? []).filter((key) => key !== source.clip).flatMap((key) => clipSounds(code, rack.chain, key)).map(drumBase))];
 	return {
 		sequence: { ...base, steps: drums.steps, rows, editable: true },
-		drumRack: { ...(source.bank ? { bank: source.bank } : {}), sounds: rows.map((r) => r.sound) },
+		drumRack: { ...(source.bank ? { bank: source.bank } : {}), sounds: rows.map((r) => r.sound), ...(others.length ? { kit: others } : {}) },
 		claims,
 	};
 }

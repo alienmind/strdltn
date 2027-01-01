@@ -56,7 +56,16 @@ export async function testSurface({ js, click, shot, type, mouse }, { text, repl
 	// The sides follow the size a frame later, and the row is somewhere else before that.
 	await shows('the new size', `Math.abs(document.querySelector('.push-stage .push').getBoundingClientRect().height - 600) < 2`);
 	const before = await text();
-	const [x, y] = await js(`(() => { const box = document.querySelector('.push-levels .side-row:not(.master)').getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; })()`);
+	const middle = () => js(`(() => { const row = document.querySelector('.push-levels .side-row:not(.master)'); const box = row.getBoundingClientRect(); const at = [box.x + box.width / 2, box.y + box.height / 2]; return [...at, row.contains(document.elementFromPoint(...at))]; })()`);
+	// The rows can move once more after the Push has its size: the hand waits until this one is under it twice.
+	let last = '';
+	await until('the row to stand still', async () => {
+		const now = await middle();
+		const still = now[2] && last === now.join();
+		last = now.join();
+		return still;
+	});
+	const [x, y] = await middle();
 	await mouse(x, y, ['mousePressed']);
 	await mouse(x - 30, y, ['mouseMoved']);
 	await mouse(x - 30, y, ['mouseReleased']);

@@ -2609,6 +2609,9 @@ The keys at the left of the piano roll send `note` with `heard`: they sound and 
 scrolls with a finger. **Sound**, over both keyboards, reads and writes the part's `.s(...)` (`src/shared/partSound.ts`): one
 plain sound for the whole part. A sound that is a pattern of several is shown and not replaced.
 
+**A clip goes with its song.** The web page has one page for all its songs. When another song gets it, the clip window closes
+(`Viewport.songChanged`) and the host drops its editor (`PageShare.lost`), so a clip is never shown over a song it is not in.
+
 **Which view a clip opens in.** Under a finger with the song stopped, the hand's view: Pads or Piano. While the song plays, and with a mouse,
 the sequencer: Steps or Notes. The editor of the Rack always opens the sequencer.
 

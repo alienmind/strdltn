@@ -52,7 +52,7 @@ const typeOf = (message: unknown): string => (typeof message === 'object' && mes
 
 /** The id of the question that marks the end of the song before. The host's own ids are positive. */
 const OPENED = -1;
-const OF_A_SONG = new Set(['push', 'caret', 'cursor', 'state', 'evaluated', 'devices', 'clock', 'sliders']);
+const OF_A_SONG = new Set(['push', 'caret', 'cursor', 'state', 'evaluated', 'devices', 'clock', 'sliders', 'clipEditor', 'clipEditorClosed']);
 
 /**
  * The page of the songs. There is one, whatever number of songs is open: Strudel writes its scope into the page's
@@ -164,8 +164,9 @@ export class PageShare extends MountedPage {
 		}
 	}
 
-	/** Another song has the page: this one does not sound any more. */
+	/** Another song has the page: this one does not sound any more, and the window of its clip is gone. */
 	lost(): void {
+		this.receive({ type: 'clipEditorClosed' });
 		this.receive({ type: 'state', state: { started: false, audio: 'suspended', needsClick: false } });
 	}
 

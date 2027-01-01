@@ -122,7 +122,7 @@ export async function testPhone(tab, base, check) {
 	await press('Enter', 'Enter', 0, '\r');
 	check('a new file shows, as code: it has no clips', (await shows('its name', `document.querySelector('.phone-name').textContent.includes('mine')`)) && (await only('songs')) && (await shows('code', `document.querySelector('.phone-view.active')?.dataset.view === 'code'`)));
 	await testPads(tab, { touch, middle, shows, go, check });
-	await testPiano(tab, { touch, middle, shows, go, check });
+	await testPiano(tab, { touch, middle, shows, go, check, newTrack: () => row('.phone-name', 'New track') });
 	await row('.phone-name', 'On My Way');
 	check('the list of open files goes back to the demo', await shows('the demo', `document.querySelector('.phone-name').textContent.includes('On My Way')`));
 

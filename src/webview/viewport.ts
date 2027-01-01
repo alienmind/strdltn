@@ -109,6 +109,8 @@ export class Viewport {
 
 	/** The page has another song. */
 	songChanged(): void {
+		// Its clip is of the song before: its places in the code are not those of this one.
+		this.clip.close();
 		this.played = new PlayedCode();
 		this.strip.setChanged(false);
 		this.panes?.sync();

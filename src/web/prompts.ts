@@ -1,6 +1,7 @@
 // The questions of the extension and its notices: a message with buttons in the corner, a list to pick from, a field,
 // files from the computer, and how far something has come.
 import type { PickItem, Question, ToShell, Upload } from '../host/web/protocol';
+import { closeButton } from '../ui/closeButton';
 import { el } from '../ui/dom';
 import { isTouch } from '../ui/touch';
 import { openDialog } from './dialog';
@@ -74,11 +75,7 @@ export class Prompts {
 		};
 		// One without a question goes by itself. An error stays until it was seen.
 		const timer = buttons.length || level === 'error' ? undefined : setTimeout(done, NOTICE_MS);
-		const cross = el('button', 'action');
-		cross.innerHTML = iconHtml('close');
-		cross.title = 'Close';
-		cross.addEventListener('click', () => done());
-		notice.append(el('p', undefined, text), cross);
+		notice.append(el('p', undefined, text), closeButton(() => done()));
 		if (buttons.length) notice.append(this.buttons(buttons, done));
 	}
 

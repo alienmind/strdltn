@@ -78,9 +78,14 @@ export class Rail {
 		});
 		handle.addEventListener('pointerenter', (event) => mouse(event) && this.show(true));
 		root.addEventListener('pointerenter', () => clearTimeout(this.leaving));
-		root.addEventListener('pointerleave', (event) => {
-			if (mouse(event)) this.leaving = setTimeout(() => this.show(false), LEAVE_MS);
-		});
+		// The key too: a hand can go away from it before it was ever over the bar.
+		for (const node of [root, handle]) {
+			node.addEventListener('pointerleave', (event) => {
+				if (!mouse(event)) return;
+				clearTimeout(this.leaving);
+				this.leaving = setTimeout(() => this.show(false), LEAVE_MS);
+			});
+		}
 		root.addEventListener('keydown', (event) => {
 			if (event.key !== 'Escape') return;
 			event.stopPropagation();

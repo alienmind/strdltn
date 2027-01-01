@@ -182,6 +182,29 @@ async function pushOpens(t: Ctx, device: SimulatedSurface): Promise<void> {
 	expectTrue('CS15', 'a button under the display shows the devices of its part', await until(() => state().device?.part === 'kick', 3000));
 }
 
+/** The Drum Rack of the part in front opened from a Push: a row turned, and back. */
+async function pushDrumRack(t: Ctx, device: SimulatedSurface): Promise<void> {
+	const { api, until, expectTrue, demo } = t;
+	const page = () => {
+		const { screen } = api.surfaceState();
+		return screen.kind === 'page' ? screen : undefined;
+	};
+	api.surfaceHand(device.button(FIRST_DEVICE));
+	expectTrue('CS16', 'the Drum Rack is picked and the pads are its sounds', await until(() => !!page()?.names[0]?.on && !!api.surfaceState().pads?.includes('hh'), 3000));
+	api.surfaceHand(device.button(FIRST_DEVICE));
+	expectTrue('CS16', 'a second press opens it, with the row of a sound on the encoders', await until(() => !!page()?.title?.includes('Drum Rack: ') && page()?.cells[0]?.name === 'Length', 3000));
+	await t.shot('surface-drum-rack');
+	const before = await t.textLf(demo);
+	api.surfaceHand(device.level(3, 21));
+	expectTrue('CS16', 'an encoder gives the row a swing in the code', await until(async () => (await t.textLf(demo)) !== before && (await t.textLf(demo)).includes('.swingBy('), 4000));
+	expectTrue('CS16', 'the page stays open and the pads stay its sounds', !!page()?.title && !!api.surfaceState().pads);
+	// Turned all the way back: the row plays straight again.
+	api.surfaceHand(device.level(3, 64));
+	expectTrue('CS16', 'turned back the swing is gone', await until(async () => !(await t.textLf(demo)).includes('.swingBy('), 4000));
+	api.surfaceHand(device.button(FIRST_DEVICE));
+	expectTrue('CS16', 'the first button goes back to the devices', await until(() => !page()?.title, 2000));
+}
+
 /** The encoders on the devices of a part, and the pads on a Drum Rack. */
 async function pushDevices(t: Ctx): Promise<unknown> {
 	const { api, until, expect, expectTrue, demo } = t;
@@ -208,6 +231,7 @@ async function pushDevices(t: Ctx): Promise<unknown> {
 	await t.shot('surface-drum-pads');
 	await gesture(t, title, [{ click: true }]);
 	expectTrue('CS12', 'a second click gives the pads back to the Session', await until(() => !state().pads, 3000));
+	await pushDrumRack(t, device);
 	api.surfaceHand(device.button(MIX_VIEW));
 	expectTrue('CS10', 'Mix gives the encoders back to the levels', await until(() => !state().device, 3000));
 	return { before, pads };

@@ -59,6 +59,7 @@ function drawPage(raster: Raster, page: ScreenPage): void {
 	page.names.forEach((name, i) => name && drawName(raster, name, i * COLUMN, UPPER));
 	page.lower.forEach((name, i) => name && drawName(raster, name, i * COLUMN, LOWER));
 	if (page.title) raster.text(fitText(page.title, 'label', COLUMN * 6), WIDTH / 2, UPPER + 12, 'label', TEXT);
+	if (page.hint) raster.text(fitText(page.hint, 'label', WIDTH - 40), WIDTH / 2, KNOB, 'label', DIM);
 	page.cells.forEach((cell, i) => cell && drawCell(raster, cell, i * COLUMN));
 	if (page.curve) {
 		const { heights, color } = page.curve;

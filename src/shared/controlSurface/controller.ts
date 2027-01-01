@@ -1,10 +1,11 @@
 // One connected control surface: what its controls do to the song, its ring, and the lights it shows. The song is behind
 // `SurfaceHost`, the MIDI behind `send` and `receive`, so this runs in the extension host and in a page alike.
 import { type CellPress, pressCell } from '../sessionGrid.ts';
-import { ControlTurns, type DeviceControl, deviceRow, DRUM_RACK, type DeviceView } from './deviceControls.ts';
+import { ControlTurns, type DeviceControl, deviceRow, type DeviceView } from './deviceControls.ts';
 import { deviceLights } from './deviceLights.ts';
 import { drumLights, drumPadAt, type SurfacePads } from './drumPads.ts';
 import { type Level, LevelControls, type LevelMove } from './levels.ts';
+import { padsOn } from './drumRows.ts';
 import type { HoldKey, SurfaceAction, SurfaceProfile } from './model.ts';
 import { clampRing, moveRing, newRing, type Ring } from './ring.ts';
 import { beatOf, columnNow, type Light, surfaceLights, type SurfaceSession } from './sessionPads.ts';
@@ -31,6 +32,10 @@ export interface SurfaceRack {
 	/** The pads of the Drum Rack while the surface plays them. */
 	pads(): SurfacePads | undefined;
 	hit(sound: string): void;
+	/** The encoders of the open Drum Rack turn the row of this pad. */
+	pickPad(sound: string): void;
+	/** Gives a pad a row in the Sequence or takes it out, or switches its row off and on. */
+	changePad(sound: string, what: 'row' | 'mute'): void;
 }
 
 export interface SurfaceHost {
@@ -230,6 +235,8 @@ export class SurfaceController {
 		const pad = at === undefined ? undefined : pads.pads[at];
 		if (pad) {
 			rack.hit(pad.sound);
+			// As in Live, the pad that was played is the one to edit.
+			if (rack.devices()?.open) rack.pickPad(pad.sound);
 			this.hits.set(at!, this.now());
 			this.refresh();
 		}
@@ -250,19 +257,30 @@ export class SurfaceController {
 		const device = view.devices[at];
 		if (!device) return;
 		if (this.held.has('mute')) return device.switches ? rack.bypass(device.id) : this.host.say(`${device.title} cannot be switched off`);
-		// The Drum Rack has pads in place of controls: a second press gives them back to the clips.
-		if (at === view.picked && device.id !== DRUM_RACK) return rack.open(true);
+		if (at === view.picked) return rack.open(true);
 		rack.pick(device.id);
 	}
 
-	/** A part, its stop with Stop Clip, or a page of the open device. */
+	/** A part, its stop with Stop Clip, a page of the open device, or a pad of the open Drum Rack. */
 	private lower(session: SurfaceSession, index: number): void {
 		const { rack } = this.host;
 		const column = this.ringNow.column + index;
 		if (this.held.has('stop') || !this.host.selectPart) return this.stopPart(session, column);
 		const view = rack?.devices();
+		if (view?.open && view.drum) return this.pickPad(view, view.drum, index);
 		if (view?.open) return index < view.pages ? rack?.bank(index) : undefined;
 		if (session.parts[column]) this.host.selectPart(column);
+	}
+
+	/** Picks a pad; once more gives it a row. With Delete its row goes, with Mute it is switched off or on. */
+	private pickPad(view: DeviceView, drum: NonNullable<DeviceView['drum']>, index: number): void {
+		const { rack } = this.host;
+		const pad = padsOn(drum, view.page)[index];
+		if (!rack || !pad) return;
+		if (this.held.has('mute')) return pad.used ? rack.changePad(pad.sound, 'mute') : this.host.say(`${pad.sound} does not play in this part`);
+		if (this.held.has('delete')) return pad.used ? rack.changePad(pad.sound, 'row') : undefined;
+		if (drum.pads[drum.picked] === pad && !pad.used) return rack.changePad(pad.sound, 'row');
+		rack.pickPad(pad.sound);
 	}
 
 	private hold(session: SurfaceSession, { key }: Extract<SurfaceAction, { type: 'hold' }>): void {

@@ -5,6 +5,7 @@ import { readDrumPart } from '../rack/drums.ts';
 import { readRack } from '../rack/read.ts';
 import { SurfaceController, type SurfaceHost, type SurfaceRack } from './controller.ts';
 import { ControlTurns, type DeviceControl, DevicePicker, type DeviceView, DRUM_RACK } from './deviceControls.ts';
+import { padChange, rowChanges } from './drumRows.ts';
 import { drumPadAt, surfacePads, type SurfacePads } from './drumPads.ts';
 import { LAUNCHKEY_MK3 } from './launchkey.ts';
 import type { SurfaceProfile } from './model.ts';
@@ -53,6 +54,8 @@ class FakeRack implements SurfaceRack {
 	songHas = ([, controller = 0]: readonly number[]) => this.mapped.has(controller);
 	pads = (): SurfacePads | undefined => (this.playPads && this.rack.drums ? surfacePads('drums', this.rack.drums, '#ff0000') : undefined);
 	hit = (sound: string) => void this.calls.push(`hit ${sound}`);
+	pickPad = (sound: string) => this.picker.pickPad(this.view(), sound);
+	changePad = (sound: string, what: 'row' | 'mute') => void this.calls.push(`${what} ${sound}`);
 	taken = () => this.calls.splice(0);
 }
 
@@ -249,11 +252,58 @@ test('Push: a second press opens a device, its pages are under the screen, and t
 	assert.deepEqual([rack.view().open, rack.view().devices[rack.view().picked]?.id], [false, FILTER.id]);
 });
 
-test('Push: the Drum Rack does not open', () => {
-	const rack = new FakeRack(DRUMS);
-	const { device, hand } = onPush(rack);
+/** A drum part whose machine has more pads than buttons under the display. */
+const KIT = ['bd', 'sd', 'rim', 'cp', 'lt', 'mt', 'ht', 'hh', 'oh', 'cr'];
+const MACHINE: RackView = { ...DRUMS, drums: { ...DRUMS.drums!, drumRack: { ...DRUMS.drums!.drumRack, kit: KIT } } };
+
+test('Push: an open Drum Rack has its pads under the screen and the row of one on the encoders', () => {
+	const rack = new FakeRack(MACHINE);
+	const { device, hand, held } = onPush(rack);
 	hand([...device.button(102), ...device.button(102)]);
+	assert.deepEqual([rack.view().open, rack.view().pages], [true, 2]);
+	assert.deepEqual(rack.view().controls.map((c) => c.label), ['Length', 'Rate', 'Direction', 'Swing', 'Hits', 'Over', 'Rotate']);
+	assert.deepEqual(rack.view().controls.slice(0, 5).map((c) => c.text), ['16', '16', 'Forward', 'Off', '1']);
+	hand(device.button(21));
+	assert.equal(rack.view().drum!.pads[rack.view().drum!.picked]!.sound, 'sd');
+	hand(device.level(0, 21));
+	assert.match(rack.taken()[0]!, /^length \d+$/);
+	hand(device.button(22));
+	assert.deepEqual([rack.view().controls.length, rack.taken()], [0, []], 'rim has no row');
+	hand(device.button(22));
+	held(DELETE, device.button(20));
+	held(MUTE, [...device.button(21), ...device.button(22)]);
+	assert.deepEqual(rack.taken(), ['row rim', 'row bd', 'mute sd', 'say rim does not play in this part']);
+	hand(device.button(63));
+	assert.deepEqual([rack.view().page, rack.view().drum!.picked], [1, 2], 'Page shows the other pads and keeps the picked one');
+	rack.playPads = true;
+	hand(device.press(1, 7));
+	assert.deepEqual([rack.taken(), rack.view().drum!.picked, rack.view().page], [['hit sd'], 1, 0], 'the pad that was played is picked');
+	hand(device.button(102));
 	assert.deepEqual([rack.view().open, rack.view().picked], [false, 0]);
+});
+
+test('the turned controls of a row are changes of the Sequence', () => {
+	const drums = MACHINE.drums!;
+	const turned = (values: Record<string, number>) => rowChanges(drums, 'sd', new Map(Object.entries(values)));
+	assert.deepEqual(turned({ length: 12, dir: 2, swing: 0.1 }), [{ row: 1, length: 12 }, { row: 1, dir: 'pingpong' }, { row: 1, swing: 0.1 }]);
+	assert.deepEqual(turned({ k: 9, n: 8 }).map((change) => 'euclid' in change && [change.euclid.k, change.euclid.n]), [[8, 8]]);
+	assert.deepEqual(turned({ dir: 0 }), [{ row: 1, dir: 'forward' }]);
+	assert.deepEqual(rowChanges(drums, 'rim', new Map([['length', 3]])), []);
+	assert.deepEqual([padChange(drums, 'sd', 'mute'), padChange(drums, 'rim', 'mute'), padChange(drums, 'rim', 'row')], [{ row: 1, muted: true }, undefined, { pad: 'rim' }]);
+});
+
+test('the screen of an open Drum Rack names the pads and says how to add one', () => {
+	const rack = new FakeRack(MACHINE);
+	const frame = { session: { parts: [{ name: 'drums', muted: false }] }, ring: { column: 0 }, selected: 0, fingers: new Set<number>() };
+	rack.pick(DRUM_RACK);
+	rack.open(true);
+	rack.pickPad('rim');
+	const page = devicePage(rack.view(), MACHINE, frame);
+	assert.ok(page.kind === 'page');
+	assert.deepEqual(page.lower.slice(0, 3).map((name) => name && [name.text, !!name.on, !!name.off]), [['bd', false, false], ['sd', false, false], ['rim', true, true]]);
+	assert.match(page.hint ?? '', /^rim does not play/);
+	assert.match(page.title ?? '', /: Drum Rack: rim$/);
+	assert.equal(screenFrame(page).length, 160 * 2048);
 });
 
 test('Push: a button under the screen selects its part, with Stop Clip it stops it', () => {

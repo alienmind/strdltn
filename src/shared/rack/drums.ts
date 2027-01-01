@@ -13,7 +13,7 @@ import { drumBase, type PadMap, padNotes } from '../gmDrums.ts';
 import type { PadView } from '../padTaps.ts';
 import { findTagComment, tagCommentEdit } from '../tagComment.ts';
 import { drumEdits, type DrumRow, type Drums, readDrums, ringOf, setEuclid, toggleStep } from '../steps.ts';
-import { isRowSoloed, reverseRow, type RowDir, setDir, setLength, setRate, setSwing } from '../stepRows.ts';
+import { isRowSoloed, reverseRow, type RowDir, setDir, setLength, setMuted, setRate, setSwing } from '../stepRows.ts';
 import { callsHelp } from './help.ts';
 import type { FunctionDoc } from '../catalog.ts';
 import type { CardHelp, Rack } from './types.ts';
@@ -117,7 +117,7 @@ export function withNotes(shown: string[], sounds: readonly string[], pads: PadM
 
 /**
  * A cell or a ring of the Sequence, or a pad of the Drum Rack: `pad` turns the sound's row on or off. `length` (a drag
- * on the row), `rate`, `reverse`, `dir` and `swing` set how a row plays (stepRows.ts).
+ * on the row), `rate`, `reverse`, `dir`, `swing` and `muted` set how a row plays (stepRows.ts).
  */
 export type SequenceChange =
 	| { row: number; step: number }
@@ -127,6 +127,7 @@ export type SequenceChange =
 	| { row: number; reverse: true }
 	| { row: number; dir: RowDir | 'forward' }
 	| { row: number; swing: number }
+	| { row: number; muted: boolean }
 	| { pad: string };
 
 /**
@@ -159,6 +160,7 @@ function changed(drums: Drums, change: Exclude<SequenceChange, { pad: string }>)
 	if ('reverse' in change) return reverseRow(drums, row);
 	if ('dir' in change) return ['backward', 'pingpong', 'random', 'forward'].includes(change.dir) ? setDir(drums, row, change.dir === 'forward' ? undefined : change.dir) : undefined;
 	if ('swing' in change) return Number.isFinite(change.swing) ? setSwing(drums, row, change.swing) : undefined;
+	if ('muted' in change) return setMuted(drums, row, !!change.muted);
 	return undefined;
 }
 

@@ -7,6 +7,7 @@ import { fromNorm, type KnobRange, originNorm, toNorm } from '../knobMath.ts';
 import { melodyClaims } from '../rack/calls.ts';
 import { shownPattern, shownValue } from '../rack/shownValue.ts';
 import type { RackCard, RackParam } from '../rack/types.ts';
+import { type DrumView, drumView, padPage, rowControls } from './drumRows.ts';
 
 /** The controls a surface has at once: Push's encoders, a Launchkey's pots. */
 export const PAGE = 8;
@@ -53,6 +54,8 @@ export interface DeviceView {
 	/** The picked device has the display to itself. */
 	open: boolean;
 	controls: DeviceControl[];
+	/** The pads while the picked device is the Drum Rack. Open, its pages are the pads' and the controls the row of the picked pad. */
+	drum?: DrumView;
 }
 
 /** The devices a surface shows: the cards the Rack draws, with the Drum Rack first in a drum part. */
@@ -80,11 +83,13 @@ function controlOf(card: RackCard, param: RackParam, live: LiveValue): DeviceCon
 }
 
 /** The value a control has now when the code does not say it yet: a hand is on it. */
-export type LiveValue = (card: string, param: RackParam) => number | undefined;
+export type LiveValue = (card: string, param: Pick<RackParam, 'name' | 'slider'>) => number | undefined;
 
 /** Which device of each part is picked and which page of its controls is shown. */
 export class DevicePicker {
 	private readonly picks = new Map<string, { id: string; page: number }>();
+	/** The pad picked in the Drum Rack of each part. */
+	private readonly pads = new Map<string, string>();
 	private opened: { key: string; id: string } | undefined;
 
 	view(rack: RackView, live: LiveValue = () => undefined): DeviceView {
@@ -95,11 +100,13 @@ export class DevicePicker {
 		const found = cards.findIndex(({ device }) => device.id === pick?.id);
 		// Until a hand picks one: the first device with something to turn.
 		const picked = found >= 0 ? found : Math.max(0, controls.findIndex((list) => list.some((c) => !c.fixed)));
+		const id = cards[picked]?.device.id;
+		const open = this.opened?.key === key && this.opened.id === id;
+		const drum = id === DRUM_RACK && rack.drums ? drumView(rack.drums, this.pads.get(key)) : undefined;
 		const all = controls[picked] ?? [];
-		const pages = Math.max(1, Math.ceil(all.length / PAGE));
+		const pages = Math.max(1, Math.ceil((drum && open ? drum.pads.length : all.length) / PAGE));
 		const page = Math.min(found >= 0 ? pick!.page : 0, pages - 1);
 		const card = cards[picked]?.card;
-		const { opened } = this;
 		return {
 			key,
 			part: rack.name,
@@ -110,8 +117,9 @@ export class DevicePicker {
 			page,
 			pages,
 			banks: Array.from({ length: pages }, (_, i) => all[i * PAGE]?.label ?? ''),
-			open: opened?.key === key && opened.id === card?.id,
-			controls: all.slice(page * PAGE, (page + 1) * PAGE),
+			open,
+			controls: drum && open ? rowControls(rack.drums!, drum.pads[drum.picked]?.sound ?? '', live) : all.slice(page * PAGE, (page + 1) * PAGE),
+			...(drum ? { drum } : {}),
 		};
 	}
 
@@ -122,9 +130,18 @@ export class DevicePicker {
 
 	/** Gives the display to the picked device. */
 	open(view: DeviceView): void {
-		if (!view.card) return;
-		this.pick(view.key, view.card.id, view.page);
-		this.opened = { key: view.key, id: view.card.id };
+		const device = view.devices[view.picked];
+		if (!device) return;
+		this.pick(view.key, device.id, view.drum ? padPage(view.drum) : view.page);
+		this.opened = { key: view.key, id: device.id };
+	}
+
+	/** The encoders turn the row of this pad, and its page shows. */
+	pickPad(view: DeviceView, sound: string): void {
+		const at = view.drum?.pads.findIndex((pad) => pad.sound === sound) ?? -1;
+		if (!view.drum || at < 0) return;
+		this.pads.set(view.key, sound);
+		this.pick(view.key, DRUM_RACK, padPage({ ...view.drum, picked: at }));
 	}
 
 	/** Back to the row of devices, on the same one. */

@@ -6,9 +6,11 @@ import type { FromDevices, RackView, ToDevices } from '../shared/devices';
 import type { SurfaceRack } from '../shared/controlSurface/controller';
 import { type DeviceControl, DevicePicker, type DeviceView, DRUM_RACK } from '../shared/controlSurface/deviceControls';
 import { surfacePads, type SurfacePads } from '../shared/controlSurface/drumPads';
+import { padChange, padOf, rowChanges } from '../shared/controlSurface/drumRows';
 import { devicePage, type ScreenFrame, type ScreenView } from '../shared/controlSurface/screen/view';
 import { ViewFront, type SurfaceView } from '../shared/controlSurface/viewFront';
 import { findKnobs } from '../shared/knob';
+import type { SequenceChange } from '../shared/rack/drums';
 import type { RackChange, RackParam } from '../shared/rack/types';
 import { viewMessageProblem } from '../shared/viewMessages';
 import { onStrudelSelection } from './editorSelection';
@@ -37,6 +39,8 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	private readonly live = new Map<string, { value: number; at: number }>();
 	private pending = new Map<string, RackChange>();
 	private pendingChain = 0;
+	/** The row of a Drum Rack being turned: its values by the name of the control. */
+	private row?: { rack: RackView; sound: string; turned: Map<string, number> };
 	private timer?: ReturnType<typeof setTimeout>;
 	/** The CCs the song's sliders have (`.knob(cc)`), as of `version`. */
 	private knobs?: { document: Song; version: number; ccs: ReadonlySet<number> };
@@ -136,7 +140,7 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		return rack && view ? devicePage(view, rack, frame) : { kind: 'text', title: 'Devices', line: 'Press a button below to see the devices of a part' };
 	}
 
-	private liveValue(rack: RackView, card: string, param: RackParam): number | undefined {
+	private liveValue(rack: RackView, card: string, param: Pick<RackParam, 'name' | 'slider'>): number | undefined {
 		const heard = this.live.get(param.slider === undefined ? this.key(rack.name, card, param.name) : `${param.slider}`);
 		return heard && Date.now() - heard.at < LIVE_MS ? heard.value : undefined;
 	}
@@ -149,13 +153,14 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		const view = this.shown();
 		if (!view) return;
 		this.picker.pick(view.key, id);
-		this.setPads(id === DRUM_RACK && this.padsOf !== view.part ? view.part : undefined);
+		this.setPads(id === DRUM_RACK ? view.part : undefined);
 	}
 
 	open(on: boolean): void {
 		const view = this.shown();
-		if (on && view) this.picker.open(view);
-		else this.picker.close();
+		if (!on || !view) return this.picker.close();
+		this.picker.open(view);
+		if (view.drum) this.setPads(view.part);
 	}
 
 	bypass(id: string): void {
@@ -186,6 +191,8 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 			this.live.set(`${control.slider}`, { value, at });
 			return void this.p.rack.handle({ type: 'rackKnob', changes: [change], phase: 'move', chain: rack.chain });
 		}
+		const sound = padOf(control.card);
+		if (sound !== undefined) return this.turnRow(rack, sound, control, value);
 		if (this.pendingChain !== rack.chain) this.write();
 		const key = this.key(rack.name, control.card, control.param);
 		this.live.set(key, { value, at });
@@ -195,8 +202,33 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		this.timer = setTimeout(() => this.write(), SETTLE_MS);
 	}
 
+	/** How a row of the Sequence plays is in the string of the part: written when the hand rests, as a plain number is. */
+	private turnRow(rack: RackView, sound: string, control: DeviceControl, value: number): void {
+		if (this.row?.sound !== sound || this.row.rack.chain !== rack.chain) this.write();
+		this.row ??= { rack, sound, turned: new Map() };
+		this.row.turned.set(control.param, value);
+		this.live.set(this.key(rack.name, control.card, control.param), { value, at: Date.now() });
+		clearTimeout(this.timer);
+		this.timer = setTimeout(() => this.write(), SETTLE_MS);
+	}
+
+	/** One after the other: each change is worked out from the code the one before left. */
+	private async writeRow(): Promise<void> {
+		const { row } = this;
+		this.row = undefined;
+		if (!row) return;
+		const rack = this.racks.find((r) => r.chain === row.rack.chain && r.name === row.rack.name);
+		if (rack?.drums) for (const change of rowChanges(rack.drums, row.sound, row.turned)) await this.sequence(rack, change);
+	}
+
+	private async sequence(rack: RackView, change: SequenceChange): Promise<void> {
+		const clip = rack.drums?.sequence.clip;
+		await this.p.rack.handle({ type: 'rackStep', change, chain: rack.chain, ...(clip ? { clip } : {}) });
+	}
+
 	private write(): void {
 		clearTimeout(this.timer);
+		void this.writeRow();
 		if (!this.pending.size) return;
 		const changes = [...this.pending.values()];
 		this.pending = new Map();
@@ -224,6 +256,18 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		const document = this.p.mixer.front();
 		const rack = this.racks.find((r) => r.name === this.padsOf);
 		if (document && rack) this.p.padTaps.tap(document, rack.chain, sound);
+	}
+
+	pickPad(sound: string): void {
+		const view = this.shown();
+		if (view) this.picker.pickPad(view, sound);
+	}
+
+	changePad(sound: string, what: 'row' | 'mute'): void {
+		const { rack } = this;
+		const change = rack?.drums && padChange(rack.drums, sound, what);
+		this.write();
+		if (rack && change) void this.sequence(rack, change);
 	}
 
 	private play(part: string | undefined): void {

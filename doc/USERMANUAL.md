@@ -692,6 +692,9 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
   off or on. Hold **Shift** to turn finely. Hold **Delete** and touch an encoder to set its control back. Hold **Stop Clip** and press a button under
   the display to stop that part; Shift and Stop Clip stops them all.
 - **Drum pads.** Click the title Drum Rack in the Devices: the pads play its sounds. The red arrow of the card keeps what you played. A click elsewhere gives them back to the clips.
+- **Drum Rack on a Push.** Its button gives the pads to the drums; once more opens it. The buttons under the display are then its sounds, and the encoders set the row of the
+  chosen one: how long it is, its rate, direction and swing, and how many hits it spreads over how many steps. Press a grey sound twice to add it. Hold **Delete** and press a sound to
+  take it out, **Mute** to silence it.
 - **Push's screen** shows the picked device or the levels. In VS Code it needs nothing. On the web it works in Chrome and Edge: click
   "Push screen" in the status line once and pick the device.
 

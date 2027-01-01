@@ -5169,6 +5169,7 @@ simulated device only.
 | `ring.ts`, `sessionPads.ts`, `levels.ts` | The frame, the light of each pad, faders with pickup and encoders |
 | `songSession.ts` | The Session and the levels of a song, from its lanes and its code |
 | `deviceControls.ts`, `drumPads.ts`, `viewFront.ts` | The devices of a part under the encoders, the pads of a Drum Rack, and which view the encoders follow |
+| `drumRows.ts` | The open Drum Rack: its pads under the display and the row of one on the encoders |
 | `screen/` | What the screen of a Push shows (`view.ts`), its picture (`draw.ts`, `raster.ts`) and the sender (`sender.ts`) |
 | `deviceLights.ts` | The lights of a Push's buttons around its display |
 | `controller.ts`, `surfaces.ts` | One connected device on a `SurfaceHost`; all of them, as they are plugged in and out |
@@ -5226,13 +5227,18 @@ with pickup, but a pot the song has a `.knob(cc)` for stays with the song, and s
 second press opens that device: then its pages of 8 controls are under the display, each by the name of its first control, and
 the first button over it goes back. `DevicePicker` holds which device is picked, its page and whether it is open. All of it is
 view state: the code is only written by a turn, by Mute and a device (`rackBypass`, the power light of the card) and by Delete and a touch
-(the control's own default). Shift makes a turn count a tenth. The Drum Rack does not open: its second press
-gives the pads back to the clips. The arrows move the frame also here, unlike in Live, because the pads stay on the clips.
+(the control's own default). Shift makes a turn count a tenth. The arrows move the frame also here, unlike in Live, because the pads stay on the clips.
 `deviceLights.ts` works out the lights of these buttons. Mute, Delete, Stop Clip and the touch of the encoders have the numbers of Ableton's manual for Push 2;
 that a Push 3 sends the same is expected, not tried.
 
 The cards are read only while the Devices view is in sight, or while a surface shows them (`ControlSurfaces.showsDevices`): with the
 view hidden its screen and its encoders would have the values from before the last edit.
+
+**The Drum Rack opened.** Its first press picks it and gives it the pads, the second opens it. Then the buttons under the display are its pads, 8 at a time
+(Page for the others), and the encoders are how the row of the picked pad plays: length, rate, direction, swing, and the Euclid ring as Hits, Over and Rotate
+(`rowControls`). The pad that was played last is picked. A turn is a `SequenceChange` as the Sequence card sends it (`rackStep`), written 300 ms after the hand rests.
+Hits comes first for a row without a hit, which is not in the string yet, and for steps set by hand that make no ring: the encoders that need one say so.
+A pad without a row gets one by a second press of its button; Delete takes a row out and Mute switches it (`.hush()`). Another device or part gives the pads back to the clips.
 
 **The pads of a Drum Rack.** A click on the title of the Drum Rack gives the pads to its sounds: the 4 x 4 pads at the bottom left of
 a Push, both halves of a Launchkey. A hit is a tap as on the screen ("Pads played by hand"): heard at once, recorded while the part

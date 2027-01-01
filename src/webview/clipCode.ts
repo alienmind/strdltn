@@ -15,10 +15,11 @@ export function showClipCode(parent: HTMLElement, { state, from, to, go }: { sta
 	body.title = 'Click to go to this place of the code';
 	const shown = withoutInlineWidgets(state).update({
 		effects: StateEffect.appendConfig.of([EditorView.editable.of(false), EditorState.readOnly.of(true)]),
-		selection: EditorSelection.range(from, to),
+		// The text can be shorter than when the clip was read: a place past its end throws.
+		selection: EditorSelection.range(Math.min(from, state.doc.length), Math.min(to, state.doc.length)),
 	}).state;
 	const view = new EditorView({ state: shown, parent: body });
-	view.dispatch({ effects: EditorView.scrollIntoView(from, { y: 'start', yMargin: 24 }) });
+	view.dispatch({ effects: EditorView.scrollIntoView(shown.selection.main.from, { y: 'start', yMargin: 24 }) });
 	body.addEventListener('click', (event) => go(view.posAtCoords({ x: event.clientX, y: event.clientY }) ?? from));
 	return { dispose: () => view.destroy() };
 }

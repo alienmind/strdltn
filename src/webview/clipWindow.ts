@@ -10,6 +10,7 @@ import type { FromClipPopup, ToClipPopup } from '../shared/clipView';
 import { type SongKey, songKeyOf } from '../shared/songKeys';
 import type { SampleFile } from '../shared/sampleClip';
 import { takeAudioDrop } from '../ui/audioFiles';
+import { closeButton } from '../ui/closeButton';
 import { el } from '../ui/dom';
 import { layerOpened } from '../ui/layer';
 import { isTouch } from '../ui/touch';
@@ -214,7 +215,7 @@ export class ClipWindow {
 		const views = el('span', 'clip-window-views');
 		const looks: ClipLook[] = [...new Set<ClipLook>([facts.look, ...(facts.editor ? [facts.editor] : []), ...(facts.editor ? [instrumentOf(facts.editor)] : []), 'code'])];
 		for (const look of looks) views.append(button(LOOKS[look], TITLES[look] ?? `Show the clip as ${LOOKS[look].toLowerCase()}`, () => this.show(look), look === this.look));
-		const close = button('Close', 'Close (Escape)', () => this.close());
+		const close = closeButton(() => this.close(), 'Close (Escape)');
 		close.classList.add('clip-window-close');
 		this.head.replaceChildren(...parts, el('span', 'gap'), ...(looks.length > 1 ? [views] : []), close);
 	}

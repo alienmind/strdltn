@@ -12,7 +12,7 @@ const BEAT = 500;
 const CLIP = '.clip-window .clip-editor';
 
 /** `touch` and `middle` are those of the phone's test. The song in front is overwritten. */
-export async function testPiano({ js, click, shot, heard, send }, { touch, middle, shows, go, check }) {
+export async function testPiano({ js, click, shot, heard, send }, { touch, middle, shows, go, check, newTrack }) {
 	const text = () => js(`__strdltnTest.text()`);
 	const at = async (point) => {
 		await touch('touchStart', point);
@@ -118,5 +118,21 @@ export async function testPiano({ js, click, shot, heard, send }, { touch, middl
 	await shot('web-piano-sideways');
 	await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
 	await click('.strip .stop');
+
+	// Another song comes while the clip is open. It is much shorter: a place in the code of the clip is past its end.
+	await js(`${VIEW}.dispatch({ changes: { from: 0, insert: '// a long line before the part\\n'.repeat(20) } })`);
+	await look('Notes');
+	await js(`document.querySelector('.clip-window-head').scrollIntoView()`);
+	check('the cross of the clip is in the middle of its button', await js(`(() => { const button = document.querySelector('.clip-window-close').getBoundingClientRect(); const cross = document.querySelector('.clip-window-close svg').getBoundingClientRect(); return Math.abs(button.x + button.width / 2 - cross.x - cross.width / 2) < 1 && Math.abs(button.y + button.height / 2 - cross.y - cross.height / 2) < 1; })()`));
+	await newTrack();
+	check('the clip of the song before goes with it', (await shows('the new song', `__strdltnTest.text().includes('@title New Track')`)) && !(await js(open)), await text());
+	await go('session');
+	await shows('its clip', `${slot}?.textContent.toLowerCase().includes('bd') || !!${slot}`);
+	await sleep(500);
+	await twice(slot);
+	await shows('the pads', `document.querySelectorAll('${CLIP} .pad').length === 16`);
+	await look('Code');
+	check('its own clip opens, and shows its code', await shows('the code', `document.querySelector('.clip-window:not([hidden])[data-look="code"] .cm-content')?.textContent.includes('$kick')`));
+	await shot('web-clip-code');
 	await click('.clip-window-close');
 }

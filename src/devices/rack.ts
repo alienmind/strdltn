@@ -59,6 +59,8 @@ export class RackPanel {
 	private mapping = false;
 	private padsPlayed = false;
 	private drawing?: RackDrawing;
+	/** The part that was drawn last. */
+	private drawnPart?: string;
 	/** What the calls of the part did, as the engine said last: a redraw shows it again. */
 	private lensKnown: { cards: LensCards; waiting: boolean } = { cards: {}, waiting: true };
 	private readonly modMap = new ModMap(this.root, () => this.view, (message) => this.post(message));
@@ -196,6 +198,8 @@ export class RackPanel {
 
 	private draw(): void {
 		const view = this.view;
+		const left = view && this.drawnPart === this.foldKey(view) ? this.body.scrollLeft : 0;
+		this.drawnPart = view && this.foldKey(view);
 		this.modMap.stop();
 		this.head.replaceChildren();
 		this.ms.replaceChildren();
@@ -225,6 +229,14 @@ export class RackPanel {
 		this.sizes.fit();
 		this.drawCcBadges(view);
 		this.drawMuteSolo(view);
+		this.keepPlace(left);
+	}
+
+	/** The cards stay where they were under a finger. Once more in the next frame: some get their width only when they are laid out. */
+	private keepPlace(left: number): void {
+		if (!left) return;
+		this.body.scrollLeft = left;
+		requestAnimationFrame(() => (this.body.scrollLeft = left));
 	}
 
 	/** M over S, then L and A (src/ui/liveArm.ts), as the Faders view has them: a click writes the part's label or `.midiin`, or arms it. */

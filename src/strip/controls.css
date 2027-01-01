@@ -309,9 +309,9 @@
 	font-style: italic;
 }
 
-/* Bars and BPM as two compact cells, each as tall as the readout: a small label over the value, as Live
+/* Bars, BPM and Quantization as compact cells, each as tall as the readout: a small label over the value, as Live
    shows its tempo field. The label of BPM is still the tap button. */
-.controls .song-length, .controls .bpm {
+.controls :is(.song-length, .bpm, .song-quantize) {
 	box-sizing: border-box;
 	height: var(--controls-row);
 	min-width: 0;
@@ -326,7 +326,7 @@
 	border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-hover));
 	box-shadow: var(--strdltn-inset-deep);
 }
-.controls .song-length:focus-within, .controls .bpm:focus-within { border-color: var(--vscode-focusBorder); }
+.controls :is(.song-length, .bpm, .song-quantize):focus-within { border-color: var(--vscode-focusBorder); }
 .controls .song-length-label, .controls .bpm button.tap-btn {
 	align-self: flex-start;
 	width: auto;
@@ -354,21 +354,6 @@
 	text-align: right;
 }
 
-/* The Quantization menu: a cell as Bars and BPM are, its label over a borderless select. */
-.controls .song-quantize {
-	box-sizing: border-box;
-	min-width: 0;
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	gap: 1px;
-	padding: 1px 5px;
-	border-radius: 6px;
-	background: var(--strdltn-surface-recessed);
-	border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-hover));
-	box-shadow: var(--strdltn-inset-deep);
-}
-.controls .song-quantize:focus-within { border-color: var(--vscode-focusBorder); }
 .controls .song-quantize select {
 	height: 14px;
 	padding: 0;

@@ -3,6 +3,7 @@
 // in everything that is as long as the song: the selectors and masks of the parts, the `arrange()` calls, the automation
 // curves, other `<...>` strings that last the whole song (a gain by scene), `// @length` and the list of scenes. A pattern
 // shorter than the song goes on looping and is left alone.
+import { snippetPlace } from './knob.ts';
 import { type AstNode as Node, parseSong } from './ast.ts';
 import { retimeCurves, type Stretch } from './autoCode.ts';
 import { miniOf } from './callSpine.ts';
@@ -263,6 +264,12 @@ function firstScenes(song: string, scenes: readonly { label: string; cycles: num
 	return sameScenes(parseArrangement(code).sections, wanted) ? { code, counted: 0 } : { refused: 'the scenes of this song are made by code: change them there' };
 }
 
+/** Under the comments that open the file, unless they stand right on a part: then they are its tags, and the first line is the place. */
+function underHeader(song: string): number {
+	const at = snippetPlace(song);
+	return /^\r?\n/.test(song.slice(at)) ? at : 0;
+}
+
 /** Scene `index` under another name; the list of scenes is where a song keeps them. */
 export function renameScene(song: string, index: number, label: string): SceneEditResult {
 	const { sections } = parseArrangement(song);
@@ -270,7 +277,7 @@ export function renameScene(song: string, index: number, label: string): SceneEd
 	const wanted = sections.map((section, i) => (i === index ? { ...section, label } : section));
 	const total = sections.reduce((sum, section) => sum + section.cycles, 0);
 	const [edit] = sceneListEdit(song, total, wanted);
-	const code = edit ? song.slice(0, edit.from) + edit.insert + song.slice(edit.to) : writeScenes(song, wanted, selectorBounds(litCode(song))?.at ?? 0);
+	const code = edit ? song.slice(0, edit.from) + edit.insert + song.slice(edit.to) : writeScenes(song, wanted, selectorBounds(litCode(song))?.at ?? underHeader(song));
 	return sameScenes(parseArrangement(code).sections, wanted) ? { code, counted: 0 } : { refused: 'a scene is named with letters and digits, a capital first, and only in a song whose parts are in clips' };
 }
 
@@ -283,10 +290,10 @@ function write(song: string, retime: Retime, wanted: readonly ArrangementSection
 	if (!sorted) return { refused: 'an automation curve overlaps a selector' };
 	const after = [...sorted].sort((a, b) => b.from - a.from).reduce((text, { from, to, insert }) => text.slice(0, from) + insert + text.slice(to), song);
 	if (sameScenes(parseArrangement(after).sections, wanted)) return { code: after, counted: parts.counted };
-	const listed = writeScenes(after, wanted, selectorBounds(after)?.at ?? 0);
-	if (sameScenes(parseArrangement(listed).sections, wanted)) return { code: listed, counted: parts.counted };
 	// One `arrange()` names its sections itself, a new one too.
 	const bars = (sections: readonly ArrangementSection[]) => sections.map(({ cycles }) => cycles).join();
 	if (retime.op === 'insert' && bars(parseArrangement(after).sections) === bars(wanted)) return { code: after, counted: parts.counted };
+	const listed = writeScenes(after, wanted, selectorBounds(after)?.at ?? 0);
+	if (sameScenes(parseArrangement(listed).sections, wanted)) return { code: listed, counted: parts.counted };
 	return { refused: 'the scenes of this song are made by code: change them there' };
 }

@@ -202,8 +202,8 @@ export function parseArrangement(code: string): { lengthCycles?: number; section
 	}
 
 	if (best.length) {
-		const total = best.reduce((sum, s) => sum + s.cycles, 0);
-		return { lengthCycles: validHeader ?? total, sections: best, lengthFixed: ARRANGED_LENGTH };
+		const total = songLength(best);
+		return { lengthCycles: validHeader ?? total, sections: renamed(best, listedScenes(code, total)), lengthFixed: ARRANGED_LENGTH };
 	}
 	const named = validHeader ? (listedScenes(code, validHeader) ?? typedScenes(code)) : undefined;
 	if (named) return { lengthCycles: songLength(named), sections: named };
@@ -226,6 +226,10 @@ export function keepScenes(before: string, after: string): string {
 	const listed = writeScenes(after, sections, found.at);
 	return same(parseArrangement(listed).sections) ? listed : after;
 }
+
+/** The sections of an `arrange()` under the names a comment lists for the same bars: a scene renamed by hand. The code there has no place for a name. */
+const renamed = (sections: ArrangementSection[], listed: ArrangementSection[] | undefined) =>
+	listed?.length === sections.length && listed.every(({ cycles }, i) => cycles === sections[i]?.cycles) ? sections.map((section, i) => ({ ...section, label: listed[i]?.label ?? section.label })) : sections;
 
 const songLength = (sections: ArrangementSection[]) => sections.reduce((sum, s) => sum + s.cycles, 0);
 

@@ -143,6 +143,20 @@ test('a scene gets another name', () => {
 	assert.match('code' in unlisted ? scenes(unlisted.code) : unlisted.refused, /^START 0 4, /);
 });
 
+test('a scene made by one arrange() gets a name from a comment', () => {
+	const song = '// @title New Track\n\nsetcpm(120/4)\n\n// $kick: s("bd*4")\nconst kick = s("bd*4")\n// @drums oh cp\n$kick: arrange([6, silence])\n';
+	assert.equal(scenes(song), 'silence 0 6');
+	const named = renameScene(song, 0, 'Intro');
+	assert.ok('code' in named);
+	assert.equal(scenes(named.code), 'Intro 0 6');
+	assert.ok(named.code.startsWith('// @title New Track\n// Intro 6 = 6 bars\n\n'));
+	assert.match(named.code, /\/\/ @drums oh cp\n\$kick/, 'the tags of the part stay on it');
+	const again = renameScene(named.code, 0, 'Drop');
+	assert.equal('code' in again && scenes(again.code), 'Drop 0 6');
+	assert.equal('code' in again && again.code.match(/= 6 bars/g)?.length, 1);
+	assert.equal(scenes(named.code.replace('[6, silence]', '[6, silence], [2, kick]')), 'silence 0 6, kick 6 2', 'a list of other bars names nothing');
+});
+
 test('a number of a sound that happens to be the old length is no count of bars', () => {
 	const song = (call: string) => `// @length 12\n// S1 4, S2 8 = 12 bars\n$a: note("c3").s("sine").${call}`;
 	const count = (call: string) => run(song(call), { op: 'duplicate', first: 0, last: 0 }).counted;

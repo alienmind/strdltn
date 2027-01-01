@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { shippedSong } from '../test/shippedSong.ts';
 import { clipGesture } from './clipEdit.ts';
 import { keepScenes, parseArrangement } from './controls.ts';
 import { partForms } from './partClips.ts';
@@ -54,7 +54,7 @@ test('a clip taken out of a scene leaves the scenes as they were', () => {
 });
 
 test('the Session demo has its scenes by name, and every part is made of clips', () => {
-	const code = readFileSync('content/demos/on-my-way-to-hell-session.strudel', 'utf8');
+	const code = shippedSong('on-my-way-to-hell-session');
 	assert.deepEqual(labels(code).slice(0, 4), ['INTRO@0', 'KICK@16', 'UPPER@32', 'BREAK@40']);
 	assert.equal(parseArrangement(code).lengthCycles, 176);
 	for (const form of partForms(code)) assert.ok(form.form === 'clips' && form.clips.total === 176);

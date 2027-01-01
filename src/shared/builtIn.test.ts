@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { type BuiltIn, builtInItems, builtInText, DEMO_SONG, isBuiltIn, songId } from './builtIn.ts';
+import { shippedSongs } from '../test/shippedSong.ts';
+import { type BuiltIn, builtInItems, builtInText, DEMO_CLIPS, DEMO_SONG, isBuiltIn, songId, unpackContent } from './builtIn.ts';
+import { songLink } from './shareLink.ts';
 import { songTitle } from './songTitle.ts';
 
 const list = (folder: string) =>
@@ -9,7 +11,7 @@ const list = (folder: string) =>
 		.filter((path) => path.endsWith('.strudel'))
 		.map((path) => ({ name: path.replaceAll('\\', '/').replace(/\.strudel$/, ''), text: readFileSync(`content/${folder}/${path}`, 'utf8') }));
 const content: BuiltIn = {
-	songs: [...list('demos').map((song) => ({ ...song, group: 'Demos' })), ...list('examples').map((song) => ({ ...song, group: 'Examples' }))],
+	songs: shippedSongs,
 	snippets: list('snippets'),
 };
 
@@ -29,8 +31,24 @@ test('the demo is there, and is found by what it says of itself', () => {
 });
 
 test('a file of the old template hides its built-in song or snippet', () => {
-	const ids = builtInItems(content, ['demo-on-my-way-to-hell.strudel', 'lib/drums/Four-on-the-floor.strudel']).map(({ id }) => id);
+	const ids = builtInItems(content, ['demo-on-my-way-to-hell.strudel', 'examples/02-acid-techno.strudel', 'lib/drums/Four-on-the-floor.strudel']).map(({ id }) => id);
 	assert.ok(!ids.includes(songId(DEMO_SONG)));
+	assert.ok(!ids.includes(songId('acid-techno')));
 	assert.ok(ids.includes(songId('on-my-way-to-hell-live')));
 	assert.ok(!ids.includes('built-in:snippet:drums/four-on-the-floor'));
+});
+
+test('a song names the address of its file, and the two songs the first visit opens are there', () => {
+	const rows = builtInItems(content, []);
+	const source = (name: string) => rows.find(({ id }) => id === songId(name))?.fields?.find((field) => field.name === 'source')?.value;
+	assert.equal(source(DEMO_SONG), 'https://github.com/alienmind/strdltn-demos/blob/main/on-my-way-to-hell/on-my-way-to-hell.strudel');
+	assert.ok(source(DEMO_CLIPS));
+});
+
+test('a damaged song is left out and named, and the others stay', () => {
+	const song = { group: 'Demos', source: 'https://example.com/' };
+	const failed: string[] = [];
+	const unpacked = unpackContent({ songs: [{ ...song, name: 'bad', link: '#~AAAA' }, { ...song, name: 'good', link: songLink('s("bd")', '') }], snippets: [] }, (name) => failed.push(name));
+	assert.deepEqual(unpacked.songs, [{ ...song, name: 'good', text: 's("bd")' }]);
+	assert.deepEqual(failed, ['bad']);
 });

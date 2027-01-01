@@ -15,8 +15,9 @@ You need Node (the version in `.nvmrc`) and pnpm.
     pnpm install
     pnpm build
 
-F5 in VS Code opens a second window with the extension. The demos, examples and snippets it ships are in `content/`; what you send
-for `content/snippets/` and `content/examples/` goes out under CC0 (`content/LICENSE.md`).
+F5 in VS Code opens a second window with the extension. The snippets it ships are in `content/snippets/`, and what you
+send for them goes out under CC0 (`content/LICENSE.md`). The demos and examples are in
+[strdltn-demos](https://github.com/alienmind/strdltn-demos); `pnpm songs` brings its songs here, into `content/songs.json`.
 
 | Command | What it does |
 |---|---|

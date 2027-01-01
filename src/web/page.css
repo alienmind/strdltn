@@ -204,6 +204,7 @@ body {
 .file-list { flex: 1; min-height: 0; overflow: auto; padding-bottom: 20px; }
 .example-row { display: flex; align-items: center; height: 24px; padding: 0 6px 0 22px; }
 .example-row:hover { background: var(--vscode-list-hoverBackground); }
+.examples-source { margin-left: auto; font-weight: 400; color: var(--vscode-textLink-foreground); }
 .example-row.examples-head { padding-left: 8px; font-weight: 600; }
 .file-row { display: flex; align-items: center; height: 24px; padding: 0 6px 0 calc(8px + var(--depth) * 14px); }
 .file-row:hover { background: var(--vscode-list-hoverBackground); }

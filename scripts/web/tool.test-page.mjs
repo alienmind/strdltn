@@ -74,6 +74,7 @@ export async function testTool(tab, base, check) {
 	// ---- files
 	await click('.rail-button[title="Files"]');
 	check('the demos and examples are under them', await shows('the examples', `[...document.querySelectorAll('.example-row')].some((one) => one.textContent === 'Sea of Souls (club mix)')`), await js(`document.querySelector('.file-examples').innerText`));
+	check('their files and samples are a link away', (await js(`document.querySelector('.file-examples a')?.href`)) === 'https://github.com/alienmind/strdltn-demos', await js(`document.querySelector('.file-examples a')?.href ?? 'no link'`));
 	await shot('web-tool-examples');
 	const rows = () => js(`[...document.querySelectorAll('.file-row')].map((one) => one.dataset.path).join()`);
 	check('Files has the user\'s files and nothing else', (await rows()) === 'Kept from before.strudel', await rows());

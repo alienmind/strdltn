@@ -1242,18 +1242,27 @@ edited.
 
 ## The songs that come with it
 
-`content/` holds what is ours and not code. The licenses are in `content/LICENSE.md`.
+`content/` holds what is ours and not code. The licenses are in `content/LICENSE.md`. The songs themselves are in a repository of
+their own, [strdltn-demos](https://github.com/alienmind/strdltn-demos): a folder per project, with its versions of the song and a
+`samples/` folder for the sounds of our own. Any song loads those over the network, on strudel.cc too
+(`samples('github:alienmind/strdltn-demos/main/sea-of-souls/samples')`).
 
 | Folder | Holds |
 |---|---|
-| `demos/` | "On My Way to Hell", with credit to Tinnitus: the song, `-session` (the song as clips: 14 scenes by 10 parts that start with sub and growl and add a layer each, over the song's 176 bars; its scenes are the comment `// INTRO 16, KICK 16, ... = 176 bars`) and `-live` (no arrangement, played from the code with eight MIDI knobs) and `-scenes` (the song cut where a part comes in, goes out or changes its clip). And "Sea of Souls" by AlienMind, the club mix and `-video` (with two of the examples as more sections), with the vocals of `github:alienmind/strdltn-template/main/samples` |
-| `examples/` | Songs to learn from |
+| `songs.json` | Every demo and example: name, group, title, the address of its file, and the song itself packed as in a shared link (`#~...`, `src/shared/shareLink.ts`). The demos are "On My Way to Hell", with credit to Tinnitus: the song, `-session` (the song as clips: 14 scenes by 10 parts, over the song's 176 bars), `-live` (no arrangement, played from the code with eight MIDI knobs) and `-scenes` (the song cut where a part comes in, goes out or changes its clip), and "Sea of Souls" by AlienMind, the club mix and `-video` (with two of the examples as more sections) |
 | `snippets/` | Snippets by category, one folder each |
 | `strdltn.code-profile` | The VS Code profile the Welcome tab imports |
 
-`scripts/content.mjs` packs the songs and snippets into `content.json`, for both
-builds. `BuiltInContent` reads it when the Browser starts; `builtInItems` (`src/shared/builtIn.ts`) makes the rows.
-A song or snippet of the user with the same file name hides the built-in one, so a project made from the older template does
+**Our copy of the songs.** `strdltn-demos` writes `songs.json` (its `build.mjs`), and `pnpm songs` takes it from there into `content/`
+(`pnpm songs <folder>` from a checkout). To change a song: change it there, run its `build.mjs`, push, run `pnpm songs` here. So no
+build needs the network, and the page and the extension open every song offline. What a song loads (sample packs, a firmware)
+still comes from the network the first time. The Browser shows the address of the file as `source`, and Files links to the repository.
+
+`scripts/content.mjs` puts the songs, still packed, and the snippets into `content.json`, for both
+builds. `BuiltInContent` reads it when the Browser starts and `unpackContent` unpacks the songs (one that is damaged is left out and
+named in the output); `builtInItems` (`src/shared/builtIn.ts`) makes the rows. A unit test gets a song with `shippedSong(name)`
+(`src/test/shippedSong.ts`).
+A song or snippet of the user with the same file name, or with `demo-` or a number in front of it, hides the built-in one, so a project made from the older template does
 not show each twice.
 
 **Where they are found.** In the Browser under Songs; on the web page also in the Files view, under the user's own files
@@ -1275,7 +1284,7 @@ through `workspace.ts`, which knows what to use when no folder is open. Measured
   save.
 - After a save the file is another document with an engine of its own: a song that played starts again there.
 
-**The tests** open `src/test/workspace/`, a project with songs of its own, so a change to `content/` does not change what they play. Its `demo.strudel` is a short version of "On My Way to Hell", only the drop. It has 8 bars in four
+**The tests** open `src/test/workspace/`, a project with songs of its own, so a change to a demo does not change what they play. Its `demo.strudel` is a short version of "On My Way to Hell", only the drop. It has 8 bars in four
 sections of 2 (the sub and the growl bass, then the kick, then the breakbeat, then everything with the 909 snare and hats), 7
 parts and no Hydra, so a step that waits for a section waits seconds. Measurements in this document that name
 `strdltn-template/`, `demo.strudel` or `demo-vanilla.strudel` were made when the songs were in a repository of their own.
@@ -3293,7 +3302,7 @@ author's form.
 - **First cut of a part with no form** (`src/shared/arrangeCut.ts`, `runGestures.ts`). A part that says nowhere when it
   plays (a plain string, code, a stack member) plays for the whole song. Its first cut or insert is written as the
   setting `strdltn.arrangementStyle` says. `arrange` (the default, the form most
-  corpus songs with sections use): the part's expression moves into a `const` named after the part, declared on a line
+  songs by other people with sections use): the part's expression moves into a `const` named after the part, declared on a line
   of its own above the part's statement (above the comment lines over it, so `// @color` and a naming comment stay
   with the part, and with the statement's indent and the file's line ending), and the part becomes
   `arrange([4, bass], [4, silence], [24, bass])`. The name comes from the part's name (`$bass` gives `bass`, an
@@ -3363,7 +3372,7 @@ command is `strdltn.splitSong`.
 A call moved from a stack to its members gives the same notes for most functions, not for all. So the engine decides: `compareSong
 {code, cycles}` evaluates both versions of the stopped song without playing, counts every note with its time and all its values
 (`src/shared/sameNotes.ts`), evaluates the song again and answers `songCompared {notes, different}`. One difference and nothing is
-written. Checked in node over the songs of the test corpus that have such an arrange: no difference in any over one pass.
+written. Checked in node over 320 songs by other people, those that have such an arrange: no difference in any over one pass.
 From the second pass on, 5 of them differ: `arrange` goes on in a pattern longer than its section, `pickRestart` starts it again.
 The comparison covers one pass.
 
@@ -4871,7 +4880,8 @@ runs the steps of the list `SMOKE` in `src/test/m0.ts`, one per area, for a chec
 work. `pnpm test:quick` runs every step and leaves out the long parts: the pack downloads,
 the play of every template file, and most of the wait with a hidden tab; the smoke
 suite leaves them out too. `pnpm test:vscode` is the full run, the regression test.
-The steps `hydra` and `corpus` run only when `STRDLTN_TEST_ONLY` names them.
+The step `hydra` runs only when `STRDLTN_TEST_ONLY` names it. `STRDLTN_TEST_STEP=<file.cjs> node scripts/test-vscode.mjs` runs a step of
+your own instead: a CommonJS file with `run(t)`, where `t` is the `Ctx` of `src/test/m0/context.ts`.
 
 `pnpm test:stress` (`--stress`) is separate and plays one long, heavy song from start to end:
 `src/test/stress/sea-of-souls.strudel`, 104 bars with Hydra and samples from the network. It counts underruns and dropped

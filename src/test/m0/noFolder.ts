@@ -58,7 +58,7 @@ export async function runNoFolder(t: Ctx): Promise<void> {
 	await vscode.commands.executeCommand('strdltn.newTrack');
 	expectTrue('NF8', 'New Track is an unsaved song', await until(() => drafts().length === 1, 15000));
 	await closeAll();
-	await api.browserMessage({ type: 'open', id: songId('02-acid-techno') });
+	await api.browserMessage({ type: 'open', id: songId('acid-techno') });
 	expectTrue('NF9', 'an example opens', await until(() => drafts().length === 1 && t.started(drafts()[0]!) === false, 20000));
 	// It fails now and then on a runner only: what was open says whether a tab was missing, one too many, or playing.
 	t.steps.example = {

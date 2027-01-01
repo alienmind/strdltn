@@ -1,6 +1,6 @@
 // The Files view: the user's own files, in the browser's storage, and under them the demos and examples that come with strdltn,
 // which open as a copy. Each can be opened, renamed, deleted and downloaded, and files of the computer can be dropped in.
-import type { ExampleSong } from '../shared/builtIn';
+import { type ExampleSong, SONGS_PAGE } from '../shared/builtIn';
 import type { FileAction, FileInfo } from '../host/web/protocol';
 import { showMenu, showMenuUnder, type MenuEntry } from '../ui/menu';
 import { el } from '../ui/dom';
@@ -181,8 +181,10 @@ export class FilesView {
 			this.host.run('strdltn.openExample', name);
 			this.opened();
 		};
+		const head = line(`<span class="fold${folded ? '' : ' open'}">${iconHtml('chevron')}</span>`, 'Demos and examples', 'Songs that come with strdltn. One opens as a copy: save it with Ctrl+S to keep what you change', fold, 'examples-head');
+		head.append(Object.assign(el('a', 'examples-source', 'GitHub'), { href: SONGS_PAGE, target: '_blank', rel: 'noopener noreferrer', title: 'Their files, with the samples they use' }));
 		this.examples.replaceChildren(
-			line(`<span class="fold${folded ? '' : ' open'}">${iconHtml('chevron')}</span>`, 'Demos and examples', 'Songs that come with strdltn. One opens as a copy: save it with Ctrl+S to keep what you change', fold, 'examples-head'),
+			head,
 			...(folded ? [] : songs.map((song) => line(fileIcon(`${song.name}.strudel`), song.title, song.details || song.title, () => open(song)))),
 		);
 	}

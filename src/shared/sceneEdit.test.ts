@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { shippedSong } from '../test/shippedSong.ts';
 import { parseArrangement } from './controls.ts';
 import { renameScene, sceneEdit, type SceneEdit, timeEdit, type TimeEdit } from './sceneEdit.ts';
 
@@ -94,7 +94,7 @@ test('an automation curve moves with the scenes', () => {
 });
 
 test('the Session demo: every scene can be duplicated, taken out and made longer', () => {
-	const demo = readFileSync('content/demos/on-my-way-to-hell-session.strudel', 'utf8').replaceAll('\r\n', '\n');
+	const demo = shippedSong('on-my-way-to-hell-session');
 	const { sections } = parseArrangement(demo);
 	assert.equal(sections.length, 14);
 	for (const [first, section] of sections.entries()) {

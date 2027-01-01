@@ -58,6 +58,7 @@
 .details .sub { margin: 4px 0; font-size: 11px; color: var(--vscode-descriptionForeground); }
 .details table { border-collapse: collapse; font-size: 11px; }
 .details td { padding: 1px 6px 1px 0; vertical-align: top; }
+.details td a { color: var(--vscode-textLink-foreground); overflow-wrap: anywhere; }
 .details td:first-child { white-space: nowrap; color: var(--vscode-descriptionForeground); }
 .details .tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
 .details .machine { margin: 6px auto; max-width: 240px; text-align: center; }

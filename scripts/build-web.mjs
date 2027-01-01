@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { build } from 'esbuild';
-import { DEMO, writeContent } from './content.mjs';
+import { demoText, writeContent } from './content.mjs';
 import { writeFunctions } from './functions.mjs';
 import { writeApp } from './web/app.mjs';
 import { projectModules } from './web/project.mjs';
@@ -85,5 +85,5 @@ cpSync('src/web/index.html', `${TOOL}/index.html`);
 await writeApp(TOOL, shared);
 cpSync('src/web/play/index.html', `${PLAY}/index.html`);
 mkdirSync(`${PLAY}/songs`);
-cpSync(DEMO, `${PLAY}/songs/demo.strudel`);
+writeFileSync(`${PLAY}/songs/demo.strudel`, demoText());
 for (const name of ['index.html', 'editor.js']) for (const out of [TOOL, PLAY]) readFileSync(`${out}/${name}`);

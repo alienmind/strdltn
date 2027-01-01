@@ -14,8 +14,8 @@ import { checkPageMoves, MOVES_SONG, runPageMoves, runVisualsToggle } from './en
 import { checkPageSwitch, runPageSwitch } from './enginePageSwitch';
 import { checkPageTakes, runPageTakes } from './enginePageTakes';
 
-/** The template's pack and the workspace's samples folder, from the first beat. */
-const SAMPLES_SONG = ["samples('github:alienmind/strdltn-template/main/samples')", '$v: s("sos-vocals:1 blip").slow(2)', '$k: s("bd*4")', ''].join('\n');
+/** The pack of a demo and the workspace's samples folder, from the first beat. */
+const SAMPLES_SONG = ["samples('github:alienmind/strdltn-demos/main/sea-of-souls/samples')", '$v: s("sos-vocals:1 blip").slow(2)', '$k: s("bd*4")', ''].join('\n');
 
 const pageState = async (t: Ctx) => (await t.api.engineState()) as EngineState | undefined;
 
@@ -146,7 +146,7 @@ export async function runEnginePage(t: Ctx): Promise<void> {
 		await vscode.commands.executeCommand('vscode.openWith', song, EDITOR);
 		await until(() => has('editor', song, 'local samples'), 30000);
 		// The page hears of the cache on Play. On a new machine the pack is still on its way.
-		results.packCached = await until(() => has('editor', song, 'github:alienmind/strdltn-template/main/samples (cached): registered'), 60000);
+		results.packCached = await until(() => has('editor', song, 'github:alienmind/strdltn-demos/main/sea-of-souls/samples (cached): registered'), 60000);
 		await playAndRead(t, song, results);
 		await t.shot('engine-page-playing');
 		await switchSong(t, song, other, results);

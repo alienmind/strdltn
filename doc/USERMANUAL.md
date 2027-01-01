@@ -92,7 +92,8 @@ without a click inside the page; one click is enough.
 **Start from a song that comes with it.** The Browser has demos and examples under **Songs** and short pieces under
 **Snippets**, whether a folder is open or not. A double click on a song opens a copy of it that has no file yet. It plays
 and you can change it as any other. **Ctrl+S**, or the Save button above the code, asks for a name and puts it in your folder;
-closing the tab without that throws the copy away. The snippets and the examples are free for any use (CC0). The demos are
+closing the tab without that throws the copy away. They open without the network too. Their files, and the samples of our own that they
+use, are in [strdltn-demos](https://github.com/alienmind/strdltn-demos); the details of a song link to its file. The snippets and the examples are free for any use (CC0). The demos are
 CC BY-NC-SA: name the authors, do not sell it, share it alike.
 
 **A folder for your music.** Any folder does. Songs are `.strudel` files, `lib/` holds your own snippets and `samples/`

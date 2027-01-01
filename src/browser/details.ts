@@ -134,6 +134,14 @@ function picture(item: CatalogItem): HTMLElement {
 
 function tableOf(fields: { name: string; value: string }[]): HTMLElement {
 	const table = el('table');
-	for (const { name, value } of fields) table.appendChild(el('tr')).append(el('td', '', name), el('td', '', value));
+	for (const { name, value } of fields) table.appendChild(el('tr')).append(el('td', '', name), valueOf(value));
 	return table;
+}
+
+/** An address is a link; on the web page it opens beside the song, not over it. */
+function valueOf(value: string): HTMLElement {
+	if (!/^https:\/\/\S+$/.test(value)) return el('td', '', value);
+	const cell = el('td');
+	cell.append(Object.assign(document.createElement('a'), { href: value, target: '_blank', rel: 'noopener noreferrer', textContent: value.replace(/^https:\/\//, '') }));
+	return cell;
 }

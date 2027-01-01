@@ -84,7 +84,7 @@ What your computer needs is in the [manual](doc/USERMANUAL.md#what-it-needs).
 ## License and thanks
 
 Free and open source, [AGPL-3.0-or-later](LICENSE) like Strudel. The snippets and examples are CC0, the demo songs CC BY-NC-SA 4.0
-([details](content/LICENSE.md)). strdltn is a fork of [vstrudel](https://github.com/alienmind/vstrudel).
+([details](content/LICENSE.md)). The songs and their samples are in [strdltn-demos](https://github.com/alienmind/strdltn-demos). strdltn is a fork of [vstrudel](https://github.com/alienmind/vstrudel).
 
 **This is an independent project.** It is not part of Strudel, and the Strudel authors do not endorse or support it.
 

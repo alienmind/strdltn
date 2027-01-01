@@ -1,7 +1,7 @@
 // A moved clip sounds at its new place as it did at its old one, level and modulation too, checked against upstream.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { shippedSong } from '../test/shippedSong.ts';
 import { upstreamSong } from '../test/upstream.ts';
 import type { ClipGesture } from './clipEdit.ts';
 import { parseArrangement } from './controls.ts';
@@ -103,7 +103,7 @@ test('mute, solo and comments of the stack go to the voices', () => {
 });
 
 test('edge of the demo On My Way to Hell is heard at bar 33 as at bar 113', async () => {
-	const demo = readFileSync(new URL('../../content/demos/on-my-way-to-hell.strudel', import.meta.url), 'utf8');
+	const demo = shippedSong('on-my-way-to-hell');
 	const index = songParts(demo).findIndex((p) => p.name === 'edge');
 	const { code } = done(demo, index, { op: 'move', start: 112, bars: 64, to: 32 }, [{ start: 112, bars: 64 }]);
 	const levels = /\$edge: arrange\(\[32, silence\], \[64, edgePart\.ribbon\(112, 64\)\], \[86, silence\]\)/;

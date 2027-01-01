@@ -139,8 +139,9 @@ export class StepSequencer {
 		const offered = SOUNDS.filter((sound) => !drums.rows.some((row) => row.sound === sound));
 		const add = toolButton('+', 'Add a row: another sound', false, () => {
 			const pick = (sound: string) => {
-				this.ring = { group: g, row: drums.rows.length };
-				this.commit(g, addRow(drums, sound));
+				const next = addRow(drums, sound);
+				this.ring = { group: g, row: next.rows.findIndex((row) => row.sound === sound) };
+				this.commit(g, next);
 			};
 			showMenuUnder(add.getBoundingClientRect(), offered.map((sound) => ({ label: sound, run: () => pick(sound) })));
 		}, !offered.length);

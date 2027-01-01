@@ -38,6 +38,15 @@ export function drumBase(sound: string): string {
 	return base.split('_').pop() ?? base;
 }
 
+/**
+ * The order of drum rows in every grid: by the note of the drum, as the pads go (kick, rim, snare, clap, hats...), then
+ * sounds with no drum note by name. It comes from the sounds alone, so a click never moves a row.
+ */
+export function compareDrums(a: string, b: string): number {
+	const note = (sound: string) => GM_DRUMS[drumBase(sound)] ?? 128;
+	return note(a) - note(b) || (a < b ? -1 : a > b ? 1 : 0);
+}
+
 /** The notes a drum part's pads were mapped to, by sound: `// @pads bd=36 sd=38` above the part (src/shared/padMap.ts). */
 export type PadMap = Record<string, number>;
 

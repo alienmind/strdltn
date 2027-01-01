@@ -7,6 +7,7 @@
 // editors" in doc/ARCHITECTURE.md.
 import type { ClipSource, TextEdit } from './clip.ts';
 import { euclid, findEuclid } from './euclid.ts';
+import { compareDrums } from './gmDrums.ts';
 import { events, gcd, lcm, type MiniEvent, type MiniNode, parseMini, period } from './mini.ts';
 import { must } from './must.ts';
 import { callsText, euclidOnOwnRow, normalRow, ownMeter, playsOwnWay, polyRows, polyText, readCalls, rowRate, stepWord } from './stepRows.ts';
@@ -134,7 +135,7 @@ function pieceRows(piece: Piece, read: ReadPiece, steps: number): DrumRow[] | { 
 export function drumsOnGrid(list: { begin: number; value: string; chance: number }[], order: (sound: string) => number = () => 0): { steps: number; rows: DrumRow[] } | { error: string } {
 	const steps = gridSteps(list);
 	if (typeof steps !== 'number') return steps;
-	return { steps, rows: rowsOnGrid(list, steps, order) };
+	return inDrumOrder({ steps, rows: rowsOnGrid(list, steps, order) });
 }
 
 function gridSteps(list: { begin: number }[]): number | { error: string } {
@@ -294,9 +295,14 @@ export function drumEdits(code: string, source: ClipSource, drums: Drums): { edi
 
 // ---- edits of the model, shared by the page and the tests -----------------------------------------------------------
 
+/** The rows in the order every grid shows them (`compareDrums`). Rows of one sound keep theirs. */
+export function inDrumOrder<T extends { rows: DrumRow[] }>(drums: T): T {
+	return { ...drums, rows: [...drums.rows].sort((a, b) => compareDrums(a.sound, b.sound)) };
+}
+
 /** A new row for `sound`, with a hit on the first step: the string has no way to say a sound that never plays. */
 export function addRow(drums: Drums, sound: string): Drums {
-	return { ...drums, rows: [...drums.rows, { sound, hits: Array.from({ length: drums.steps }, (_, step) => (step ? 0 : 1)) }] };
+	return inDrumOrder({ ...drums, rows: [...drums.rows, { sound, hits: Array.from({ length: drums.steps }, (_, step) => (step ? 0 : 1)) }] });
 }
 
 export const removeRow = (drums: Drums, row: number): Drums => ({ ...drums, rows: drums.rows.filter((_, index) => index !== row) });

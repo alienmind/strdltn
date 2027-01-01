@@ -12,7 +12,7 @@ import { type ClipSource, readClipSource } from '../clip.ts';
 import { drumBase, type PadMap, padNotes } from '../gmDrums.ts';
 import type { PadView } from '../padTaps.ts';
 import { findTagComment, tagCommentEdit } from '../tagComment.ts';
-import { drumEdits, type DrumRow, type Drums, readDrums, ringOf, setEuclid, toggleStep } from '../steps.ts';
+import { drumEdits, type DrumRow, type Drums, inDrumOrder, readDrums, ringOf, setEuclid, toggleStep } from '../steps.ts';
 import { isRowSoloed, reverseRow, type RowDir, setDir, setLength, setMuted, setRate, setSwing } from '../stepRows.ts';
 import { callsHelp } from './help.ts';
 import type { FunctionDoc } from '../catalog.ts';
@@ -164,9 +164,10 @@ function changed(drums: Drums, change: Exclude<SequenceChange, { pad: string }>)
 	return undefined;
 }
 
-/** The drums of a drum part as both editors show them: the string's rows, then the empty rows of `// @drums`. */
+/** The drums of a drum part as both editors show them: the rows of the string and the empty ones of `// @drums`, in the order of the drums. */
 export function readPartDrums(code: string, source: ClipSource): Drums | { error: string } {
-	return withListed(readDrums(source), listedDrums(code, source.chain));
+	const drums = withListed(readDrums(source), listedDrums(code, source.chain));
+	return 'error' in drums ? drums : inDrumOrder(drums);
 }
 
 /** The edit of the part's string for `next`, with `// @drums` kept to its rows without a hit. */
@@ -215,7 +216,7 @@ function listedDrums(code: string, chain: number): { sounds: string[]; from: num
 	return { sounds: found ? found.value.split(/\s+/).filter((s) => SOUND_WORD.test(s)) : [], from };
 }
 
-/** The rows of the string, then an empty row for each listed sound the string does not play: the string keeps its order. */
+/** The rows of the string, and an empty row for each listed sound the string does not play. */
 function withListed(drums: Drums | { error: string }, listed: { sounds: string[] }): Drums | { error: string } {
 	if ('error' in drums) return drums;
 	const have = new Set(drums.rows.map((r) => drumBase(r.sound)));

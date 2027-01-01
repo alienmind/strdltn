@@ -7,7 +7,7 @@ import type { DrumGroup } from './drumScene.ts';
 import { LENGTHS, type PlayedNote, readMelody, readScale } from './pianoroll.ts';
 import { readSongScale, SONG_SCALE } from './songScale.ts';
 import { readPartDrums } from './rack/drums.ts';
-import { drumsOnGrid, setSteps } from './steps.ts';
+import { drumsOnGrid, inDrumOrder, setSteps } from './steps.ts';
 
 export interface ClipModelInput {
 	/** The song's file name, for the toolbar. */
@@ -92,7 +92,7 @@ function drumsModel(base: ClipModel, input: ClipModelInput): { model: ClipModel;
 		return { model: { ...base, reason: drums.error, drums: 'error' in grid ? { steps: 16, rows: [], merged: false } : { ...grid, merged: false } }, rows: input.rows };
 	}
 	for (const sound of input.rows) if (!drums.rows.some((r) => r.sound === sound)) drums.rows.push({ sound, hits: new Array(drums.steps).fill(0) });
-	return { model: { ...base, editable: true, drums }, rows: drums.rows.map((r) => r.sound) };
+	return { model: { ...base, editable: true, drums: inDrumOrder(drums) }, rows: drums.rows.map((r) => r.sound) };
 }
 
 /** What the engine plays, as notes of a read-only piano roll. */

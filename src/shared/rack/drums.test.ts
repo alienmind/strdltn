@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Edits } from '../chains.ts';
+import { compareDrums } from '../gmDrums.ts';
 import { padInUse, readDrumPart, sequenceEdits } from './drums.ts';
 import { readRack } from './read.ts';
 import { must } from '../must.ts';
@@ -24,9 +25,27 @@ test('a drum part: the s and bank cards are one Sequence and one Drum Rack', () 
 	assert.deepEqual(drums.drumRack, { bank: 'RolandTR909', sounds: ['cp'] });
 	// An Euclid row keeps its ring.
 	const x19 = part('$drums: s("bd(3,8), hh*8, ~ sd").bank("RolandTR909")\n')!;
-	assert.deepEqual(x19.sequence.rows.map((r) => [r.sound, r.euclid]), [['bd', { k: 3, n: 8, r: 0 }], ['hh', undefined], ['sd', undefined]]);
+	assert.deepEqual(x19.sequence.rows.map((r) => [r.sound, r.euclid]), [['bd', { k: 3, n: 8, r: 0 }], ['sd', undefined], ['hh', undefined]]);
 	// A melody is not a drum part: its s card stays its sound.
 	assert.equal(part('$lead: note("c3 e3").s("sawtooth")\n'), undefined);
+});
+
+test('the rows have one order, whatever was clicked first', () => {
+	const sounds = (code: string) => must(part(code), 'the drums').sequence.rows.map((r) => r.sound);
+	const click = (code: string, sound: string, step: number) => apply(code, sequenceEdits(code, 0, undefined, { row: sounds(code).indexOf(sound), step }));
+	const pad = (code: string, sound: string) => apply(code, sequenceEdits(code, 0, undefined, { pad: sound }));
+	const song = '$kick: s("bd*4")\n';
+	const order = ['bd', 'cp', 'oh'];
+	for (const added of [['cp', 'oh'], ['oh', 'cp']]) {
+		const both = added.reduce(pad, song);
+		assert.deepEqual(sounds(both), order, 'pads');
+		for (const clicked of [['cp', 'oh'], ['oh', 'cp']]) {
+			let code = both;
+			for (const sound of clicked) assert.deepEqual(sounds((code = click(code, sound, 4))), order, `the first hit of ${sound}`);
+			for (const sound of clicked) assert.deepEqual(sounds((code = click(code, sound, 4))), order, `its last hit gone: ${sound}`);
+		}
+	}
+	assert.deepEqual(['zap', 'oh', 'bd:3', 'blip'].sort(compareDrums), ['bd:3', 'oh', 'blip', 'zap'], 'sounds that are no drums come last, by name');
 });
 
 test('a drum part built by code is read-only with the reason', () => {

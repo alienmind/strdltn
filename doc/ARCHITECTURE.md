@@ -5167,6 +5167,7 @@ simulated device only.
 | `songSession.ts` | The Session and the levels of a song, from its lanes and its code |
 | `deviceControls.ts`, `drumPads.ts`, `viewFront.ts` | The devices of a part under the encoders, the pads of a Drum Rack, and which view the encoders follow |
 | `screen/` | What the screen of a Push shows (`view.ts`), its picture (`draw.ts`, `raster.ts`) and the sender (`sender.ts`) |
+| `deviceLights.ts` | The lights of a Push's buttons around its display |
 | `controller.ts`, `surfaces.ts` | One connected device on a `SurfaceHost`; all of them, as they are plugged in and out |
 | `midiPort.ts`, `webMidi.ts`, `simulator.ts` | The MIDI behind an interface: WebMIDI in a page, simulated devices |
 | `src/extension/surfaceMidi.ts`, `controlSurfaces.ts` | The MIDI of the extension host, and the `SurfaceHost` of the extension |
@@ -5198,11 +5199,15 @@ devices can blink by themselves, but only to a MIDI clock, so we do it.
 | Frame | 8 parts, 2 scenes | 8 parts, 8 scenes |
 | Move the frame | Scene up and down, Track left and right; with Shift by its size | Arrows; Page and Octave by its size |
 | Scenes | The two buttons right of the pads | The buttons right of the pads |
-| Stop a part | The buttons under the faders | The buttons under the display |
+| Stop a part | The buttons under the faders | Stop Clip and a button under the display |
+| Choose the part whose devices show | Click it | The buttons under the display |
 | Stop every part | Shift and Arm/Select | Shift and Stop Clip |
 | Gains | Faders 1 to 8, with pickup | The 8 encoders, while Faders is in front |
 | Controls of a device | The 8 pots, while Devices is in front | The 8 encoders, while Devices is in front |
 | Pick a device, more controls | Click its card | The buttons over the display; Page left and right |
+| Open a device, its pages, back | | The button of the picked device again; the buttons under the display; the first one over it |
+| A device on or off | | Mute and its button |
+| Turn finely; set back | | Shift and an encoder; Delete and a touch on it |
 | Change the view | | Device, Mix |
 | Play, stop | Play, Stop | Play |
 | Left to the song | The 8 pots, CC 21 to 28 on channel 16, unless a device has them | Nothing |
@@ -5213,6 +5218,18 @@ Devices, the encoders are the first 8 controls of the picked device (`DevicePick
 of its card. A slider moves the sound at once; a plain number is written 300 ms after the last turn, so a turn is one
 edit. A control that follows a pattern does not turn, and the status bar says why. The pots of a Launchkey do the same,
 with pickup, but a pot the song has a `.knob(cc)` for stays with the song, and so do all while MIDI learn or MIDI map waits.
+
+**The devices of a Push** follow Live's Device view. A part is chosen under the display (`SurfaceHost.selectPart`), a device over it, and a
+second press opens that device: then its pages of 8 controls are under the display, each by the name of its first control, and
+the first button over it goes back. `DevicePicker` holds which device is picked, its page and whether it is open. All of it is
+view state: the code is only written by a turn, by Mute and a device (`rackBypass`, the power light of the card) and by Delete and a touch
+(the control's own default). Shift makes a turn count a tenth. The Drum Rack does not open: its second press
+gives the pads back to the clips. The arrows move the frame also here, unlike in Live, because the pads stay on the clips.
+`deviceLights.ts` works out the lights of these buttons. Mute, Delete, Stop Clip and the touch of the encoders have the numbers of Ableton's manual for Push 2;
+that a Push 3 sends the same is expected, not tried.
+
+The cards are read only while the Devices view is in sight, or while a surface shows them (`ControlSurfaces.showsDevices`): with the
+view hidden its screen and its encoders would have the values from before the last edit.
 
 **The pads of a Drum Rack.** A click on the title of the Drum Rack gives the pads to its sounds: the 4 x 4 pads at the bottom left of
 a Push, both halves of a Launchkey. A hit is a tap as on the screen ("Pads played by hand"): heard at once, recorded while the part

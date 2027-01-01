@@ -687,6 +687,10 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
 - **Encoders** (Push) and **knobs** (Launchkey) follow the view you used last: the levels of the parts with the Faders, the knobs of the
   picked device with the Devices. On Push, Mix and Device change the view, the buttons over the display pick a device, and Page left and
   right show its next controls. A knob of the Launchkey that a song uses with `.knob(21)` to `.knob(28)` stays with the song.
+- **Devices on a Push** work as in Live. The buttons under the display choose a part, those over it a device. Press the same device again
+  to open it: the buttons under the display are then its pages, and the first one over it goes back. Hold **Mute** and press a device to switch it
+  off or on. Hold **Shift** to turn finely. Hold **Delete** and touch an encoder to set its control back. Hold **Stop Clip** and press a button under
+  the display to stop that part; Shift and Stop Clip stops them all.
 - **Drum pads.** Click the title Drum Rack in the Devices: the pads play its sounds. The red arrow of the card keeps what you played. A click elsewhere gives them back to the clips.
 - **Push's screen** shows the picked device or the levels. In VS Code it needs nothing. On the web it works in Chrome and Edge: click
   "Push screen" in the status line once and pick the device.

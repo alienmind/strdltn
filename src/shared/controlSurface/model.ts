@@ -5,6 +5,9 @@
 
 import type { SurfaceView } from './viewFront.ts';
 
+/** A button that changes what another control does while it is held. */
+export type HoldKey = 'mute' | 'delete' | 'stop';
+
 /** What a hand did. Columns and rows count from the top left pad. */
 export type SurfaceAction =
 	| { type: 'pad'; column: number; row: number }
@@ -27,6 +30,11 @@ export type SurfaceAction =
 	| { type: 'pot'; index: number; position: number }
 	/** A button over the names of the devices. */
 	| { type: 'device'; index: number }
+	/** A button under the display: a part, or a page of the open device. */
+	| { type: 'lower'; index: number }
+	| { type: 'hold'; key: HoldKey; on: boolean }
+	/** A finger on an encoder, or off it. */
+	| { type: 'touch'; index: number; on: boolean }
 	/** The next or the previous controls of a device; while the levels are in front, the frame by its width. */
 	| { type: 'page'; by: 1 | -1 }
 	/** Brings a view to the front. */
@@ -43,6 +51,8 @@ export type LightTarget =
 	| { kind: 'stopColumn'; column: number }
 	| { kind: 'move'; direction: MoveDirection }
 	| { kind: 'device'; index: number }
+	| { kind: 'lower'; index: number }
+	| { kind: 'hold'; key: HoldKey }
 	| { kind: 'page'; by: 1 | -1 }
 	| { kind: 'view'; view: SurfaceView }
 	| { kind: 'play' };

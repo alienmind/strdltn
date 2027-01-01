@@ -100,6 +100,9 @@ function light(target: LightTarget, color: LightColor): number[][] {
 			return [noteOn(0, PAD_ROWS[target.row]! + target.column, index)];
 		case 'scene':
 			return [cc(0, target.row === 0 ? SCENE_LAUNCH : STOP_SOLO_MUTE, index)];
+		case 'lower':
+		case 'hold':
+			return [];
 		case 'stopColumn':
 			// A white light: channel 16 sets its brightness.
 			return [cc(CHANNEL_16, FIRST_FADER_BUTTON + target.column, color ? (color.dim ? 16 : 127) : 0)];

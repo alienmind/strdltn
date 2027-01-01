@@ -18,6 +18,8 @@ export interface DeviceControl {
 	param: string;
 	label: string;
 	value: number;
+	/** Its value where the code says none. */
+	def: number;
 	range: KnobRange;
 	/** The value as the card shows it, or the code of a pattern that moves it. */
 	text: string;
@@ -30,6 +32,8 @@ export interface SurfaceDevice {
 	id: string;
 	title: string;
 	off: boolean;
+	/** It can be switched on and off. */
+	switches: boolean;
 }
 
 export interface DeviceView {
@@ -44,14 +48,18 @@ export interface DeviceView {
 	/** The page shown of the picked device's controls, from 0, and how many it has. */
 	page: number;
 	pages: number;
+	/** Each page by the name of its first control. */
+	banks: string[];
+	/** The picked device has the display to itself. */
+	open: boolean;
 	controls: DeviceControl[];
 }
 
 /** The devices a surface shows: the cards the Rack draws, with the Drum Rack first in a drum part. */
 function cardsOf(view: RackView): { device: SurfaceDevice; card?: RackCard }[] {
 	const claimed = new Set([...(view.drums?.claims ?? []), ...(view.generator?.kind === 'melody' ? melodyClaims(view.cards) : [])]);
-	const cards = view.cards.filter((card) => !claimed.has(card.id)).map((card) => ({ device: { id: card.id, title: card.title, off: card.bypassed }, card }));
-	return view.drums ? [{ device: { id: DRUM_RACK, title: 'Drum Rack', off: false } }, ...cards] : cards;
+	const cards = view.cards.filter((card) => !claimed.has(card.id)).map((card) => ({ device: { id: card.id, title: card.title, off: card.bypassed, switches: !!card.bypassable }, card }));
+	return view.drums ? [{ device: { id: DRUM_RACK, title: 'Drum Rack', off: false, switches: false } }, ...cards] : cards;
 }
 
 function controlOf(card: RackCard, param: RackParam, live: LiveValue): DeviceControl | undefined {
@@ -63,6 +71,7 @@ function controlOf(card: RackCard, param: RackParam, live: LiveValue): DeviceCon
 		param: param.name,
 		label: param.label,
 		value,
+		def: Math.min(param.max, Math.max(param.min, param.def)),
 		range: { min: param.min, max: param.max, ...(param.log ? { log: true } : {}), ...(param.step ? { step: param.step } : {}) },
 		text: param.kind === 'modulated' ? shownPattern(param) : shownValue(value, param),
 		...(fixed ? { fixed } : {}),
@@ -76,6 +85,7 @@ export type LiveValue = (card: string, param: RackParam) => number | undefined;
 /** Which device of each part is picked and which page of its controls is shown. */
 export class DevicePicker {
 	private readonly picks = new Map<string, { id: string; page: number }>();
+	private opened: { key: string; id: string } | undefined;
 
 	view(rack: RackView, live: LiveValue = () => undefined): DeviceView {
 		const key = `${rack.song}#${rack.name}`;
@@ -89,6 +99,7 @@ export class DevicePicker {
 		const pages = Math.max(1, Math.ceil(all.length / PAGE));
 		const page = Math.min(found >= 0 ? pick!.page : 0, pages - 1);
 		const card = cards[picked]?.card;
+		const { opened } = this;
 		return {
 			key,
 			part: rack.name,
@@ -98,20 +109,36 @@ export class DevicePicker {
 			...(card ? { card } : {}),
 			page,
 			pages,
+			banks: Array.from({ length: pages }, (_, i) => all[i * PAGE]?.label ?? ''),
+			open: opened?.key === key && opened.id === card?.id,
 			controls: all.slice(page * PAGE, (page + 1) * PAGE),
 		};
 	}
 
 	pick(key: string, id: string, page = 0): void {
 		this.picks.set(key, { id, page });
+		if (this.opened?.id !== id) this.opened = undefined;
 	}
 
-	/** The next or the previous 8 controls; past the last ones, the next device. False at the end of the row. */
+	/** Gives the display to the picked device. */
+	open(view: DeviceView): void {
+		if (!view.card) return;
+		this.pick(view.key, view.card.id, view.page);
+		this.opened = { key: view.key, id: view.card.id };
+	}
+
+	/** Back to the row of devices, on the same one. */
+	close(): void {
+		this.opened = undefined;
+	}
+
+	/** The next or the previous 8 controls; past the last ones the next device, unless one is open. False at the end. */
 	turn(view: DeviceView, by: 1 | -1): boolean {
 		const page = view.page + by;
 		const here = view.devices[view.picked];
 		if (here && page >= 0 && page < view.pages) this.pick(view.key, here.id, page);
 		else {
+			if (view.open) return false;
 			const next = view.devices[view.picked + by];
 			if (!next) return false;
 			// Backwards, its last page: `view` holds a page number to the pages there are.

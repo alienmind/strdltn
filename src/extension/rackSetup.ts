@@ -50,7 +50,7 @@ export function setupRack(p: Parts): Disposable[] {
 		playingClip: (document, chain) => p.clips.playingClip(document, chain),
 		animations: animations.on,
 		shown: (document, count) => p.partsShown.of('devices', document, count),
-		visible: () => p.devices.visible,
+		visible: () => p.devices.visible || !!p.controlSurfaces?.showsDevices,
 	});
 	p.surfaceDevices = new SurfaceDevices(p);
 	p.devices.setRack(p.rack, p.surfaceDevices);

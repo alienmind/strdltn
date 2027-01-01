@@ -9,6 +9,8 @@ import { drumPadAt, surfacePads, type SurfacePads } from './drumPads.ts';
 import { LAUNCHKEY_MK3 } from './launchkey.ts';
 import type { SurfaceProfile } from './model.ts';
 import { push } from './push.ts';
+import { screenFrame } from './screen/draw.ts';
+import { devicePage } from './screen/view.ts';
 import { SimulatedLaunchkey, SimulatedPush, type SimulatedSurface } from './simulator.ts';
 import { ViewFront } from './viewFront.ts';
 
@@ -26,6 +28,7 @@ const titles = (view: DeviceView) => view.devices.map((d) => d.title);
 /** The Rack of a part as a surface sees it, in front, with the calls made on it. */
 class FakeRack implements SurfaceRack {
 	calls: string[] = [];
+	fingers: string[] = [];
 	front: SurfaceRack['front'] = 'devices';
 	playPads = false;
 	mapped = new Set<number>();
@@ -39,6 +42,9 @@ class FakeRack implements SurfaceRack {
 	devices = () => (this.front === 'devices' ? this.view() : undefined);
 	show = (view: SurfaceRack['front']) => void (this.front = view);
 	pick = (id: string) => this.picker.pick(this.view().key, id);
+	open = (on: boolean) => (on ? this.picker.open(this.view()) : this.picker.close());
+	bypass = (id: string) => void this.calls.push(`bypass ${id}`);
+	bank = (page: number) => this.picker.pick(this.view().key, this.view().devices[this.view().picked]!.id, page);
 	page = (by: 1 | -1) => void this.picker.turn(this.view(), by);
 	setControl = (control: DeviceControl, value: number) => {
 		this.live.set(`${control.card}/${control.param}`, value);
@@ -52,11 +58,15 @@ class FakeRack implements SurfaceRack {
 
 function connect(device: SimulatedSurface, profile: SurfaceProfile, rack: FakeRack) {
 	const levels: string[] = [];
+	const selected: number[] = [];
 	const host: SurfaceHost = {
 		rack,
+		selectPart: (column) => void selected.push(column),
+		selectedPart: () => selected.at(-1),
+		finger: (index, on) => void rack.fingers.push(`${index} ${on ? 'on' : 'off'}`),
 		session: () => ({ key: 'song', playing: true, position: 0, parts: [{ name: 'bass', muted: false }], rows: [{ label: 'A', section: 0 }], cells: [[]], scene: 0, launches: new Map(), launchRows: new Map() }),
 		launchScene: () => {},
-		launchPart: () => {},
+		launchPart: (column, press) => void rack.calls.push(`part ${column} ${JSON.stringify(press)}`),
 		transport: () => {},
 		level: () => ({ kind: 'slider', value: 0.5, min: 0, max: 1 }),
 		setLevel: (column, value) => void levels.push(`level ${column} ${value}`),
@@ -67,7 +77,7 @@ function connect(device: SimulatedSurface, profile: SurfaceProfile, rack: FakeRa
 	let now = 0;
 	const controller = new SurfaceController(profile, (messages) => messages.forEach((m) => device.receive(m)), host, () => now);
 	controller.start();
-	return { controller, levels, hand: (messages: number[][]) => messages.map((m) => controller.receive(m)), wait: (seconds: number) => void ((now += seconds), controller.refresh()) };
+	return { controller, levels, selected, hand: (messages: number[][]) => messages.map((m) => controller.receive(m)), wait: (seconds: number) => void ((now += seconds), controller.refresh()) };
 }
 
 test('the encoders follow the view shown last, and stay when neither is in sight', () => {
@@ -108,7 +118,7 @@ test('pages go through the controls of a device and on to the next one, and back
 	assert.equal(back.at(-1)!.picked, 0);
 });
 
-const control = (value: number, range: DeviceControl['range']): DeviceControl => ({ card: 'c', param: 'p', label: 'P', value, range, text: '' });
+const control = (value: number, range: DeviceControl['range']): DeviceControl => ({ card: 'c', param: 'p', label: 'P', value, def: 0, range, text: '' });
 
 test('an encoder turns a frequency evenly and adds up turns smaller than a step', () => {
 	const turns = new ControlTurns();
@@ -201,4 +211,119 @@ test('Push: the pads play the Drum Rack while it has them, and the Session after
 	rack.playPads = false;
 	wait(0);
 	assert.equal(device.pads()[7]![0], 0);
+});
+
+/** A device with more controls than encoders. */
+const WIDE: RackView = {
+	...BASS,
+	cards: BASS.cards.map((card) => (card.kind === 'lpf' ? { ...card, params: Array.from({ length: 11 }, (_, i) => ({ ...card.params[0]!, name: `p${i}`, label: `P${i}` })) } : card)),
+};
+const [MUTE, DELETE, STOP, SHIFT] = [60, 118, 29, 49];
+const FILTER = BASS.cards.find((card) => card.kind === 'lpf')!;
+
+function onPush(rack: FakeRack) {
+	const device = new SimulatedPush();
+	const song = connect(device, push('Push 3'), rack);
+	const at = (id: string) => 102 + rack.view().devices.findIndex((d) => d.id === id);
+	const held = (key: number, messages: number[][]) => song.hand([...device.hold(key, true), ...messages, ...device.hold(key, false)]);
+	return { ...song, device, at, held };
+}
+
+test('Push: a second press opens a device, its pages are under the screen, and the first button goes back', () => {
+	const rack = new FakeRack(WIDE);
+	const { device, hand, at, selected } = onPush(rack);
+	rack.pick(BASS.cards.find((card) => card.kind !== 'lpf')!.id);
+	hand(device.button(at(FILTER.id)));
+	assert.equal(rack.view().open, false);
+	hand(device.button(at(FILTER.id)));
+	assert.deepEqual([rack.view().open, rack.view().banks], [true, ['P0', 'P8']]);
+	hand(device.button(21));
+	assert.deepEqual([rack.view().page, rack.view().controls.map((c) => c.label)], [1, ['P8', 'P9', 'P10']]);
+	hand(device.button(63));
+	assert.deepEqual([rack.view().page, rack.view().open], [1, true], 'Page does not leave an open device');
+	hand(device.button(25));
+	hand(device.button(103));
+	assert.equal(rack.view().page, 1, 'the other buttons do nothing');
+	assert.deepEqual(selected, []);
+	hand(device.button(102));
+	assert.deepEqual([rack.view().open, rack.view().devices[rack.view().picked]?.id], [false, FILTER.id]);
+});
+
+test('Push: the Drum Rack does not open', () => {
+	const rack = new FakeRack(DRUMS);
+	const { device, hand } = onPush(rack);
+	hand([...device.button(102), ...device.button(102)]);
+	assert.deepEqual([rack.view().open, rack.view().picked], [false, 0]);
+});
+
+test('Push: a button under the screen selects its part, with Stop Clip it stops it', () => {
+	const rack = new FakeRack(BASS);
+	const { device, hand, held, selected } = onPush(rack);
+	hand([...device.button(20), ...device.button(21)]);
+	assert.deepEqual([selected, rack.taken()], [[0], []], 'there is no second part');
+	held(STOP, device.button(20));
+	assert.deepEqual([selected, rack.taken()], [[0], ['part 0 "stop"']]);
+	rack.front = 'faders';
+	hand(device.button(20));
+	assert.deepEqual(selected, [0, 0]);
+});
+
+test('Push: Mute and a device switches it, and a device that cannot says so', () => {
+	const rack = new FakeRack(DRUMS);
+	const { device, held } = onPush(rack);
+	const card = rack.view().devices.findIndex((d) => d.switches);
+	held(MUTE, device.button(102 + card));
+	assert.deepEqual(rack.taken(), [`bypass ${rack.view().devices[card]!.id}`]);
+	held(MUTE, device.button(102));
+	assert.deepEqual(rack.taken(), ['say Drum Rack cannot be switched off']);
+});
+
+test('Push: Shift turns a tenth as far, on a control and on a level', () => {
+	const rack = new FakeRack(BASS);
+	const { device, hand, held, levels } = onPush(rack);
+	rack.pick(FILTER.id);
+	const value = () => rack.view().controls[0]!.value;
+	const start = value();
+	hand(device.level(0, 21));
+	const coarse = Math.log(value() / start);
+	const middle = value();
+	held(SHIFT, device.level(0, 21));
+	assert.ok(Math.abs(Math.log(value() / middle) / coarse - 0.1) < 0.01);
+	rack.front = 'faders';
+	held(SHIFT, device.level(0, 21));
+	assert.deepEqual(levels, ['level 0 0.51']);
+});
+
+test('Push: a finger marks a control, and Delete with a touch sets it back', () => {
+	const rack = new FakeRack(BASS);
+	const { hand, held } = onPush(rack);
+	rack.pick(FILTER.id);
+	const { param, def } = rack.view().controls[0]!;
+	hand([[0x90, 0, 127], [0x90, 0, 0], [0x90, 9, 127]]);
+	assert.deepEqual([rack.fingers, rack.taken()], [['0 on', '0 off'], []]);
+	held(DELETE, [[0x90, 0, 127], [0x90, 0, 0]]);
+	assert.deepEqual(rack.taken(), [`${param} ${def}`]);
+	held(DELETE, [[0x90, 0, 127], [0x90, 0, 0]]);
+	assert.deepEqual(rack.taken(), [], 'it is there already');
+	hand([[0x90, 0, 127]]);
+	assert.deepEqual(rack.taken(), [], 'Delete was let go');
+});
+
+test('the screen names the parts under the devices, and the pages of an open one', () => {
+	const rack = new FakeRack(WIDE);
+	const frame = { session: { parts: [{ name: 'bass', muted: false }, { name: 'hats', muted: true }] }, ring: { column: 0 }, selected: 0, fingers: new Set([1]) };
+	rack.pick(FILTER.id);
+	const page = () => {
+		const shown = devicePage(rack.view(), WIDE, frame);
+		assert.ok(shown.kind === 'page');
+		return shown;
+	};
+	assert.deepEqual(page().lower.slice(0, 3).map((name) => name && [name.text, !!name.on, !!name.off]), [['bass', true, false], ['hats', false, true], undefined]);
+	assert.deepEqual(page().cells.slice(0, 3).map((cell) => !!cell?.held), [false, true, false]);
+	assert.equal(page().title, undefined);
+	rack.open(true);
+	assert.deepEqual(page().lower.slice(0, 3).map((name) => name?.text), ['P0', 'P8', undefined]);
+	assert.equal(page().names[0]?.text, '< Back');
+	assert.match(page().title ?? '', /^bass: /);
+	assert.equal(screenFrame(page()).length, 160 * 2048);
 });

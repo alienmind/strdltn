@@ -1,7 +1,7 @@
 // Ableton Push 2 and Push 3 in User mode, from Ableton's "Push 2 MIDI and Display Interface Manual". User mode gives the
 // pads, buttons and encoders to the User port, which any program may open, and leaves the Live port to Live. The manual is
 // for Push 2; that Push 3 answers to the same numbers is expected, and `pnpm surface:probe` shows it on the device.
-import { cc, type LightColor, type LightTarget, type MoveDirection, noteOn, type SurfaceAction, type SurfaceProfile } from './model.ts';
+import { cc, type HoldKey, type LightColor, type LightTarget, type MoveDirection, noteOn, type SurfaceAction, type SurfaceProfile } from './model.ts';
 import { type PaletteEntry, paletteIndex } from './palette.ts';
 import type { SurfaceView } from './viewFront.ts';
 
@@ -15,7 +15,7 @@ const FIRST_LOWER_BUTTON = 20;
 /** The buttons over the display. */
 const FIRST_UPPER_BUTTON = 102;
 const FIRST_ENCODER = 71;
-const STOP_CLIP = 29;
+const HOLDS: Record<HoldKey, number> = { mute: 60, delete: 118, stop: 29 };
 const SHIFT = 49;
 const PLAY = 85;
 const ARROWS: Record<MoveDirection, number> = { left: 44, right: 45, up: 46, down: 47 };
@@ -62,11 +62,13 @@ function readControl(controller: number, value: number): SurfaceAction | undefin
 	// 1 to 63 to the right, 127 down to 64 to the left.
 	if (encoder >= 0 && encoder < SIZE) return { type: 'encoder', index: encoder, turn: (value < 64 ? value : value - 128) / TURN };
 	if (controller === SHIFT) return { type: 'shift', on: value > 0 };
+	const held = nameOf(HOLDS, controller);
+	if (held) return { type: 'hold', key: held, on: value > 0 };
 	if (!value) return undefined;
 	const row = TOP_SCENE - controller;
 	if (row >= 0 && row < SIZE) return { type: 'scene', row };
-	const column = controller - FIRST_LOWER_BUTTON;
-	if (column >= 0 && column < SIZE) return { type: 'stopColumn', column };
+	const lower = controller - FIRST_LOWER_BUTTON;
+	if (lower >= 0 && lower < SIZE) return { type: 'lower', index: lower };
 	const device = controller - FIRST_UPPER_BUTTON;
 	if (device >= 0 && device < SIZE) return { type: 'device', index: device };
 	const arrow = nameOf(ARROWS, controller);
@@ -82,8 +84,6 @@ function readControl(controller: number, value: number): SurfaceAction | undefin
 			return { type: 'move', ...STEPS.up, whole: true };
 		case OCTAVE_DOWN:
 			return { type: 'move', ...STEPS.down, whole: true };
-		case STOP_CLIP:
-			return { type: 'stopAll' };
 		case PLAY:
 			return { type: 'transport', action: 'toggle' };
 	}
@@ -92,8 +92,11 @@ function readControl(controller: number, value: number): SurfaceAction | undefin
 
 function read(bytes: readonly number[]): SurfaceAction | undefined {
 	const [status = 0, data = 0, value = 0] = bytes;
-	if ((status & 0xf0) === 0x90) {
-		// Notes 0 to 12 are fingers on the encoders and the strip. A Push 3 set to MPE gives each pad a channel of its own.
+	const note = (status & 0xf0) === 0x90;
+	// Notes 0 to 12 are fingers: on the 8 encoders, then on the others and the strip, which have no use here.
+	if ((note || (status & 0xf0) === 0x80) && data < SIZE) return { type: 'touch', index: data, on: note && value > 0 };
+	if (note) {
+		// A Push 3 set to MPE gives each pad a channel of its own.
 		const pad = data - FIRST_PAD;
 		if (!value || pad < 0 || pad >= SIZE * SIZE) return undefined;
 		return { type: 'pad', column: pad % SIZE, row: SIZE - 1 - Math.floor(pad / SIZE) };
@@ -115,6 +118,11 @@ function light(target: LightTarget, color: LightColor): number[][] {
 			return [cc(0, ARROWS[target.direction], white)];
 		case 'device':
 			return [cc(0, FIRST_UPPER_BUTTON + target.index, index)];
+		case 'lower':
+			return [cc(0, FIRST_LOWER_BUTTON + target.index, index)];
+		case 'hold':
+			// Delete has a white light, the other two have colors.
+			return [cc(0, HOLDS[target.key], target.key === 'delete' ? white : index)];
 		case 'page':
 			return [cc(0, target.by < 0 ? PAGE_LEFT : PAGE_RIGHT, white)];
 		case 'view':

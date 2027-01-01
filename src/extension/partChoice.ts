@@ -70,7 +70,7 @@ export function setupPartChoice(p: Parts): Disposable[] {
 		// The three of the page on a phone, which has a list of its own.
 		actions.register('strdltn.parts.list', (view: PartsView) => list(p, view)),
 		actions.register('strdltn.parts.mode', (view: PartsView, mode: unknown) => void (isPartsMode(mode) && p.partsShown.set(view, mode))),
-		actions.register('strdltn.parts.choose', (view: PartsView, chain: number) => choose(p, view, chain)),
+		actions.register('strdltn.parts.choose', (view: PartsView, chain: number) => choosePart(p, view, chain)),
 	];
 }
 
@@ -81,7 +81,7 @@ async function pickMode(p: Parts, view: PartsView): Promise<void> {
 	if (picked) p.partsShown.set(view, picked.mode);
 }
 
-function choose(p: Parts, view: PartsView, chain: number): void {
+export function choosePart(p: Pick<Parts, 'fadersSight' | 'mixer' | 'partsShown' | 'rack'>, view: PartsView, chain: number): void {
 	const song = p.mixer.front();
 	const model = song && readChains(song.text);
 	const part = model && !('error' in model) ? model.chains[chain] : undefined;
@@ -93,12 +93,12 @@ function choose(p: Parts, view: PartsView, chain: number): void {
 
 /** A part was clicked in the Session: the Devices show it, unless they show several parts by choice. */
 export function followPart(p: Parts, chain: number): void {
-	if (p.partsShown.mode('devices') === 'chosen') choose(p, 'devices', chain);
+	if (p.partsShown.mode('devices') === 'chosen') choosePart(p, 'devices', chain);
 }
 
 /** The Devices of part `chain`, in sight. */
 export async function showDevices(p: Parts, chain: number): Promise<void> {
-	choose(p, 'devices', chain);
+	choosePart(p, 'devices', chain);
 	if (p.devices.place.floating) await p.devices.place.reveal();
 	else await views.reveal('strdltn.devices');
 }

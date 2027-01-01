@@ -6,12 +6,13 @@ import type { FromDevices, RackView, ToDevices } from '../shared/devices';
 import type { SurfaceRack } from '../shared/controlSurface/controller';
 import { type DeviceControl, DevicePicker, type DeviceView, DRUM_RACK } from '../shared/controlSurface/deviceControls';
 import { surfacePads, type SurfacePads } from '../shared/controlSurface/drumPads';
-import { devicePage, type ScreenView } from '../shared/controlSurface/screen/view';
+import { devicePage, type ScreenFrame, type ScreenView } from '../shared/controlSurface/screen/view';
 import { ViewFront, type SurfaceView } from '../shared/controlSurface/viewFront';
 import { findKnobs } from '../shared/knob';
 import type { RackChange, RackParam } from '../shared/rack/types';
 import { viewMessageProblem } from '../shared/viewMessages';
 import { onStrudelSelection } from './editorSelection';
+import { choosePart } from './partChoice';
 import type { Parts } from './parts';
 
 /** A plain number is written this long after the last turn: one edit for a gesture. */
@@ -41,7 +42,7 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	private knobs?: { document: Song; version: number; ccs: ReadonlySet<number> };
 	private readonly ends: Disposable[];
 
-	constructor(private readonly p: Pick<Parts, 'controlSurfaces' | 'devices' | 'machine' | 'midi' | 'mixer' | 'mixerPlace' | 'padTaps' | 'rack'>) {
+	constructor(private readonly p: Pick<Parts, 'controlSurfaces' | 'devices' | 'fadersSight' | 'machine' | 'midi' | 'mixer' | 'mixerPlace' | 'padTaps' | 'partsShown' | 'rack'>) {
 		this.view.sight('faders', p.mixerPlace.visible);
 		this.view.sight('devices', p.devices.visible);
 		this.ends = [
@@ -91,6 +92,20 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		return this.racks.find((r) => r.name === this.part) ?? this.racks[0];
 	}
 
+	/** Part `chain` under the encoders, and in the Devices view. The caret stays where it is. */
+	select(chain: number): void {
+		this.leavePads();
+		this.picker.close();
+		if (this.p.partsShown.mode('devices') === 'chosen' || !this.racks.some((r) => r.chain === chain)) choosePart(this.p, 'devices', chain);
+		const rack = this.racks.find((r) => r.chain === chain);
+		if (rack) this.part = rack.name;
+	}
+
+	/** The part under the encoders. */
+	get chain(): number | undefined {
+		return this.rack?.chain;
+	}
+
 	// ---- the encoders
 
 	get front(): SurfaceView {
@@ -98,6 +113,7 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	}
 
 	show(view: SurfaceView): void {
+		this.picker.close();
 		this.view.touched(view);
 		if (view === 'faders') this.leavePads();
 		void (view === 'devices' ? this.p.devices.place : this.p.mixerPlace).reveal();
@@ -113,11 +129,11 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	}
 
 	/** What a surface with a screen shows of the picked device. Undefined while the levels are in front. */
-	screen(): ScreenView | undefined {
+	screen(frame: ScreenFrame): ScreenView | undefined {
 		if (this.front !== 'devices') return undefined;
 		const { rack } = this;
 		const view = this.shown();
-		return rack && view ? devicePage(view, rack) : { kind: 'text', title: 'Devices', line: 'Click a part to see its devices here' };
+		return rack && view ? devicePage(view, rack, frame) : { kind: 'text', title: 'Devices', line: 'Press a button below to see the devices of a part' };
 	}
 
 	private liveValue(rack: RackView, card: string, param: RackParam): number | undefined {
@@ -134,6 +150,25 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		if (!view) return;
 		this.picker.pick(view.key, id);
 		this.setPads(id === DRUM_RACK && this.padsOf !== view.part ? view.part : undefined);
+	}
+
+	open(on: boolean): void {
+		const view = this.shown();
+		if (on && view) this.picker.open(view);
+		else this.picker.close();
+	}
+
+	bypass(id: string): void {
+		const { rack } = this;
+		// A turn that waits would be written over the edit.
+		this.write();
+		if (rack) void this.p.rack.handle({ type: 'rackBypass', card: id, chain: rack.chain });
+	}
+
+	bank(page: number): void {
+		const view = this.shown();
+		const device = view?.devices[view.picked];
+		if (view && device) this.picker.pick(view.key, device.id, page);
 	}
 
 	page(by: 1 | -1): void {

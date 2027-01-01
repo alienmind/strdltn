@@ -2,6 +2,7 @@
 // of the devices (src/shared/controlSurface/simulator.ts), and everything after them is the extension as it runs.
 import * as vscode from 'vscode';
 import { must } from '../../shared/must';
+import type { SimulatedSurface } from '../../shared/controlSurface/simulator';
 import type { Ctx } from './context';
 import { gesture } from './gesture';
 
@@ -21,6 +22,9 @@ const PAGE_DOWN = 54;
 const FIRST_DEVICE = 102;
 const DEVICE_VIEW = 110;
 const MIX_VIEW = 112;
+/** The first button under the display, and Mute. */
+const FIRST_PART = 20;
+const MUTE = 60;
 
 export async function runControlSurfaces(t: Ctx): Promise<void> {
 	const { api, steps, demo, save } = t;
@@ -146,6 +150,36 @@ async function pushGrid(t: Ctx): Promise<unknown> {
 	return { lights: device.pads(), before, level: level() };
 }
 
+/** A device opened and left, switched off and on, and another part chosen, all from the buttons around the display. */
+async function pushOpens(t: Ctx, device: SimulatedSurface): Promise<void> {
+	const { api, until, expectTrue, demo } = t;
+	const state = () => api.surfaceState();
+	const title = () => {
+		const { screen } = state();
+		return screen.kind === 'page' ? screen.title : undefined;
+	};
+	api.surfaceHand(device.button(FIRST_DEVICE + 1));
+	expectTrue('CS13', 'a second press opens the device', await until(() => !!title()?.startsWith('growl: '), 2000));
+	api.surfaceHand(device.button(FIRST_DEVICE));
+	expectTrue('CS13', 'the first button goes back to the devices', await until(() => !title(), 2000));
+
+	const before = await t.textLf(demo);
+	const { screen } = state();
+	const filter = screen.kind === 'page' ? screen.names.findIndex((name) => /low-pass/i.test(name?.text ?? '')) : -1;
+	const power = () => api.surfaceHand([...device.hold(MUTE, true), ...device.button(FIRST_DEVICE + filter), ...device.hold(MUTE, false)]);
+	power();
+	expectTrue('CS14', 'Mute and a device puts its calls in a comment', await until(async () => (await t.textLf(demo)) !== before, 4000));
+	await until(() => {
+		const now = state().screen;
+		return now.kind === 'page' && !!now.names[filter]?.off;
+	}, 3000);
+	power();
+	expectTrue('CS14', 'and takes them out again', await until(async () => (await t.textLf(demo)) === before, 4000));
+
+	api.surfaceHand(device.button(FIRST_PART));
+	expectTrue('CS15', 'a button under the display shows the devices of its part', await until(() => state().device?.part === 'kick', 3000));
+}
+
 /** The encoders on the devices of a part, and the pads on a Drum Rack. */
 async function pushDevices(t: Ctx): Promise<unknown> {
 	const { api, until, expect, expectTrue, demo } = t;
@@ -161,6 +195,7 @@ async function pushDevices(t: Ctx): Promise<unknown> {
 	expectTrue('CS10', 'a button over the display picks the next device', await until(() => state().device?.title !== before?.title, 2000));
 	expect('CS11', 'the screen has the names of the devices', state().screen.kind, 'page');
 	await t.shot('surface-devices');
+	await pushOpens(t, device);
 
 	expectTrue('CS12', 'the Rack of the hats is there', await t.rackShow(demo, '$hh'));
 	const title = '.rack-card.drum-rack > .card-head > .title';

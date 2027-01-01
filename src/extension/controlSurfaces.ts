@@ -55,6 +55,10 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 	private readonly evaluations = new Set<(document: Song) => void>();
 	private readonly listening: Disposable;
 	private readonly screen: SurfaceScreen;
+	/** The encoders with a finger on them. */
+	private readonly fingers = new Set<number>();
+	/** The column selected last: two can be members of one part. */
+	private column?: number;
 
 	constructor(private readonly p: Pick<Parts, 'arrangement' | 'mixer' | 'midi' | 'output' | 'sessions' | 'surfaceDevices'>) {
 		this.screen = new SurfaceScreen(() => this.screenView(), p.output);
@@ -69,7 +73,11 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 		const on = settings.get<boolean>(`strdltn.${SETTING}`, true) && !desk.about.remote;
 		if (on === !!this.surfaces) return;
 		this.surfaces?.dispose();
-		this.surfaces = on ? this.connect(new BridgeSurfaceMidi(this.p.midi), (names) => this.screen.follow(names.some(isPush))) : undefined;
+		this.surfaces = on ? this.connect(new BridgeSurfaceMidi(this.p.midi), (names) => {
+			// A finger on a device that is pulled out never lets go.
+			this.fingers.clear();
+			this.screen.follow(names.some(isPush));
+		}) : undefined;
 		if (!on) this.screen.follow(false);
 		this.ringMoved();
 	}
@@ -95,7 +103,35 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 		const session = this.session();
 		if (!session) return { kind: 'text', title: '[str]dltn Live[code]', line: 'Open a song' };
 		const ring = this.rings().find(({ name }) => isPush(name)) ?? { column: 0 };
-		return this.p.surfaceDevices.screen() ?? levelsPage(session, ring, (column) => this.level(column));
+		const frame = { session, ring, selected: this.selectedPart(), fingers: this.fingers };
+		return this.p.surfaceDevices.screen(frame) ?? levelsPage(frame, (column) => this.level(column));
+	}
+
+	selectPart(column: number): void {
+		const chain = this.part(column)?.part.chain;
+		if (chain === undefined) return;
+		this.column = column;
+		this.p.surfaceDevices.select(chain);
+	}
+
+	selectedPart(): number | undefined {
+		const { chain } = this.p.surfaceDevices;
+		if (chain === undefined) return undefined;
+		const levels = this.levels();
+		const has = (column: number) => levels?.of(column)?.part.chain === chain;
+		if (this.column !== undefined && has(this.column)) return this.column;
+		const found = this.session()?.parts.findIndex((_, column) => has(column)) ?? -1;
+		return found < 0 ? undefined : found;
+	}
+
+	finger(index: number, on: boolean): void {
+		if (on) this.fingers.add(index);
+		else this.fingers.delete(index);
+	}
+
+	/** The devices show on a surface, so they have to be up to date also while their view is hidden. */
+	get showsDevices(): boolean {
+		return this.connected && this.rack.front === 'devices';
 	}
 
 	touched(): void {

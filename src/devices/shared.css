@@ -5,10 +5,9 @@
 .shared-card .title:hover { text-decoration: underline; }
 .shared-args { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; font-size: 11px; color: var(--strdltn-dim); scrollbar-width: thin; }
 .shared-users { flex: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; color: var(--strdltn-text); }
-.shared-use { flex: none; align-self: stretch; min-height: 24px; }
+.shared-card .shared-use { width: auto; height: 24px; }
 /* Declared, called by no part: it makes no sound. */
 .shared-card.unused > :is(.card-head, .shared-args, .shared-users) { opacity: .5; }
 @media (pointer: coarse) {
-	.shared-use { min-height: 36px; }
-	.shared-remove { min-width: 32px; min-height: 24px; }
+	.shared-card .shared-use { height: 36px; font-size: 13px; }
 }

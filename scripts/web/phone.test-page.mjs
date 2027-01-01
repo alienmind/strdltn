@@ -150,6 +150,7 @@ async function testShared({ js, click, shot }, { shows, check, choose }) {
 	await click('.view-devices .shared .rack-add');
 	await click(`([...document.querySelectorAll('.menu-item')].find((one) => one.textContent.startsWith('trancegate')))`);
 	check('a ready-made one is there, in no part', await shows('the card', `${card}?.classList.contains('unused')`));
+	check('its button has room for its words', await js(`(() => { const button = ${card}.querySelector('.shared-use'); return button.offsetWidth > 100 && button.scrollWidth <= button.clientWidth; })()`));
 	await shot('web-phone-shared');
 	await click(`(${card}.querySelector('.shared-use'))`);
 	await shows('the parts', `[...document.querySelectorAll('dialog .pick-row')].some((one) => one.textContent.includes('growl'))`);

@@ -155,6 +155,10 @@
 				"title": "strdltn: Open the demo song"
 			},
 			{
+				"command": "strdltn.openExample",
+				"title": "strdltn: Open a demo or an example..."
+			},
+			{
 				"command": "strdltn.knobLearn",
 				"title": "strdltn: Map a MIDI knob to the slider at the cursor"
 			},

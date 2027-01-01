@@ -40,6 +40,20 @@ function songRow({ name, group, text }: BuiltIn['songs'][number]): CatalogItem {
 	};
 }
 
+/** A song that comes with strdltn, as a list names it. */
+export interface ExampleSong {
+	name: string;
+	title: string;
+	group: string;
+	details: string;
+}
+
+export const builtInSongs = ({ songs }: BuiltIn): ExampleSong[] =>
+	songs.map(({ name, group, text }) => {
+		const info = parseSnippet(name, text);
+		return { name, title: info.title, group, details: field(info, 'details') ?? '' };
+	});
+
 /** The text a built-in row stands for. */
 export function builtInText({ songs, snippets }: BuiltIn, id: string): string | undefined {
 	return songs.find(({ name }) => songId(name) === id)?.text ?? snippets.find(({ name }) => `${START}snippet:${name}` === id)?.text;

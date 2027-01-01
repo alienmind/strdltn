@@ -1,5 +1,6 @@
-// The Files view: every file of the project, the ones that come with the page and the user's own, in the browser's
-// storage. Each can be opened, renamed, deleted and downloaded, and files of the computer can be dropped in.
+// The Files view: the user's own files, in the browser's storage, and under them the demos and examples that come with strdltn,
+// which open as a copy. Each can be opened, renamed, deleted and downloaded, and files of the computer can be dropped in.
+import type { ExampleSong } from '../shared/builtIn';
 import type { FileAction, FileInfo } from '../host/web/protocol';
 import { showMenu, showMenuUnder, type MenuEntry } from '../ui/menu';
 import { el } from '../ui/dom';
@@ -10,6 +11,8 @@ import { pickFiles, readUploads } from './prompts';
 import { redraw } from './redraw';
 
 const KEY = 'strdltn.folders';
+/** The examples are folded: kept only then, as a first visit shows them. */
+const EXAMPLES_KEY = 'strdltn.examplesFolded';
 const parentOf = (path: string) => path.split('/').slice(0, -1).join('/');
 const nameOf = (path: string) => path.split('/').pop() ?? path;
 
@@ -36,6 +39,8 @@ export class FilesView {
 	readonly root = el('div', 'files');
 	readonly buttons = el('div', 'actions');
 	private readonly rows = el('div', 'file-rows');
+	private readonly examples = el('div', 'file-examples');
+	private examplesAsked = false;
 	private readonly note = el('p', 'files-note');
 	private readonly storage = el('p', 'files-note');
 	private files: FileInfo[] = [];
@@ -47,7 +52,9 @@ export class FilesView {
 		private readonly host: Host,
 		private readonly opened: () => void,
 	) {
-		this.root.append(this.rows, this.note, this.storage);
+		const list = el('div', 'file-list');
+		list.append(this.rows, this.examples);
+		this.root.append(list, this.note, this.storage);
 		host.on('files', ({ files }) => {
 			this.files = files;
 			this.draw();
@@ -57,6 +64,7 @@ export class FilesView {
 			// An example that was changed is in no file yet, and would be lost as well.
 			if (tabs.some(({ unsaved }) => unsaved)) keepStorage();
 			this.draw();
+			void this.askExamples();
 		});
 		this.button('new-file', 'New file', () => this.act({ action: 'newFile', folder: '' }));
 		this.button('new-folder', 'New folder', () => this.act({ action: 'newFolder', folder: '' }));
@@ -141,8 +149,42 @@ export class FilesView {
 		redraw(this.rows, rows);
 		const own = this.files.filter((file) => !file.folder && !file.path.startsWith('.strdltn/')).length;
 		if (own) keepStorage();
-		this.note.textContent = `Your files stay in this browser, on this device. ${own ? 'Download all makes a copy of them.' : 'There are none yet: open a song in the Browser and save it with Ctrl+S.'}`;
+		this.note.textContent = `Your files stay in this browser, on this device. ${own ? 'Download all makes a copy of them.' : 'There are none yet: open an example and save it with Ctrl+S.'}`;
 		void storageLine().then((line) => this.storage.replaceChildren(line));
+	}
+
+	/** Once the host runs, which its first list of tabs says. */
+	private async askExamples(): Promise<void> {
+		if (this.examplesAsked) return;
+		this.examplesAsked = true;
+		this.drawExamples((await this.host.ask('strdltn.examples')) as ExampleSong[]);
+	}
+
+	private drawExamples(songs: readonly ExampleSong[]): void {
+		if (!songs.length) return;
+		const folded = localStorage.getItem(EXAMPLES_KEY) !== null;
+		const line = (html: string, text: string, title: string, run: () => void, className = '') => {
+			const row = el('div', `example-row ${className}`);
+			const name = row.appendChild(el('button', 'file-name'));
+			name.innerHTML = html;
+			name.append(el('span', undefined, text));
+			name.title = title;
+			name.addEventListener('click', run);
+			return row;
+		};
+		const fold = () => {
+			if (folded) localStorage.removeItem(EXAMPLES_KEY);
+			else localStorage.setItem(EXAMPLES_KEY, 'yes');
+			this.drawExamples(songs);
+		};
+		const open = ({ name }: ExampleSong) => {
+			this.host.run('strdltn.openExample', name);
+			this.opened();
+		};
+		this.examples.replaceChildren(
+			line(`<span class="fold${folded ? '' : ' open'}">${iconHtml('chevron')}</span>`, 'Demos and examples', 'Songs that come with strdltn. One opens as a copy: save it with Ctrl+S to keep what you change', fold, 'examples-head'),
+			...(folded ? [] : songs.map((song) => line(fileIcon(`${song.name}.strudel`), song.title, song.details || song.title, () => open(song)))),
+		);
 	}
 
 	private row(file: FileInfo, depth: number): HTMLElement {

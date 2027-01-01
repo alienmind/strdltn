@@ -37,7 +37,7 @@ export class Tabs {
 	) {
 		const strip = el('div', 'tabs');
 		strip.append(this.list, this.buttons, this.tools);
-		this.empty.append(el('p', undefined, 'No file is open.'), this.opener('New track', () => host.run('strdltn.newTrack', { rename: false })), this.opener('Open the demo song', () => host.run('strdltn.openDemo')), this.opener('Open the manual', () => host.post({ type: 'file', request: { action: 'open', path: 'help/USERMANUAL.md' } })));
+		this.empty.append(el('p', undefined, 'No file is open.'), this.opener('New track', () => host.run('strdltn.newTrack', { rename: false })), this.opener('Open the demo song', () => host.run('strdltn.openDemo')), this.opener('Open an example...', () => host.run('strdltn.openExample')), this.opener('Open the manual', () => host.post({ type: 'file', request: { action: 'open', path: 'help/USERMANUAL.md' } })));
 		this.pages.append(this.empty);
 		into.append(strip, this.path, this.pages);
 		host.on('tabs', ({ tabs, active }) => this.show(tabs, active));

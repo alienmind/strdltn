@@ -187,7 +187,9 @@ Both edit the same file; pick the one that suits the moment.
 
 A line says where you are: `Clips > kick / Four` is the clip Four of the part kick, opened from the Clips. On the web it is at the top on a phone and under the tabs on
 a computer, and starts with the name of the song; in VS Code it is at the top of an open clip. Click a step to go back to it. The arrow at its left goes one step back: out of what is open, then to
-the view before. On the web so does Back of the browser or the phone. On a phone the name of the song opens the list of open files.
+the view before. On the web so does Back of the browser or the phone.
+
+The name of the song in that line says which song you work on, with the number of songs that are open. Click it to go to another one, start a new track or see all your files.
 
 The Devices and the Faders also say which parts they show: `Devices > kick`. Click that name to choose another part, **All parts**, or **Playing now**, which follows the
 song from section to section. On a computer the name is at the right of the view's title; in VS Code it is beside the title, and the button with the lines opens the list.

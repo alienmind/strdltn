@@ -22,7 +22,8 @@ button.place-step { cursor: pointer; }
 button.place-step:hover { color: var(--vscode-foreground); text-decoration: underline; }
 .place-step.here { color: var(--vscode-foreground); font-weight: 600; }
 /* Before a step, not after it: a long name is cut at its end. */
-.place-step + .place-step::before { content: '\203a'; display: inline-block; margin: 0 7px; color: var(--vscode-descriptionForeground); font-weight: 400; }
+/* The first step can stand before the others, in a place of its own. */
+:is(.place-step + .place-step, .place-step + .place-steps > .place-step:first-child)::before { content: '\203a'; display: inline-block; margin: 0 7px; color: var(--vscode-descriptionForeground); font-weight: 400; }
 @media (pointer: coarse) {
 	.place-back { width: 40px; height: 36px; }
 	.place-back svg { width: 20px; height: 20px; }

@@ -5533,7 +5533,7 @@ one. Every view that knows a double click then knows a double tap.
 
 **Where the user is.** The web page has one place line (`src/web/placeBar.ts`), the first line of a phone and the one under the tabs of a large page: the file,
 the view, and what is open over that view (`Clips > kick / Four`, `Arrange > More > Settings`). A step is a button that goes back to it, and the arrow before them is
-one step back. In VS Code, whose breadcrumbs take nothing of ours, the head of the clip window has the line (`src/ui/placeLine.ts`); so has a phone held
+one step back. The file in front (`.place-file`) opens the list of the open ones instead; on a phone it stands before the steps that scroll, so it is always in sight. In VS Code, whose breadcrumbs take nothing of ours, the head of the clip window has the line (`src/ui/placeLine.ts`); so has a phone held
 sideways, where a line of its own costs too much height.
 
 **Pages in place of dialogs** (`src/web/dialog.ts`). On a phone everything the page asks or lists takes the place of the views, not modal, so Play and the bar of

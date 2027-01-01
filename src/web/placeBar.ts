@@ -23,7 +23,7 @@ export class PlaceBar {
 	private readonly arrow: HTMLElement;
 	private drawn = '';
 
-	/** `files`: the list of the open files, behind the name of the one in front. */
+	/** `files`: shows the list of the open files, behind the name of the one in front. */
 	constructor(
 		private readonly back: Back,
 		private readonly tabs: Tabs,
@@ -46,21 +46,33 @@ export class PlaceBar {
 			...over.map(({ title }, index) => ({ label: title, ...(index < over.length - 1 ? { run: () => closeFrom(over, index + 1) } : {}) })),
 		];
 		// Drawn on every change of a menu or a view: a line that stays keeps its place and its focus.
-		const key = JSON.stringify(steps.map(({ label, run }) => [label, !!run]));
+		const key = JSON.stringify([small, this.tabs.all.length, steps.map(({ label, run }) => [label, !!run])]);
 		if (key === this.drawn) return;
 		this.drawn = key;
 		const line = placeSteps(steps);
-		this.root.replaceChildren(this.arrow, line);
+		const song = line.querySelector<HTMLElement>('.place-file');
+		if (song) this.asChoice(song);
+		// On a phone it stays in sight while the rest of the line scrolls.
+		this.root.replaceChildren(this.arrow, ...(small && song ? [song] : []), line);
 		line.scrollLeft = line.scrollWidth;
 	}
 
-	private song(): PlaceStep {
-		return { label: this.tabs.activeTab?.title ?? 'No file', title: 'The open files', className: 'phone-name', run: this.files };
+	private song(label = this.tabs.activeTab?.title ?? 'No file'): PlaceStep {
+		return { label, title: 'Choose another open song', className: 'place-file', run: this.files };
+	}
+
+	/** The name of the file in front as a list to open: with a sign for that, and how many files are open. */
+	private asChoice(song: HTMLElement): void {
+		const open = this.tabs.all.length;
+		song.replaceChildren(el('span', 'name', song.textContent ?? ''));
+		song.setAttribute('aria-haspopup', 'dialog');
+		if (open > 1) song.dataset.open = String(open);
 	}
 
 	private path(): PlaceStep[] {
 		const { activeTab } = this.tabs;
-		return (activeTab?.path?.split('/') ?? (activeTab ? [activeTab.title] : [])).map((label) => ({ label }));
+		const names = activeTab?.path?.split('/') ?? (activeTab ? [activeTab.title] : []);
+		return names.map((label, index) => (index === names.length - 1 ? this.song(label) : { label }));
 	}
 }
 

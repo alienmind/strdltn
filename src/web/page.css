@@ -127,6 +127,11 @@ body {
 .crumbs:not(:has(.place-step)) { display: none; }
 .crumbs > .place { display: flex; align-items: center; min-width: 0; }
 .crumbs .place-step { line-height: 22px; }
+/* The song in front opens the list of the open ones (placeBar.ts). */
+.place-file { display: inline-flex; align-items: center; min-width: 0; color: var(--vscode-foreground); font-weight: 600; }
+.place-file > .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.place-file::after { content: '\25be'; flex: none; margin-left: 6px; color: var(--vscode-descriptionForeground); font-weight: 400; }
+.place-file[data-open]::after { content: attr(data-open) ' \25be'; }
 .crumbs .place-back { width: 26px; height: 22px; margin-left: -6px; }
 .pages { position: relative; flex: 1; min-height: 0; }
 .nothing-open { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--vscode-descriptionForeground); }

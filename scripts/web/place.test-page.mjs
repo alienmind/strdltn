@@ -24,6 +24,7 @@ export async function testPhonePlace({ js, click, shot }, { shows, go, check }) 
 	await js(`document.querySelector('.session .slot.filled').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
 	await shows('the clip', OPEN);
 	check('and the clip that is open', (await shows('the clip in it', `${line('.phone-path')}.length === 3`)) && (await js(`${line('.phone-path')}[1]`)) === 'Clips', await js(line('.phone-path')));
+	check('the song stays in sight before it', await js(`(() => { const song = document.querySelector('.phone-path .place-file').getBoundingClientRect(); const rest = document.querySelector('.phone-path .place-steps').getBoundingClientRect(); return song.left >= 0 && song.width > 90 && song.right <= rest.left + 1 && rest.right <= innerWidth; })()`));
 	check('the clip says it only once', await js(`document.querySelector('.clip-window-place').offsetWidth === 0`));
 	await shot('web-phone-place-clip');
 	await go('devices');
@@ -39,6 +40,13 @@ export async function testPhonePlace({ js, click, shot }, { shows, go, check }) 
 	await shows('the clip', OPEN);
 	await go('arrangement');
 	check('another view of the song does not stay behind the clip', (await shows('no clip', `!(${OPEN})`)) && (await at('Arrange', 'Arrange')));
+	await sleep(400);
+
+	await click('.phone-path .place-file');
+	check('the name of the song opens the open ones, the one in front marked', (await at('the songs', 'Arrange', 'Open songs')) && (await js(`[...document.querySelectorAll('dialog .pick-more')].filter((one) => one.textContent.includes('shown now')).length === 1`)));
+	await shot('web-phone-place-songs');
+	await click('.phone-path .place-file');
+	check('and closes them', (await shows('no page', `!document.querySelector('dialog')`)) && (await at('Arrange', 'Arrange')));
 	await sleep(400);
 
 	await click('.phone-more');
@@ -89,6 +97,10 @@ export async function testDeskPlace({ js, click, shot, press }, { shows, check }
 	await at('Clips', 'Clips');
 	await shows('the clips', `document.querySelector('.session .slot.filled')?.offsetWidth > 0`);
 	check('the line under the tabs names the view', await at('Clips', 'Clips'), await js(line('.crumbs')));
+	await click('.crumbs .place-file');
+	check('the name of the song opens the open ones', await shows('the songs', `[...document.querySelectorAll('dialog .pick-more')].some((one) => one.textContent.includes('shown now'))`));
+	await press('Escape', 'Escape', 27);
+	await shows('no list', `!document.querySelector('dialog')`);
 	await js(`document.querySelector('.session .slot.filled').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
 	await shows('the clip', OPEN);
 	check('a clip takes the place of the view', await js(`(() => { const clip = document.querySelector('.clip-window-box').getBoundingClientRect(); const view = document.querySelector('.viewport-song').getBoundingClientRect(); return view.width > 300 && Math.abs(clip.width - view.width) < 2 && Math.abs(clip.height - view.height) < 2; })()`));

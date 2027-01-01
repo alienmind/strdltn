@@ -20,6 +20,9 @@ export type SongView = 'session' | 'arrangement' | 'code';
 export type PhonePart = 'song' | 'devices' | 'mixer' | 'visuals' | 'output' | 'browser' | 'files';
 type Item = { label: string; detail?: string; run: () => void; /** It opens a page of its own, and Back from that is this list. */ opens?: boolean };
 
+/** The list of the open files. */
+const SONGS = 'Open songs';
+
 const SONG_VIEWS: [SongView, string][] = [
 	['session', 'Clips'],
 	['arrangement', 'Arrange'],
@@ -62,8 +65,10 @@ export class Phone {
 	) {
 		const { host } = parts;
 		this.placeBar = new PlaceBar(parts.back, parts.tabs, () => {
+			// A second tap on the name closes its list.
+			const shown = parts.back.over(parts.small ? this.part : 'song').at(-1)?.title === SONGS;
 			closePages();
-			void this.songs();
+			if (!shown) void this.songs();
 		});
 		parts.back.watch(() => this.drawPlace());
 		this.views = new ViewHistory(parts.back, () => this.place, (place) => this.goTo(place));
@@ -201,10 +206,10 @@ export class Phone {
 
 	private songs(): Promise<void> {
 		const { tabs, host } = this.parts;
-		return this.pick('Open files', [
+		return this.pick(SONGS, [
 			...tabs.all.map((tab) => ({
-				label: tab.title,
-				...(tab.id === tabs.activeTab?.id ? { detail: 'in front' } : tab.unsaved ? { detail: 'not saved' } : {}),
+				label: `$(${tab.id === tabs.activeTab?.id ? 'check' : tab.kind === 'song' ? 'song' : 'text'}) ${tab.title}`,
+				detail: [tab.id === tabs.activeTab?.id ? 'shown now' : '', tab.unsaved ? 'not saved' : (tab.path?.split('/').slice(0, -1).join('/') ?? '')].filter(Boolean).join(', '),
 				run: () => {
 					this.show('song');
 					host.post({ type: 'tab', tab: tab.id, action: 'show' });
@@ -229,7 +234,7 @@ export class Phone {
 		const view = this.part === 'devices' || this.part === 'mixer' || this.part === 'visuals' ? `strdltn.${this.part}` : undefined;
 		const own = this.part === 'song' || view ? actions.title(view).filter(({ command }) => !/^strdltn\.(view\.(session|arrangement|code)|saveSong|openSettings|\w+\.(dock|float|parts)$)/.test(command)) : [];
 		return this.pick('More', [
-			{ label: '$(song) Open files...', run: () => void this.songs(), opens: true },
+			{ label: '$(song) Open songs...', run: () => void this.songs(), opens: true },
 			{ label: '$(files) All files...', run: () => this.show('files') },
 			...own.map(({ command, title, icon }) => ({ label: `${icon?.startsWith('$(') ? `${icon} ` : ''}${title.replace(/^strdltn: /, '')}`, run: () => host.run(command) })),
 			...(front ? [{ label: `$(close) Close ${front.title}`, run: () => host.post({ type: 'tab', tab: front.id, action: 'close' }) }] : []),

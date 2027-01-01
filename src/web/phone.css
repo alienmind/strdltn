@@ -30,8 +30,10 @@
 .small .phone-path { grid-area: path; display: flex; align-items: center; min-width: 0; border-bottom: var(--line); background: var(--vscode-sideBar-background); }
 .phone-path > .place { display: flex; flex: 1; align-items: center; min-width: 0; padding-left: 12px; font-size: 13.5px; }
 .phone-path > .place:has(> .place-back:not([hidden])) { padding-left: 2px; }
-.phone-path .place-step:not(.here) { max-width: 46vw; overflow: hidden; text-overflow: ellipsis; }
-:is(.phone-name.here, .place-parts)::after { content: '\25be'; margin-left: 6px; color: var(--vscode-descriptionForeground); }
+/* Which song this is, and the list of the others. */
+.phone-path .place-file { max-width: 42vw; height: 29px; padding: 0 9px; border: 1px solid var(--strdltn-line-strong); border-radius: var(--strdltn-radius-sm); background: var(--strdltn-raised); line-height: 27px; }
+.phone-path .place-steps { flex: 1; }
+.place-parts::after { content: '\25be'; margin-left: 6px; color: var(--vscode-descriptionForeground); }
 .small .phone-top {
 	grid-area: top;
 	display: grid;

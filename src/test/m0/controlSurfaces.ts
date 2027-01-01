@@ -8,6 +8,9 @@ import { gesture } from './gesture';
 /** The cell the pads launch: bass in KICK, the second row. */
 const PART = 5;
 const SCENE = 1;
+/** The bars of each scene of the demo, and of the whole of it. */
+const SCENE_BARS = 2;
+const SONG_BARS = 8;
 /** The part the fader moves: hh. */
 const HATS = 2;
 /** The launch button of the first scene in the frame. */
@@ -60,6 +63,8 @@ async function pads(t: Ctx): Promise<unknown> {
 		const before = landed();
 		hand(device.button(SCENE_LAUNCH, 1));
 		await until(() => landed() > before, 8000);
+		// The surface asks the clock which scene plays, and the clock comes after the message. Before it a press on SCENE is a stop.
+		await until(() => (api.controls()?.clock?.cycle ?? SCENE_BARS) % SONG_BARS < SCENE_BARS, 5000);
 	};
 	await holdAbove();
 	hand(device.press(PART, SCENE));

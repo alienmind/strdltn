@@ -174,7 +174,9 @@ async function pushOpens(t: Ctx, device: SimulatedSurface): Promise<void> {
 		return now.kind === 'page' && !!now.names[filter]?.off;
 	}, 3000);
 	power();
-	expectTrue('CS14', 'and takes them out again', await until(async () => (await t.textLf(demo)) === before, 4000));
+	// The same calls, though a line can break at another place.
+	const calls = (text: string) => text.replace(/\s+/g, '');
+	expectTrue('CS14', 'and takes them out again', await until(async () => calls(await t.textLf(demo)) === calls(before), 4000));
 
 	api.surfaceHand(device.button(FIRST_PART));
 	expectTrue('CS15', 'a button under the display shows the devices of its part', await until(() => state().device?.part === 'kick', 3000));

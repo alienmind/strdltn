@@ -89,11 +89,11 @@ export function knobEdits(code: string, from: number, cc: number): { from: numbe
 	return older ? [{ from: older.at, to: older.at + older.text.length, insert: KNOB_SNIPPET }, edit] : [edit];
 }
 
-/** After the comments that open the file (the header), so `// @title` and the like stay first. */
+/** After the comments that open the file (the header), so `// @title` and the like stay first. An `@param` line belongs to the function under it. */
 export function snippetPlace(code: string): number {
 	let at = 0;
 	for (const line of code.split('\n')) {
-		if (!/^\s*\/\//.test(line)) break;
+		if (!/^\s*\/\/(?!\s*@param\b)/.test(line)) break;
 		at += line.length + 1;
 	}
 	return Math.min(at, code.length);

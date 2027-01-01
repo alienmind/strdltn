@@ -1,0 +1,10 @@
+// @title acidenv(): the filter of a 303 on any sound
+// @category function
+// @details Opens a low pass filter at each note and lets it fall, and keeps the sound of the part.
+// @param amount 0..1 = .5: how far the filter opens
+// @tags acid, 303, filter
+// @by alienmind
+// @credits Switch Angel
+register('acidenv', (amount, pat) => pat.lpf(100).lpenv(amount * 9).lps(.2).lpd(.12).lpq(4))
+
+$: note("c2 c2 eb2 c3 c2 g1 c2 bb1").s("sawtooth").gain(.5).acidenv(.5)

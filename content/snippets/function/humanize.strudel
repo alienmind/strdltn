@@ -1,0 +1,9 @@
+// @title humanize(): notes that are not all as loud
+// @category function
+// @details Each note is a little softer than written, by chance, as a hand plays.
+// @param amount 0..1 = .4: how much softer it can be
+// @tags velocity, random, groove
+// @by alienmind
+register('humanize', (amount, pat) => pat.velocity(rand.range(1 - amount, 1)))
+
+$: s("hh*16").gain(.5).humanize(.4)

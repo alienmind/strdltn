@@ -1,0 +1,14 @@
+/* The Rack of the functions a song declares (shared.ts), in the cards of rack.css. */
+.shared .rack-row { gap: 8px; }
+.shared-card { width: 190px; }
+.shared-card .title { padding: 0; border: 0; color: inherit; background: none; font: inherit; font-weight: 600; cursor: pointer; }
+.shared-card .title:hover { text-decoration: underline; }
+.shared-args { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; font-size: 11px; color: var(--strdltn-dim); scrollbar-width: thin; }
+.shared-users { flex: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; color: var(--strdltn-text); }
+.shared-use { flex: none; align-self: stretch; min-height: 24px; }
+/* Declared, called by no part: it makes no sound. */
+.shared-card.unused > :is(.card-head, .shared-args, .shared-users) { opacity: .5; }
+@media (pointer: coarse) {
+	.shared-use { min-height: 36px; }
+	.shared-remove { min-width: 32px; min-height: 24px; }
+}

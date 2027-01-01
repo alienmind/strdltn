@@ -320,6 +320,7 @@ function rangeAround(value: number | undefined): Omit<ParamSpec, 'label' | 'def'
 export function argSpec(call: string, index: number, declared: SignatureParam | undefined, value: number | undefined): ParamSpec {
 	const known = KNOWN[call]?.[index];
 	if (known) return known;
+	if (declared?.range) return { label: declared.name, ...declared.range };
 	const label = declared?.name || (index ? `arg ${index + 1}` : 'Value');
 	if (declared?.type ? !/\bnumber\b/.test(declared.type) : value === undefined) return text(label);
 	const range = (declared && rangeFromDoc(declared)) ?? rangeAround(value);

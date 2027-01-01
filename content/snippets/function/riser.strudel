@@ -1,0 +1,9 @@
+// @title riser(): open a filter over some bars
+// @category function
+// @details A low pass filter that opens from dark to bright over the bars given, and starts again.
+// @param bars 1..16 step 1 = 8: how long it takes
+// @tags build, filter, transition
+// @by alienmind
+register('riser', (bars, pat) => pat.lpf(saw.rangex(200, 10000).slow(bars)))
+
+$: note("c3*16").s("sawtooth").gain(.4).riser(8)

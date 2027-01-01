@@ -3,6 +3,9 @@
 // @details Cuts a long sound (a pad, a chord) into sixteenths that open and close at random,
 //   the same each time round. density: how many open (around 1); seed: which random gate;
 //   length: how many cycles before it repeats.
+// @param density 0..2 = 1.5: how many steps are open
+// @param seed 0..99 step 1 = 45: which random gate
+// @param length 1..8 step 1 = 1: cycles before it repeats
 // @tags gate, trance, rhythm
 // @by alienmind
 // @credits Switch Angel

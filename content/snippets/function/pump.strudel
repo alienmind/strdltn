@@ -1,0 +1,9 @@
+// @title pump(): duck a sound on every beat
+// @category function
+// @details The sound drops at each beat and comes back, as under a sidechain, without a kick to follow.
+// @param amount 0..1 = .7: how deep it drops
+// @tags sidechain, pump, tremolo
+// @by alienmind
+register('pump', (amount, pat) => pat.tremolosync(4).tremolodepth(amount))
+
+$: note("<[c3,eb3,g3] [ab2,c3,eb3]>").s("supersaw").gain(.4).pump(.7)

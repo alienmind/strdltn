@@ -1,10 +1,11 @@
-// @title gate(): chop a sound into a rhythm
+// @title rhythmgate(): chop a sound into a rhythm
 // @category function
-// @details A helper that cuts a held sound into a rhythm, like a trance gate. Change the x and ~
-//   steps for another rhythm.
+// @details Cuts a held sound into a fixed rhythm, like a trance gate. Change the x and ~ steps in
+//   the definition for another rhythm.
+// @param open .1..1 = .7: how long each step is open
 // @tags gate, trance, helper
 // @by alienmind
 // @credits Switch Angel
-const gate = (pat) => pat.struct("x x ~ x x ~ x ~ x ~ x x ~ x ~ x").clip(.7)
+register('rhythmgate', (open, pat) => pat.struct("x x ~ x x ~ x ~ x ~ x x ~ x ~ x").clip(open))
 
-$: gate(chord("<Am7 F^7>").voicing().s("supersaw")).gain(.4)
+$: chord("<Am7 F^7>").voicing().s("supersaw").gain(.4).rhythmgate(.7)

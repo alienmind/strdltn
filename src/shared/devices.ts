@@ -80,7 +80,7 @@ export type ToDevices =
 	/** A display frame: 480 x 320 RGB565, row by row, and the parameters' values now. */
 	| { type: 'frame'; engine: string; key: string; px: Uint8Array; values: number[] }
 	/** The Rack of the part selected in the Faders view or under the editor's cursor. Undefined: no song, or no part. */
-	| { type: 'racks'; racks: RackView[] }
+	| { type: 'racks'; racks: RackView[]; shared?: SharedView }
 	/** The selected part's spectrum (64 log bands, 0 to 255) and wave form (128 points, -1 to 1), while the Rack is shown. */
 	| { type: 'spectrum'; chain: number; bins: number[]; wave?: number[] }
 	/** The part's notes, each a little before it is heard. */
@@ -97,6 +97,12 @@ export type ToDevices =
 	| { type: 'rackMapMode'; on: boolean }
 	/** The part whose Drum Rack the pads of a control surface play. Undefined: none. */
 	| { type: 'rackPads'; chain?: number };
+
+/** The functions the song declares, as devices no part has to call, and those of the library it can take. */
+export interface SharedView {
+	functions: { name: string; args: { name: string; about: string }[]; users: string[] }[];
+	ready: { name: string; title: string }[];
+}
 
 /** The notes around the call of each card with a face, by the card's id. */
 export type LensCards = Readonly<Record<string, LensData>>;
@@ -235,4 +241,9 @@ export type FromDevices =
 	| { type: 'rackPadMap'; sound: string; chain?: number }
 	/** Escape ended map mode in the page. */
 	| { type: 'rackMapMode'; on: boolean }
+	/** A shared device: written from the library, called by a part the host asks for, shown in the code, or taken out. */
+	| { type: 'sharedAdd' | 'sharedUse' | 'sharedShow' | 'sharedRemove'; name: string }
 	| { type: 'log'; message: string };
+
+export type SharedMessage = Extract<FromDevices, { type: `shared${string}` }>;
+export const isSharedMessage = (message: FromDevices): message is SharedMessage => message.type.startsWith('shared') && 'name' in message && typeof message.name === 'string';

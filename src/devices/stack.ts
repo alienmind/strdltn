@@ -1,11 +1,12 @@
 // The Racks of the Devices view: one per selected part, one under the other, as tracks of Live show their devices.
 // Each Rack sends its messages with its part's chain, so the host writes the right part; the spectrum is asked for
 // once for all of them.
-import type { FromDevices, LensCards, RackPageState, RackView } from '../shared/devices.ts';
+import type { FromDevices, LensCards, RackPageState, RackView, SharedView } from '../shared/devices.ts';
 import type { PartHit } from '../shared/rack/hits.ts';
 import { chainsKey } from '../shared/rack/sight.ts';
 import { el } from '../ui/dom.ts';
 import { type CardFolds, RackPanel } from './rack.ts';
+import { SharedPanel } from './shared.ts';
 import { SongPlace } from './songPlace.ts';
 
 /** The messages of a Rack that are not about its part. */
@@ -29,12 +30,14 @@ export class RackStack {
 	/** The part whose Drum Rack the pads of a control surface play. */
 	private pads?: number;
 	private readonly place = new SongPlace();
+	private readonly shared: SharedPanel;
 
 	constructor(
 		private readonly post: (message: FromDevices) => void,
 		private readonly changed: () => void,
 		private readonly folds: CardFolds,
 	) {
+		this.shared = new SharedPanel(post);
 		this.root.hidden = true;
 		document.addEventListener('keydown', (event) => {
 			if (event.key !== 'Escape') return;
@@ -49,8 +52,9 @@ export class RackStack {
 		return !this.root.hidden;
 	}
 
-	/** The Racks the host sends, in the order of the song: every part selected. */
-	set(views: RackView[]): void {
+	/** The Racks the host sends, in the order of the song: every part selected, then the functions of the song. */
+	set(views: RackView[], shared?: SharedView): void {
+		this.shared.set(shared);
 		if (!views.some((view) => view.playing)) this.place.clear();
 		for (const [chain, panel] of this.panels) {
 			if (views.some((v) => v.chain === chain)) continue;
@@ -63,11 +67,12 @@ export class RackStack {
 			panel.set(view);
 			return panel.root;
 		});
+		if (shared) nodes.push(this.shared.root);
 		// Put back only when the order changed: a node taken out and put back is laid out again.
-		if (nodes.some((node, i) => this.root.children[i] !== node)) this.root.replaceChildren(...nodes);
-		this.root.hidden = !views.length;
+		if (nodes.length !== this.root.children.length || nodes.some((node, i) => this.root.children[i] !== node)) this.root.replaceChildren(...nodes);
+		this.root.hidden = !nodes.length;
 		// Several Racks: each one shorter, so they fit on screen together.
-		this.root.classList.toggle('multi', views.length > 1);
+		this.root.classList.toggle('multi', nodes.length > 1);
 		this.followSpectrum();
 	}
 

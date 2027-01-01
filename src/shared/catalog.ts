@@ -516,7 +516,8 @@ export interface FunctionDoc {
 	synonyms?: string[];
 	/** Plain text, the HTML of the reference taken out. */
 	description: string;
-	params?: { name: string; type: string; description: string }[];
+	/** `range`: what a knob turns between, where a song or a snippet says it itself (songFunctions.ts). */
+	params?: { name: string; type: string; description: string; range?: { min: number; max: number; def: number; step?: number } }[];
 	example?: string;
 	file?: string;
 }

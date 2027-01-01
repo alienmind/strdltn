@@ -1,8 +1,8 @@
 import { type Disposable, notices, project, type Song, songs, tabs, texts } from '#host';
-import { type Edits, labelEdit, type MixerModel, readChains } from '../shared/chains';
+import { type Edits, type MixerModel, readChains } from '../shared/chains';
 import type { FromDevices, RackPageState, RackView, ToDevices } from '../shared/devices';
 import { curveReport } from '../shared/filterCurve';
-import { clampRackValue, engineLabel, formatRackValue, rackAddEdits, rackBypassEdits, rackCurveEdits, rackLfoEdits, rackMapEdits, rackOrderEdits, rackPinEdits, rackSlopeEdits, rackTextEdits, rackValueEdits } from '../shared/rack/edits';
+import { clampRackValue, engineLabel, formatRackValue, labelEdits, rackAddEdits, rackBypassEdits, rackCurveEdits, rackLfoEdits, rackMapEdits, rackOrderEdits, rackPinEdits, rackSlopeEdits, rackTextEdits, rackValueEdits } from '../shared/rack/edits';
 import { distortTypeEdits } from '../shared/rack/distortion';
 import type { FunctionDoc } from '../shared/catalog';
 import { type DrumPart, readDrumPart, sequenceEdits, withDrumHelp } from '../shared/rack/drums';
@@ -62,6 +62,8 @@ export interface RackActions {
 	 * card with a control per declared argument. Every read and write takes the same list, so a card id means one card.
 	 */
 	signatures(): readonly FunctionDoc[];
+	/** The + picked a function (`acid()`): its call, and its definition when the song has none. Undefined: not a function. */
+	addFunction(text: string, chain: number, kind: string): Edits | undefined;
 	/** The clip of a part in clip form that plays now (or the first): what its Sequence card shows. */
 	playingClip(document: Song, chain: number): string | undefined;
 	/** The page of the song's editor, when it is ready: it evaluates the song and says what the calls of a part did. */
@@ -77,12 +79,6 @@ export interface RackWrite {
 	action: string;
 	line?: string;
 	refused?: string;
-}
-
-/** M or S at the Rack's left: the part's label marked, as the Faders view marks it. */
-function labelEdits(text: string, chain: number, button: 'mute' | 'solo'): Edits {
-	const edit = labelEdit(text, chain, button);
-	return edit ? { edits: [edit] } : { refused: 'This part has no label to mark' };
 }
 
 /** A pause after typing before the Rack is read again, as the Faders view waits. */
@@ -458,7 +454,7 @@ export class RackHost {
 			case 'rackOrder':
 				return this.write(document, text, `order ${message.order.join(',')}`, rackOrderEdits(text, chain, message.order, this.actions.signatures()));
 			case 'rackAdd':
-				return this.write(document, text, `add ${message.kind}`, rackAddEdits(text, chain, message.kind, message.values, this.actions.signatures()));
+				return this.write(document, text, `add ${message.kind}`, this.actions.addFunction(text, chain, message.kind) ?? rackAddEdits(text, chain, message.kind, message.values, this.actions.signatures()));
 			case 'rackSlope':
 				return this.write(document, text, `slope ${message.slope}`, rackSlopeEdits(text, chain, message.slope, this.actions.signatures()));
 			case 'rackText':

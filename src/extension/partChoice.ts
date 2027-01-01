@@ -35,6 +35,7 @@ export class PartsShown {
 		const all = () => Array.from({ length: count }, (_, chain) => chain);
 		const mode = this.modes[view];
 		if (mode === 'chosen') return undefined;
+		if (mode === 'shared') return [];
 		if (mode === 'all') return all();
 		if (this.playing?.song !== song) this.playing = { song, chains: this.deps.read(song, this.cycle) };
 		return this.playing.chains?.filter((chain) => chain < count) ?? all();
@@ -77,7 +78,7 @@ async function pickParts(p: Parts, view: PartsView): Promise<void> {
 	const now = (on: boolean) => (on ? { description: 'shown now' } : {});
 	const picked = await notices.pick<Choice & { run?: () => void }>(
 		[
-			...PARTS_MODES.map((one) => ({ label: one.label, detail: one.detail, ...now(one.mode === mode), run: () => p.partsShown.set(view, one.mode) })),
+			...PARTS_MODES.filter(({ only }) => !only || only === view).map((one) => ({ label: one.label, detail: one.detail, ...now(one.mode === mode), run: () => p.partsShown.set(view, one.mode) })),
 			...(parts.length ? [{ label: 'Parts', heading: true }] : []),
 			...parts.map(({ name, shown }, chain) => ({ label: name, ...now(mode === 'chosen' && shown), run: () => choosePart(p, view, chain) })),
 		],
@@ -103,7 +104,7 @@ export function choosePart(p: Pick<Parts, 'fadersSight' | 'mixer' | 'partsShown'
 
 /** A part was clicked in the Session: the Devices show it, unless they show several parts by choice. */
 export function followPart(p: Parts, chain: number): void {
-	if (p.partsShown.mode('devices') === 'chosen') choosePart(p, 'devices', chain);
+	if (['chosen', 'shared'].includes(p.partsShown.mode('devices'))) choosePart(p, 'devices', chain);
 }
 
 /** The Devices of part `chain`, in sight. */

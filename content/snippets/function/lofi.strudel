@@ -1,0 +1,9 @@
+// @title lofi(): the sound of an old sampler
+// @category function
+// @details Fewer bits and fewer highs, both with one number.
+// @param amount 0..1 = .5: how worn it sounds
+// @tags crush, filter, texture
+// @by alienmind
+register('lofi', (amount, pat) => pat.crush(16 - amount * 11).lpf(12000 - amount * 9000))
+
+$: s("bd hh sd hh").gain(.6).lofi(.5)

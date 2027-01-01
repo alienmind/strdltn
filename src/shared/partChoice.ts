@@ -4,13 +4,14 @@ import { type Clip, type Lane, sectionAt, songPosition } from './arrangement.ts'
 import type { ClipLaunchView } from './clipLaunch.ts';
 import type { ArrangementSection } from './controls.ts';
 
-export type PartsMode = 'chosen' | 'playing' | 'all';
+export type PartsMode = 'chosen' | 'playing' | 'all' | 'shared';
 export type PartsView = 'devices' | 'mixer';
 
-/** The choices that are not a part by its name, as the list has them over the parts. */
-export const PARTS_MODES: { mode: Exclude<PartsMode, 'chosen'>; label: string; detail: string }[] = [
+/** The choices that are not a part by its name, as the list has them over the parts. `only`: for that view alone. */
+export const PARTS_MODES: { mode: Exclude<PartsMode, 'chosen'>; label: string; detail: string; only?: PartsView }[] = [
 	{ mode: 'all', label: 'All parts', detail: 'Every part of the song' },
 	{ mode: 'playing', label: 'Playing now', detail: 'The parts of the section where the song is, and the clips launched by hand' },
+	{ mode: 'shared', label: 'Shared', detail: 'The functions of the song, for any part to call', only: 'devices' },
 ];
 export const isPartsMode = (value: unknown): value is PartsMode => value === 'chosen' || PARTS_MODES.some(({ mode }) => mode === value);
 
@@ -25,7 +26,7 @@ export interface PartChoice {
 export function shownParts({ mode, parts }: PartChoice): string {
 	const shown = parts.filter((part) => part.shown);
 	const [first] = shown;
-	if (!parts.length) return '';
+	if (!parts.length && mode !== 'shared') return '';
 	if (mode !== 'chosen') return PARTS_MODES.find((one) => one.mode === mode)?.label ?? '';
 	if (!first) return 'No part';
 	if (shown.length === 1) return first.name;

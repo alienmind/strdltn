@@ -1,0 +1,9 @@
+// @title widen(): a sound from both sides
+// @category function
+// @details The right side plays a moment after the left, so the sound is wide.
+// @param amount 0..1 = .5: how late the right side is
+// @tags stereo, width
+// @by alienmind
+register('widen', (amount, pat) => pat.jux((x) => x.late(amount * .02)))
+
+$: note("c4 eb4 g4 bb4").s("triangle").gain(.5).widen(.5)

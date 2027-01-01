@@ -1,0 +1,10 @@
+// @title wobble(): a filter that opens and closes
+// @category function
+// @details A low pass filter that moves in time with the song, for a bass or a pad.
+// @param speed 1..16 step 1 = 4: how many times a cycle
+// @param depth 0..4 = 2: how far it moves
+// @tags filter, bass, lfo
+// @by alienmind
+register('wobble', (speed, depth, pat) => pat.lpf(500).lpq(6).lpsync(speed).lpdepth(depth))
+
+$: note("<c2 eb2>").s("sawtooth").gain(.5).wobble(4, 2)

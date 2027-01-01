@@ -1,11 +1,12 @@
 import { actions, desk, type Disposable, disposable, type Log, notices, type Page, type PageTab, project, type Song, songs, views } from '#host';
 import { readChains } from '../shared/chains';
-import type { DeviceInfo, FromDevices, ToDevices, ViewDevice } from '../shared/devices';
+import { type DeviceInfo, type FromDevices, isSharedMessage, type ToDevices, type ViewDevice } from '../shared/devices';
 import { type IdleFirmware, idleFirmware } from '../shared/idleFirmware';
 import { deviceChain, vpSliderEdits } from '../shared/vp';
 import type { RackHost } from './rack';
 import type { Session } from './session';
 import { Mount, setPage, type Surface } from './surface';
+import type { SharedRack } from './sharedRack';
 import { isSurfaceTouch, type SurfaceDevices } from './surfaceDevices';
 
 /** A page of the Devices bundle: the view in the bottom panel, or a tab with one device taken out (`only`). */
@@ -45,14 +46,17 @@ export class DevicesView implements Surface {
 	private rack?: RackHost;
 	/** What a hand touches here is what the encoders and pads of a control surface act on. */
 	private surfaces?: SurfaceDevices;
+	/** The functions the song declares, beside the Racks. */
+	private shared?: SharedRack;
 	/**
 	 * Where the view's page is shown: docked in the bottom panel, or floating in an editor tab the user can drag into
 	 * any split. The page is not kept while hidden, as docked: a hidden page draws nothing.
 	 */
 	readonly place = new Mount(this, { viewId: 'strdltn.devices', tabType: 'strdltn.devicesTab', title: 'strdltn::Devices', contextKey: 'strdltn.devicesFloating', keep: false, beside: true });
 
-	setRack(rack: RackHost, surfaces: SurfaceDevices): void {
+	setRack(rack: RackHost, surfaces: SurfaceDevices, shared: SharedRack): void {
 		this.rack = rack;
+		this.shared = shared;
 		this.surfaces = surfaces;
 	}
 
@@ -201,6 +205,7 @@ export class DevicesView implements Surface {
 			void this.rack?.handle(message);
 			return;
 		}
+		if (isSharedMessage(message)) return void this.shared?.handle(message);
 		switch (message.type) {
 			case 'ready':
 				this.sendPage(page);

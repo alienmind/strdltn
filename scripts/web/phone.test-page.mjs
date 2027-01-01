@@ -72,6 +72,7 @@ export async function testPhone(tab, base, check) {
 	check('and the line says so', await shows('all', `document.querySelector('.phone-path .place-step.here').textContent === 'All parts'`));
 	await choose('growl');
 	check('and one again', await shows('one', `document.querySelectorAll('.view-devices .panel.rack').length === 1`));
+	await testShared({ js, click, shot }, { shows, check, choose });
 
 	await go('mixer');
 	check('the Faders fill the page with every part', (await shows('the faders', `document.querySelectorAll('.view-mixer .strip').length > 5`)) && (await only('panel')), await parts());
@@ -139,4 +140,27 @@ export async function testPhone(tab, base, check) {
 	await size(1400, 900);
 	check('a large window has all parts again', await shows('all', `document.querySelector('.pane[data-view="browser"]').offsetWidth > 200 && document.querySelector('.pane[data-view="strdltn.devices"]').offsetHeight > 80 && document.querySelector('.pane[data-view="song"]').offsetWidth > 300`), await parts());
 	check('no error in the page', !tab.problems.length, tab.problems.slice(0, 3));
+}
+
+/** A function that no part calls yet: written from the list, added to a part, and its knobs there. Leaves the song as it was. */
+async function testShared({ js, click, shot }, { shows, check, choose }) {
+	const card = `document.querySelector('.view-devices .shared-card[data-function="trancegate"]')`;
+	await choose('Shared');
+	check('the functions of the song are one more choice', await shows('the shared devices', `document.querySelector('.view-devices .shared .rack-add')?.offsetWidth > 0 && document.querySelectorAll('.view-devices .panel.rack').length === 1`));
+	await click('.view-devices .shared .rack-add');
+	await click(`([...document.querySelectorAll('.menu-item')].find((one) => one.textContent.startsWith('trancegate')))`);
+	check('a ready-made one is there, in no part', await shows('the card', `${card}?.classList.contains('unused')`));
+	await shot('web-phone-shared');
+	await click(`(${card}.querySelector('.shared-use'))`);
+	await shows('the parts', `[...document.querySelectorAll('dialog .pick-row')].some((one) => one.textContent.includes('growl'))`);
+	await click(`([...document.querySelectorAll('dialog .pick-row')].find((one) => one.textContent.includes('growl')))`);
+	check('a part takes it', await shows('its user', `${card}?.querySelector('.shared-users').textContent === 'In growl'`));
+	await choose('growl');
+	const knobs = `[...document.querySelectorAll('.view-devices [data-card]')].find((one) => one.querySelector('.card-head .title')?.textContent.startsWith('trancegate'))?.querySelectorAll('.rack-knob')`;
+	check('and has its knobs, each with its name', await shows('the knobs', `${knobs}?.length === 3 && ${knobs}[0].textContent.includes('density')`), await js(`${knobs}?.length`));
+	await js(`${knobs}?.[0]?.scrollIntoView({ block: 'center', inline: 'center' })`);
+	await shot('web-phone-shared-knobs');
+	await click('.strip-row .undo');
+	await click('.strip-row .undo');
+	check('two undos take both back', await shows('no card', `!(${knobs})`));
 }

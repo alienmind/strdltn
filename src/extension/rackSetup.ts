@@ -6,6 +6,7 @@ import { PadTaps } from './padTaps';
 import { tellParts } from './partChoice';
 import { RackHost } from './rack';
 import { registerDeviceAnimations } from './deviceAnimations';
+import { SharedRack } from './sharedRack';
 import { SurfaceDevices } from './surfaceDevices';
 
 export function setupRack(p: Parts): Disposable[] {
@@ -27,6 +28,7 @@ export function setupRack(p: Parts): Disposable[] {
 			p.clips.tapsChanged(document);
 		},
 	});
+	const shared = (p.sharedRack = new SharedRack(p));
 	p.rack = new RackHost(p.ends, {
 		front: () => p.mixer.front(),
 		moveSlider: (_document, index, value) => p.mixer.moveSlider(index, value),
@@ -37,7 +39,7 @@ export function setupRack(p: Parts): Disposable[] {
 		},
 		reveal: (document, offset) => void p.edits.revealOffset(document, offset),
 		post: (message) => {
-			p.devices.postView(message);
+			p.devices.postView(message.type === 'racks' ? { ...message, shared: shared.view() } : message);
 			p.surfaceDevices?.heard(message);
 			if (message.type === 'racks') tellParts(p, 'devices');
 		},
@@ -48,14 +50,15 @@ export function setupRack(p: Parts): Disposable[] {
 		midi: p.midi,
 		armPart: (document, chain) => p.clips.armPart(document, chain),
 		session: (document) => sessions.ready(document),
-		signatures: () => p.browser.functionDocs(),
+		signatures: () => shared.signatures(),
+		addFunction: (text, chain, kind) => shared.callEdits(text, chain, kind),
 		playingClip: (document, chain) => p.clips.playingClip(document, chain),
 		animations: animations.on,
 		shown: (document, count) => p.partsShown.of('devices', document, count),
 		visible: () => p.devices.visible || !!p.controlSurfaces?.showsDevices,
 	});
 	p.surfaceDevices = new SurfaceDevices(p);
-	p.devices.setRack(p.rack, p.surfaceDevices);
+	p.devices.setRack(p.rack, p.surfaceDevices, shared);
 	// A page that is not retained goes with its hidden view without a word: the spectrum it asked for stops here, and
 	// the page loaded again on show asks for it again.
 	p.devices.place.onDidChangeVisible((visible) => visible || p.rack.pageGone());

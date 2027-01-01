@@ -1,0 +1,9 @@
+// @title dubecho(): an echo that hangs on
+// @category function
+// @details A delay of three sixteenths. More of it is louder and lasts longer.
+// @param amount 0..1 = .5: how much echo
+// @tags delay, dub, echo
+// @by alienmind
+register('dubecho', (amount, pat) => pat.delay(amount).delaysync(3 / 16).delayfeedback(.3 + amount * .4))
+
+$: s("~ cp ~ ~").gain(.6).dubecho(.5)

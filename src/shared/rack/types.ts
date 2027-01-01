@@ -11,7 +11,7 @@ export type RackSection = 'pattern' | 'source' | 'audio' | 'send' | 'other';
  * A function as upstream's reference declares it (`dist/functions.json`): its name, its synonyms, its arguments with
  * their types and descriptions, and the file it is in. The Rack gives every call it does not know a card from this.
  */
-export type Signature = Pick<FunctionDoc, 'name' | 'synonyms' | 'params' | 'file'>;
+export type Signature = Pick<FunctionDoc, 'name' | 'synonyms' | 'params' | 'file'> & { /** What the + says for it, where that is more than its name. */ title?: string };
 export type SignatureParam = NonNullable<FunctionDoc['params']>[number];
 
 /** What a knob turns between, and its name on the card. `text`: the argument is shown as code, not as a knob. */

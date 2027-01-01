@@ -551,7 +551,7 @@ can play the song live, scene by scene: the next scene is selected, so Enter lau
 every part back in it. While a clip of a scene plays, the scene's button is a square: a click stops every part that plays in that row, and the
 others go on. A song that says nowhere how long it is does not stay in a scene.
 
-A scene is edited on its name: Ctrl+R renames it, Ctrl+D duplicates it, Delete takes it out, a drag or Ctrl+Up and Ctrl+Down
+A scene is edited on its name: Ctrl+R renames it (the name is kept in a comment of the song, such as `// Intro 6 = 6 bars`), Ctrl+D duplicates it, Delete takes it out, a drag or Ctrl+Up and Ctrl+Down
 move it, and a right click also has **Length...**. Ctrl+Shift+I makes a new scene of the clips that play now. The
 + and - beside the title Scenes add an empty scene below the selected one, and take the selected one out. The
 bars after it move in every part, in the automation and in everything else that lasts the whole song. Code that counts the bars of
@@ -734,6 +734,14 @@ order of the sound:
 | Click the power light of a card | The effect is off: its calls go into a `/* comment */`. Again: back on |
 | **+ Add effect** | Adds an effect with its default values |
 | Drag a node on the filter curve | Left and right is the frequency, up and down the resonance. The curve shows all filters of the part over its live sound |
+
+The rows of the Sequence, here and in the step sequencer, keep one order: kick, rim, snare, clap, hats, then the rest. It does not depend on what you clicked first.
+
+**Shared devices.** A song can have functions of its own, such as `.trancegate(1.5, 45, 1)` or `.acidenv(.5)`. They are devices that every part can use, and they make no sound
+until a part does. Choose **Shared** in the list of parts (the name beside Devices) to see them, each with the parts that use it. **+** there writes a ready-made one into the
+song, **Add to...** puts it on a part, and the cross takes it out when no part uses it. The **+** of a part lists them first too, and writes all that is needed at once. In the
+part it is a card with a knob for each of its numbers. A snippet of your own with a `register(...)` in it is in the same lists. A line over the definition says how far a knob
+turns: `// @param seed 0..99 step 1 = 45: which random gate`.
 
 A knob whose value is a pattern shows its code and stays as it is. Which device shows which function is in
 [DEVICES.md](https://github.com/alienmind/strdltn/blob/main/doc/DEVICES.md).

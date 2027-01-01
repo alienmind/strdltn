@@ -2,6 +2,7 @@
 // @category function
 // @details Defines .acid(amount), which turns any note pattern into an acid line. Higher amounts
 //   open the filter further. Paste the register line once, then use .acid() anywhere below it.
+// @param amount 0..8 = 4: how far the filter opens
 // @tags acid, 303, register
 // @by alienmind
 // @credits Switch Angel

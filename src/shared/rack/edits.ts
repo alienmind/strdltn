@@ -5,7 +5,7 @@
 //
 // To change the behavior, add a case to rack.test.ts first.
 import { isMapTarget } from './mapTargets.ts';
-import { chainStatements, type Edits, expressionOf, type MixerModel, readChains } from '../chains.ts';
+import { chainStatements, type Edits, expressionOf, labelEdit, type MixerModel, readChains } from '../chains.ts';
 import type { FilterSlope } from '../filterCurve.ts';
 import { type Lfo, lfoExpression } from '../lfoShape.ts';
 import { readLfos } from '../lfo.ts';
@@ -273,6 +273,12 @@ export function rackAddEdits(code: string, chain: number, kind: string, values?:
 		}
 	}
 	return { edits: [{ from: end, to: end, insert }] };
+}
+
+/** M or S at the Rack's left: the part's label marked, as the Faders view marks it. */
+export function labelEdits(code: string, chain: number, button: 'mute' | 'solo'): Edits {
+	const edit = labelEdit(code, chain, button);
+	return edit ? { edits: [edit] } : { refused: 'This part has no label to mark' };
 }
 
 /** The slope pill: `.ftype('24db')` in place of the part's, or at its end. */

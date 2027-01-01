@@ -26,6 +26,7 @@ test('what a view shows, in a few words', () => {
 	assert.equal(shownParts(choice('all', true, true)), 'All parts');
 	assert.equal(shownParts(choice('playing', true, false)), 'Playing now');
 	assert.equal(shownParts(choice('all')), '', 'a song with no parts');
+	assert.equal(shownParts(choice('shared')), 'Shared', 'the functions need no part');
 });
 
 test('the parts of the section where the song is', () => {

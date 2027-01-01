@@ -6,6 +6,7 @@
 @import '../ui/popover.css';
 @import './rack.css';
 @import './rackDevices.css';
+@import './shared.css';
 * { box-sizing: border-box; }
 html, body {
 	margin: 0;

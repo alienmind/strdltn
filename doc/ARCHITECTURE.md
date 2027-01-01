@@ -2294,7 +2294,9 @@ in use takes the part's color, the others are dark. A press plays the pad ("Pads
 sends `rackPad {sound, clip?}`: a sound without a row gets one, a sound with a row loses it and its hits (`sequenceEdits` with `{pad}`, `padEdits`). A row with
 no hit has no form in mini-notation, so the rows without a hit are listed in `// @drums sd hh` above the part
 (`findTagComment` and `tagCommentEdit` of `src/shared/tagComment.ts`, which `// @color` uses too); `withListed` adds an
-empty row for each listed sound the string does not play, after the string's own rows so the string keeps its order.
+empty row for each listed sound the string does not play. Every grid then puts the rows in one order (`inDrumOrder`, `compareDrums` of `gmDrums.ts`):
+by the note of the drum, as the pads go, then other sounds by name. The order of the string and of the list depends on which row got its first or
+lost its last hit, and a row that follows it moves under the hand. An edit writes the string in the order of the grid.
 Every pad or step edit rewrites the list with the rows left without a hit (`withEmptyList`), so a step click that takes
 a row's last hit adds it to the list and the row stays, and the comment goes when every row has a hit. Pads match rows
 by `drumBase()` (`padInUse`): a `bd:3` or `BD` row is the kit's `bd` pad, lit, and its menu removes that row. The Sequence's rows are all 22 px high and scroll, with a thin bar, when there are more than fit.
@@ -2514,6 +2516,24 @@ a part `.coarse(4).crush(8).speed(2).fmi(3).phaser(2).zoom(0, .5)` (generic card
 `coarse` and `crush` in Audio FX before Phaser, `speed` and `fmi` with one knob each in Other; a turn of `speed` wrote
 `.speed(3)`, Depth of Phaser wrote `.phaserdepth(0.5)`); `$pad` of `07-vibefm1-obervave.strudel` (OBERVAVE's panel
 after the `s` card, Amp Envelope, orbit, `progNum` as a modulated knob since `DARK_PAD` is a constant).
+
+### Shared devices
+
+The functions a song declares with `register('name', (amount, pat) => ...)` are devices that belong to no part. They are not the Master: that one works
+on the mixed sound, a function does nothing until a part calls it. `src/shared/songFunctions.ts` reads and writes them, pure, with its test:
+
+- `declaredFunctions(code)`: name, arguments (all but the last, the pattern), and who calls each: parts, other functions, constants. A call a power
+  light put in a comment counts, since it comes back. The `knob` and `midiin` lines strdltn writes itself are left out.
+- The range of an argument is a comment right over the definition, so it stays in the song and strudel.cc ignores it:
+  `// @param density 0..2 = 1.5: how many steps are open`, with `step 1` after the range for whole numbers. Without it a knob goes around the value written.
+- `readyFunctions(file)`: the functions of a snippet, of ours (`content/snippets/function/`, with the `@param` lines in the header) or of the user's library, each with the constants it
+  needs. The user's wins over ours of the same name.
+- `declareEdits`, `callEdits` (the definition too when it is missing, one undo), `removeEdits` (refused while something calls it). A definition goes after
+  those before the first part, else under the header: a part that runs before the `register` would not know the function.
+
+`SharedRack` (`src/extension/sharedRack.ts`) puts them around upstream's reference as `signatures()`: the song's own first, so the card of a call names
+its knobs, and the library's last. The + of a part lists both (`file` is `song` or `ready`), with the kind `name()` so that none is taken for a control. The page
+(`src/devices/shared.ts`) is the choice Shared of `partChoice.ts`, and the last Rack under All parts when the song has a function. The `racks` message has it as `shared`.
 
 ### MIDI in the Rack
 
@@ -2849,7 +2869,7 @@ say is a line over the view; a panel beside the code on the web has a bar of its
 
 | Part | File | What |
 |---|---|---|
-| Sections | `src/shared/controls.ts`, `parseArrangement` | `arrange([bars, part], ...)`, `// @length`, and, new here, `arrange(...BARS.map(...))` with `const BARS = [10, 16, ...]`. Names come from a comment that lists them by index (`0 COUNTDOWN  1 INTRO ... 8 FINAL DROP`, over one or more `//` lines; `sectionNames`), else S1, S2... Music Controls show the same names |
+| Sections | `src/shared/controls.ts`, `parseArrangement` | `arrange([bars, part], ...)`, `// @length`, and, new here, `arrange(...BARS.map(...))` with `const BARS = [10, 16, ...]`. Names come from a comment that lists them by index (`0 COUNTDOWN  1 INTRO ... 8 FINAL DROP`, over one or more `//` lines; `sectionNames`), else S1, S2... A scene of an `arrange()` renamed by hand is in a list with its bars, `// Intro 6 = 6 bars`, which names the sections while the bars agree (`renamed`). Music Controls show the same names |
 | Sampling | `src/webview/main.ts`, `sampleActivity` | Queries each part's evaluated pattern, bar by bar, in the engine page |
 | Pure logic | `src/shared/arrangement.ts` | Which bars to sample, what a hap counts for, the clips, the timeline geometry, the bar a launch lands on, and the messages of the view. Tests in `src/shared/arrangement.test.ts` |
 | Host | `src/extension/arrangement.ts`, `ArrangementView` | Not a webview provider: it posts to the pages that show the Arrangement or the Session (`setPage`), and shows a mode through `ViewModes.show` (the test API's `arrangementShow`). Follows the song in front, reads its parts with `readChains`, keeps the last sampling of each song, matches lanes to parts by label (`$:` parts by order, `$#0`, `$#1`; then without mute and solo marks, `laneKey`, so a lane keeps its clips right after an M click; while the text is newer than the sampling (`ActivityReport.code`), each clip shows the picture it had where it was, `src/shared/keepPreviews.ts`), routes seeks, launches and M/S |

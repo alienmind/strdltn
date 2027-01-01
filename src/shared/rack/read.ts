@@ -22,6 +22,7 @@ import { argSpec, KNOWN, saysRange, text } from './ranges.ts';
 import { type Bypassed, bypassedOf, type SpineItem, spineOf } from './spine.ts';
 import { chainPieces } from './summary.ts';
 import { curveOfText } from '../valueCurve.ts';
+import { functionKind, READY_FUNCTIONS, SONG_FUNCTIONS } from '../songFunctions.ts';
 import type { ComponentCard, ParamSpec, Rack, RackAddable, RackCall, RackCard, RackParam, RackSection, Signature } from './types.ts';
 
 export type Signatures = readonly Signature[];
@@ -267,7 +268,11 @@ function addableOf(cards: RackCard[], signatures: Signatures, docs: Map<string, 
 	const pattern = Object.keys(PATTERN_ADD).filter(documented).map((kind) => ({ kind, title: kind, section: 'pattern' as const }));
 	const families = FAMILIES.flatMap((family) => Object.entries(family.calls).filter(([kind, add]) => add && documented(kind)).map(([kind]) => ({ kind, title: kind, section: 'pattern' as const, group: family.title })));
 	const others = signatures.filter((s) => offered(s, docs) && !present.has(s.name) && !SILENT.has(s.name)).map((s) => ({ kind: s.name, title: s.name, section: 'other' as const }));
-	return [...devices, ...modulators, ...pattern, ...families, ...others];
+	const functions = signatures.flatMap(({ name, title, file }) => {
+		const group = file === SONG_FUNCTIONS ? 'Functions of this song' : file === READY_FUNCTIONS ? 'Ready-made functions' : undefined;
+		return group ? [{ kind: functionKind(name), title: title ?? functionKind(name), section: 'other' as const, group }] : [];
+	});
+	return [...functions, ...devices, ...modulators, ...pattern, ...families, ...others];
 }
 
 /** A documented control of one number, with a range the reference says, that nothing here places already. */

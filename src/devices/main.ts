@@ -157,9 +157,10 @@ window.addEventListener('message', (event: MessageEvent<ToDevices>) => {
 		show();
 	} else if (message.type === 'frame') paint(message);
 	else if (message.type === 'racks') {
-		racksShown = page.only ? 0 : message.racks.length;
-		rack.set(page.only ? [] : message.racks);
-		empty.hidden = message.racks.length > 0 || devices.length > 0;
+		racksShown = page.only ? 0 : message.racks.length + (message.shared ? 1 : 0);
+		if (page.only) rack.set([]);
+		else rack.set(message.racks, message.shared);
+		empty.hidden = racksShown > 0 || devices.length > 0;
 	} else if (message.type === 'rackMapMode') rack.setMapping(message.on);
 	else if (message.type === 'rackPads') rack.setPads(message.chain);
 	else if (message.type === 'spectrum') rack.spectrum(message.chain, message.bins, message.wave);

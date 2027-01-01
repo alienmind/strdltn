@@ -98,6 +98,20 @@ function pixels(view: ScreenView): Uint8Array {
 	return out;
 }
 
+/** The same picture for a page: red, green, blue and opaque, with the few shades the display has. */
+export function screenImage(view: ScreenView): Uint8ClampedArray<ArrayBuffer> {
+	const from = pixels(view);
+	const out = new Uint8ClampedArray(WIDTH * HEIGHT * 4);
+	for (let i = 0; i < WIDTH * HEIGHT; i++) {
+		const value = (from[i * 2] ?? 0) | ((from[i * 2 + 1] ?? 0) << 8);
+		out[i * 4] = ((value & 31) * 255) / 31;
+		out[i * 4 + 1] = (((value >> 5) & 63) * 255) / 63;
+		out[i * 4 + 2] = ((value >> 11) * 255) / 31;
+		out[i * 4 + 3] = 255;
+	}
+	return out;
+}
+
 /** One picture as the display takes it, after `FRAME_HEADER`. */
 export function screenFrame(view: ScreenView): Uint8Array {
 	const lines = pixels(view);

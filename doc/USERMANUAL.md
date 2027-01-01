@@ -712,6 +712,8 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
   an instrument becomes a new part. **Preview** lets you hear a sound before you take it. **Swap** gives the part in front another kit or sound, and stays open so you can try several.
 - **Play notes on a Push.** **Note** turns the pads into the notes of the part in front, in the scale of the song, or into its drums with the steps of the last
   one you played above them. **Octave** moves the notes up and down. **Session** brings the clips back. **Record** records into the part. **Undo** takes back the last change; with Shift it puts it back.
+- **No Push?** The command **strdltn: Virtual Push** opens one in a tab, with its screen. Click its buttons and pads, drag an encoder up or down or turn the mouse wheel over it.
+  Right-click a button to keep it held, such as Mute, Shift or Delete, and again to let it go. The setting `strdltn.virtualSurface.skin` changes it to plain buttons with names.
 - **Push's screen** shows the menu, the picked device or the levels. In VS Code it needs nothing. On the web it works in Chrome and Edge: click
   "Push screen" in the status line once and pick the device.
 

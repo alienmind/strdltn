@@ -6,6 +6,8 @@ import { type Pickup, pickup } from '../knob.ts';
 import { fromNorm, type KnobRange, originNorm, toNorm } from '../knobMath.ts';
 import { melodyClaims } from '../rack/calls.ts';
 import { shownPattern, shownValue } from '../rack/shownValue.ts';
+import { soundOf } from '../rack/envelopeCard.ts';
+import { soundTitle } from '../rack/soundWave.ts';
 import type { RackCard, RackParam } from '../rack/types.ts';
 import { type DrumView, drumView, padPage, rowControls } from './drumRows.ts';
 
@@ -58,10 +60,13 @@ export interface DeviceView {
 	drum?: DrumView;
 }
 
+/** As the Rack names it: the card of the sound says what makes it, not the call. */
+const titleOf = (card: RackCard) => (card.title === 's' || card.title === 'sound' ? soundTitle(soundOf([card])) : card.title);
+
 /** The devices a surface shows: the cards the Rack draws, with the Drum Rack first in a drum part. */
 function cardsOf(view: RackView): { device: SurfaceDevice; card?: RackCard }[] {
 	const claimed = new Set([...(view.drums?.claims ?? []), ...(view.generator?.kind === 'melody' ? melodyClaims(view.cards) : [])]);
-	const cards = view.cards.filter((card) => !claimed.has(card.id)).map((card) => ({ device: { id: card.id, title: card.title, off: card.bypassed, switches: !!card.bypassable }, card }));
+	const cards = view.cards.filter((card) => !claimed.has(card.id)).map((card) => ({ device: { id: card.id, title: titleOf(card), off: card.bypassed, switches: !!card.bypassable }, card }));
 	return view.drums ? [{ device: { id: DRUM_RACK, title: 'Drum Rack', off: false, switches: false } }, ...cards] : cards;
 }
 

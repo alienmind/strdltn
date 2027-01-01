@@ -44,7 +44,7 @@ async function buildView([name, entry]) {
 	for (const { path, contents, text } of outputFiles) writeFileSync(path, path.endsWith('.js') ? wrapScript(text) : path.endsWith('.css') ? scopeCss(name, text) : contents);
 }
 
-const VIEWS = { webview: 'src/webview/main.ts', browser: 'src/browser/main.ts', mixer: 'src/mixer/main.ts', devices: 'src/devices/main.ts', gallery: 'src/gallery/main.ts', welcome: 'src/welcome/main.ts', screen: 'src/screen/main.ts' };
+const VIEWS = { webview: 'src/webview/main.ts', browser: 'src/browser/main.ts', mixer: 'src/mixer/main.ts', devices: 'src/devices/main.ts', gallery: 'src/gallery/main.ts', welcome: 'src/welcome/main.ts', screen: 'src/screen/main.ts', surface: 'src/surface/main.ts' };
 const WORKLETS = { 'vibe-worklet': 'src/webview/vibe/worklet.ts', 'fm1-worklet': 'src/webview/fm1/worklet.ts', 'recorder-worklet': 'src/webview/recorderWorklet.ts' };
 
 /** The host code of the extension, with src/host/web behind `#host` and nothing behind `#desktop`. */

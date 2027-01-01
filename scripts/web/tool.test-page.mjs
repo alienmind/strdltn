@@ -1,4 +1,5 @@
 // The web editor as a user has it: every view, the files in the browser's storage, songs that play, and links.
+import { testSurface } from './surface.test-page.mjs';
 import { testStrip } from './strip.test-page.mjs';
 import { deflateSync } from 'node:zlib';
 import { sleep, until } from './chrome.mjs';
@@ -180,6 +181,7 @@ export async function testTool(tab, base, check) {
 	await tab.type('session');
 	await shot('web-tool-commands');
 	await press('Escape', 'Escape');
+	await testSurface(tab, { text, replaceText, shows, check, press });
 	await click('.rail-button[title="Settings"]');
 	check('the settings are there', await shows('settings', `document.querySelectorAll('dialog .setting').length > 15`));
 	await press('Escape', 'Escape');

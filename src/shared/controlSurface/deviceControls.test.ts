@@ -26,6 +26,11 @@ const BASS = rackOf("$bass: note('c2').s('sawtooth').lpf(slider(800, 200, 4000))
 const DRUMS = rackOf("$drums: s('bd sd').bank('RolandTR909').gain(.8)\n");
 const titles = (view: DeviceView) => view.devices.map((d) => d.title);
 
+test('the card of the sound is named as in the Rack', () => {
+	assert.ok(titles(new DevicePicker().view(BASS, () => undefined)).includes('Oscillator'));
+	assert.ok(titles(new DevicePicker().view(rackOf("$keys: s('piano*2').lpf(800)\n"), () => undefined)).includes('Sound'));
+});
+
 /** The Rack of a part as a surface sees it, in front, with the calls made on it. */
 class FakeRack implements SurfaceRack {
 	calls: string[] = [];
@@ -376,4 +381,25 @@ test('the screen names the parts under the devices, and the pages of an open one
 	assert.equal(page().names[0]?.text, '< Back');
 	assert.match(page().title ?? '', /^bass: /);
 	assert.equal(screenFrame(page()).length, 160 * 2048);
+});
+
+test('the frame goes to the part whose devices show, no further than it has to', () => {
+	const rack = new FakeRack(BASS);
+	const device = new SimulatedPush();
+	const parts = Array.from({ length: 12 }, (_, i) => ({ name: `part${i}`, muted: false }));
+	let chosen = 2;
+	const host: SurfaceHost = {
+		rack, selectPart: () => {}, selectedPart: () => chosen,
+		session: () => ({ key: 'song', playing: false, parts, rows: [{ label: 'A', section: 0 }], cells: parts.map(() => []), scene: -1, launches: new Map(), launchRows: new Map() }),
+		launchScene: () => {}, launchPart: () => {}, transport: () => {}, level: () => ({ kind: 'slider', value: 0.5, min: 0, max: 1 }), setLevel: () => {}, waiting: () => {}, say: () => {}, ringMoved: () => {},
+	};
+	const controller = new SurfaceController(push('Push 3'), (messages) => messages.forEach((m) => device.receive(m)), host, () => 0);
+	controller.start();
+	assert.equal(controller.ring.column, 0);
+	chosen = 9;
+	controller.refresh();
+	assert.equal(controller.ring.column, 2);
+	device.button(44).forEach((message) => controller.receive(message));
+	controller.refresh();
+	assert.equal(controller.ring.column, 1, 'the arrows still move it away from that part');
 });

@@ -42,6 +42,7 @@ export async function runControlSurfaces(t: Ctx): Promise<void> {
 		results.push = await pushGrid(t);
 		results.devices = await pushDevices(t);
 		results.added = await pushAdds(t);
+		await virtualPush(t);
 	} catch (error) {
 		results.error = String(error);
 	} finally {
@@ -214,6 +215,19 @@ async function pushAdds(t: Ctx): Promise<unknown> {
 	hand(device.button(UNDO));
 	expectTrue('CS21', 'Undo takes the last edit back', await until(async () => (await t.text(t.demo)) !== played, 5000));
 	return { lines: played.split('\n').slice(-6) };
+}
+
+/** The tab with a Push drawn on it is a device of its own, as long as it is open. */
+async function virtualPush({ api, until, expectTrue, shot }: Ctx): Promise<void> {
+	const before = api.surfaceState().names.length;
+	await vscode.commands.executeCommand('strdltn.virtualSurface');
+	expectTrue('CS22', 'the virtual Push is one more device', await until(() => api.surfaceState().names.length === before + 1, 5000));
+	// Nothing reports that the page has drawn.
+	await new Promise((done) => setTimeout(done, 1500));
+	await shot('surface-virtual-push');
+	const tab = vscode.window.tabGroups.all.flatMap((group) => group.tabs).find(({ label }) => label === 'strdltn::Virtual Push');
+	if (tab) await vscode.window.tabGroups.close(tab);
+	expectTrue('CS22', 'and goes with its tab', !!tab && (await until(() => api.surfaceState().names.length === before, 3000)));
 }
 
 /** The Drum Rack of the part in front opened from a Push: a row turned, and back. */

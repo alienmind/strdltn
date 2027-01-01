@@ -5224,6 +5224,7 @@ simulated device only.
 | `src/extension/surfaceMidi.ts`, `controlSurfaces.ts` | The MIDI of the extension host, and the `SurfaceHost` of the extension |
 | `src/extension/surfaceDevices.ts` | The Rack of the part in front as the encoders and pads see it |
 | `src/extension/surfaceMenu.ts`, `src/shared/addPart.ts` | What a choice of the menu writes into the song |
+| `pushFace.ts`, `src/surface/`, `src/extension/virtualSurface.ts` | The virtual Push: where each control of the front is, its page, and its tab |
 | `src/extension/surfaceScreen.ts`, `src/web/pushDisplay.ts` | When the screen shows what, and the USB device behind it on a page |
 | `src/arrangement/rings.ts` | The frames in the Session grid |
 
@@ -5340,6 +5341,15 @@ a message in 9 to 11 ms, a page over WebMIDI in Chrome 159 in 1.4 ms; and two pr
 a song without sound; it has a simulated Launchkey and Push too. Chrome asks the user for MIDI and refuses without an
 answer. SysEx is part of the same request: a Push needs it for User mode, a Launchkey only for its screen. A webview of
 VS Code has no MIDI, so there the extension host is the only way.
+
+**The virtual Push.** The command `strdltn.virtualSurface` opens a tab with a Push drawn on it. The host plugs a `SimulatedPush` in
+for as long as the tab is open, with a `Surfaces` of its own, so a real device can be connected beside it. The page knows nothing of
+songs: it sends the MIDI bytes that the real button, pad or encoder sends, and gets three messages, each only when it changed, looked at every 50 ms:
+the skin, the lights (pads and buttons as the device has them) and the screen as a `ScreenView`. `screenImage` (`screen/draw.ts`) draws that view
+on a canvas with the code that draws for the USB display, so both show the same picture. `strdltn.virtualSurface.skin` picks the skin:
+`push` is an SVG made from the plan in `pushFace.ts` (each button by its CC number, in the units of the front), `plain` is a grid of HTML buttons. A skin is
+a function that mounts itself and gives back `lights` and `screen` (`src/surface/skin.ts`). A mouse has one pointer, so a right click keeps a button down
+until the next right click: Mute, Shift and Delete need a second hand.
 
 `pnpm surface:probe` tries a device with neither: it lights a test picture and prints each control as the profile reads it.
 

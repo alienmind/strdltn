@@ -131,9 +131,10 @@ function openTitle({ part, devices, picked, drum }: DeviceView): string {
 	return `${part}: ${device?.title ?? ''}${pad ? `: ${pad.sound}` : ''}${device?.off || pad?.muted ? ' (off)' : ''}`;
 }
 
-/** Why an open Drum Rack has nothing to turn. */
+/** What to do with a Drum Rack that is not open, and why an open one has nothing to turn. */
 function openHint({ open, drum, controls }: DeviceView): string | undefined {
 	const pad = drum?.pads[drum.picked];
+	if (drum && !open) return 'Play the pads. Press Drum Rack again for the row of each sound';
 	return open && pad && !controls.length ? `${pad.sound} does not play in this part. Press its button again to add it` : undefined;
 }
 

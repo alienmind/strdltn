@@ -85,6 +85,9 @@ const number = (value: number) => value.toFixed(2);
 /** What a turn counts while Shift is held. */
 const FINE = 0.1;
 
+/** The first column of the frame with `column` in it, moved no further than it has to. */
+const inFrame = ({ column: first, columns }: Ring, column: number): number => Math.min(Math.max(first, column - columns + 1), column);
+
 export class SurfaceController {
 	private ringNow: Ring;
 	private shift = false;
@@ -92,6 +95,8 @@ export class SurfaceController {
 	private readonly levels = new LevelControls();
 	private readonly turns = new ControlTurns();
 	private readonly notes: NoteHand;
+	/** The part that was selected last. */
+	private followed?: number | undefined;
 	/** What each light shows, by its place: only a change is sent. */
 	private readonly lit = new Map<string, string>();
 	private shownText = '';
@@ -162,8 +167,13 @@ export class SurfaceController {
 		return [...lights.filter(({ target }) => target.kind !== 'stopColumn'), ...deviceLights(shown, lights)];
 	}
 
+	/** The frame keeps to the song, and goes to the part whose devices show when that is another one. */
 	private keepRing(session: SurfaceSession): void {
-		const ring = clampRing(this.ringNow, { columns: session.parts.length, rows: session.rows.length });
+		const size = { columns: session.parts.length, rows: session.rows.length };
+		const selected = this.host.selectedPart?.();
+		let ring = clampRing(this.ringNow, size);
+		if (selected !== undefined && selected !== this.followed) ring = clampRing({ ...ring, column: inFrame(ring, selected) }, size);
+		this.followed = selected;
 		if (ring === this.ringNow) return;
 		this.ringNow = ring;
 		this.host.ringMoved();

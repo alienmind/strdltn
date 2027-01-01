@@ -18,6 +18,7 @@ import type { CellPress } from '../shared/sessionGrid';
 import type { Parts } from './parts';
 import { BridgeSurfaceMidi } from './surfaceMidi';
 import { surfaceMenu } from './surfaceMenu';
+import { VirtualSurface } from './virtualSurface';
 import { SurfaceScreen } from './surfaceScreen';
 
 const SETTING = 'experimental.controlSurfaces';
@@ -48,9 +49,18 @@ export interface SurfaceApi {
 	};
 }
 
+interface Simulated<Device extends SimulatedSurface = SimulatedSurface> {
+	midi: SimulatedMidi;
+	device: Device;
+	surfaces: Surfaces;
+}
+
 export class ControlSurfaces implements SurfaceHost, Disposable {
 	private surfaces?: Surfaces;
-	private simulated?: { midi: SimulatedMidi; device: SimulatedSurface; surfaces: Surfaces };
+	/** The integration test's device, and the one drawn on a page. */
+	private simulated?: Simulated;
+	private drawn?: Simulated<SimulatedPush>;
+	private readonly virtual: VirtualSurface;
 	private read?: { document: Song; version: number; levels: SongLevels };
 	private readonly recent = new Map<number, { value: number; at: number }>();
 	/** Parts whose slider is being written, with the last value their fader sent meanwhile. */
@@ -69,6 +79,11 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 	constructor(private readonly p: Pick<Parts, 'arrangement' | 'browser' | 'mixer' | 'midi' | 'output' | 'rack' | 'sessions' | 'surfaceDevices'>) {
 		this.menu = surfaceMenu(p, (text) => this.say(text));
 		this.screen = new SurfaceScreen(() => this.screenView(), p.output);
+		this.virtual = new VirtualSurface({
+			plug: (on) => this.draw(on),
+			hand: (messages) => this.drawn?.midi.hand(this.drawn.device, messages),
+			view: () => this.screenView(),
+		});
 		this.listening = settings.onChange((touches) => {
 			if (touches(`strdltn.${SETTING}`)) this.follow();
 		});
@@ -101,8 +116,12 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 		return this.names.length > 0;
 	}
 
+	private get all(): Surfaces[] {
+		return [this.surfaces, this.drawn?.surfaces, this.simulated?.surfaces].filter((one) => one !== undefined);
+	}
+
 	private get names(): string[] {
-		return [...(this.surfaces?.names ?? []), ...(this.simulated?.surfaces.names ?? [])];
+		return this.all.flatMap((surfaces) => surfaces.names);
 	}
 
 	/** What the screen of a Push shows. */
@@ -147,7 +166,7 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 	}
 
 	private rings(): RingView[] {
-		return [...(this.surfaces?.rings() ?? []), ...(this.simulated?.surfaces.rings() ?? [])].map((ring, color) => ({ ...ring, color }));
+		return this.all.flatMap((surfaces) => surfaces.rings()).map((ring, color) => ({ ...ring, color }));
 	}
 
 	session(): SurfaceSession | undefined {
@@ -255,11 +274,24 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 		this.simulated = undefined;
 		this.ringMoved();
 		if (!kind) return undefined;
+		this.simulated = this.plug(kind === 'push' ? new SimulatedPush() : new SimulatedLaunchkey());
+		return this.simulated.device;
+	}
+
+	private plug<Device extends SimulatedSurface>(device: Device): Simulated<Device> {
 		const midi = new SimulatedMidi();
-		const device = kind === 'push' ? new SimulatedPush() : new SimulatedLaunchkey();
-		this.simulated = { midi, device, surfaces: this.connect(midi) };
+		const surfaces = this.connect(midi);
 		midi.plug(device);
-		return device;
+		return { midi, device, surfaces };
+	}
+
+	/** The device of the virtual Push comes or goes. */
+	private draw(on: boolean): SimulatedPush | undefined {
+		this.drawn?.surfaces.dispose();
+		this.drawn = on ? this.plug(new SimulatedPush()) : undefined;
+		this.fingers.clear();
+		this.ringMoved();
+		return this.drawn?.device;
 	}
 
 	private rackState(): Pick<ReturnType<SurfaceApi['surfaceState']>, 'device' | 'pads'> {
@@ -295,5 +327,6 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 		this.screen.dispose();
 		this.surfaces?.dispose();
 		this.simulated?.surfaces.dispose();
+		this.virtual.dispose();
 	}
 }

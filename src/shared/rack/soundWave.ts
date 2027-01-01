@@ -80,6 +80,9 @@ export function synthsOf(text: string | undefined): Synth[] {
 	return synths.every((s) => Object.hasOwn(WAVES, s.wave)) ? synths : [];
 }
 
+/** What the card of a part's sound is called. */
+export const soundTitle = (text: string | undefined) => (synthsOf(text).length ? 'Oscillator' : 'Sound');
+
 /** Two turns of `wave` (a name of `SYNTHS` or of a `Synth`), from -1 to 1. */
 export function wavePoints(wave: string, points = 129): number[] {
 	return WAVES[wave]?.(points) ?? [];

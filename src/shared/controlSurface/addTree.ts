@@ -29,7 +29,7 @@ function grouped<Item>(items: readonly Item[], groupOf: (item: Item) => string, 
 	for (const item of items) groups.set(groupOf(item), [...(groups.get(groupOf(item)) ?? []), item]);
 	const rank = (label: string) => (first.includes(label) ? first.indexOf(label) : first.length);
 	return [...groups]
-		.map(([label, members]): AddEntry => ({ label, detail: `${members.length}`, entries: () => members.map(entry) }))
+		.map(([label, members]): AddEntry => ({ label, detail: `${members.length} to choose from`, entries: () => members.map(entry) }))
 		.sort((a, b) => rank(a.label) - rank(b.label) || byLabel(a, b));
 }
 
@@ -37,11 +37,15 @@ const tagOf = (item: CatalogItem, group: string) => item.tags.find((tag) => tag.
 
 const bareKit = (bank: string) => machineName(bank).replace(/^(Roland|Korg|Yamaha|Linn|Akai|Alesis|Boss|Casio|E-mu|Simmons) /, '');
 
+/** The ones most songs use, before the others of their maker. */
+const KNOWN_KITS = ['TR-909', 'TR-808', 'TR-707', 'TR-606', 'TR-505', 'LinnDrum', 'LM-1', 'DMX'];
+const kitRank = (bank: string) => (KNOWN_KITS.includes(bareKit(bank)) ? KNOWN_KITS.indexOf(bareKit(bank)) : KNOWN_KITS.length);
+
 /** Kits by maker: a press on one makes a drum part that plays it. */
 function kits(items: readonly CatalogItem[]): AddEntry[] {
 	const banks = new Map<string, CatalogItem[]>();
 	for (const item of items) if (item.category === 'drums' && item.bank) banks.set(item.bank, [...(banks.get(item.bank) ?? []), item]);
-	const all = [...banks].map(([bank, sounds]) => ({ bank, sounds, maker: sounds.map((sound) => tagOf(sound, 'Maker')).find(Boolean) ?? 'Other makers' }));
+	const all = [...banks].map(([bank, sounds]) => ({ bank, sounds, maker: sounds.map((sound) => tagOf(sound, 'Maker')).find(Boolean) ?? 'Other makers' })).sort((a, b) => kitRank(a.bank) - kitRank(b.bank));
 	return grouped(all, ({ maker }) => maker, ({ bank, sounds }) => {
 		const heard = sounds.find(({ label }) => label === 'bd') ?? sounds[0];
 		return { label: bareKit(bank), detail: `${machineName(bank)}, ${sounds.length} sounds`, choice: { type: 'part', part: { kind: 'drums', bank }, ...(heard ? { item: heard.id } : {}) } };
@@ -63,9 +67,13 @@ function drums(items: readonly CatalogItem[]): AddEntry[] {
 
 const SOUND_ORDER = ['Oscillator', 'Bass', 'Lead', 'Pad', 'Keys', 'Plucked', 'Strings', 'Brass'];
 
+/** The waves first, the short names of the same ones after them. */
+const KNOWN_WAVES = ['sawtooth', 'square', 'triangle', 'sine', 'supersaw', 'pulse'];
+const waveRank = ({ label }: CatalogItem) => (KNOWN_WAVES.includes(label) ? KNOWN_WAVES.indexOf(label) : KNOWN_WAVES.length);
+
 /** What a melody can be played with. */
 export function instruments(items: readonly CatalogItem[]): AddEntry[] {
-	return grouped(melodySounds(items), (item) => tagOf(item, 'Sounds') ?? item.group, (item) => {
+	return grouped([...melodySounds(items)].sort((a, b) => waveRank(a) - waveRank(b)), (item) => tagOf(item, 'Sounds') ?? item.group, (item) => {
 		const label = item.label.replace(/^gm_/, '').replaceAll('_', ' ');
 		return { label, detail: `${label}, ${item.group}`, choice: { type: 'part', part: { kind: 'melody', sound: item.sound ?? item.label }, item: item.id } };
 	}, SOUND_ORDER);

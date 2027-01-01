@@ -5215,12 +5215,15 @@ simulated device only.
 | `songSession.ts` | The Session and the levels of a song, from its lanes and its code |
 | `deviceControls.ts`, `drumPads.ts`, `viewFront.ts` | The devices of a part under the encoders, the pads of a Drum Rack, and which view the encoders follow |
 | `drumRows.ts` | The open Drum Rack: its pads under the display and the row of one on the encoders |
+| `menu.ts`, `menuHand.ts`, `addTree.ts` | The menu of the + and the Swap button: lists in lists, the controls that walk them, and what is in them |
+| `notePads.ts`, `noteHand.ts` | Note mode: the notes of a melody part, or the steps of a sound over its Drum Rack |
 | `screen/` | What the screen of a Push shows (`view.ts`), its picture (`draw.ts`, `raster.ts`) and the sender (`sender.ts`) |
 | `deviceLights.ts` | The lights of a Push's buttons around its display |
 | `controller.ts`, `surfaces.ts` | One connected device on a `SurfaceHost`; all of them, as they are plugged in and out |
 | `midiPort.ts`, `webMidi.ts`, `simulator.ts` | The MIDI behind an interface: WebMIDI in a page, simulated devices |
 | `src/extension/surfaceMidi.ts`, `controlSurfaces.ts` | The MIDI of the extension host, and the `SurfaceHost` of the extension |
 | `src/extension/surfaceDevices.ts` | The Rack of the part in front as the encoders and pads see it |
+| `src/extension/surfaceMenu.ts`, `src/shared/addPart.ts` | What a choice of the menu writes into the song |
 | `src/extension/surfaceScreen.ts`, `src/web/pushDisplay.ts` | When the screen shows what, and the USB device behind it on a page |
 | `src/arrangement/rings.ts` | The frames in the Session grid |
 
@@ -5259,6 +5262,10 @@ devices can blink by themselves, but only to a MIDI clock, so we do it.
 | Turn finely; set back | | Shift and an encoder; Delete and a touch on it |
 | Change the view | | Device, Mix |
 | Play, stop | Play, Stop | Play |
+| Add a part, a device or an effect; another sound | | +; Swap |
+| Undo, redo | | Undo; Shift and Undo |
+| What the pads are | | Note, Session; Octave changes the octave of the notes |
+| Record into the part | | Record |
 | Left to the song | The 8 pots, CC 21 to 28 on channel 16, unless a device has them | Nothing |
 | Screen | The parts and scenes of the frame; a level while it moves | The picked device with its curve, or the levels |
 
@@ -5284,6 +5291,24 @@ view hidden its screen and its encoders would have the values from before the la
 (`rowControls`). The pad that was played last is picked. A turn is a `SequenceChange` as the Sequence card sends it (`rackStep`), written 300 ms after the hand rests.
 Hits comes first for a row without a hit, which is not in the string yet, and for steps set by hand that make no ring: the encoders that need one say so.
 A pad without a row gets one by a second press of its button; Delete takes a row out and Mute switches it (`.hush()`). Another device or part gives the pads back to the clips.
+
+**The menu of a Push.** `+` opens a list on the screen (`MenuHand`): Drums by maker, Instruments by family, the devices the part in
+front can take, samples, snippets, the favorites of the Browser and what was added last. The wheel or an encoder moves the mark,
+a press goes in or chooses, left goes back, and a button under the display is the entry over it: a list opens at once, a choice
+is marked first and taken by the second press. The screen has one row of eight entries where Live has three columns, because our page has one
+row of names over the buttons. A kit or an instrument is always a new part (`addPart`): silent, and with one clip over the whole song when the
+song has sections or clips, so a step or a take has a place. The devices are those of the Rack's own `+`, sorted for both by
+`src/shared/rack/addPlaces.ts`. Swap opens the kits or the instruments for the part in front and stays open. Preview is off
+until its button is pressed, as in Live, and plays what the play button of the Browser plays. Every choice goes through the writer of the Clips view
+or of the Rack, so it is one undo step. The FM-1 firmwares are not in the lists.
+
+**Note mode.** The Note button gives the pads to the part in front until Session takes them back; a click on the screen of the computer does
+not end it, unlike the pads of a Drum Rack taken by their title. A melody part has its notes on the pads in the song's `SCALE`, or in C major without one,
+each row three notes of the scale higher. A drum part has its Drum Rack at the bottom left and, in the four rows above, up to 32 steps of the
+sound played last. A note is a key of the part's clip editor (`ClipHand`), so a take hears it; Record arms the take as the A button of the part does.
+
+The numbers of +, Swap, Record, the wheel and the D-pad are those DrivenByMoss uses for Push 3; they are not in Ableton's manual and were not
+tried on the device. On a Push 2 Add Device and Add Track both open the menu.
 
 **The pads of a Drum Rack.** A click on the title of the Drum Rack gives the pads to its sounds: the 4 x 4 pads at the bottom left of
 a Push, both halves of a Launchkey. A hit is a tap as on the screen ("Pads played by hand"): heard at once, recorded while the part

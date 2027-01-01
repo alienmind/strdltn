@@ -41,6 +41,8 @@ export interface ScreenPage {
 	curve?: { heights: number[]; color: string };
 	/** In place of the controls, when there are none to turn yet. */
 	hint?: string;
+	/** In place of the controls: the marked entry of a menu. */
+	big?: { title: string; line: string };
 	/** More controls or devices to the left and to the right, by the Page buttons. */
 	more?: { left: boolean; right: boolean };
 }

@@ -99,7 +99,7 @@ export class ArrangementView {
 	private rings: RingView[] = [];
 	private sampled = false;
 	private playingSong?: { document: Song; version: number; report?: ActivityReport; song: PlayingSong };
-	private readonly writer: ClipWriter;
+	readonly writer: ClipWriter;
 	pages = 0;
 
 	constructor(

@@ -56,7 +56,7 @@ export class ClipHand {
 			case 'note':
 				return this.note(tab, chain, source, message);
 			case 'loadKeys':
-				return pads.loadKeys(tab.document, { part: this.label(tab, chain), sounds: [this.soundOf(tab, source)], notes: message.pitches });
+				return pads.loadKeys(tab.document, { part: this.label(tab.document, chain), sounds: [this.soundOf(tab.document, source)], notes: message.pitches });
 			case 'capture':
 				if (source.kind === 'drums') return pads.capture(tab.document, chain, tab.clip, tab.steps);
 				return this.capture(tab, source, message.snap ?? 16);
@@ -71,14 +71,14 @@ export class ClipHand {
 		return { sound: { ...(name ? { name } : {}), ...(reason ? { fixed: reason } : {}) }, tapped: this.tapsOf(tab).length > 0 };
 	}
 
-	private label(tab: ClipTab, chain: number): string {
-		const model = readChains(tab.document.text);
+	private label(document: Song, chain: number): string {
+		const model = readChains(document.text);
 		return 'error' in model ? '' : engineLabel(model.chains, chain);
 	}
 
 	/** Nothing for a pattern of sounds: then the engine takes the one a note of the part has. */
-	private soundOf(tab: ClipTab, source: ClipSource): string {
-		const { name, reason } = readPartSound(tab.document.text, source);
+	private soundOf(document: Song, source: ClipSource): string {
+		const { name, reason } = readPartSound(document.text, source);
 		return isPlainSound(name) ? name : name || reason ? '' : 'triangle';
 	}
 
@@ -94,9 +94,14 @@ export class ClipHand {
 		if (!before !== !taps.length) this.host.changed(tab.document);
 	}
 
+	/** A key of the part, heard and not kept. */
+	sound(document: Song, chain: number, source: ClipSource, note: number): void {
+		this.host.pads().play(document, { part: this.label(document, chain), sound: this.soundOf(document, source), note });
+	}
+
 	private note(tab: ClipTab, chain: number, source: ClipSource, { pitch, on, heard: only }: Extract<HandMessage, { type: 'note' }>): void {
 		const at = Date.now();
-		if (on) this.host.pads().play(tab.document, { part: this.label(tab, chain), sound: this.soundOf(tab, source), note: pitch });
+		if (on) this.sound(tab.document, chain, source, pitch);
 		if (only) return;
 		if (tab.recording) return this.host.recorder.take(tab, pitch, on ? KEY_VELOCITY : 0, on, at);
 		const cycle = this.host.heard(tab.document, at)?.cycle;

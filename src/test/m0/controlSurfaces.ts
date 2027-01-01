@@ -25,6 +25,8 @@ const MIX_VIEW = 112;
 /** The first button under the display, and Mute. */
 const FIRST_PART = 20;
 const MUTE = 60;
+/** The plus, the wheel's press, Undo, Note and Session of a Push 3. */
+const [ADD, JOG_PRESS, UNDO, NOTE, SESSION] = [32, 94, 119, 50, 51];
 
 export async function runControlSurfaces(t: Ctx): Promise<void> {
 	const { api, steps, demo, save } = t;
@@ -39,6 +41,7 @@ export async function runControlSurfaces(t: Ctx): Promise<void> {
 		results.faders = await faders(t);
 		results.push = await pushGrid(t);
 		results.devices = await pushDevices(t);
+		results.added = await pushAdds(t);
 	} catch (error) {
 		results.error = String(error);
 	} finally {
@@ -180,6 +183,37 @@ async function pushOpens(t: Ctx, device: SimulatedSurface): Promise<void> {
 
 	api.surfaceHand(device.button(FIRST_PART));
 	expectTrue('CS15', 'a button under the display shows the devices of its part', await until(() => state().device?.part === 'kick', 3000));
+}
+
+/** A drum part from nothing on a Push: its kit from the menu, a step, and both taken back by Undo. */
+async function pushAdds(t: Ctx): Promise<unknown> {
+	const { api, until, expect, expectTrue } = t;
+	const device = must(api.surfaceSimulate('push'), 'the simulated Push');
+	const hand = (messages: number[][]) => api.surfaceHand(messages);
+	await until(() => device.taken, 3000);
+	const before = await t.text(t.demo);
+	const drumParts = (text: string) => text.split(/\$drums\d*: s\(/).length;
+	const title = () => {
+		const { screen } = api.surfaceState();
+		return screen.kind === 'page' ? screen.title : undefined;
+	};
+	hand(device.button(ADD));
+	expect('CS20', 'the plus opens the menu on the screen', title(), 'Add');
+	await t.shot('surface-push-add');
+	hand(device.button(JOG_PRESS));
+	expect('CS20', 'the wheel goes into Drums', title(), 'Add > Drums');
+	hand(device.button(JOG_PRESS));
+	expectTrue('CS20', 'the kit is a new part of the song', await until(async () => drumParts(await t.text(t.demo)) > drumParts(before), 5000));
+	expectTrue('CS20', 'the pads are its sounds', await until(() => !!api.surfaceState().pads?.length, 5000));
+	const added = await t.text(t.demo);
+	hand([...device.button(NOTE), ...device.press(0, 0)]);
+	expectTrue('CS21', 'a pad of the upper half writes a step', await until(async () => (await t.text(t.demo)) !== added, 5000));
+	const played = await t.text(t.demo);
+	hand(device.button(SESSION));
+	expectTrue('CS21', 'Session gives the pads back to the clips', await until(() => !api.surfaceState().pads, 3000));
+	hand(device.button(UNDO));
+	expectTrue('CS21', 'Undo takes the last edit back', await until(async () => (await t.text(t.demo)) !== played, 5000));
+	return { lines: played.split('\n').slice(-6) };
 }
 
 /** The Drum Rack of the part in front opened from a Push: a row turned, and back. */

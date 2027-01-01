@@ -1,7 +1,7 @@
 // Ableton Push 2 and Push 3 in User mode, from Ableton's "Push 2 MIDI and Display Interface Manual". User mode gives the
 // pads, buttons and encoders to the User port, which any program may open, and leaves the Live port to Live. The manual is
 // for Push 2; that Push 3 answers to the same numbers is expected, and `pnpm surface:probe` shows it on the device.
-import { cc, type HoldKey, type LightColor, type LightTarget, type MoveDirection, noteOn, type SurfaceAction, type SurfaceProfile } from './model.ts';
+import { cc, type HoldKey, type LightColor, type LightTarget, type MoveDirection, noteOn, type PlainButton, type SurfaceAction, type SurfaceProfile } from './model.ts';
 import { type PaletteEntry, paletteIndex } from './palette.ts';
 import type { SurfaceView } from './viewFront.ts';
 
@@ -26,6 +26,13 @@ const OCTAVE_UP = 55;
 const OCTAVE_DOWN = 54;
 /** The buttons Device and Mix. */
 const VIEWS: Record<SurfaceView, number> = { devices: 110, faders: 112 };
+/**
+ * The buttons of Push 3 that Ableton's manual for Push 2 does not have; the numbers are those of DrivenByMoss, expected and
+ * not seen on the device. Push 2 has two buttons for the one with the plus.
+ */
+const BUTTONS: Record<PlainButton, number> = { add: 32, swap: 33, undo: 119, notes: 50, session: 51, record: 86 };
+const ADD_ON_PUSH_2 = [52, 53];
+const JOG = { turn: 70, press: 94, left: 93, right: 95, middle: 91 };
 const STEPS: Record<MoveDirection, { columns: number; rows: number }> = {
 	left: { columns: -1, rows: 0 },
 	right: { columns: 1, rows: 0 },
@@ -62,6 +69,7 @@ function readControl(controller: number, value: number): SurfaceAction | undefin
 	// 1 to 63 to the right, 127 down to 64 to the left.
 	if (encoder >= 0 && encoder < SIZE) return { type: 'encoder', index: encoder, turn: (value < 64 ? value : value - 128) / TURN };
 	if (controller === SHIFT) return { type: 'shift', on: value > 0 };
+	if (controller === JOG.turn) return { type: 'jog', by: value < 64 ? value : value - 128 };
 	const held = nameOf(HOLDS, controller);
 	if (held) return { type: 'hold', key: held, on: value > 0 };
 	if (!value) return undefined;
@@ -75,6 +83,11 @@ function readControl(controller: number, value: number): SurfaceAction | undefin
 	if (arrow) return { type: 'move', ...STEPS[arrow] };
 	const view = nameOf(VIEWS, controller);
 	if (view) return { type: 'view', view };
+	return readPlain(controller);
+}
+
+function readPlain(controller: number): SurfaceAction | undefined {
+	if (controller === BUTTONS.add || ADD_ON_PUSH_2.includes(controller)) return { type: 'menu', which: 'add' };
 	switch (controller) {
 		case PAGE_LEFT:
 			return { type: 'page', by: -1 };
@@ -84,6 +97,22 @@ function readControl(controller: number, value: number): SurfaceAction | undefin
 			return { type: 'move', ...STEPS.up, whole: true };
 		case OCTAVE_DOWN:
 			return { type: 'move', ...STEPS.down, whole: true };
+		case BUTTONS.swap:
+			return { type: 'menu', which: 'swap' };
+		case BUTTONS.notes:
+			return { type: 'pads', mode: 'notes' };
+		case BUTTONS.session:
+			return { type: 'pads', mode: 'session' };
+		case BUTTONS.record:
+			return { type: 'record' };
+		case BUTTONS.undo:
+			return { type: 'undo' };
+		case JOG.press:
+		case JOG.right:
+		case JOG.middle:
+			return { type: 'enter' };
+		case JOG.left:
+			return { type: 'back' };
 		case PLAY:
 			return { type: 'transport', action: 'toggle' };
 	}
@@ -95,11 +124,11 @@ function read(bytes: readonly number[]): SurfaceAction | undefined {
 	const note = (status & 0xf0) === 0x90;
 	// Notes 0 to 12 are fingers: on the 8 encoders, then on the others and the strip, which have no use here.
 	if ((note || (status & 0xf0) === 0x80) && data < SIZE) return { type: 'touch', index: data, on: note && value > 0 };
-	if (note) {
+	if (note || (status & 0xf0) === 0x80) {
 		// A Push 3 set to MPE gives each pad a channel of its own.
 		const pad = data - FIRST_PAD;
-		if (!value || pad < 0 || pad >= SIZE * SIZE) return undefined;
-		return { type: 'pad', column: pad % SIZE, row: SIZE - 1 - Math.floor(pad / SIZE) };
+		if (pad < 0 || pad >= SIZE * SIZE) return undefined;
+		return { type: note && value ? 'pad' : 'release', column: pad % SIZE, row: SIZE - 1 - Math.floor(pad / SIZE) };
 	}
 	return (status & 0xf0) === 0xb0 && (status & 15) === 0 ? readControl(data, value) : undefined;
 }
@@ -127,6 +156,9 @@ function light(target: LightTarget, color: LightColor): number[][] {
 			return [cc(0, target.by < 0 ? PAGE_LEFT : PAGE_RIGHT, white)];
 		case 'view':
 			return [cc(0, VIEWS[target.view], white)];
+		case 'button':
+			if (target.name === 'record') return [cc(0, BUTTONS.record, index)];
+			return (target.name === 'add' ? [BUTTONS.add, ...ADD_ON_PUSH_2] : [BUTTONS[target.name]]).map((button) => cc(0, button, white));
 		case 'play':
 			return [cc(0, PLAY, index)];
 	}

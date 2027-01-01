@@ -102,6 +102,7 @@ function light(target: LightTarget, color: LightColor): number[][] {
 			return [cc(0, target.row === 0 ? SCENE_LAUNCH : STOP_SOLO_MUTE, index)];
 		case 'lower':
 		case 'hold':
+		case 'button':
 			return [];
 		case 'stopColumn':
 			// A white light: channel 16 sets its brightness.

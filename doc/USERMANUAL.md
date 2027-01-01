@@ -707,7 +707,12 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
 - **Drum Rack on a Push.** Its button gives the pads to the drums; once more opens it. The buttons under the display are then its sounds, and the encoders set the row of the
   chosen one: how long it is, its rate, direction and swing, and how many hits it spreads over how many steps. Press a grey sound twice to add it. Hold **Delete** and press a sound to
   take it out, **Mute** to silence it.
-- **Push's screen** shows the picked device or the levels. In VS Code it needs nothing. On the web it works in Chrome and Edge: click
+- **Add with a Push.** **+** opens a menu on its screen: a drum kit, an instrument, an effect or device for the part in front, a sample or a snippet. Turn the
+  wheel or an encoder to move, press the wheel to go in or to choose, push it left to go back. The buttons under the display pick what is over them. A kit or
+  an instrument becomes a new part. **Preview** lets you hear a sound before you take it. **Swap** gives the part in front another kit or sound, and stays open so you can try several.
+- **Play notes on a Push.** **Note** turns the pads into the notes of the part in front, in the scale of the song, or into its drums with the steps of the last
+  one you played above them. **Octave** moves the notes up and down. **Session** brings the clips back. **Record** records into the part. **Undo** takes back the last change; with Shift it puts it back.
+- **Push's screen** shows the menu, the picked device or the levels. In VS Code it needs nothing. On the web it works in Chrome and Edge: click
   "Push screen" in the status line once and pick the device.
 
 ## 8. The Devices panel

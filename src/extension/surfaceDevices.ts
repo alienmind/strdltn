@@ -9,7 +9,11 @@ import { surfacePads, type SurfacePads } from '../shared/controlSurface/drumPads
 import { padChange, padOf, rowChanges } from '../shared/controlSurface/drumRows';
 import { devicePage, type ScreenFrame, type ScreenView } from '../shared/controlSurface/screen/view';
 import { ViewFront, type SurfaceView } from '../shared/controlSurface/viewFront';
+import { readClipSource } from '../shared/clip';
 import { findKnobs } from '../shared/knob';
+import { type SurfaceKeys, type SurfaceSteps, surfaceScale } from '../shared/controlSurface/notePads';
+import { drumBase } from '../shared/gmDrums';
+import { readSongScale } from '../shared/songScale';
 import type { SequenceChange } from '../shared/rack/drums';
 import type { RackChange, RackParam } from '../shared/rack/types';
 import { viewMessageProblem } from '../shared/viewMessages';
@@ -34,6 +38,13 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	private racks: readonly RackView[] = [];
 	/** The part a hand touched last, by name: one of several Racks. */
 	private part?: string;
+	private noteMode = false;
+	/** The pad played last: its steps are over the Drum Rack. */
+	private played?: { part: string; sound: string };
+	/** One step after the other: each is worked out from the code the one before left. */
+	private stepping: Promise<void> = Promise.resolve();
+	/** The part that was added and has no Rack yet. */
+	private awaited?: string;
 	/** The part whose Drum Rack the pads play. */
 	private padsOf?: string;
 	private readonly live = new Map<string, { value: number; at: number }>();
@@ -46,7 +57,7 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	private knobs?: { document: Song; version: number; ccs: ReadonlySet<number> };
 	private readonly ends: Disposable[];
 
-	constructor(private readonly p: Pick<Parts, 'controlSurfaces' | 'devices' | 'fadersSight' | 'machine' | 'midi' | 'mixer' | 'mixerPlace' | 'padTaps' | 'partsShown' | 'rack'>) {
+	constructor(private readonly p: Pick<Parts, 'clips' | 'controlSurfaces' | 'devices' | 'fadersSight' | 'machine' | 'midi' | 'mixer' | 'mixerPlace' | 'padTaps' | 'partsShown' | 'rack'>) {
 		this.view.sight('faders', p.mixerPlace.visible);
 		this.view.sight('devices', p.devices.visible);
 		this.ends = [
@@ -66,6 +77,7 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	heard(message: ToDevices): void {
 		if (message.type === 'racks') {
 			this.racks = message.racks;
+			this.arrive();
 			if (this.padsOf !== undefined && !this.pads()) this.leavePads();
 		} else if (message.type === 'rackLive') this.live.set(`${message.slider}`, { value: message.value, at: Date.now() });
 	}
@@ -103,6 +115,31 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		if (this.p.partsShown.mode('devices') === 'chosen' || !this.racks.some((r) => r.chain === chain)) choosePart(this.p, 'devices', chain);
 		const rack = this.racks.find((r) => r.chain === chain);
 		if (rack) this.part = rack.name;
+		this.leavePads();
+	}
+
+	/** A part that was just added: in front as soon as its Rack is read, a drum part with its pads under the hand. */
+	added(chain: number, name: string): void {
+		this.show('devices');
+		this.select(chain);
+		this.awaited = name;
+		this.arrive();
+	}
+
+	/** In Note mode another part can have come under the encoders. */
+	private arrive(): void {
+		const rack = this.racks.find((r) => r.name === this.awaited);
+		if (rack) {
+			this.awaited = undefined;
+			this.part = rack.name;
+			if (rack.drums) this.pick(DRUM_RACK);
+		}
+		if (this.noteMode) this.leavePads();
+	}
+
+	/** What the part under the encoders can still take. */
+	get addable(): { chain: number; name: string; addable: RackView['addable'] } | undefined {
+		return this.rack && { chain: this.rack.chain, name: this.rack.name, addable: this.rack.addable };
 	}
 
 	/** The part under the encoders. */
@@ -141,11 +178,11 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	}
 
 	private liveValue(rack: RackView, card: string, param: Pick<RackParam, 'name' | 'slider'>): number | undefined {
-		const heard = this.live.get(param.slider === undefined ? this.key(rack.name, card, param.name) : `${param.slider}`);
+		const heard = this.live.get(param.slider === undefined ? this.place(rack.name, card, param.name) : `${param.slider}`);
 		return heard && Date.now() - heard.at < LIVE_MS ? heard.value : undefined;
 	}
 
-	private key(part: string, card: string, param: string): string {
+	private place(part: string, card: string, param: string): string {
 		return `${part}/${card}/${param}`;
 	}
 
@@ -153,7 +190,8 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		const view = this.shown();
 		if (!view) return;
 		this.picker.pick(view.key, id);
-		this.setPads(id === DRUM_RACK ? view.part : undefined);
+		if (id === DRUM_RACK) this.setPads(view.part);
+		else this.leavePads();
 	}
 
 	open(on: boolean): void {
@@ -194,7 +232,7 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		const sound = padOf(control.card);
 		if (sound !== undefined) return this.turnRow(rack, sound, control, value);
 		if (this.pendingChain !== rack.chain) this.write();
-		const key = this.key(rack.name, control.card, control.param);
+		const key = this.place(rack.name, control.card, control.param);
 		this.live.set(key, { value, at });
 		this.pending.set(key, change);
 		this.pendingChain = rack.chain;
@@ -207,7 +245,7 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		if (this.row?.sound !== sound || this.row.rack.chain !== rack.chain) this.write();
 		this.row ??= { rack, sound, turned: new Map() };
 		this.row.turned.set(control.param, value);
-		this.live.set(this.key(rack.name, control.card, control.param), { value, at: Date.now() });
+		this.live.set(this.place(rack.name, control.card, control.param), { value, at: Date.now() });
 		clearTimeout(this.timer);
 		this.timer = setTimeout(() => this.write(), SETTLE_MS);
 	}
@@ -247,15 +285,89 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 
 	// ---- the pads
 
+	private get padRack(): RackView | undefined {
+		return this.padsOf === undefined ? undefined : this.racks.find((r) => r.name === this.padsOf);
+	}
+
 	pads(): SurfacePads | undefined {
-		const rack = this.padsOf === undefined ? undefined : this.racks.find((r) => r.name === this.padsOf);
-		return rack?.drums && surfacePads(rack.name, rack.drums, rack.color);
+		const rack = this.padRack;
+		if (!rack?.drums) return undefined;
+		const pads = surfacePads(rack.name, rack.drums, rack.color);
+		const steps = this.noteMode ? this.steps(rack, pads) : undefined;
+		return { ...pads, ...(steps ? { steps } : {}) };
+	}
+
+	/** Until a pad is played: the first sound that has a row. */
+	private steps({ drums, name }: RackView, { pads }: SurfacePads): SurfaceSteps | undefined {
+		const sound = this.played?.part === name ? this.played.sound : (pads.find(({ used }) => used) ?? pads[0])?.sound;
+		if (!drums?.sequence.editable || sound === undefined) return undefined;
+		const row = drums.sequence.rows.find((one) => drumBase(one.sound) === drumBase(sound));
+		return { sound, hits: row?.hits ?? [], rate: row?.rate ?? drums.sequence.steps };
+	}
+
+	/** A sound with no row yet gets one first. */
+	step(step: number): void {
+		const rack = this.padRack;
+		const sound = this.pads()?.steps?.sound;
+		if (rack && sound !== undefined) this.stepping = this.stepping.then(() => this.toggle(rack, sound, step));
+	}
+
+	private async toggle({ chain, name }: RackView, sound: string, step: number): Promise<void> {
+		const now = () => this.racks.find((r) => r.chain === chain && r.name === name);
+		const rowOf = (rack?: RackView) => rack?.drums?.sequence.rows.findIndex((one) => drumBase(one.sound) === drumBase(sound)) ?? -1;
+		const before = now();
+		if (before && rowOf(before) < 0) await this.sequence(before, { pad: sound });
+		const rack = now();
+		const row = rowOf(rack);
+		if (rack && row >= 0) await this.sequence(rack, { row, step });
+	}
+
+	/** The notes of a part that is no drum part. */
+	keys(): SurfaceKeys | undefined {
+		const { rack } = this;
+		if (!this.noteMode || !rack || rack.drums) return undefined;
+		const scale = surfaceScale(readSongScale(this.p.mixer.front()?.text ?? '')?.value);
+		return { part: rack.name, ...(rack.color ? { color: rack.color } : {}), scale };
+	}
+
+	key(note: number, on: boolean): void {
+		const document = this.p.mixer.front();
+		if (!document || !this.rack) return;
+		const { chain } = this.rack;
+		const { clips } = this.p;
+		// As a key of the editor of the part when it has one: a take hears it, and Capture can write it.
+		const tab = clips.tabOf(document, chain);
+		const source = tab ? undefined : readClipSource(document.text, chain);
+		if (tab) void clips.hand.handle(tab, { type: 'note', pitch: note, on });
+		else if (source && on) clips.hand.sound(document, chain, source, note);
+	}
+
+	get notes(): boolean {
+		return this.noteMode;
+	}
+
+	setNotes(on: boolean): void {
+		this.noteMode = on;
+		this.leavePads();
+	}
+
+	record(): void {
+		const document = this.p.mixer.front();
+		if (!document || !this.rack) return;
+		this.p.clips.armPart(document, this.rack.chain);
+	}
+
+	get recording(): boolean {
+		const document = this.p.mixer.front();
+		return !!document && !!this.rack && !!this.p.clips.tabOf(document, this.rack.chain)?.recording;
 	}
 
 	hit(sound: string): void {
 		const document = this.p.mixer.front();
 		const rack = this.racks.find((r) => r.name === this.padsOf);
-		if (document && rack) this.p.padTaps.tap(document, rack.chain, sound);
+		if (!document || !rack) return;
+		this.played = { part: rack.name, sound };
+		this.p.padTaps.tap(document, rack.chain, sound);
 	}
 
 	pickPad(sound: string): void {
@@ -277,9 +389,9 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		this.setPads(part);
 	}
 
-	/** The pads go back to the Session. */
+	/** The pads go back to the Session, in Note mode to the part in front. */
 	leavePads(): void {
-		this.setPads(undefined);
+		this.setPads(this.noteMode && this.rack?.drums ? this.rack.name : undefined);
 	}
 
 	private setPads(part: string | undefined): void {

@@ -8,9 +8,21 @@ import type { SurfaceView } from './viewFront.ts';
 /** A button that changes what another control does while it is held. */
 export type HoldKey = 'mute' | 'delete' | 'stop';
 
+/** The buttons that open a menu: what to add, and what to play a part with in place of its sound. */
+export type MenuButton = 'add' | 'swap';
+
+/** A button with a light and no other meaning to the rules of the lights. */
+export type PlainButton = MenuButton | 'undo' | 'notes' | 'session' | 'record';
+
 /** What a hand did. Columns and rows count from the top left pad. */
 export type SurfaceAction =
 	| { type: 'pad'; column: number; row: number }
+	/** The pad was let go. */
+	| { type: 'release'; column: number; row: number }
+	/** What the pads are: the notes or drums of the part in front, or the clips. */
+	| { type: 'pads'; mode: 'notes' | 'session' }
+	/** Arms the part in front, or ends its take. */
+	| { type: 'record' }
 	/** The launch button of a row of pads. */
 	| { type: 'scene'; row: number }
 	/** The stop button of a column. */
@@ -39,6 +51,12 @@ export type SurfaceAction =
 	| { type: 'page'; by: 1 | -1 }
 	/** Brings a view to the front. */
 	| { type: 'view'; view: SurfaceView }
+	| { type: 'menu'; which: MenuButton }
+	/** The jog wheel: turned by steps, pressed, or pushed to the left. */
+	| { type: 'jog'; by: number }
+	| { type: 'enter' }
+	| { type: 'back' }
+	| { type: 'undo'; redo?: boolean }
 	/** The pads show the Session again (after a drum or a custom mode of the device): the lights have to be sent again. */
 	| { type: 'shown' };
 
@@ -55,6 +73,7 @@ export type LightTarget =
 	| { kind: 'hold'; key: HoldKey }
 	| { kind: 'page'; by: 1 | -1 }
 	| { kind: 'view'; view: SurfaceView }
+	| { kind: 'button'; name: PlainButton }
 	| { kind: 'play' };
 
 /** The color of a light: a track color (`#rrggbb`) or one with a meaning, at full or low light. Undefined: off. */

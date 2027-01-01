@@ -72,7 +72,7 @@ export class ClipEditors {
 	/** One write at a time per song: each reads the text the last one left. */
 	private writing: Promise<unknown> = Promise.resolve();
 	private readonly recorder: ClipRecorder;
-	private readonly hand: ClipHand;
+	readonly hand: ClipHand;
 
 	constructor(
 		ends: Disposable[],
@@ -202,6 +202,11 @@ export class ClipEditors {
 		void this.recorder.arm(tab, { type: 'record', on: true, snap: this.snapOf(tab) });
 	}
 
+	/** The editor of part `chain`, or the take armed on it with none open. */
+	tabOf(document: Song, chain: number): ClipTab | undefined {
+		return [...this.tabs].find((t) => t.document === document && this.find(t, document.text)?.chain === chain);
+	}
+
 	/** The grid a take of a part with no editor snaps to: the step count of drums, else the notes' own grid. */
 	private snapOf(tab: ClipTab): number {
 		const found = this.find(tab, tab.document.text);
@@ -263,9 +268,9 @@ export class ClipEditors {
 
 	/** A pad tapped: the take armed on its part takes it. False: none is armed there. */
 	recordTap(document: Song, chain: number, sound: string, at: number): boolean {
-		const tab = [...this.tabs].find((t) => t.recording && t.document === document && this.find(t, document.text)?.chain === chain);
-		if (tab) this.recorder.tap(tab, sound, at);
-		return !!tab;
+		const tab = this.tabOf(document, chain);
+		if (tab?.recording) this.recorder.tap(tab, sound, at);
+		return !!tab?.recording;
 	}
 
 	tapsChanged(document: Song): void {

@@ -4,17 +4,20 @@
 import { desk, type Disposable, notices, settings, type Song } from '#host';
 import type { SurfaceHost, SurfaceRack } from '../shared/controlSurface/controller';
 import type { Level } from '../shared/controlSurface/levels';
+import type { MenuHand } from '../shared/controlSurface/menuHand';
 import type { SurfaceMidi } from '../shared/controlSurface/midiPort';
 import type { RingView } from '../shared/controlSurface/ring';
 import type { SurfaceSession } from '../shared/controlSurface/sessionPads';
 import { SimulatedLaunchkey, SimulatedMidi, SimulatedPush, type SimulatedSurface } from '../shared/controlSurface/simulator';
 import { type PartLevel, type SongLevels, songLevels } from '../shared/controlSurface/songSession';
 import { Surfaces } from '../shared/controlSurface/surfaces';
+import { menuPage } from '../shared/controlSurface/screen/menuPage';
 import { levelsPage, type ScreenView } from '../shared/controlSurface/screen/view';
 import { sliderText } from '../shared/macros';
 import type { CellPress } from '../shared/sessionGrid';
 import type { Parts } from './parts';
 import { BridgeSurfaceMidi } from './surfaceMidi';
+import { surfaceMenu } from './surfaceMenu';
 import { SurfaceScreen } from './surfaceScreen';
 
 const SETTING = 'experimental.controlSurfaces';
@@ -60,7 +63,11 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 	/** The column selected last: two can be members of one part. */
 	private column?: number;
 
-	constructor(private readonly p: Pick<Parts, 'arrangement' | 'mixer' | 'midi' | 'output' | 'sessions' | 'surfaceDevices'>) {
+	/** The menu of the + and the Swap button: one for all surfaces, as the devices are. */
+	readonly menu: MenuHand;
+
+	constructor(private readonly p: Pick<Parts, 'arrangement' | 'browser' | 'mixer' | 'midi' | 'output' | 'rack' | 'sessions' | 'surfaceDevices'>) {
+		this.menu = surfaceMenu(p, (text) => this.say(text));
 		this.screen = new SurfaceScreen(() => this.screenView(), p.output);
 		this.listening = settings.onChange((touches) => {
 			if (touches(`strdltn.${SETTING}`)) this.follow();
@@ -102,6 +109,7 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 	private screenView(): ScreenView {
 		const session = this.session();
 		if (!session) return { kind: 'text', title: '[str]dltn Live[code]', line: 'Open a song' };
+		if (this.menu.open) return menuPage(this.menu.open);
 		const ring = this.rings().find(({ name }) => isPush(name)) ?? { column: 0 };
 		const frame = { session, ring, selected: this.selectedPart(), fingers: this.fingers };
 		return this.p.surfaceDevices.screen(frame) ?? levelsPage(frame, (column) => this.level(column));
@@ -154,7 +162,7 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 		this.p.arrangement.receive({ type: 'launchClip', chain: column, row, ...(press === 'stop' ? {} : press) });
 	}
 
-	transport(action: 'play' | 'stop'): void {
+	transport(action: 'play' | 'stop' | 'undo' | 'redo'): void {
 		this.p.mixer.control({ type: 'transport', action });
 	}
 

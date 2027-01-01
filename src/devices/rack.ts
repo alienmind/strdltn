@@ -5,6 +5,7 @@
 // See "Rack" in doc/ARCHITECTURE.md.
 import { nearAmber } from '../shared/colors.ts';
 import type { FromDevices, LensCards, RackPageState, RackView } from '../shared/devices.ts';
+import { addGroups } from '../shared/rack/addPlaces.ts';
 import { melodyClaims } from '../shared/rack/calls.ts';
 import type { PartHit } from '../shared/rack/hits.ts';
 import type { ChainPiece } from '../shared/rack/summary.ts';
@@ -479,14 +480,10 @@ export class RackPanel {
 	private openAdd(anchor: HTMLElement): void {
 		const view = this.view;
 		if (!view) return;
-		const entries: MenuEntry[] = [];
-		let heading: string | undefined;
-		for (const item of view.addable) {
-			const under = item.group ?? SECTION_TITLES[item.section];
-			if (under !== heading) entries.push({ heading: under });
-			heading = under;
-			entries.push({ label: item.title, run: () => this.post({ type: 'rackAdd', kind: item.kind }) });
-		}
+		const entries = addGroups(view.addable).flatMap(({ category, group, items }): MenuEntry[] => [
+			{ heading: group ? `${category}: ${group}` : category },
+			...items.map(({ title, kind }) => ({ label: title, run: () => this.post({ type: 'rackAdd', kind }) })),
+		]);
 		showMenuUnder(anchor.getBoundingClientRect(), entries, 'end');
 	}
 }

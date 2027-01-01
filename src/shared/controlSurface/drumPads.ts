@@ -2,6 +2,7 @@
 // left and a row has four: a surface with four rows or more gives its bottom left corner, one with two rows gives its
 // left half to the first eight sounds and its right half to the others.
 import { type DrumPart, padInUse, PADS, padSounds } from '../rack/drums.ts';
+import type { SurfaceSteps } from './notePads.ts';
 import type { Light } from './sessionPads.ts';
 
 const ROW = 4;
@@ -12,6 +13,8 @@ export interface SurfacePads {
 	color?: string;
 	/** By pad, from the bottom left of the card; `used`: the Sequence has a row for it. */
 	pads: { sound: string; used: boolean }[];
+	/** In Note mode: the steps of the sound that was played last. */
+	steps?: SurfaceSteps;
 }
 
 export function surfacePads(part: string, drums: DrumPart, color?: string): SurfacePads {

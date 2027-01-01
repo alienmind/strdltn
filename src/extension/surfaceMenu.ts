@@ -1,0 +1,93 @@
+// Behind the + and the Swap button of a control surface: the lists come from the Browser and from the Rack of the part in
+// front, and a choice is written as the Browser, the Clips view and the Rack write it, each as one undo step.
+import type { Song } from '#host';
+import { addLine, addPart, swapSound } from '../shared/addPart';
+import type { PartEdit } from '../shared/partMove';
+import { type CatalogItem, soundCode } from '../shared/catalog';
+import { readClipSource } from '../shared/clip';
+import { type AddChoice, type AddEntry, addTree, swapTree } from '../shared/controlSurface/addTree';
+import { type MenuDeps, MenuHand } from '../shared/controlSurface/menuHand';
+import { readChains } from '../shared/chains';
+import { songParts } from '../shared/songParts';
+import type { Parts } from './parts';
+
+type Deps = Pick<Parts, 'arrangement' | 'browser' | 'mixer' | 'rack' | 'surfaceDevices'>;
+/** How many choices Recent keeps. */
+const KEPT = 16;
+/** The color of the star in the Browser. */
+const STAR = 1;
+
+const nameOf = (choice: AddChoice, items: readonly CatalogItem[]): AddEntry => {
+	if (choice.type === 'effect') return { label: choice.kind, choice };
+	const item = items.find(({ id }) => id === choice.item);
+	return { label: choice.type === 'part' ? ((choice.part.kind === 'drums' ? choice.part.bank : choice.part.sound) ?? 'Strudel drums') : (item?.label ?? choice.item), choice };
+};
+
+class SurfaceMenuHost implements MenuDeps {
+	private recent: AddEntry[] = [];
+
+	constructor(
+		private readonly p: Deps,
+		readonly say: (text: string) => void,
+	) {}
+
+	tree: MenuDeps['tree'] = (which) => {
+		const song = this.p.mixer.front();
+		if (!song) return { refused: 'open a song first' };
+		const items = this.p.browser.all();
+		const part = this.p.surfaceDevices.addable;
+		if (which === 'add') {
+			const marks = this.p.browser.userIndex().items;
+			const favorites = new Set(Object.keys(marks).filter((id) => marks[id]?.colors?.includes(STAR)));
+			return { title: 'Add', entries: addTree({ items, favorites, recent: this.recent, ...(part ? { part } : {}) }) };
+		}
+		const source = part && readClipSource(song.text, part.chain);
+		if (!part || !source) return { refused: 'pick a part that plays a sound of its own, then press Swap' };
+		return { title: `Sound of ${part.name}`, entries: swapTree(items, source.kind) };
+	};
+
+	apply: MenuDeps['apply'] = (choice, which) => {
+		const song = this.p.mixer.front();
+		if (!song) return;
+		if (which === 'swap') return this.swap(song, choice);
+		const entry = nameOf(choice, this.p.browser.all());
+		this.recent = [entry, ...this.recent.filter(({ label }) => label !== entry.label)].slice(0, KEPT);
+		if (choice.type === 'effect') return this.effect(choice.kind);
+		const make = choice.type === 'part' ? (text: string) => addPart(text, choice.part) : this.line(choice.item);
+		if (make) void this.add(song, make);
+	};
+
+	preview: MenuDeps['preview'] = (id) => void this.p.browser.handle({ type: 'play', id });
+
+	private line(id: string): ((text: string) => PartEdit) | undefined {
+		const item = this.p.browser.all().find((one) => one.id === id);
+		if (!item) return undefined;
+		const sound = soundCode(item);
+		const text = sound?.code ?? item.insert;
+		return text === undefined ? undefined : (song) => addLine(song, { text, ...(sound ? { bare: sound.short ?? sound.name } : {}), ...(sound?.bank ? { bank: sound.bank } : {}) });
+	}
+
+	/** The part that came is the one the hand goes on with. */
+	private async add(song: Song, make: (text: string) => PartEdit): Promise<void> {
+		const before = songParts(song.text).length;
+		await this.p.arrangement.writer.edit(song, 'add', make);
+		const came = songParts(song.text).slice(before).at(-1);
+		const model = readChains(song.text);
+		const chain = came && !('error' in model) ? model.chains[came.chain] : undefined;
+		if (came && chain) this.p.surfaceDevices.added(came.chain, chain.name);
+	}
+
+	private effect(kind: string): void {
+		const part = this.p.surfaceDevices.addable;
+		if (!part) return this.say('pick a part first');
+		void this.p.rack.handle({ type: 'rackAdd', kind, chain: part.chain });
+		this.p.surfaceDevices.show('devices');
+	}
+
+	private swap(song: Song, choice: AddChoice): void {
+		const part = this.p.surfaceDevices.addable;
+		if (part && choice.type === 'part') void this.p.arrangement.writer.edit(song, 'swap', (text) => swapSound(text, part.chain, choice.part));
+	}
+}
+
+export const surfaceMenu = (p: Deps, say: (text: string) => void): MenuHand => new MenuHand(new SurfaceMenuHost(p, say));

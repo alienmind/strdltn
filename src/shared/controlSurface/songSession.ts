@@ -28,6 +28,9 @@ export function surfaceSession(key: string, tracks: ArrangementTrack[], lanes: L
 	};
 }
 
+/** The Session at one moment, with the song it was read from. */
+export type TimedSession = SurfaceSession & Pick<SongSession, 'lanes' | 'sections'>;
+
 export interface SessionTime {
 	playing: boolean;
 	clock?: Pick<ClockSnapshot, 'cycle' | 'cps' | 'at'>;
@@ -38,7 +41,7 @@ export interface SessionTime {
 }
 
 /** The Session of a song at `now` (milliseconds): the clock comes a few times a second and is carried on from there. */
-export function withTime(song: SongSession, time: SessionTime, now = Date.now()): SurfaceSession {
+export function withTime(song: SongSession, time: SessionTime, now = Date.now()): TimedSession {
 	const { clock, queued } = time;
 	const position = time.playing && clock ? clock.cycle + ((now - clock.at) / 1000) * clock.cps : undefined;
 	const launches = new Map<number, ClipLaunchView>();

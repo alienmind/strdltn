@@ -5327,9 +5327,20 @@ each row three notes of the scale higher. A drum part has its Drum Rack at the b
 sound played last. At the bottom right is its loop, 16 pads of 4 steps, so they are the longest row the Sequence takes (`MAX_LENGTH`, 64): a pad
 inside the loop shows its steps above, one after its end makes the row that long, and while another pad is held the loop ends with the pressed one.
 With Delete it ends before it. The length is that of the sound alone, as the Sequence card writes it, so a sound with no hit yet has none to set.
-The left and right arrows turn the pages of steps when there are two. Layout gives all 64 pads to the 16 sounds, four pads each. Live's third layout,
-16 velocities, is not built: a tap has no velocity in the code. For a melody Layout puts the steps of the note played last in the upper four rows
-(`noteSteps.ts`), sixteenths of the clip, and leaves 32 notes below. A note is a key of the part's clip editor (`ClipHand`), so a take hears it; Record arms the take as the A button of the part does.
+Page and the left and right arrows turn the pages of steps when there are two; until a hand picks one the page follows the song (`StepPages`). Layout gives all 64 pads to the 16 sounds, four pads each. Live's third layout,
+16 velocities, is not built: a drum has no velocity in the string. Repeat and Accent are not built for the same reason, and because a tap is not exact to the clock. For a melody Layout goes to the clip as a grid of
+8 notes and 8 steps, then to the steps of the note played last in the upper four rows (`noteSteps.ts`) with 32 notes below.
+
+**Steps of another length.** The buttons beside the pads set how many steps of a cycle the pads show (`STEP_RATES`, 48 to 4; triplets leave two columns dark). It is view state. `gridRows.ts` shows a row on that grid (`cellsOf`) and a
+press works on the smallest grid that holds both the row's own steps and the shown ones (`editCell`), so looking loses nothing. Every change a pad makes names the sound and not the row (`{ sound, edit }` of `SequenceChange`) and goes
+to the clip of the hand: the card can be a moment behind the code, in VS Code more than on the web, and a change by row went to the clip before or to no row at all.
+
+**A finger on a step.** An empty step comes on at once; one that is there goes out when the finger leaves it within half a second and no encoder was turned (`StepHold`). Meanwhile the encoders are the step's (`SurfaceHeldStep`, `stepControls.ts`),
+written when the hand rests, and the screen shows them after 200 ms, so a tap does not make it blink.
+
+**Held buttons.** `drumPads.ts` has the colors of the pads. Mute, Solo, Delete, Select and Duplicate with a pad of the Drum Rack are in `NoteHand`, with a pad of the Session in `ClipPads` and `surfaceSession.ts`, which writes the gestures of the
+Session's own keys. Duplicate is the clip in front once more only when it is let go with no pad pressed. Double writes the steps of drums twice. A melody of two equal halves is the same string as one half, so there it only shows twice the bars, and the string
+gets longer with the first change in the new half. A note is a key of the part's clip editor (`ClipHand`), so a take hears it; Record arms the take as the A button of the part does.
 
 The numbers of +, Swap, Record, the wheel and the D-pad are those DrivenByMoss uses for Push 3; they are not in Ableton's manual and were not
 tried on the device. On a Push 2 Add Device and Add Track both open the menu.

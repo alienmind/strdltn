@@ -7,18 +7,20 @@ import type { SurfaceRack } from '../shared/controlSurface/controller';
 import type { ClipButton, PlainButton } from '../shared/controlSurface/model';
 import { type DeviceControl, DevicePicker, type DeviceView, DRUM_RACK } from '../shared/controlSurface/deviceControls';
 import { surfacePads, type SurfacePads } from '../shared/controlSurface/drumPads';
-import { padChange, padOf, rowChanges } from '../shared/controlSurface/drumRows';
+import { padOf, rowChanges } from '../shared/controlSurface/drumRows';
 import { devicePage, type ScreenFrame, type ScreenView } from '../shared/controlSurface/screen/view';
 import { ViewFront, type SurfaceView } from '../shared/controlSurface/viewFront';
 import { findKnobs } from '../shared/knob';
 import { type SurfaceKeys, type SurfaceSteps, surfaceScale } from '../shared/controlSurface/notePads';
-import { drumBase } from '../shared/gmDrums';
+import { drumStepControls } from '../shared/controlSurface/stepControls';
+import type { HeldStep } from '../shared/controlSurface/stepHold';
 import { readSongScale } from '../shared/songScale';
-import type { SequenceChange } from '../shared/rack/drums';
 import type { RackChange, RackParam } from '../shared/rack/types';
 import { viewMessageProblem } from '../shared/viewMessages';
 import { onStrudelSelection } from './editorSelection';
 import { SurfaceClips } from './surfaceClips';
+import { SurfaceDrums } from './surfaceDrums';
+import { type HeldPart, SurfaceHeldStep } from './surfaceHeldStep';
 import { choosePart } from './partChoice';
 import type { Parts } from './parts';
 
@@ -33,9 +35,6 @@ export function isSurfaceTouch(message: FromDevices): message is Touch {
 	return message.type === 'rackTouch' || message.type === 'rackPads';
 }
 
-/** The row of the Sequence that plays `sound`; -1: none yet. */
-const rowOf = ({ drums }: RackView, sound: string): number => drums?.sequence.rows.findIndex((one) => drumBase(one.sound) === drumBase(sound)) ?? -1;
-
 export class SurfaceDevices implements SurfaceRack, Disposable {
 	readonly clips: SurfaceClips;
 	/** Every note on the pads in Note mode, not the scale alone. */
@@ -46,10 +45,10 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	/** The part a hand touched last, by name: one of several Racks. */
 	private part?: string;
 	private noteMode = false;
-	/** The pad played last: its steps are over the Drum Rack. */
-	private played?: { part: string; sound: string };
-	/** One step after the other: each is worked out from the code the one before left. */
-	private stepping: Promise<void> = Promise.resolve();
+	private readonly drums: SurfaceDrums;
+	private readonly held = new SurfaceHeldStep(SETTLE_MS);
+	/** The steps of a cycle the pads show. Undefined: those the row or the clip has. */
+	private stepRate?: number | undefined;
 	/** The part that was added and has no Rack yet. */
 	private awaited?: string;
 	/** The part whose Drum Rack the pads play. */
@@ -66,6 +65,7 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 
 	constructor(private readonly p: Pick<Parts, 'arrangement' | 'clips' | 'controlSurfaces' | 'devices' | 'fadersSight' | 'machine' | 'midi' | 'mixer' | 'mixerPlace' | 'padTaps' | 'partsShown' | 'rack'>) {
 		this.clips = new SurfaceClips(p);
+		this.drums = new SurfaceDrums(p, this.clips);
 		this.view.sight('faders', p.mixerPlace.visible);
 		this.view.sight('devices', p.devices.visible);
 		this.ends = [
@@ -73,6 +73,7 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 			p.devices.place.onDidChangeVisible((visible) => this.sight('devices', visible)),
 			onStrudelSelection(() => this.leavePads()),
 			disposable(() => clearTimeout(this.timer)),
+			this.held,
 		];
 	}
 
@@ -169,7 +170,8 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	}
 
 	devices(): DeviceView | undefined {
-		return this.front === 'devices' ? this.shown() : undefined;
+		const view = this.front === 'devices' || this.held.on ? this.shown() : undefined;
+		return view && this.held.over(view);
 	}
 
 	private shown(): DeviceView | undefined {
@@ -179,9 +181,10 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 
 	/** What a surface with a screen shows of the picked device. Undefined while the levels are in front. */
 	screen(frame: ScreenFrame): ScreenView | undefined {
-		if (this.front !== 'devices') return undefined;
+		if (this.front !== 'devices' && !this.held.on) return undefined;
 		const { rack } = this;
-		const view = this.shown();
+		const now = this.shown();
+		const view = now && this.held.over(now, true);
 		return rack && view ? devicePage(view, rack, frame) : { kind: 'text', title: 'Devices', line: 'Press a button below to see the devices of a part' };
 	}
 
@@ -239,6 +242,7 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	setControl(control: DeviceControl, value: number): void {
 		const { rack } = this;
 		if (!rack) return;
+		if (SurfaceHeldStep.owns(control)) return this.held.turn(control, value);
 		const change = { card: control.card, param: control.param, value };
 		const at = Date.now();
 		if (control.slider !== undefined) {
@@ -272,12 +276,7 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		this.row = undefined;
 		if (!row) return;
 		const rack = this.racks.find((r) => r.chain === row.rack.chain && r.name === row.rack.name);
-		if (rack?.drums) for (const change of rowChanges(rack.drums, row.sound, row.turned)) await this.sequence(rack, change);
-	}
-
-	private async sequence(rack: RackView, change: SequenceChange): Promise<void> {
-		const clip = rack.drums?.sequence.clip;
-		await this.p.rack.handle({ type: 'rackStep', change, chain: rack.chain, ...(clip ? { clip } : {}) });
+		if (rack?.drums) for (const change of rowChanges(rack.drums, row.sound, row.turned)) await this.drums.write(rack, change);
 	}
 
 	private write(): void {
@@ -308,52 +307,42 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	pads(): SurfacePads | undefined {
 		const rack = this.padRack;
 		if (!rack?.drums) return undefined;
-		const pads = surfacePads(rack.name, rack.drums, rack.color);
-		const steps = this.noteMode ? this.steps(rack, pads) : undefined;
+		const pads = surfacePads(rack.name, rack.drums, rack.color, this.drums.from(rack));
+		const steps = this.noteMode ? this.drums.steps(rack, pads, this.stepRate) : undefined;
 		return { ...pads, ...(steps ? { steps } : {}) };
 	}
 
-	/** Until a pad is played: the first sound that has a row. */
-	private steps({ drums, name, chain }: RackView, { pads }: SurfacePads): SurfaceSteps | undefined {
-		const sound = this.played?.part === name ? this.played.sound : (pads.find(({ used }) => used) ?? pads[0])?.sound;
-		if (!drums?.sequence.editable || sound === undefined) return undefined;
-		const row = drums.sequence.rows.find((one) => drumBase(one.sound) === drumBase(sound));
-		const song = this.p.mixer.front();
-		const from = song && this.clips.launched(song, chain)?.from;
-		return { sound, hits: row?.hits ?? [], rate: row?.rate ?? drums.sequence.steps, ...(from === undefined ? {} : { from }) };
-	}
-
-	/** A sound with no row yet gets one first. */
 	step(step: number): void {
-		const rack = this.padRack;
-		const sound = this.pads()?.steps?.sound;
-		if (rack && sound !== undefined) this.stepping = this.stepping.then(() => this.toggle(rack, sound, step));
+		const [rack, steps] = [this.padRack, this.pads()?.steps];
+		if (rack && steps) this.drums.step(rack, steps, step);
 	}
 
 	setLength(length: number): void {
-		const rack = this.padRack;
-		const steps = this.pads()?.steps;
-		if (!rack || !steps) return;
-		if (!steps.hits.some((hit) => hit > 0)) return void notices.hint(`strdltn: put a step for ${steps.sound} first, then set how long its loop is`, 4000);
-		this.stepping = this.stepping.then(async () => {
-			const now = this.racks.find((r) => r.chain === rack.chain && r.name === rack.name);
-			const row = now ? rowOf(now, steps.sound) : -1;
-			if (now && row >= 0) await this.sequence(now, { row, length });
-		});
+		const [rack, steps] = [this.padRack, this.pads()?.steps];
+		if (rack && steps) this.drums.setLength(rack, steps, length);
 	}
 
-	private async toggle({ chain, name }: RackView, sound: string, step: number): Promise<void> {
-		const now = () => this.racks.find((r) => r.chain === chain && r.name === name);
-		const before = now();
-		const comes = !!before && rowOf(before, sound) < 0;
-		if (comes) await this.sequence(before, { pad: sound });
-		const rack = now();
-		const row = rack ? rowOf(rack, sound) : -1;
-		if (rack && row >= 0) await this.sequence(rack, { row, step });
-		const song = this.p.mixer.front();
-		const length = comes && song && rack ? this.clips.rowLength(song, rack) : undefined;
-		const after = now();
-		if (after && length !== undefined) await this.sequence(after, { row: rowOf(after, sound), length });
+	setGrid(rate: number): void {
+		this.stepRate = this.stepRate === rate ? undefined : rate;
+	}
+
+	holdStep(held: HeldStep | undefined): boolean {
+		return this.held.set(held, held && (held.note === undefined ? this.drumStep() : this.noteStep(held.note)));
+	}
+
+	private drumStep(): HeldPart | undefined {
+		const [rack, steps] = [this.padRack, this.pads()?.steps];
+		if (!rack || !steps) return undefined;
+		return {
+			title: steps.sound,
+			controls: (card, step, turned) => drumStepControls(card, this.pads()?.steps?.hits[step], turned),
+			write: (step, turned) => this.drums.turnStep(rack, steps, step, turned),
+		};
+	}
+
+	private noteStep(note: number): HeldPart | undefined {
+		const [song, rack] = [this.p.mixer.front(), this.rack];
+		return song && rack && this.clips.heldNote(song, rack, note, this.stepRate);
 	}
 
 	/** The notes of a part that is no drum part. */
@@ -371,18 +360,19 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 
 	keySteps(note: number): SurfaceSteps | undefined {
 		const document = this.p.mixer.front();
-		return document && this.rack && this.clips.keySteps(document, this.rack, note);
+		return document && this.rack && this.clips.keySteps(document, this.rack, note, this.stepRate);
 	}
 
 	keyStep(note: number, step: number): void {
 		const document = this.p.mixer.front();
-		if (document && this.rack) this.clips.keyStep(document, this.rack, note, step);
+		if (document && this.rack) this.clips.keyStep(document, this.rack, note, step, this.stepRate);
 	}
 
 	clip(what: ClipButton): void {
 		const document = this.p.mixer.front();
 		if (!document || !this.rack) return void notices.hint('strdltn: pick a part first', 3000);
 		this.write();
+		if (what === 'double' && this.rack.drums) return this.drums.double(this.rack);
 		this.clips.press(what, document, this.rack);
 	}
 
@@ -413,20 +403,30 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		const document = this.p.mixer.front();
 		const rack = this.racks.find((r) => r.name === this.padsOf);
 		if (!document || !rack) return;
-		this.played = { part: rack.name, sound };
+		this.drums.choose(rack, sound);
 		this.p.padTaps.tap(document, rack.chain, sound);
 	}
 
+	choosePad(sound: string): void {
+		if (this.padRack) this.drums.choose(this.padRack, sound);
+	}
+
+	/** The pad under the encoders is the one whose steps show. */
 	pickPad(sound: string): void {
 		const view = this.shown();
+		if (this.rack) this.drums.choose(this.rack, sound);
 		if (view) this.picker.pickPad(view, sound);
 	}
 
-	changePad(sound: string, what: 'row' | 'mute'): void {
-		const { rack } = this;
-		const change = rack?.drums && padChange(rack.drums, sound, what);
+	changePad(sound: string, what: 'row' | 'mute' | 'solo'): void {
+		const rack = this.padRack ?? this.rack;
 		this.write();
-		if (rack && change) void this.sequence(rack, change);
+		if (rack) this.drums.changePad(rack, sound, what);
+	}
+
+	copyPad(from: string, to: string): void {
+		const rack = this.padRack ?? this.rack;
+		if (rack) this.drums.copyPad(rack, from, to);
 	}
 
 	private play(part: string | undefined): void {

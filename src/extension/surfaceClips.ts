@@ -5,15 +5,23 @@ import { notices, settings, type Song } from '#host';
 import type { ArrangementStyle } from '../shared/arrangeCut';
 import { addedClip, clipOfPart, emptyClip, launchedCycle } from '../shared/controlSurface/clipButtons';
 import type { ClipButton, PlainButton } from '../shared/controlSurface/model';
-import { NOTE_STEPS, noteSteps, toggleNote } from '../shared/controlSurface/noteSteps';
+import { isAt, NOTE_STEPS, noteSteps, toggleNote } from '../shared/controlSurface/noteSteps';
 import type { SurfaceSteps } from '../shared/controlSurface/notePads';
+import { noteStepControls, turnedNotes } from '../shared/controlSurface/stepControls';
 import type { RackView } from '../shared/devices';
+import { noteName, type RollNote } from '../shared/pianoroll';
 import { songParts } from '../shared/songParts';
 import { MAX_LENGTH } from '../shared/stepRows';
 import type { ClipSpot } from './handTab';
 import type { Parts } from './parts';
+import type { HeldPart } from './surfaceHeldStep';
 
 type HandPart = Pick<RackView, 'chain' | 'name' | 'drums'>;
+
+/** Any note: only the bars of the clip are asked for. */
+const MIDDLE = 60;
+/** As many as the clip editor shows. */
+const MAX_BARS = 16;
 
 const placeOf = (song: Song, part: string) => `${song.key}#${part}`;
 
@@ -24,7 +32,8 @@ export class SurfaceClips {
 	private readonly chosen = new Map<string, string>();
 	/** How long the rows of a new drum clip are, in bars. */
 	private readonly rowBars = new Map<string, number>();
-	private read?: { song: Song; key: string; steps: SurfaceSteps | undefined };
+	/** The steps of each note: a grid of them asks for eight at a time. */
+	private read?: { song: Song; place: string; steps: Map<number, SurfaceSteps | undefined> };
 
 	constructor(private readonly p: Pick<Parts, 'arrangement' | 'clips' | 'mixer' | 'padTaps' | 'rack'>) {}
 
@@ -62,6 +71,7 @@ export class SurfaceClips {
 
 	press(what: ClipButton, song: Song, part: HandPart): void {
 		if (what === 'capture') return void this.capture(song, part);
+		if (what === 'double') return this.double(song, part);
 		void this.add(what, song, part);
 	}
 
@@ -85,6 +95,22 @@ export class SurfaceClips {
 		await this.p.rack.handle({ type: 'rackClip', clip: key, chain: part.chain });
 		if (this.p.arrangement.session()?.playing) this.p.arrangement.receive({ type: 'launchClip', chain: column, clip: key });
 		else this.say(`clip ${key} is ready. Its pad in the Session plays it`);
+	}
+
+	/** The clip shows twice its bars. Its notes play on in the new half, and a change there makes the string longer. */
+	private double(song: Song, part: HandPart): void {
+		const tab = this.p.clips.handTab(song, part.chain, this.spot(song, part));
+		const now = tab && this.p.clips.hand.notesAt(tab, MIDDLE);
+		if (!tab || !now) return this.say('this clip cannot be edited here');
+		if (now.cycles * 2 > MAX_BARS) return this.say(`a clip has at most ${MAX_BARS} bars here`);
+		tab.cycles = now.cycles * 2;
+		this.say(`the clip has ${tab.cycles} bars now: change a note in the new half`);
+	}
+
+	/** Select on a clip of the Session: the pads are on it, and nothing else plays. */
+	choose(song: Song, part: HandPart, clip: string): void {
+		this.chosen.set(placeOf(song, part.name), clip);
+		void this.p.rack.handle({ type: 'rackClip', clip, chain: part.chain });
 	}
 
 	private clipNow(song: Song, part: HandPart): string | undefined {
@@ -116,20 +142,41 @@ export class SurfaceClips {
 	}
 
 	/** The notes of one pitch in the clip of the hand, as steps. Read again when the code or the clip is another. */
-	keySteps(song: Song, part: HandPart, pitch: number): SurfaceSteps | undefined {
+	keySteps(song: Song, part: HandPart, pitch: number, rate: number = NOTE_STEPS): SurfaceSteps | undefined {
 		const spot = this.spot(song, part);
-		const key = [song.version, part.chain, pitch, spot?.clip, spot?.from].join('/');
-		if (this.read?.song === song && this.read.key === key) return this.read.steps;
 		const tab = this.p.clips.handTab(song, part.chain, spot);
+		const place = [song.version, part.chain, rate, tab?.cycles, spot?.clip, spot?.from].join('/');
+		if (this.read?.song !== song || this.read.place !== place) this.read = { song, place, steps: new Map() };
+		const { steps: read } = this.read;
+		if (read.has(pitch)) return read.get(pitch);
 		const notes = tab && this.p.clips.hand.notesAt(tab, pitch);
-		const steps = notes && { sound: `${pitch}`, hits: noteSteps(notes.notes, notes.pitch, notes.cycles), rate: NOTE_STEPS, ...(spot ? { from: spot.from - spot.at } : {}) };
-		this.read = { song, key, steps };
+		const steps = notes && { sound: `${pitch}`, hits: noteSteps(notes.notes, notes.pitch, notes.cycles, rate), rate, ...(spot ? { from: spot.from - spot.at } : {}) };
+		read.set(pitch, steps);
 		return steps;
 	}
 
-	keyStep(song: Song, part: HandPart, pitch: number, step: number): void {
+	keyStep(song: Song, part: HandPart, pitch: number, step: number, rate: number = NOTE_STEPS): void {
+		this.changeNotes(song, part, pitch, (notes, row) => toggleNote(notes, row, step, rate));
+	}
+
+	private changeNotes(song: Song, part: HandPart, pitch: number, change: (notes: RollNote[], row: number) => RollNote[]): void {
 		const tab = this.p.clips.handTab(song, part.chain, this.spot(song, part));
-		if (tab) void this.p.clips.hand.changeNotes(tab, pitch, (notes, row) => toggleNote(notes, row, step)).then((problem) => problem && this.say(problem));
+		if (tab) void this.p.clips.hand.changeNotes(tab, pitch, change).then((problem) => problem && this.say(problem));
+	}
+
+	/** The note of a step under a finger, for the encoders. */
+	heldNote(song: Song, part: HandPart, pitch: number, rate: number = NOTE_STEPS): HeldPart | undefined {
+		const tab = this.p.clips.handTab(song, part.chain, this.spot(song, part));
+		if (!tab) return undefined;
+		return {
+			title: noteName(pitch),
+			controls: (card, step, turned) => {
+				const now = this.p.clips.hand.notesAt(tab, pitch);
+				const note = now?.notes.find((one) => isAt(one, now.pitch, step, rate));
+				return noteStepControls(card, note, { rate, room: (now?.cycles ?? 1) * rate - step }, turned);
+			},
+			write: (step, turned) => this.changeNotes(song, part, pitch, (notes, row) => turnedNotes(notes, row, step, rate, turned)),
+		};
 	}
 
 	lit(song: Song | undefined, part: HandPart | undefined): Partial<Record<PlainButton, boolean>> {

@@ -1,27 +1,38 @@
-// The pads under the hand while they play a part and not the Session: the notes of a melody, or a Drum Rack, with the steps of
-// one note or sound over them (notePads.ts, drumPads.ts) and the loop of a sound beside them (loopPads.ts).
+// The pads under the hand while they play a part and not the Session, in the layouts of a Push. Drums: the Drum Rack at the bottom
+// left with the steps of one sound over it and its loop beside it (loopPads.ts), or the Drum Rack on every pad. Melody: its
+// notes, its clip as a grid of notes and steps, or 32 notes with the steps of one over them.
 import { drumLights, drumPadAt, type SurfacePads } from './drumPads.ts';
 import type { SurfaceRack } from './controller.ts';
-import { loopPadAt, loopTap, stepPages } from './loopPads.ts';
-import { keyLights, loopLights, padNote, stepAt, stepLights, type SurfaceKeys, type SurfaceSteps } from './notePads.ts';
+import { loopPadAt, loopTap } from './loopPads.ts';
+import type { HoldKey } from './model.ts';
+import { gridLights, keyLights, loopLights, padNote, pageSize, rowNote, stepAt, stepLights, type SurfaceKeys, type SurfaceSteps } from './notePads.ts';
 import type { Light } from './sessionPads.ts';
+import { type HeldStep, StepHold } from './stepHold.ts';
+import { inRow, STEP_RATES, StepPages } from './stepPages.ts';
 
-/** How long the pad of a Drum Rack is white after a hit, in seconds. */
+/** How long the pad of a Drum Rack is lit after a hit, in seconds. */
 const HIT = 0.12;
 const OCTAVES = 3;
+
+const DRUM_LAYOUTS = ['steps', 'pads'] as const;
+const KEY_LAYOUTS = ['notes', 'grid', 'steps'] as const;
 
 interface Grid {
 	columns: number;
 	rows: number;
 }
 
-/** The steps over the pads, whose they are, and what a press of one does. */
+/** The steps in sight, whose they are, and how many at a time. */
 interface Seen {
 	steps: SurfaceSteps;
 	of: string;
+	size: number;
 	color?: string;
-	toggle(step: number): void;
+	/** The note they are of; none for a grid, which has one for each row. */
+	note?: number;
 }
+
+const NOTHING: ReadonlySet<HoldKey> = new Set();
 
 export class NoteHand {
 	/** When each pad of the Drum Rack was hit last. */
@@ -33,73 +44,140 @@ export class NoteHand {
 	private note?: number;
 	/** The pads of the loop that are down. */
 	private readonly loop = new Set<number>();
-	/** The steps in sight, for the sound or note they are of. */
-	private page = { of: '', at: 0 };
-	/** The second layout: drums on every pad, and a melody with steps over its keys. */
-	private second = { drums: false, keys: false };
+	/** The sound that Duplicate takes to the next pad. */
+	private copied?: string;
+	private readonly pages = new StepPages();
+	private readonly holding: StepHold;
+	private drumLayout: (typeof DRUM_LAYOUTS)[number] = 'steps';
+	private keyLayout: (typeof KEY_LAYOUTS)[number] = 'notes';
 	private of: 'drums' | 'keys' = 'drums';
+	/** The cycle of the song when the lights were asked for last. */
+	private position?: number | undefined;
 	private readonly grid: Grid;
 	private readonly now: () => number;
 
 	constructor(grid: Grid, now: () => number) {
 		this.grid = grid;
 		this.now = now;
+		this.holding = new StepHold(now);
 	}
 
-	/** True: the pad was this hand's. `cut`: Delete is held. */
-	press(rack: SurfaceRack, column: number, row: number, cut = false): boolean {
+	/** True: the pad was this hand's. `held`: the buttons that are down with it. */
+	press(rack: SurfaceRack, column: number, row: number, held: ReadonlySet<HoldKey> = NOTHING): boolean {
 		const keys = rack.keys?.();
-		const pads = keys ? undefined : rack.pads();
-		if (!keys && !pads) return false;
-		const seen = this.seen(rack, keys, pads);
-		const step = seen && stepAt(seen.steps, column, row, this.grid, this.pageOf(seen));
-		const loop = seen && pads && loopPadAt(column, row, this.grid);
-		if (seen && step !== undefined) seen.toggle(step);
-		else if (seen && loop !== undefined) this.pressLoop(rack, seen, loop, cut);
-		else if (keys && !(seen && row < this.grid.rows / 2)) this.play(rack, keys, column, row);
-		else if (pads) this.hit(rack, pads, column, row);
+		if (keys) {
+			this.pressKeys(rack, keys, column, row, held);
+			return true;
+		}
+		const pads = rack.pads();
+		if (!pads) return false;
+		const seen = this.drumSteps(pads);
+		const step = seen && this.stepUnder(seen, column, row);
+		const loop = seen && loopPadAt(column, row, this.grid);
+		if (seen && step !== undefined) this.pressStep(rack, seen.steps, { step }, column, row);
+		else if (seen && loop !== undefined) this.pressLoop(rack, seen, loop, held.has('delete'));
+		else this.pressDrum(rack, pads, column, row, held);
 		return true;
 	}
 
-	private seen(rack: SurfaceRack, keys: SurfaceKeys | undefined, pads: SurfacePads | undefined): Seen | undefined {
-		if (keys) {
-			const note = this.note ?? padNote(keys, this.octave, 0, this.grid.rows - 1, this.grid);
-			const steps = this.second.keys && note !== undefined ? rack.keySteps?.(note) : undefined;
-			return steps && note !== undefined ? { steps, of: `${keys.part}/${note}`, ...(keys.color ? { color: keys.color } : {}), toggle: (step) => rack.keyStep?.(note, step) } : undefined;
-		}
-		if (!pads?.steps || this.second.drums) return undefined;
-		return { steps: pads.steps, of: `${pads.part}/${pads.steps.sound}`, ...(pads.color ? { color: pads.color } : {}), toggle: (step) => rack.step?.(step) };
+	private stepUnder(seen: Seen, column: number, row: number): number | undefined {
+		return stepAt(seen.steps, column, row, this.grid, this.pageOf(seen));
 	}
 
-	private play(rack: SurfaceRack, keys: SurfaceKeys, column: number, row: number): void {
+	private pressStep(rack: SurfaceRack, { hits }: SurfaceSteps, held: HeldStep, column: number, row: number): void {
+		this.holding.press(`${column}/${row}`, held, (hits[held.step] ?? 0) > 0, this.edits(rack));
+	}
+
+	private edits(rack: SurfaceRack) {
+		return {
+			toggle: ({ step, note }: HeldStep) => (note === undefined ? rack.step?.(step) : rack.keyStep?.(note, step)),
+			hold: (held: HeldStep | undefined) => rack.holdStep?.(held) ?? false,
+		};
+	}
+
+	// ---- a melody
+
+	private pressKeys(rack: SurfaceRack, keys: SurfaceKeys, column: number, row: number, held: ReadonlySet<HoldKey>): void {
+		const seen = this.keySteps(rack, keys);
+		if (seen && this.keyLayout === 'grid') {
+			const note = rowNote(keys, this.octave, row, this.grid);
+			const steps = note === undefined ? undefined : rack.keySteps?.(note);
+			const step = this.pageOf(seen) * seen.size + column;
+			if (note !== undefined && steps && column < seen.size && step < steps.hits.length) this.pressStep(rack, steps, { step, note }, column, row);
+			return;
+		}
+		const step = seen && this.stepUnder(seen, column, row);
+		if (seen && step !== undefined) return this.pressStep(rack, seen.steps, { step, ...(seen.note === undefined ? {} : { note: seen.note }) }, column, row);
+		if (seen && row < this.grid.rows / 2) return;
 		const note = padNote(keys, this.octave, column, row, this.grid);
 		if (note === undefined) return;
-		this.down.set(`${column}/${row}`, note);
 		this.note = note;
+		// With Select the note is picked and not heard.
+		if (held.has('select')) return;
+		this.down.set(`${column}/${row}`, note);
 		rack.key?.(note, true);
 	}
 
-	private pressLoop(rack: SurfaceRack, { steps, of }: Seen, pad: number, cut: boolean): void {
-		const tap = loopTap(steps, pad, { other: this.loop.size > 0, cut });
-		this.loop.add(pad);
-		if ('length' in tap) rack.setLength?.(tap.length);
-		else this.page = { of, at: tap.page };
+	/** The steps over the keys, or those of the lowest row of a grid: all its rows are as long. */
+	private keySteps(rack: SurfaceRack, keys: SurfaceKeys): Seen | undefined {
+		if (this.keyLayout === 'notes') return undefined;
+		const bottom = this.grid.rows - 1;
+		const whole = this.keyLayout === 'grid';
+		const note = whole ? rowNote(keys, this.octave, bottom, this.grid) : (this.note ?? padNote(keys, this.octave, 0, bottom, this.grid));
+		const steps = note === undefined ? undefined : rack.keySteps?.(note);
+		if (!steps || note === undefined) return undefined;
+		const own = whole ? { of: keys.part, size: inRow(steps.rate, this.grid.columns) } : { of: `${keys.part}/${note}`, size: pageSize(steps, this.grid), note };
+		return { steps, ...own, ...(keys.color ? { color: keys.color } : {}) };
 	}
 
-	private hit(rack: SurfaceRack, pads: SurfacePads, column: number, row: number): void {
+	// ---- drums
+
+	private drumSteps(pads: SurfacePads): Seen | undefined {
+		if (!pads.steps || this.drumLayout === 'pads') return undefined;
+		return { steps: pads.steps, of: `${pads.part}/${pads.steps.sound}`, size: pageSize(pads.steps, this.grid), ...(pads.color ? { color: pads.color } : {}) };
+	}
+
+	private pressLoop(rack: SurfaceRack, { steps, of, size }: Seen, pad: number, cut: boolean): void {
+		const tap = loopTap(steps, pad, size, { other: this.loop.size > 0, cut });
+		this.loop.add(pad);
+		if ('length' in tap) rack.setLength?.(tap.length);
+		else this.pages.pick(of, tap.page);
+	}
+
+	/** A pad of the Drum Rack: played, or what the button held with it does to its sound. */
+	private pressDrum(rack: SurfaceRack, pads: SurfacePads, column: number, row: number, held: ReadonlySet<HoldKey>): void {
 		const at = drumPadAt(column, row, this.drums(pads));
 		const pad = at === undefined ? undefined : pads.pads[at];
 		if (at === undefined || !pad) return;
-		rack.hit(pad.sound);
+		if (held.has('mute')) return rack.changePad(pad.sound, 'mute');
+		if (held.has('solo')) return rack.changePad(pad.sound, 'solo');
+		if (held.has('delete')) return pad.used ? rack.changePad(pad.sound, 'row') : undefined;
+		if (held.has('duplicate')) return this.copy(rack, pad.sound);
+		if (held.has('select')) rack.choosePad?.(pad.sound);
+		else {
+			rack.hit(pad.sound);
+			this.hits.set(at, this.now());
+		}
 		// As in Live, the pad that was played is the one to edit.
 		if (rack.devices()?.open) rack.pickPad(pad.sound);
-		this.hits.set(at, this.now());
+	}
+
+	/** The first pad gives its steps, the next ones get them, as long as Duplicate is held. */
+	private copy(rack: SurfaceRack, sound: string): void {
+		if (this.copied === undefined) this.copied = sound;
+		else if (this.copied !== sound) rack.copyPad?.(this.copied, sound);
+	}
+
+	/** Duplicate was let go. */
+	endCopy(): void {
+		this.copied = undefined;
 	}
 
 	release(rack: SurfaceRack | undefined, column: number, row: number): void {
+		const pad = `${column}/${row}`;
+		if (rack) this.holding.release(pad, this.edits(rack));
 		const loop = loopPadAt(column, row, this.grid);
 		if (loop !== undefined) this.loop.delete(loop);
-		const pad = `${column}/${row}`;
 		const note = this.down.get(pad);
 		this.down.delete(pad);
 		if (note !== undefined) rack?.key?.(note, false);
@@ -107,11 +185,18 @@ export class NoteHand {
 
 	/** The layout of the drums. Without steps the pads are those of a click on the Drum Rack, which stay in their corner. */
 	private drums({ steps }: SurfacePads) {
-		return { ...this.grid, whole: this.second.drums && !!steps };
+		return { ...this.grid, whole: this.drumLayout === 'pads' && !!steps };
 	}
 
-	private pageOf({ of, steps }: Seen): number {
-		return this.page.of === of ? Math.min(this.page.at, stepPages(steps) - 1) : 0;
+	private pageOf({ of, steps, size }: Seen): number {
+		return this.pages.at(of, steps, size, this.position);
+	}
+
+	private seen(rack: SurfaceRack): Seen | undefined {
+		const keys = rack.keys?.();
+		if (keys) return this.keySteps(rack, keys);
+		const pads = rack.pads();
+		return pads && this.drumSteps(pads);
 	}
 
 	/** Octave up and down while the pads are notes. */
@@ -123,25 +208,31 @@ export class NoteHand {
 
 	/** The next or the previous steps. False: they are all in sight, or there are none. */
 	turnPage(rack: SurfaceRack | undefined, by: number): boolean {
-		const keys = rack?.keys?.();
-		const seen = rack && this.seen(rack, keys, keys ? undefined : rack.pads());
-		if (!seen || stepPages(seen.steps) < 2) return false;
-		this.page = { of: seen.of, at: Math.max(0, Math.min(stepPages(seen.steps) - 1, this.pageOf(seen) + by)) };
+		const seen = rack && this.seen(rack);
+		if (!seen || this.pages.count(seen.steps, seen.size) < 2) return false;
+		const now = this.pageOf(seen);
+		const at = Math.max(0, Math.min(this.pages.count(seen.steps, seen.size) - 1, now + by));
+		if (at !== now) this.pages.pick(seen.of, at);
 		return true;
 	}
 
-	/** The drums on every pad, a melody with steps, and back. False: the pads are the Session's, or there is no room for steps. */
+	/** The steps a cycle of what is in sight, for the buttons beside the pads. Undefined: they are not the hand's. */
+	rate(rack: SurfaceRack): number | undefined {
+		return rack.notes && this.grid.rows >= STEP_RATES.length ? this.seen(rack)?.steps.rate : undefined;
+	}
+
+	/** The next layout. False: the pads are the Session's, or there is no room for steps. */
 	changeLayout(rack: SurfaceRack | undefined): boolean {
 		if (this.grid.rows < 8) return false;
-		if (rack?.keys?.()) this.second.keys = !this.second.keys;
-		else if (rack?.pads()?.steps) this.second.drums = !this.second.drums;
+		if (rack?.keys?.()) this.keyLayout = after(KEY_LAYOUTS, this.keyLayout);
+		else if (rack?.pads()?.steps) this.drumLayout = after(DRUM_LAYOUTS, this.drumLayout);
 		else return false;
 		return true;
 	}
 
-	/** The pads in front are in their second layout. */
+	/** The pads in front are in another layout than their first. */
 	get changed(): boolean {
-		return this.second[this.of];
+		return this.of === 'keys' ? this.keyLayout !== 'notes' : this.drumLayout !== 'steps';
 	}
 
 	/** The lights of every pad, or undefined while the pads are the Session's. */
@@ -150,14 +241,32 @@ export class NoteHand {
 		const pads = keys ? undefined : rack.pads();
 		if (!keys && !pads) return undefined;
 		this.of = keys ? 'keys' : 'drums';
+		this.position = position;
+		if (pads) return this.drumLights(pads, position);
+		return keys && this.melodyLights(rack, keys, position);
+	}
+
+	private melodyLights(rack: SurfaceRack, keys: SurfaceKeys, position: number | undefined): Light[] {
+		const seen = this.keySteps(rack, keys);
+		if (seen && this.keyLayout === 'grid') return gridLights(keys, this.octave, this.grid, this.pageOf(seen), position, (note) => rack.keySteps?.(note));
+		const own = keyLights(keys, this.octave, this.grid, new Set(this.down.values()));
+		if (!seen) return own;
+		const steps = stepLights(seen.steps, seen.color, this.grid, position, this.pageOf(seen));
+		const picked = (light: Light): Light => (light.target.kind === 'pad' && !this.down.size && padNote(keys, this.octave, light.target.column, light.target.row, this.grid) === seen.note ? { ...light, color: { hex: '#ffffff' } } : light);
+		return [...steps, ...own.slice(steps.length).map(picked)];
+	}
+
+	private drumLights(pads: SurfacePads, position: number | undefined): Light[] {
 		const now = this.now();
-		const own = keys ? keyLights(keys, this.octave, this.grid, new Set(this.down.values())) : drumLights(pads!, this.drums(pads!), (pad) => now - (this.hits.get(pad) ?? -HIT) < HIT);
-		const seen = this.seen(rack, keys, pads);
+		const own = drumLights(pads, this.drums(pads), (pad) => now - (this.hits.get(pad) ?? -HIT) < HIT, position);
+		const seen = this.drumSteps(pads);
 		if (!seen) return own;
 		const page = this.pageOf(seen);
 		const steps = stepLights(seen.steps, seen.color, this.grid, position, page);
-		const loop = pads ? loopLights(seen.steps, seen.color, this.grid, position, page) : [];
-		const free = ({ target }: Light) => !loop.length || target.kind !== 'pad' || loopPadAt(target.column, target.row, this.grid) === undefined;
+		const loop = loopLights(seen.steps, seen.color, this.grid, position, page);
+		const free = ({ target }: Light) => target.kind !== 'pad' || loopPadAt(target.column, target.row, this.grid) === undefined;
 		return [...steps, ...own.slice(steps.length).filter(free), ...loop];
 	}
 }
+
+const after = <Layout>(all: readonly Layout[], now: Layout): Layout => all[(all.indexOf(now) + 1) % all.length] ?? now;

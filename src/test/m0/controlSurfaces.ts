@@ -29,6 +29,8 @@ const DELETE = 118;
 /** The plus, the wheel's press, Undo, Note and Session of a Push 3. */
 const [ADD, JOG_PRESS, UNDO, NOTE, SESSION] = [32, 94, 119, 50, 51];
 const [NEW_CLIP, DUPLICATE, SCALE] = [87, 88, 58];
+/** The fifth button beside the pads: twelve steps of a cycle. */
+const TRIPLETS = 39;
 
 export async function runControlSurfaces(t: Ctx): Promise<void> {
 	const { api, steps, demo, save } = t;
@@ -44,7 +46,7 @@ export async function runControlSurfaces(t: Ctx): Promise<void> {
 		results.push = await pushGrid(t);
 		results.devices = await pushDevices(t);
 		results.added = await pushAdds(t);
-		await pushClips(t);
+		results.clips = await pushClips(t);
 		await virtualPush(t);
 	} catch (error) {
 		results.error = String(error);
@@ -224,7 +226,7 @@ async function pushAdds(t: Ctx): Promise<unknown> {
 }
 
 /** A new clip on a Push that plays at once, steps in it, the same clip once more, and the scale of the song. */
-async function pushClips(t: Ctx): Promise<void> {
+async function pushClips(t: Ctx): Promise<unknown> {
 	const { api, until, expectTrue, demo } = t;
 	const device = must(api.surfaceSimulate('push'), 'the simulated Push');
 	const hand = (messages: number[][]) => api.surfaceHand(messages);
@@ -244,8 +246,26 @@ async function pushClips(t: Ctx): Promise<void> {
 	hand(device.button(DUPLICATE));
 	expectTrue('CS25', 'Duplicate makes the same clip once more', await has(/B: ("[^"]*bd[^"]*"),\s+C: \1/));
 	expectTrue('CS25', 'and plays it', await launched('C'));
+	await pushSteps(t, device, hand);
+	const lines = (await t.textLf(demo)).split('\n').filter((line) => /KICK|Main|^\s+[B-E]:|\$kick/.test(line));
 	hand([...device.button(SESSION), ...device.button(SCALE), ...device.button(JOG_PRESS), ...device.level(0, 10), ...device.button(JOG_PRESS)]);
 	expectTrue('CS26', 'Scale writes the key of the song', await has(/^const SCALE = "c#:major"/m));
+	return { lines };
+}
+
+/** In the clip that was just made: a step under a finger and an encoder, steps of another length, and a pad with Mute. */
+async function pushSteps({ api, until, expectTrue, demo, textLf }: Ctx, device: SimulatedSurface, hand: (messages: number[][]) => void): Promise<void> {
+	const has = (pattern: RegExp) => until(async () => pattern.test(await textLf(demo)), 5000);
+	const text = await textLf(demo);
+	const [down = [], up = []] = device.press(0, 0);
+	hand([down, ...device.level(0, 127 - 20)]);
+	expectTrue('CS27', 'a finger on a step puts its chance on the encoders', await until(() => api.surfaceState().device?.controls[0]?.label === 'Chance', 3000));
+	hand([up]);
+	expectTrue('CS27', 'and a turn writes it', await has(/C: "[^"]*bd\?/));
+	hand([...device.button(TRIPLETS), ...device.press(1, 0)]);
+	expectTrue('CS28', 'the buttons beside the pads set how long a step is', await until(async () => (await textLf(demo)) !== text, 5000));
+	hand([...device.hold(MUTE, true), ...device.press(0, 7), ...device.hold(MUTE, false)]);
+	expectTrue('CS29', 'Mute and a pad silence its sound', await has(/C: [^\n]*hush/));
 }
 
 /** The tab with a Push drawn on it is a device of its own, as long as it is open. */

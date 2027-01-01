@@ -6,16 +6,16 @@
 import type { SurfaceView } from './viewFront.ts';
 
 /** A button that changes what another control does while it is held. */
-export type HoldKey = 'mute' | 'delete' | 'stop';
+export type HoldKey = 'mute' | 'solo' | 'delete' | 'stop' | 'select' | 'duplicate';
 
 /** The buttons that open a menu: what to add, what to play a part with in place of its sound, which song to play, its scale, and how long a new clip is. */
 export type MenuButton = 'add' | 'swap' | 'sets' | 'scale' | 'length';
 
-/** A clip of the part in front: an empty one, the same once more, or what was just played written into it. */
-export type ClipButton = 'new' | 'duplicate' | 'capture';
+/** A clip of the part in front: an empty one, the same once more, what was just played written into it, or the clip twice as long. */
+export type ClipButton = 'new' | 'duplicate' | 'capture' | 'double';
 
 /** A button with a light and no other meaning to the rules of the lights. */
-export type PlainButton = MenuButton | ClipButton | 'save' | 'undo' | 'notes' | 'session' | 'record' | 'layout';
+export type PlainButton = MenuButton | Exclude<ClipButton, 'duplicate'> | 'save' | 'undo' | 'notes' | 'session' | 'record' | 'layout';
 
 /** What a hand did. Columns and rows count from the top left pad. */
 export type SurfaceAction =

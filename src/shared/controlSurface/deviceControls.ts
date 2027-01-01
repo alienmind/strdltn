@@ -56,6 +56,8 @@ export interface DeviceView {
 	/** The picked device has the display to itself. */
 	open: boolean;
 	controls: DeviceControl[];
+	/** In place of the device: the step a finger is on, whose controls these are. */
+	step?: string;
 	/** The pads while the picked device is the Drum Rack. Open, its pages are the pads' and the controls the row of the picked pad. */
 	drum?: DrumView;
 }

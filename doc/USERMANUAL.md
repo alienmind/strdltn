@@ -700,23 +700,29 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
   picked device with the Devices. On Push, Mix and Device change the view, the buttons over the display pick a device, and Page left and
   right show its next controls. A knob of the Launchkey that a song uses with `.knob(21)` to `.knob(28)` stays with the song.
 - **Devices on a Push** work as in Live. The buttons under the display choose a part, those over it a device. Press the same device again
-  to open it: the buttons under the display are then its pages, and the first one over it goes back. Hold **Mute** and press a device to switch it
+  to open it: the buttons under the display are then its pages, and the first one over it goes back. The wheel does the same: turn it to pick a device, press it to open, push it left to go back. Hold **Mute** and press a device to switch it
   off or on. Hold **Shift** to turn finely. Hold **Delete** and touch an encoder to set its control back, or press a device to take it out of the part. Hold **Stop Clip** and press a button under
   the display to stop that part; Shift and Stop Clip stops them all.
 - **Drum pads.** Click the title Drum Rack in the Devices: the pads play its sounds. The red arrow of the card keeps what you played. A click elsewhere gives them back to the clips.
 - **Drum Rack on a Push.** Its button gives the pads to the drums; once more opens it. The buttons under the display are then its sounds, and the encoders set the row of the
   chosen one: how long it is, its rate, direction and swing, and how many hits it spreads over how many steps. Press a grey sound twice to add it. Hold **Delete** and press a sound to
-  take it out, **Mute** to silence it.
+  take it out, **Mute** to silence it, **Solo** to hear it alone. The wheel and the arrows go from sound to sound.
+- **Pads of the drums.** The 16 pads at the bottom left are the sounds, the first one at the bottom left. A pad has the color of the part when its sound has steps, a low one when it has none. It is green when it plays, white when its steps are
+  above, blue when it is alone and a low white when it is silent. Hold **Mute** or **Solo** and press a pad for that sound, **Delete** to take its steps out, **Select** to see its steps without playing it. Hold **Duplicate**, press a pad
+  and then another: the second gets the steps of the first.
 - **Add with a Push.** **+** opens a menu on its screen: a drum kit, an instrument, an effect or device for the part in front, a sample or a snippet. Turn the
   wheel or an encoder to move, press the wheel to go in or to choose, push it left to go back. The buttons under the display pick what is over them. A kit or
   an instrument becomes a new part. **Preview** lets you hear a sound before you take it. **Swap** gives the part in front another kit or sound, and stays open so you can try several.
 - **Play notes on a Push.** **Note** turns the pads into the notes of the part in front, in the scale of the song, or into its drums with the steps of the last
   one you played above them. The 16 pads at the bottom right are the loop of that sound, 4 steps each: press one after the end to make it longer, hold one and press another to end it there,
   or hold **Delete** and press one to end it before that pad. A longer loop than 32 steps shows the part you press; the left and right arrows do the same. **Layout** gives all pads to the drums, and back.
-  On a melody **Layout** puts the steps of the note you played last in the upper half: press one to put that note there or take it out.
+  On a melody **Layout** goes from the 64 notes to a grid of the clip, a row for each note and a column for each step, and then to 32 notes with the steps of the last one you played above them. Press a step to put the note there or take it out.
+  While pads are steps, the buttons right of them set how long a step is, from 1/32 triplets at the top to quarters; the lit one again goes back. The steps follow the song until you pick a page with **Page** or the loop pads.
+  Keep a finger on a step and turn an encoder: **Chance** for a drum, **Length**, **Velocity** and **Chance** for a note.
   **Octave** moves the notes up and down. **Session** brings the clips back. **Record** records into the part. **Undo** takes back the last change; with Shift it puts it back.
 - **Clips from a Push.** **New** makes an empty clip in the part in front and, while the song plays, starts it at the next bar: what you play and put in goes there. **Fixed Length** sets how many bars a new clip has.
-  **Duplicate** makes the same clip once more and goes on with it. **Capture** lights when you played something that is not written: press it to keep the last bars. **Scale** sets the key and scale of the song, or puts
+  **Duplicate** makes the same clip once more and goes on with it. **Double** makes it twice as long, its drum steps once more.
+  With the clips on the pads, hold **Delete** and press one to take it out, **Duplicate** and press one and then another to copy it, or **Select** to work on one without playing it. **Capture** lights when you played something that is not written: press it to keep the last bars. **Scale** sets the key and scale of the song, or puts
   every note on the pads (Chromatic).
 - **No Push?** The command **strdltn: Virtual Push** opens one in a tab, with its screen. Click its buttons and pads, drag an encoder up or down or turn the mouse wheel over it.
   Right-click a button to keep it held, such as Mute, Shift or Delete, and again to let it go. The setting `strdltn.virtualSurface.skin` changes it to plain buttons with names.

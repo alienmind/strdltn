@@ -6,16 +6,19 @@ import type { RollNote } from '../pianoroll.ts';
 export const NOTE_STEPS = 16;
 const EPS = 1e-6;
 
-const stepOf = ({ start }: RollNote) => Math.floor(start * NOTE_STEPS + EPS);
+/** The step of `rate` a cycle a note starts in. */
+const stepOf = ({ start }: RollNote, rate: number) => Math.floor(start * rate + EPS);
 
 /** 1 for each step a note of `pitch` starts in. */
-export function noteSteps(notes: readonly RollNote[], pitch: number, cycles: number): number[] {
-	const starts = new Set(notes.filter((note) => note.pitch === pitch).map(stepOf));
-	return Array.from({ length: cycles * NOTE_STEPS }, (_, step) => (starts.has(step) ? 1 : 0));
+export function noteSteps(notes: readonly RollNote[], pitch: number, cycles: number, rate: number = NOTE_STEPS): number[] {
+	const starts = new Set(notes.filter((note) => note.pitch === pitch).map((note) => stepOf(note, rate)));
+	return Array.from({ length: cycles * rate }, (_, step) => (starts.has(step) ? 1 : 0));
 }
 
-export function toggleNote(notes: readonly RollNote[], pitch: number, step: number): RollNote[] {
-	const left = notes.filter((note) => note.pitch !== pitch || stepOf(note) !== step);
+export const isAt = (note: RollNote, pitch: number, step: number, rate: number): boolean => note.pitch === pitch && stepOf(note, rate) === step;
+
+export function toggleNote(notes: readonly RollNote[], pitch: number, step: number, rate: number = NOTE_STEPS): RollNote[] {
+	const left = notes.filter((note) => !isAt(note, pitch, step, rate));
 	if (left.length < notes.length) return left;
-	return [...left, { start: step / NOTE_STEPS, length: 1 / NOTE_STEPS, pitch, velocity: 1, chance: 1 }].sort((a, b) => a.start - b.start || b.pitch - a.pitch);
+	return [...left, { start: step / rate, length: 1 / rate, pitch, velocity: 1, chance: 1 }].sort((a, b) => a.start - b.start || b.pitch - a.pitch);
 }

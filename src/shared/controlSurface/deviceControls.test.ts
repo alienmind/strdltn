@@ -61,7 +61,7 @@ class FakeRack implements SurfaceRack {
 	pads = (): SurfacePads | undefined => (this.playPads && this.rack.drums ? surfacePads('drums', this.rack.drums, '#ff0000') : undefined);
 	hit = (sound: string) => void this.calls.push(`hit ${sound}`);
 	pickPad = (sound: string) => this.picker.pickPad(this.view(), sound);
-	changePad = (sound: string, what: 'row' | 'mute') => void this.calls.push(`${what} ${sound}`);
+	changePad = (sound: string, what: 'row' | 'mute' | 'solo') => void this.calls.push(`${what} ${sound}`);
 	taken = () => this.calls.splice(0);
 }
 
@@ -212,9 +212,9 @@ test('Push: the pads play the Drum Rack while it has them, and the Session after
 	assert.ok(lit.slice(0, 4).flat().every((light) => light === 0), 'the pads above are dark');
 	hand(device.press(1, 7));
 	assert.deepEqual(rack.taken(), [`hit ${rack.pads()!.pads[1]!.sound}`]);
-	assert.equal(device.pads()[7]![1], 122, 'white while it sounds');
+	assert.equal(device.pads()[7]![1], 11, 'green while it sounds');
 	wait(1);
-	assert.notEqual(device.pads()[7]![1], 122);
+	assert.notEqual(device.pads()[7]![1], 11);
 	hand(device.press(7, 0));
 	assert.deepEqual(rack.taken(), [], 'no clip is launched');
 	rack.playPads = false;
@@ -256,6 +256,19 @@ test('Push: a second press opens a device, its pages are under the screen, and t
 	assert.deepEqual(selected, []);
 	hand(device.button(102));
 	assert.deepEqual([rack.view().open, rack.view().devices[rack.view().picked]?.id], [false, FILTER.id]);
+});
+
+test('Push: the wheel goes from device to device, its press opens one and left goes back', () => {
+	const rack = new FakeRack(WIDE);
+	const { device, hand } = onPush(rack);
+	const [turn, press, left] = [[[0xb0, 70, 1]], device.button(94), device.button(93)];
+	rack.pick(rack.view().devices[0]!.id);
+	hand(turn);
+	assert.equal(rack.view().picked, 1);
+	hand([...press, ...left]);
+	assert.equal(rack.view().open, false);
+	hand([...press, [0xb0, 70, 127]]);
+	assert.deepEqual([rack.view().open, rack.view().picked], [true, 1], 'an open device turns its pages');
 });
 
 /** A drum part whose machine has more pads than buttons under the display. */
@@ -406,4 +419,19 @@ test('the frame goes to the part whose devices show, no further than it has to',
 	device.button(44).forEach((message) => controller.receive(message));
 	controller.refresh();
 	assert.equal(controller.ring.column, 1, 'the arrows still move it away from that part');
+});
+
+test('Push: the wheel and the arrows go from pad to pad of an open Drum Rack', () => {
+	const rack = new FakeRack(MACHINE);
+	const { device, hand } = onPush(rack);
+	const picked = () => rack.view().drum!.picked;
+	hand([...device.button(102), ...device.button(102), [0xb0, 70, 2]]);
+	assert.equal(picked(), 2);
+	hand(device.button(46));
+	assert.equal(picked(), 6, 'up is the row of four above');
+	hand([...device.button(47), ...device.button(44)]);
+	assert.equal(picked(), 1);
+	rack.taken();
+	hand([[0xb0, 70, 1], ...device.button(94)]);
+	assert.deepEqual(rack.taken(), ['row rim'], 'the press gives a pad without a row one');
 });

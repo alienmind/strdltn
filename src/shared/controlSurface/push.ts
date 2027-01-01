@@ -15,7 +15,9 @@ const FIRST_LOWER_BUTTON = 20;
 /** The buttons over the display. */
 const FIRST_UPPER_BUTTON = 102;
 const FIRST_ENCODER = 71;
-const HOLDS: Record<HoldKey, number> = { mute: 60, delete: 118, stop: 29 };
+const HOLDS: Record<HoldKey, number> = { mute: 60, solo: 61, delete: 118, stop: 29, select: 48, duplicate: 88 };
+/** These have a light of the color table, the other holds a white one. */
+const COLORED_HOLDS: ReadonlySet<HoldKey> = new Set<HoldKey>(['mute', 'solo', 'stop']);
 const SHIFT = 49;
 const PLAY = 85;
 const ARROWS: Record<MoveDirection, number> = { left: 44, right: 45, up: 46, down: 47 };
@@ -30,7 +32,7 @@ const VIEWS: Record<SurfaceView, number> = { devices: 110, faders: 112 };
  * The buttons of Push 3 that Ableton's manual for Push 2 does not have; the numbers are those of DrivenByMoss, expected and
  * not seen on the device. Push 2 has two buttons for the one with the plus.
  */
-const BUTTONS: Record<PlainButton, number> = { add: 32, swap: 33, sets: 80, save: 82, undo: 119, notes: 50, session: 51, record: 86, layout: 31, scale: 58, length: 90, new: 87, duplicate: 88, capture: 65 };
+const BUTTONS: Record<PlainButton, number> = { add: 32, swap: 33, sets: 80, save: 82, undo: 119, notes: 50, session: 51, record: 86, layout: 31, scale: 58, length: 90, new: 87, capture: 65, double: 117 };
 const ADD_ON_PUSH_2 = [52, 53];
 const JOG = { turn: 70, press: 94, left: 93, right: 95, middle: 91 };
 const STEPS: Record<MoveDirection, { columns: number; rows: number }> = {
@@ -115,8 +117,8 @@ function readPlain(controller: number): SurfaceAction | undefined {
 			return { type: 'menu', which: 'length' };
 		case BUTTONS.new:
 			return { type: 'clip', what: 'new' };
-		case BUTTONS.duplicate:
-			return { type: 'clip', what: 'duplicate' };
+		case BUTTONS.double:
+			return { type: 'clip', what: 'double' };
 		case BUTTONS.capture:
 			return { type: 'clip', what: 'capture' };
 		case BUTTONS.layout:
@@ -166,8 +168,7 @@ function light(target: LightTarget, color: LightColor): number[][] {
 		case 'lower':
 			return [cc(0, FIRST_LOWER_BUTTON + target.index, index)];
 		case 'hold':
-			// Delete has a white light, the other two have colors.
-			return [cc(0, HOLDS[target.key], target.key === 'delete' ? white : index)];
+			return [cc(0, HOLDS[target.key], COLORED_HOLDS.has(target.key) ? index : white)];
 		case 'page':
 			return [cc(0, target.by < 0 ? PAGE_LEFT : PAGE_RIGHT, white)];
 		case 'view':

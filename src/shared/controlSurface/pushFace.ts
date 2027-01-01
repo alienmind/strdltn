@@ -104,7 +104,7 @@ export const KNOBS: FaceKnob[] = [
 ];
 
 /** The buttons whose light has a color of the table; the others are white and have a brightness. */
-const COLORED = new Set([29, 60, 85, 86, ...eight.flatMap((i) => [20 + i, 102 + i, 36 + i])]);
+const COLORED = new Set([29, 60, 61, 85, 86, ...eight.flatMap((i) => [20 + i, 102 + i, 36 + i])]);
 
 /** The color of a light as the device was told it. Undefined: dark. */
 export function lightHex(index: number): { hex: string; dim: boolean } | undefined {

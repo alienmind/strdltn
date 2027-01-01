@@ -125,7 +125,8 @@ function openLower(view: DeviceView, color: string): (ScreenName | undefined)[] 
 }
 
 /** The name over the controls of an open device, with the pad of a Drum Rack. */
-function openTitle({ part, devices, picked, drum }: DeviceView): string {
+function openTitle({ part, devices, picked, drum, step }: DeviceView): string {
+	if (step) return `${part}: ${step}`;
 	const device = devices[picked];
 	const pad = drum?.pads[drum.picked];
 	return `${part}: ${device?.title ?? ''}${pad ? `: ${pad.sound}` : ''}${device?.off || pad?.muted ? ' (off)' : ''}`;

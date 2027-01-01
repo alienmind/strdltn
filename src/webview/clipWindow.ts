@@ -50,6 +50,9 @@ const instrumentOf = (editor: 'notes' | 'steps'): ClipLook => (editor === 'steps
 
 const TITLES: Partial<Record<ClipLook, string>> = { pads: 'Play the drums of the part with your fingers', keys: 'Play the part on a keyboard' };
 
+/** The host answers within this long that the editor of a clip is open. */
+const ANSWER_MS = 3000;
+
 export class ClipWindow {
 	private readonly root = el('div', 'clip-window');
 	private readonly box = this.root.appendChild(el('div', 'clip-window-box'));
@@ -62,6 +65,8 @@ export class ClipWindow {
 	private editor: ClipEditor | undefined;
 	private other: ClipCode | undefined;
 	private timer: ReturnType<typeof setTimeout> | undefined;
+	/** A clip that was closed before the host had opened its editor. */
+	private left: { chain: number; at: number } | undefined;
 	/** Says to the page that the window went. */
 	private gone: (() => void) | undefined;
 	private readonly onKey = (event: KeyboardEvent) => {
@@ -100,7 +105,7 @@ export class ClipWindow {
 
 	/** The host opened the clip editor, or sends it something. */
 	handle(message: ToClipPopup): void {
-		if (message.type === 'clipEditorOpen') this.mount(message.chain, message.clip);
+		if (message.type === 'clipEditorOpen') this.opened(message.chain, message.clip);
 		else if (message.type === 'clipEditorClose') this.closed();
 		else {
 			this.editor?.set(message.message);
@@ -119,6 +124,7 @@ export class ClipWindow {
 		const { activeElement } = document;
 		const held = !this.root.hidden && (activeElement === document.body || this.root.contains(activeElement));
 		if (this.editor) this.options.toHost({ type: 'clipEditorClosed' });
+		else if (this.facts && isEdited(this.look)) this.left = { chain: this.facts.chain, at: Date.now() };
 		this.closed();
 		// Left with no view, the next Ctrl+R is the browser's: it loads the page again and the music stops.
 		if (held) this.options.left();
@@ -143,6 +149,14 @@ export class ClipWindow {
 		this.look = 'code';
 		this.root.hidden = true;
 		document.removeEventListener('keydown', this.onKey, true);
+	}
+
+	/** The host opened the editor of a clip. One that was left meanwhile does not come back over the view the user went to. */
+	private opened(chain: number, clip: string | undefined): void {
+		const { left } = this;
+		this.left = undefined;
+		if (left?.chain === chain && this.root.hidden && Date.now() - left.at < ANSWER_MS) return this.options.toHost({ type: 'clipEditorClosed' });
+		this.mount(chain, clip);
 	}
 
 	/** Mounts a new editor; it asks the host for its model at once. */

@@ -9,7 +9,8 @@
 // To change the behavior, add a case to drums.test.ts first.
 import { type Edits, readChains } from '../chains.ts';
 import { type ClipSource, readClipSource } from '../clip.ts';
-import { drumBase } from '../gmDrums.ts';
+import { drumBase, type PadMap, padNotes } from '../gmDrums.ts';
+import type { PadView } from '../padTaps.ts';
 import { findTagComment, tagCommentEdit } from '../tagComment.ts';
 import { drumEdits, type DrumRow, type Drums, readDrums, ringOf, setEuclid, toggleStep } from '../steps.ts';
 import { isRowSoloed, reverseRow, type RowDir, setDir, setLength, setRate, setSwing } from '../stepRows.ts';
@@ -99,13 +100,19 @@ export const PADS = 16;
  * The pads: the sounds of the machine, then the Sequence's sounds it has not; every sound in use keeps a pad. A row
  * `bd:3` is played by the kit's `bd` pad, so it gets no second pad.
  */
-export function padSounds(drums: DrumPart): string[] {
+export function padSounds(drums: { drumRack: Pick<DrumPart['drumRack'], 'sounds' | 'kit'> }): string[] {
 	const { sounds, kit = [] } = drums.drumRack;
 	const all = [...new Set([...kit, ...sounds.filter((s) => !padInUse(kit, s))])];
 	if (all.length <= PADS) return all;
 	const used = all.filter((s) => padInUse(sounds, s));
 	const spare = all.filter((s) => !used.includes(s)).slice(0, Math.max(0, PADS - used.length));
 	return all.filter((s) => used.includes(s) || spare.includes(s)).slice(0, PADS);
+}
+
+/** Each pad with the MIDI note that plays it, and whether the pattern has a row for it. */
+export function withNotes(shown: string[], sounds: readonly string[], pads: PadMap = {}): PadView[] {
+	const notes = padNotes(shown, pads);
+	return shown.map((sound, i) => ({ sound, used: padInUse(sounds, sound), ...(notes[i] === undefined ? {} : { note: notes[i] }) }));
 }
 
 /**

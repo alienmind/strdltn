@@ -78,6 +78,8 @@
 .pads-played .rack-card.drum-rack > .card-head > .title::after { content: 'PADS'; margin-left: 6px; padding: 1px 5px; border-radius: 4px; font-size: 9px; color: var(--strdltn-on-accent); background: var(--track-color, var(--strdltn-solo)); }
 .drum-body { flex: 1; min-height: 0; display: flex; gap: 8px; }
 .drum-body .pads { flex: none; width: 214px; }
+/* With no picture of the machine beside them the pads have the whole card: wide ones on a phone. */
+.drum-body .pads:only-child { flex: 1; width: auto; }
 /* The machine the sounds come from: its photo or its drawn front, and its name on a plate under it. */
 .machine-box { width: 190px; flex: none; margin: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--strdltn-line); border-radius: 6px; background: var(--strdltn-well); }
 .machine-photo { flex: 1; min-height: 0; margin: 6px 6px 3px; width: calc(100% - 12px); background: center / contain no-repeat; filter: drop-shadow(0 3px 4px var(--strdltn-drop)); }
@@ -85,42 +87,14 @@
 .machine-front .plot { border: 0; background: none; }
 .machine-name { flex: none; display: flex; align-items: baseline; justify-content: center; gap: 5px; padding: 0 6px 5px; font-size: 11.5px; color: var(--strdltn-text); white-space: nowrap; }
 .machine-maker { color: var(--strdltn-dim); font-size: 10px; }
-.pads { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 4px; }
-.pad {
-	min-width: 0;
-	min-height: 0;
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 2px;
-	padding: 0 5px;
-	border: 1px solid var(--strdltn-line-strong);
-	border-radius: 5px;
-	color: var(--strdltn-dim);
-	background: linear-gradient(180deg, var(--strdltn-raised-top), var(--strdltn-raised));
-	box-shadow: inset 0 1px 0 var(--strdltn-glint), 0 1px 2px var(--strdltn-drop);
-	overflow: hidden;
-}
-.pad.on {
-	color: var(--strdltn-text);
-	border-color: color-mix(in srgb, var(--pad) 70%, var(--strdltn-line-strong));
-	background: linear-gradient(180deg, color-mix(in srgb, var(--pad) 26%, var(--strdltn-raised)), color-mix(in srgb, var(--pad) 12%, var(--strdltn-raised)));
-}
-/* The light of a pad or a step that sounds (src/ui/flash.ts), under the pad's text. */
-.pad, .seq-cell { --pad: var(--track-color, var(--strdltn-solo)); position: relative; isolation: isolate; }
-.pad::after, .seq-cell::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; opacity: 0; pointer-events: none; }
-.pad::after { background: linear-gradient(180deg, color-mix(in srgb, var(--pad) 82%, var(--strdltn-white)), var(--pad)); box-shadow: inset 0 0 10px color-mix(in srgb, var(--strdltn-white) 45%, transparent); }
-.seq-cell::after { background: color-mix(in srgb, var(--pad) 25%, var(--strdltn-white)); }
-.pad:hover:not(:disabled) { border-color: var(--strdltn-text); }
-.pad:active:not(:disabled) { background: var(--track-color, var(--strdltn-solo)); color: var(--strdltn-on-accent); }
-.pad.empty { border-color: var(--strdltn-line); background: var(--strdltn-well); box-shadow: none; }
-.pad-sound { font-size: 10px; font-weight: 600; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pad-note { font-size: 8px; line-height: 1; opacity: .7; }
 
 /* The Sequence: the part's string as a step grid, one row per sound. */
 .rack-card.sequence { width: 400px; }
 .seq-clips { display: flex; gap: 2px; overflow: hidden; }
 .seq-text { display: none; font-family: var(--vscode-editor-font-family, monospace); font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The light of a step that sounds (src/ui/flash.ts). */
+.seq-cell { --pad: var(--track-color, var(--strdltn-solo)); position: relative; isolation: isolate; }
+.seq-cell::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; opacity: 0; pointer-events: none; background: color-mix(in srgb, var(--pad) 25%, var(--strdltn-white)); }
 /* Every row one height, whatever the number of rows; more rows than fit scroll, with a thin bar. */
 .seq-grid { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(24px, 34px); align-content: start; gap: 3px; padding: 5px; border: 1px solid var(--strdltn-line); border-radius: 6px; background: var(--strdltn-well); overflow-y: auto; scrollbar-width: var(--scroll-bar, thin); }
 .seq-row { display: flex; align-items: stretch; gap: 4px; min-height: 0; }

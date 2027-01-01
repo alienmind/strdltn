@@ -2,6 +2,7 @@
 import type { Disposable } from '#host';
 import { DevicesView } from './devices';
 import type { Parts } from './parts';
+import { PadTaps } from './padTaps';
 import { RackHost } from './rack';
 import { registerDeviceAnimations } from './deviceAnimations';
 import { SurfaceDevices } from './surfaceDevices';
@@ -10,6 +11,20 @@ export function setupRack(p: Parts): Disposable[] {
 	const sessions = p.sessions;
 	const animations = registerDeviceAnimations();
 	p.devices = new DevicesView(p.ends, p.output, (document) => sessions.evaluateIfPlaying(document));
+	p.padTaps = new PadTaps({
+		sound: (document, asked) => {
+			const session = sessions.ready(document);
+			session?.tap(asked);
+			return !!session;
+		},
+		heard: (document, at) => p.clips.heard(document, at),
+		record: (document, chain, sound, at) => p.clips.recordTap(document, chain, sound, at),
+		evaluate: (document) => sessions.evaluateIfPlaying(document),
+		changed: (document) => {
+			p.rack.send();
+			p.clips.tapsChanged(document);
+		},
+	});
 	p.rack = new RackHost(p.ends, {
 		front: () => p.mixer.front(),
 		moveSlider: (_document, index, value) => p.mixer.moveSlider(index, value),
@@ -24,7 +39,7 @@ export function setupRack(p: Parts): Disposable[] {
 			p.surfaceDevices?.heard(message);
 		},
 		openClip: (document, chain) => void p.clipOpener.open(document, chain),
-		preview: (name) => p.edits.previewSound(name, 0),
+		taps: () => p.padTaps,
 		catalog: () => p.browser.all(),
 		machine: p.machine,
 		midi: p.midi,

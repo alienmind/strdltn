@@ -57,6 +57,7 @@ import type { StripHost } from './strip';
 import type { Mount } from './surface';
 import type { SurfaceDevices } from './surfaceDevices';
 import type { GuidedTour } from './tour';
+import type { PadTaps } from './padTaps';
 import type { Transport } from './transport';
 import type { TutorialGame } from './tutorial';
 import type { PartsShown } from './partChoice';
@@ -124,6 +125,8 @@ export interface Parts {
 	fadersSight: FadersSight;
 	devices: DevicesView;
 	rack: RackHost;
+	/** The pads of the drum parts played by hand. */
+	padTaps: PadTaps;
 	hotSwap: HotSwap;
 	clipSlot: ClipSlot;
 	/** Answers of the engines to `clipQuery`, by id. */

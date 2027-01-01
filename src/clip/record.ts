@@ -4,11 +4,13 @@
 // the takes and writes them; this bar shows the count-in and what was heard.
 import { keyPitch } from '../shared/midiRecord.ts';
 import { el } from '../ui/dom.ts';
+import { captureButton } from '../ui/padGrid.ts';
 import { type ClipHost, isArmed } from './state.ts';
 
 export class RecordBar {
 	readonly root = el('div', 'toolbar rec-tools');
 	private readonly recButton = this.root.appendChild(el('button', 'tool rec', 'Rec'));
+	private readonly capture = this.root.appendChild(captureButton(() => this.host.post({ type: 'capture' })));
 	private readonly status = this.root.appendChild(el('span', 'rec-status tabular'));
 	/** Keys held down, with the pitch each one plays. */
 	private readonly down = new Map<string, number>();
@@ -42,6 +44,8 @@ export class RecordBar {
 		const { state } = this.host;
 		const record = state.record;
 		const armed = isArmed(state);
+		this.capture.hidden = state.model?.kind !== 'drums';
+		this.capture.disabled = !state.model?.editable;
 		this.recButton.disabled = !state.model?.editable && !armed;
 		this.recButton.classList.toggle('armed', armed);
 		this.recButton.classList.toggle('recording', record.phase === 'recording');

@@ -4,7 +4,7 @@
 import type { Log } from '#host';
 import type { ClipSource } from '../shared/clip';
 import type { FromClip, RecordView, ToClip } from '../shared/clipView';
-import { drumRowFor, mergeNotes, midiToDegree, quantizeTakes, recordDrums, recordedVelocity, recordStart, type Take } from '../shared/midiRecord';
+import { KEY_VELOCITY, mergeNotes, midiToDegree, quantizeTakes, recordDrums, recordedVelocity, recordStart, type Take, takeRow } from '../shared/midiRecord';
 import { readPads } from '../shared/padMap';
 import { readMelody, readScale, type RollNote } from '../shared/pianoroll';
 import type { Drums } from '../shared/steps';
@@ -149,6 +149,14 @@ export class ClipRecorder {
 		this.tick(tab);
 	}
 
+	/** A pad tapped in a view while the tab is armed: a hit of its sound. */
+	tap(tab: ClipTab, sound: string, at: number): void {
+		const on = this.heard(tab, at);
+		if (on === undefined) return;
+		tab.recording?.takes.push({ on, off: on, pitch: -1, velocity: KEY_VELOCITY, sound });
+		this.tick(tab);
+	}
+
 	/** The recorded notes on the clip's grid, in the rows of the piano roll (degrees under a scale). */
 	private recordedNotes(tab: ClipTab, end: number): RollNote[] | { error: string } {
 		const rec = tab.recording;
@@ -183,7 +191,7 @@ export class ClipRecorder {
 			const steps = drums?.steps ?? 16;
 			const pads = readPads(tab.document.text, found.chain);
 			for (const take of rec.takes) {
-				const row = drumRowFor(take.pitch, sounds, pads);
+				const row = takeRow(take, sounds, pads);
 				if (row === undefined || take.on < rec.start - 0.5 / steps) continue;
 				const step = Math.round((Math.max(rec.start, take.on) - tab.from) * steps);
 				view.hits.push({ row, step: ((step % steps) + steps) % steps });
@@ -226,7 +234,7 @@ export class ClipRecorder {
 			if (drums) {
 				const pads = readPads(tab.document.text, found.chain);
 				const next = recordDrums(drums, rec.takes, { from: tab.from, start: rec.start, end }, rec.overdub, pads);
-				const hits = rec.takes.filter((t) => drumRowFor(t.pitch, drums.rows.map((r) => r.sound), pads) !== undefined).length;
+				const hits = rec.takes.filter((take) => take.sound !== undefined || takeRow(take, drums.rows.map((r) => r.sound), pads) !== undefined).length;
 				if (next !== drums) {
 					message = { type: 'drums', drums: next };
 					result = `${hits} hit${hits === 1 ? '' : 's'} written${rec.overdub ? ' (overdub)' : ''}`;

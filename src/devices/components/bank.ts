@@ -1,62 +1,47 @@
 // The Drum Rack card of a drum part (`bank`): its drum machine, and a pad per sound of the machine, as Live's Drum Rack.
-// A pad has the color of the part while the Sequence has a row for its sound, and lights up as the sound plays; a click turns the row on (the sound is heard) or off. The
+// A pad has the color of the part while the Sequence has a row for its sound, and lights up as the sound plays. A tap plays it
+// (src/extension/padTaps.ts), and the button with the red arrow writes what was tapped last. The
 // machine button picks another that has these sounds and writes `.bank("...")`. A pad shows the MIDI note that plays
 // it when recording and live: its `// @pads` note, else General MIDI (`padNotes`). In map mode a click maps it (rack.ts).
-import { padNotes } from '../../shared/gmDrums.ts';
-import { type DrumPart, padInUse, padSounds } from '../../shared/rack/drums.ts';
+import type { PadView } from '../../shared/padTaps.ts';
+import { type DrumPart, padSounds, withNotes } from '../../shared/rack/drums.ts';
 import { playsHit } from '../../shared/rack/hits.ts';
 import { oneSound } from '../../shared/rack/sampler.ts';
 import { el } from '../../ui/dom.ts';
 import { flash } from '../../ui/flash.ts';
+import { showMenuUnder } from '../../ui/menu.ts';
+import { captureButton, padGrid } from '../../ui/padGrid.ts';
 import { callsLine, generatorCard } from './generatorCard.ts';
 import { titleHelp } from './help.ts';
 import { machineBox } from './machineBox.ts';
 import { besideKnobs } from './picture.ts';
 import type { RackComponent, RackContext } from './types.ts';
 
-const PITCH_CLASSES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-
-/** Live's name of a drum note: MIDI 36 is C1. */
-function padNote(midi: number): string {
-	return `${PITCH_CLASSES[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 2}`;
-}
-
-function pad(sound: string | undefined, note: number | undefined, drums: DrumPart, ctx: RackContext): HTMLElement {
-	const on = !!sound && padInUse(drums.drumRack.sounds, sound);
-	const node = el('button', `pad${sound ? '' : ' empty'}${on ? ' on' : ''}`);
-	if (!sound) {
-		node.disabled = true;
-		return node;
-	}
-	node.dataset.sound = sound;
-	node.appendChild(el('span', 'pad-sound', sound));
-	node.appendChild(el('span', 'pad-note', note === undefined ? '-' : padNote(note)));
-	const action = !drums.sequence.editable ? 'click to hear it' : on ? 'click to take its row out of the Sequence, with its hits' : 'click to add its row to the Sequence';
-	const played = note === undefined ? 'No MIDI note plays it' : `MIDI note ${note} (${padNote(note)}) plays it when recording and live`;
-	node.title = `${sound}: ${action}. ${played}. In MIDI map mode: click, then hit a pad of your controller to play it with that pad`;
-	const clip = drums.sequence.clip;
-	node.addEventListener('click', () => ctx.post({ type: 'rackPad', sound, ...(clip ? { clip } : {}) }));
-	return node;
+/** The row of a pad in the Sequence, by hand: a right click. */
+function padMenu({ sound, used }: PadView, node: HTMLElement, clip: string | undefined, ctx: RackContext): void {
+	const label = used ? `Take the row of ${sound} out, with its hits` : `Add a row for ${sound}`;
+	showMenuUnder(node.getBoundingClientRect(), [{ label, run: () => ctx.post({ type: 'rackPad', sound, ...(clip ? { clip } : {}) }) }]);
 }
 
 function drumRackCard(drums: DrumPart, ctx: RackContext): HTMLElement {
 	const { node, head } = generatorCard('Drum Rack', 'drum-rack', ctx);
 	node.dataset.card = 'drum-rack';
 	const { bank, sounds } = drums.drumRack;
-	const shown = padSounds(drums);
-	const notes = padNotes(shown, ctx.view.pads);
+	const { clip, editable } = drums.sequence;
 	const button = head.appendChild(el('button', 'tool bank-button', bank ?? 'no drum machine'));
 	button.title = sounds.length ? 'Pick another drum machine that has these sounds: writes .bank("...")' : 'The sounds are not read from one string';
 	button.disabled = !sounds.length;
 	button.addEventListener('click', () => ctx.post({ type: 'rackBank' }));
+	head.appendChild(captureButton(() => ctx.post({ type: 'rackCapture', ...(clip ? { clip } : {}) }))).disabled = !editable;
 	callsLine(node, bank ? 'bank' : '');
 	titleHelp(head, [drums.drumRack.help]);
 	const body = node.appendChild(el('div', 'drum-body'));
 	const machine = machineBox(bank, ctx);
 	if (machine) body.appendChild(machine);
-	const pads = body.appendChild(el('div', 'pads'));
-	// Bottom-up, four to a row, as Live lays out its pads: the first sound at the bottom left.
-	for (let row = 3; row >= 0; row--) for (let column = 0; column < 4; column++) pads.appendChild(pad(shown[row * 4 + column], notes[row * 4 + column], drums, ctx));
+	const pads = body.appendChild(padGrid(withNotes(padSounds(drums), sounds, ctx.view.pads), {
+		tap: (sound) => ctx.post({ type: 'rackTap', sound }),
+		...(editable ? { menu: (pad, node) => padMenu(pad, node, clip, ctx), hint: 'Right-click: its row in the Sequence. In MIDI map mode: click, then hit a pad of your controller to play it with that pad' } : {}),
+	}));
 	const sounding = [...pads.querySelectorAll<HTMLElement>('.pad[data-sound]')];
 	ctx.onHit((hit) => sounding.forEach((node) => playsHit(node.dataset.sound ?? '', hit) && flash(node)));
 	return node;

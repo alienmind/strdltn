@@ -32,7 +32,10 @@ export interface ClipWindowOptions {
 	left(): void;
 }
 
-const LOOKS: Record<ClipLook, string> = { notes: 'Notes', steps: 'Steps', sample: 'Sample', code: 'Code' };
+const LOOKS: Record<ClipLook, string> = { notes: 'Notes', steps: 'Steps', pads: 'Pads', sample: 'Sample', code: 'Code' };
+
+/** Shown by the clip editor, which the host feeds. */
+const isEdited = (look: ClipLook): boolean => look === 'notes' || look === 'steps' || look === 'pads';
 
 export class ClipWindow {
 	private readonly root = el('div', 'clip-window');
@@ -106,6 +109,7 @@ export class ClipWindow {
 		this.other?.dispose();
 		this.other = undefined;
 		this.facts = undefined;
+		this.look = 'code';
 		this.root.hidden = true;
 		document.removeEventListener('keydown', this.onKey, true);
 	}
@@ -122,7 +126,7 @@ export class ClipWindow {
 		if (!this.facts) return;
 		this.editor?.dispose();
 		this.editor = mountClipEditor(this.editorPlace, (message) => this.options.toHost({ type: 'clipEditor', message }));
-		this.display(this.editing);
+		this.display(this.look === 'pads' && this.editing === 'steps' ? 'pads' : this.editing);
 		this.options.toHost({ type: 'clipEditor', message: { type: 'ready' } });
 	}
 
@@ -140,7 +144,7 @@ export class ClipWindow {
 		const facts = this.facts;
 		if (!facts) return;
 		// The host opens the editor and `mount` shows it.
-		if ((look === 'notes' || look === 'steps') && !this.editor) this.options.toArrangement({ type: 'openClip', chain: facts.lane, bar: facts.run?.start ?? 0, ...(facts.key ? { clip: facts.key } : {}) });
+		if (isEdited(look) && !this.editor) this.options.toArrangement({ type: 'openClip', chain: facts.lane, bar: facts.run?.start ?? 0, ...(facts.key ? { clip: facts.key } : {}) });
 		this.display(look);
 	}
 
@@ -149,7 +153,8 @@ export class ClipWindow {
 		const state = this.options.state();
 		if (!facts || !state) return;
 		this.look = look;
-		const editing = look === 'notes' || look === 'steps';
+		const editing = isEdited(look);
+		if (editing) this.editor?.show(look === 'pads' ? 'pads' : 'steps');
 		this.root.hidden = false;
 		this.root.dataset.look = look;
 		this.editorPlace.hidden = !editing;
@@ -181,8 +186,8 @@ export class ClipWindow {
 			parts.push(button(`Length: ${bars} bar${bars === 1 ? '' : 's'}`, `It plays from bar ${start + 1}. Click to make it longer or shorter, up to ${max} bars${scenes ? ', the length of its scene' : ''}`, () => toArrangement({ type: 'clipLength', chain: facts.lane, part: facts.part, start, bars, max, scenes })));
 		}
 		const views = el('span', 'clip-window-views');
-		const looks: ClipLook[] = [...new Set<ClipLook>([facts.look, ...(facts.editor ? [facts.editor] : []), 'code'])];
-		for (const look of looks) views.append(button(LOOKS[look], `Show the clip as ${LOOKS[look].toLowerCase()}`, () => this.show(look), look === this.look));
+		const looks: ClipLook[] = [...new Set<ClipLook>([facts.look, ...(facts.editor ? [facts.editor] : []), ...(facts.editor === 'steps' ? (['pads'] as const) : []), 'code'])];
+		for (const look of looks) views.append(button(LOOKS[look], look === 'pads' ? 'Play the drums of the part with your fingers' : `Show the clip as ${LOOKS[look].toLowerCase()}`, () => this.show(look), look === this.look));
 		const close = button('Close', 'Close (Escape)', () => this.close());
 		close.classList.add('clip-window-close');
 		this.head.replaceChildren(...parts, el('span', 'gap'), ...(looks.length > 1 ? [views] : []), close);
@@ -216,7 +221,7 @@ export class ClipWindow {
 	private take(now: ClipFacts): void {
 		const old = this.facts;
 		this.facts = now;
-		const wasEditing = this.look === 'notes' || this.look === 'steps';
+		const wasEditing = isEdited(this.look);
 		if (now.look !== old?.look && this.look === old?.look) this.show(now.look);
 		else if (wasEditing) this.drawHead(now);
 		else this.display(this.look);

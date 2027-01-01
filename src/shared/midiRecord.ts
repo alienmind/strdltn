@@ -7,6 +7,7 @@ import type { RollNote } from './pianoroll.ts';
 import { degreeToMidi } from './pianoroll.ts';
 import type { Drums } from './steps.ts';
 import { type PadMap, padNotes } from './gmDrums.ts';
+import { rowOfPad, stepAt, withHits, withRowsFor } from './padTaps.ts';
 
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 const EPS = 1e-9;
@@ -46,6 +47,8 @@ export interface Take {
 	pitch: number;
 	/** 1 to 127. */
 	velocity: number;
+	/** A pad tapped in a view: it says its sound, and its pitch is no note. */
+	sound?: string;
 }
 
 /**
@@ -121,31 +124,34 @@ export function drumRowFor(note: number, rows: string[], pads: PadMap = {}): num
 	return index >= 0 && index < rows.length ? index : undefined;
 }
 
+/** The row of a take: that of its sound for a pad, else that of its note. Undefined: none. */
+export function takeRow(take: Take, rows: string[], pads: PadMap = {}): number | undefined {
+	if (take.sound === undefined) return drumRowFor(take.pitch, rows, pads);
+	const row = rowOfPad(rows, take.sound);
+	return row < 0 ? undefined : row;
+}
+
 /**
- * The drums after a recording: each take on its row (`drumRowFor`) at the nearest step, wrapped around the cycle.
- * Replace clears every row first (and keeps the rows); overdub adds to what is there. A row that changed loses its
- * Euclid ring, as a hand edit does. Nothing recorded on any row leaves the drums as they were.
+ * The drums after a recording: each take on its row (`takeRow`) at the nearest step, wrapped around the cycle. A pad with
+ * no row gets one. Replace clears every row first (and keeps the rows); overdub adds to what is there. A row that changed
+ * loses its Euclid ring, as a hand edit does. Nothing recorded on any row leaves the drums as they were.
  */
 export function recordDrums(drums: Drums, takes: Take[], window: { from: number; start: number; end: number }, overdub: boolean, pads: PadMap = {}): Drums {
-	const steps = drums.steps;
-	const hits: { row: number; step: number }[] = [];
-	for (const take of takes) {
-		if (take.on < window.start - 0.5 / steps - EPS || take.on >= window.end) continue;
-		const row = drumRowFor(take.pitch, drums.rows.map((r) => r.sound), pads);
-		if (row === undefined) continue;
-		const step = mod(Math.round(mod(Math.max(window.start, take.on) - window.from, 1) * steps), steps);
-		hits.push({ row, step });
-	}
+	const { steps } = drums;
+	const heard = takes.filter((take) => take.on >= window.start - 0.5 / steps - EPS && take.on < window.end);
+	const wide = withRowsFor(drums, heard.flatMap((take) => take.sound ?? []));
+	const names = wide.rows.map((row) => row.sound);
+	const hits = heard.map((take) => ({ row: takeRow(take, names, pads), cycle: Math.max(window.start, take.on) - window.from })).filter((hit) => hit.row !== undefined);
 	if (!hits.length) return drums;
 	return {
-		...drums,
-		rows: drums.rows.map((r, i) => {
-			const mine = hits.filter((h) => h.row === i);
-			if (!mine.length && overdub) return r;
-			const next = overdub ? [...r.hits] : new Array(steps).fill(0);
-			for (const h of mine) next[h.step] = 1;
-			const same = next.every((v, s) => v === r.hits[s]);
-			return same ? r : { sound: r.sound, hits: next };
+		...wide,
+		rows: wide.rows.map((row, r) => {
+			const mine = hits.filter((hit) => hit.row === r).map((hit) => stepAt(row, steps, hit.cycle));
+			const next = withHits(overdub ? row : { ...row, hits: row.hits.map(() => 0) }, mine);
+			// The hits it had before: nothing of it changed.
+			if (next.hits.every((hit, step) => hit === row.hits[step])) return row;
+			const { euclid: _euclid, ...plain } = next;
+			return plain;
 		}),
 	};
 }

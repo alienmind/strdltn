@@ -60,6 +60,14 @@
 	.roll { flex: 1; min-width: 0; position: relative; outline: none; }
 	.roll canvas { position: absolute; inset: 0; display: block; touch-action: none; }
 
+	/* The pads, as large as the window lets them be, four by four. */
+	.pads-view { flex: 1; min-width: 0; display: flex; justify-content: center; padding: 10px; }
+	.pads-view .pads { max-width: 720px; gap: 8px; }
+	.pads-view .pad { padding: 0 10px; border-radius: 8px; }
+	.pads-view .pad-sound { font-size: 15px; }
+	.pads-view .pad-note { font-size: 10px; }
+	.capture-button[hidden] { display: none; }
+
 	/* Step sequencer: rows of cells and the ring beside them (under them when narrow). */
 	/* One height for both: the editor's, or the ring panel's where that is higher. */
 	.seq { flex: 1; min-width: 0; display: grid; grid-template-columns: max-content max-content; grid-auto-rows: minmax(max-content, 1fr); gap: 16px; padding: 10px; overflow: auto; }

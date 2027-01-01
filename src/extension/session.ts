@@ -9,6 +9,7 @@ import { homeOf } from './workspace';
 import { editorSettings, turnOnVisuals } from './editorSettings';
 import { pluginsFolder } from './plugins/library';
 import { previewLevelNow } from './previewLevel';
+import type { TapAsked } from '../shared/padSound';
 import { readFromPlugins } from '../shared/plugins';
 import type { SessionHost } from './sessionHostApi';
 import { isMidiMessage } from './midi';
@@ -116,6 +117,11 @@ export class Session {
 
 	preview(name: string, index: number): void {
 		this.post({ type: 'preview', name, index, level: previewLevelNow() });
+	}
+
+	/** A pad played by hand. */
+	tap(asked: TapAsked): void {
+		this.post({ type: 'tap', ...asked });
 	}
 
 	/** Moves the slider whose number starts at `from`, as a drag would: the sound changes and the number in the code follows. */

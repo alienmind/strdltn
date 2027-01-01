@@ -115,6 +115,7 @@ export class RackPanel {
 			return;
 		}
 		// The same cards again (the host's poll, an edit in another part): the drawing stays, with its knobs and loops.
+		this.root.classList.toggle('tapped', !!view?.tapped);
 		const same = !!view && !!this.view && sameRackView(this.view, view);
 		this.view = view;
 		if (same) return;
@@ -349,7 +350,7 @@ export class RackPanel {
 
 	/**
 	 * In map mode a press on a knob is taken before the knob sees it, and a pad of the Drum Rack waits for a note on
-	 * (the host writes `// @pads`) instead of turning its row on or off.
+	 * (the host writes `// @pads`) instead of playing.
 	 */
 	private listenForMap(): void {
 		this.body.addEventListener(
@@ -369,7 +370,7 @@ export class RackPanel {
 			},
 			true,
 		);
-		// The click that follows the press must not turn the pad's row on or off either.
+		// The click that follows the press does not play the pad either.
 		this.body.addEventListener(
 			'click',
 			(event) => {

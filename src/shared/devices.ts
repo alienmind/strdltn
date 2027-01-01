@@ -120,6 +120,8 @@ export interface RackView extends Rack {
 	armed?: 'waiting' | 'countIn' | 'recording';
 	/** A drum part's `// @pads` notes, by sound (src/shared/padMap.ts): the pads show them. */
 	pads?: Record<string, number>;
+	/** The pads were tapped and the taps are not written yet. */
+	tapped?: boolean;
 	/** The CC of each slider mapped to a MIDI knob (`.knob(cc)`), by the slider's index: badges in map mode. */
 	ccs?: Record<number, number>;
 	/** The sample file of a part with a Sampler card, for its waveform, or why there is none. */
@@ -199,7 +201,10 @@ export type FromDevices =
 	| { type: 'rackReveal'; chain?: number }
 	/** A generator card's Expand: the part's piano roll or step sequencer over the view. */
 	| { type: 'rackExpand'; chain?: number }
-	/** A pad of the Drum Rack card: its row of the Sequence on or off (heard when it comes on); `clip` is the clip shown. */
+	/** A pad of the Drum Rack card played by hand, and what was tapped last written into the part (`clip`: the clip shown). */
+	| { type: 'rackTap'; sound: string; chain?: number }
+	| { type: 'rackCapture'; clip?: string; chain?: number }
+	/** The menu of a pad: its row of the Sequence on or off; `clip` is the clip shown. */
 	| { type: 'rackPad'; sound: string; clip?: string; chain?: number }
 	/** The drum machine button of the Drum Rack card: pick another. */
 	| { type: 'rackBank'; chain?: number }

@@ -1,0 +1,68 @@
+// The pads of a drum part under a finger: a tap is heard and writes nothing, the red arrow writes the last bar tapped, and a
+// take that is armed records the taps.
+import { sleep, until } from './chrome.mjs';
+
+const CONTENT = `document.querySelector('.view-webview .cm-content')`;
+const VIEW = `(${CONTENT}.cmTile ?? ${CONTENT}.cmView).view`;
+const SONG = `setcpm(120/4)
+$kick: s("bd*4").bank("RolandTR909").lpf(900).gain(.7)
+`;
+/** A beat of the song, in milliseconds. */
+const BEAT = 500;
+
+/** `touch` and `middle` are those of the phone's test. The song in front is overwritten. */
+export async function testPads({ js, click, shot, heard }, { touch, middle, shows, go, check }) {
+	const text = () => js(`__strdltnTest.text()`);
+	const written = (part) => until(part, async () => (await text()).includes(part)).then(() => true, () => false);
+	const pad = (place, sound) => `document.querySelector('${place} .pad[data-sound="${sound}"]')`;
+	const tap = async (place, sound) => {
+		await touch('touchStart', await middle(pad(place, sound)));
+		await touch('touchEnd');
+	};
+	const waits = (place) => shows('taps that wait', `!!document.querySelector('${place}.tapped .capture-button')`);
+
+	await js(`${VIEW}.dispatch({ changes: { from: 0, to: ${VIEW}.state.doc.length, insert: ${JSON.stringify(SONG)} } })`);
+	await go('devices');
+	const rack = '.view-devices .rack';
+	check('the Devices show the pads', await shows('the pads', `!!${pad(rack, 'sd')}`, 20_000));
+	await js(`${pad(rack, 'sd')}.scrollIntoView({ block: 'center' })`);
+	check('they fill their card', await js(`(() => { const grid = document.querySelector('${rack} .pads'); return grid.offsetWidth > 0.85 * grid.closest('.rack-card').offsetWidth; })()`));
+	await tap(rack, 'sd');
+	check('a tap is heard with the song stopped', await heard());
+	check('it waits for the red arrow and writes nothing', (await waits(rack)) && (await text()) === SONG, await text());
+	await shot('web-pads-devices');
+	await click(`${rack} .capture-button`);
+	check('the arrow writes it', await written('sd'), await text());
+	check('and nothing waits any more', await shows('no taps', `!document.querySelector('${rack}.tapped')`));
+
+	const from = Date.now();
+	for (let beat = 0; beat < 4; beat++) {
+		await sleep(Math.max(0, from + beat * BEAT - Date.now()));
+		await tap(rack, 'hh');
+	}
+	await click(`${rack} .capture-button`);
+	check('four even taps are four beats', await written('hh*4'), await text());
+
+	await go('session');
+	await shows('the clip', `!!document.querySelector('.session .slot')`);
+	await js(`document.querySelector('.session .slot').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
+	const clip = '.clip-window .clip-editor';
+	await shows('the steps', `!!document.querySelector('${clip} .seq')`);
+	await click(`([...document.querySelectorAll('.clip-window-views button')].find((one) => one.textContent === 'Pads'))`);
+	check('the clip has its pads beside the steps', await shows('the pads', `document.querySelectorAll('${clip} .pad').length === 16 && !document.querySelector('${clip} .seq')`));
+	check('they are large', await js(`(() => { const { width, height } = ${pad(clip, 'cp')}.getBoundingClientRect(); return width > 70 && height > 70; })()`));
+	await click('.strip .play');
+	await shows('the song', `/\\d\\.\\d/.test(document.querySelector('${clip} .readout').textContent)`, 20_000);
+	await tap(clip, 'cp');
+	check('a tap over the song waits too', (await waits(clip)) && !(await text()).includes('cp'), await text());
+	await shot('web-pads-clip');
+	await click(`${clip} .capture-button`);
+	check('and goes where it was played', await written('cp'), await text());
+
+	await click(`${clip} .tool.rec`);
+	await shows('the recording', `!!document.querySelector('${clip} .rec-status.live')`, 20_000);
+	await tap(clip, 'oh');
+	check('a take that is armed records the taps', await written('oh'), await text());
+	await click('.strip .stop');
+	await click('.clip-window-close');
+}

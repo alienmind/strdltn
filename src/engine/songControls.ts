@@ -11,6 +11,7 @@ import { initMidi, midiMessage, midiStopped } from '../webview/midi';
 import { Launches, type LaunchesScheduler } from '../webview/launches';
 import { labelNotes, type TaggedPattern, tagParts } from '../webview/partTags';
 import { previewFirmwares } from '../webview/songFirmware';
+import { playTap } from '../webview/padTap';
 import { playPreview, type PreviewScheduler } from '../webview/songPreview';
 import type { Sliders } from './stage';
 
@@ -110,6 +111,8 @@ export class SongControls {
 				return setMasterLimiter(message.on);
 			case 'preview':
 				return playPreview(message.name, message.index, message.level, { scheduler: this.deps.scheduler, log: (line) => console.info(line), firmware: previewFirmwares });
+			case 'tap':
+				return playTap(message, this.deps.scheduler(), (line) => console.info(line));
 			case 'device':
 			case 'meters':
 			case 'spectrum':

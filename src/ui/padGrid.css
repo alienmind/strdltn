@@ -1,0 +1,44 @@
+/* The pads of a Drum Rack (padGrid.ts). A pad of a sound the pattern has no row for is dark; a pad in use is lit in the
+   part's color. The pages that show them have rules for every button, so each rule names the grid too. */
+.pads { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.pads .pad {
+	--pad: var(--track-color, var(--strdltn-solo));
+	position: relative;
+	isolation: isolate;
+	min-width: 0;
+	min-height: 0;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 2px;
+	padding: 0 5px;
+	border: 1px solid var(--strdltn-line-strong);
+	border-radius: 5px;
+	color: var(--strdltn-dim);
+	background: linear-gradient(180deg, var(--strdltn-raised-top), var(--strdltn-raised));
+	box-shadow: inset 0 1px 0 var(--strdltn-glint), 0 1px 2px var(--strdltn-drop);
+	overflow: hidden;
+	/* A finger on a pad plays: it does not scroll, select or zoom. */
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+	-webkit-tap-highlight-color: transparent;
+}
+.pads .pad.on {
+	color: var(--strdltn-text);
+	border-color: color-mix(in srgb, var(--pad) 70%, var(--strdltn-line-strong));
+	background: linear-gradient(180deg, color-mix(in srgb, var(--pad) 26%, var(--strdltn-raised)), color-mix(in srgb, var(--pad) 12%, var(--strdltn-raised)));
+}
+/* The light of a pad that sounds (flash.ts), under its text. */
+.pads .pad::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; opacity: 0; pointer-events: none; background: linear-gradient(180deg, color-mix(in srgb, var(--pad) 82%, var(--strdltn-white)), var(--pad)); box-shadow: inset 0 0 10px color-mix(in srgb, var(--strdltn-white) 45%, transparent); }
+@media (hover: hover) { .pads .pad:hover:not(:disabled) { border-color: var(--strdltn-text); } }
+.pads .pad:active:not(:disabled) { background: var(--pad); color: var(--strdltn-on-accent); }
+.pads .pad.empty { border-color: var(--strdltn-line); background: var(--strdltn-well); box-shadow: none; }
+.pad-sound { font-size: 10px; font-weight: 600; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pad-note { font-size: 8px; line-height: 1; opacity: .7; }
+
+/* Writes what was tapped: dim with nothing to write, red while taps wait. */
+.capture-button { display: inline-flex; align-items: center; justify-content: center; color: color-mix(in srgb, var(--strdltn-rec) 45%, var(--strdltn-dim)); }
+.capture-button path { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.tapped .capture-button { color: var(--strdltn-rec); border-color: var(--strdltn-rec); }

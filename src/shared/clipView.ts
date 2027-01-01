@@ -3,6 +3,7 @@
 // writes it into the song's text. See "Clip editors" in doc/ARCHITECTURE.md.
 import type { ClipKind } from './clip.ts';
 import type { DrumGroup } from './drumScene.ts';
+import type { PadView } from './padTaps.ts';
 import type { NoteStyle, PlayedNote, RollNote } from './pianoroll.ts';
 import type { SampleFile } from './sampleClip.ts';
 import type { Drums } from './steps.ts';
@@ -46,6 +47,10 @@ export interface ClipModel {
 	/** Drums: every drum part of the song in the scene of song bar `scene`, this part's group selected. */
 	groups?: DrumGroup[];
 	scene?: number;
+	/** Drums: the pads of the part's Drum Rack. */
+	pads?: PadView[];
+	/** The pads were tapped and the taps are not written yet. */
+	tapped?: boolean;
 }
 
 /** What a recording shows in the tab: its phase, the count-in, and the notes or hits heard so far. */
@@ -107,6 +112,9 @@ export type FromClip =
 	| { type: 'record'; on: boolean; snap: number }
 	/** A key of the computer keyboard as a MIDI note, while a recording is armed. */
 	| { type: 'key'; pitch: number; on: boolean }
+	/** A pad played by hand, and what was tapped last written into the clip. */
+	| { type: 'tap'; sound: string }
+	| { type: 'capture' }
 	/** The Z/X octave shift of the computer keyboard. */
 	| { type: 'octave'; octave: number }
 	/** "Render .mid" of the toolbar: this part to a MIDI file. */

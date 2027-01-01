@@ -24,6 +24,7 @@ import { viewMessageProblem } from '../shared/viewMessages';
 import { onStrudelSelection } from './editorSelection';
 import type { MachineControls } from './machine';
 import type { MidiBridge } from './midi';
+import type { PadTaps } from './padTaps';
 import { RackAsk } from './rackAsk';
 import { LENS_CYCLES, RackLens } from './rackLens';
 import type { Session } from './session';
@@ -44,8 +45,8 @@ export interface RackActions {
 	post(message: ToDevices): void;
 	/** The piano roll or step sequencer of a part, over the Devices view. */
 	openClip(document: Song, chain: number): void;
-	/** Plays a sound once, by its name in the sound list (`RolandTR909_bd`, `bd`). */
-	preview(name: string): void;
+	/** The pads played by hand. */
+	taps(): PadTaps;
 	/** The sound list: the drum machines that have a part's sounds, and the pads of a drum machine. */
 	catalog(): readonly CatalogItem[];
 	/** MIDI map mode of every Rack (`mapMode`: MAP of Music Controls, Escape in the page), REC IN, and the part armed. */
@@ -302,7 +303,7 @@ export class RackHost {
 		const armed = this.actions.machine.armedPart();
 		const ccs = Object.fromEntries((this.model?.sliders ?? []).flatMap((s) => (s.knob === undefined ? [] : [[s.index, s.knob] as const])));
 		const pads = this.drums.has(chain) ? readPads(document.text, chain) : {};
-		return { ...(armed?.uri === document.key && armed.chain === chain ? { armed: armed.phase } : {}), ...(Object.keys(pads).length ? { pads } : {}), ...(Object.keys(ccs).length ? { ccs } : {}) };
+		return { ...(armed?.uri === document.key && armed.chain === chain ? { armed: armed.phase } : {}), ...(Object.keys(pads).length ? { pads } : {}), ...(this.actions.taps().waiting(document, chain) ? { tapped: true } : {}), ...(Object.keys(ccs).length ? { ccs } : {}) };
 	}
 
 	private clipKey(document: Song, part: string): string {
@@ -342,7 +343,8 @@ export class RackHost {
 		return this.viewOf(this.rack);
 	}
 
-	private send(): void {
+	/** The Racks as they were read last, with what changed beside the code. */
+	send(): void {
 		this.actions.post({ type: 'racks', racks: this.racks.flatMap((rack) => this.viewOf(rack) ?? []) });
 	}
 
@@ -469,6 +471,10 @@ export class RackHost {
 				return this.write(document, text, `distort type ${message.distType}`, distortTypeEdits(text, chain, message.card, message.distType, this.actions.signatures()));
 			case 'rackExpand':
 				return void this.actions.openClip(document, chain);
+			case 'rackTap':
+				return void this.actions.taps().tap(document, chain, message.sound);
+			case 'rackCapture':
+				return void this.actions.taps().capture(document, chain, message.clip);
 			case 'rackPad':
 			case 'rackStep':
 			case 'rackClip':
@@ -505,14 +511,8 @@ export class RackHost {
 	private async drumMessage(document: Song, text: string, target: Rack, message: Extract<FromDevices, { type: 'rackPad' | 'rackStep' | 'rackClip' | 'rackBank' }>): Promise<RackWrite | undefined> {
 		const chain = target.chain;
 		switch (message.type) {
-			case 'rackPad': {
-				// A pad turns its row on (and is heard) or off; a part the Sequence cannot write only plays the sound.
-				const drums = this.drums.get(chain);
-				const bank = drums?.drumRack.bank;
-				if (!drums?.drumRack.sounds.includes(message.sound)) this.actions.preview(bank ? `${bank}_${message.sound}` : message.sound);
-				if (!drums?.sequence.editable) return undefined;
+			case 'rackPad':
 				return this.write(document, text, `pad ${message.sound}`, sequenceEdits(text, chain, message.clip, { pad: message.sound }));
-			}
 			case 'rackStep':
 				return this.write(document, text, `step ${JSON.stringify(message.change)}`, sequenceEdits(text, chain, message.clip, message.change, this.drums.get(chain)?.sequence.rows));
 			case 'rackClip': {

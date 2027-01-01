@@ -41,7 +41,7 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	private knobs?: { document: Song; version: number; ccs: ReadonlySet<number> };
 	private readonly ends: Disposable[];
 
-	constructor(private readonly p: Pick<Parts, 'controlSurfaces' | 'devices' | 'edits' | 'machine' | 'midi' | 'mixer' | 'mixerPlace' | 'rack'>) {
+	constructor(private readonly p: Pick<Parts, 'controlSurfaces' | 'devices' | 'machine' | 'midi' | 'mixer' | 'mixerPlace' | 'padTaps' | 'rack'>) {
 		this.view.sight('faders', p.mixerPlace.visible);
 		this.view.sight('devices', p.devices.visible);
 		this.ends = [
@@ -186,8 +186,9 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	}
 
 	hit(sound: string): void {
-		const bank = this.racks.find((r) => r.name === this.padsOf)?.drums?.drumRack.bank;
-		this.p.edits.previewSound(bank ? `${bank}_${sound}` : sound, 0);
+		const document = this.p.mixer.front();
+		const rack = this.racks.find((r) => r.name === this.padsOf);
+		if (document && rack) this.p.padTaps.tap(document, rack.chain, sound);
 	}
 
 	private play(part: string | undefined): void {

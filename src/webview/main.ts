@@ -39,6 +39,7 @@ import { askWithOwn, installOwnNames } from './ownNames';
 import { explained, SongProblems } from './songProblems';
 import { caretReport } from './caretReport';
 import { isLaunchMessage, Launches } from './launches';
+import { playTap } from './padTap';
 import { playPreview } from './songPreview';
 import { PartHaps } from './partHaps';
 import { labelNotes, tagParts } from './partTags';
@@ -199,6 +200,9 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			break;
 		case 'preview':
 			void preview(message.name, message.index, message.level);
+			break;
+		case 'tap':
+			if (sound.here) void withAudio(() => playTap(message, mirror?.repl?.scheduler, (line) => log('info', line)));
 			break;
 		case 'insert':
 			insert(message);
@@ -621,12 +625,7 @@ function play(): Promise<void> {
 	});
 }
 
-/**
- * Plays one sound once, the way the sounds tab of strudel.cc does. While the song plays,
- * the sound starts on the next beat and lasts one beat, so a synth or a sample can be
- * tried against the music, as the preview of Live does with "Raw" off. One cycle is a bar
- * of four beats, the same rule the firmware clock uses.
- */
+/** Plays one sound once, on the next beat of a song that plays (src/webview/songPreview.ts). */
 function preview(name: string, index: number, level: number): Promise<void> {
 	// A silent page: the preview plays in the engine page.
 	return !sound.here ? Promise.resolve() : withAudio(() => playPreview(name, index, level, { scheduler: () => mirror?.repl?.scheduler, log: (line) => log('info', line), firmware: previewFirmwares }));

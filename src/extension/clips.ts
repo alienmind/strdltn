@@ -1,5 +1,6 @@
 import { type Disposable, type Log, notices, project, type Song, songs } from '#host';
 import { laneKey } from '../shared/arrangement';
+import type { CatalogItem } from '../shared/catalog';
 import { type MixerChain, readChains } from '../shared/chains';
 import { type ClipSource, readClipSource, type TextEdit } from '../shared/clip';
 import { buildClipModel } from '../shared/clipModel';
@@ -15,11 +16,14 @@ import type { SampleFile } from '../shared/sampleClip';
 import { scaleLockEdits, scaleUnlockEdits } from '../shared/scaleLock';
 import { withSongScale } from '../shared/songScale';
 import { drumPartEdits } from '../shared/rack/drums';
+import { padViews } from '../shared/rack/padViews';
 import { viewMessageProblem } from '../shared/viewMessages';
+import { ArmSurface } from './armSurface';
 import { ClipRecorder } from './clipRecorder';
 import type { MachineControls } from './machine';
-import type { ClipSurface, ClipTab } from './clipTab';
+import { type ClipSurface, type ClipTab, RECORD_LATENCY } from './clipTab';
 import type { MidiBridge } from './midi';
+import type { PadTaps } from './padTaps';
 import { applyEdits } from './textEdits';
 
 export interface ClipActions {
@@ -42,38 +46,14 @@ export interface ClipActions {
 	renderMidi(document: Song, label: string): void;
 	/** A place to draw the editor of a part, closing the one that was open: the popup over the song's viewport. Undefined without a page. */
 	surface(document: Song, title: string, chain: number, clip?: string): ClipSurface | undefined;
+	/** The pads played by hand, and the sound list for the sounds of a drum machine. */
+	taps(): PadTaps;
+	catalog(): readonly CatalogItem[];
 	/** Another drum part's group was clicked in the step sequencer, so that part is edited now: the Rack follows. */
 	selected(document: Song, chain: number): void;
 }
 
 export type { ClipSurface } from './clipTab';
-
-/**
- * Where a part armed by its A button records with no editor open: it draws nothing, and the end of the take (the
- * `record` view going off) closes it. An editor opened on the part meanwhile takes its place.
- */
-class ArmSurface implements ClipSurface {
-	readonly visible = false;
-	private closed?: () => void;
-
-	post(message: ToClip): void {
-		if (message.type === 'record' && message.view.phase === 'off') this.close();
-	}
-
-	reveal(): void {}
-
-	onMessage(): void {}
-
-	onClose(listener: () => void): void {
-		this.closed = listener;
-	}
-
-	close(): void {
-		const closed = this.closed;
-		this.closed = undefined;
-		closed?.();
-	}
-}
 
 /**
  * The clip editor of one part, in a popup over the song's viewport: a piano roll for a melody, a step sequencer with an
@@ -256,10 +236,28 @@ export class ClipEditors {
 	}
 
 	/** The song's cycle now, from the last clock of the engine; undefined while it does not play. */
-	private cycleNow(document: Song): number | undefined {
+	private cycleNow(document: Song, at = Date.now()): number | undefined {
 		const clock = this.clocks.get(document.key);
 		if (!clock || !this.actions.isPlaying(document)) return undefined;
-		return clock.cycle + ((Date.now() - clock.at) / 1000) * clock.cps;
+		return clock.cycle + ((at - clock.at) / 1000) * clock.cps;
+	}
+
+	/** The cycle a hand hears at `at`, as a recording counts it, and the cycles a second. */
+	heard(document: Song, at: number): { cycle: number; cps: number } | undefined {
+		const cycle = this.cycleNow(document, at);
+		const cps = this.clocks.get(document.key)?.cps ?? 0;
+		return cycle === undefined ? undefined : { cycle: cycle - RECORD_LATENCY * cps, cps };
+	}
+
+	/** A pad tapped: the take armed on its part takes it. False: none is armed there. */
+	recordTap(document: Song, chain: number, sound: string, at: number): boolean {
+		const tab = [...this.tabs].find((t) => t.recording && t.document === document && this.find(t, document.text)?.chain === chain);
+		if (tab) this.recorder.tap(tab, sound, at);
+		return !!tab;
+	}
+
+	tapsChanged(document: Song): void {
+		for (const tab of this.tabs) if (tab.document === document) this.send(tab, true);
 	}
 
 	/** An evaluation of the song ended: ask again what each of its parts plays. */
@@ -385,6 +383,9 @@ export class ClipEditors {
 				return this.recorder.arm(tab, message);
 			case 'key':
 				return this.recorder.take(tab, message.pitch, message.on ? KEY_VELOCITY : 0, message.on, Date.now());
+			case 'tap':
+			case 'capture':
+				return this.padMessage(tab, message);
 			case 'octave':
 				tab.octave = message.octave;
 				return this.recorder.sendRecord(tab);
@@ -428,6 +429,14 @@ export class ClipEditors {
 				this.output.line(`clip: ${message.message}`);
 				return;
 		}
+	}
+
+	/** A pad of the clip window played, or what was tapped last kept. */
+	private async padMessage(tab: ClipTab, message: Extract<FromClip, { type: 'tap' | 'capture' }>): Promise<void> {
+		const chain = this.find(tab, tab.document.text)?.chain;
+		if (chain === undefined) return;
+		if (message.type === 'tap') return this.actions.taps().tap(tab.document, chain, message.sound);
+		await this.actions.taps().capture(tab.document, chain, tab.clip, tab.steps);
 	}
 
 	/** A step of another drum part's group: that part becomes the tab's part, then its clip is written. */
@@ -563,7 +572,9 @@ export class ClipEditors {
 		const song = tab.document.name;
 		const built = buildClipModel({ song, text, source, span, from: tab.from, stringFrom: at, cycles: this.cyclesOf(tab, source), played: tab.played, rows: tab.rows, steps: tab.steps, follow: tab.follow, ...(withGroups && source.kind === 'drums' ? this.scene(tab, text, chain, source) : {}) });
 		tab.rows = built.rows;
-		return built.model;
+		if (source.kind !== 'drums' || !withGroups) return built.model;
+		const pads = padViews(text, chain, source.bank, built.model.drums?.rows.map((row) => row.sound) ?? [], this.actions.catalog());
+		return { ...built.model, pads, tapped: this.actions.taps().waiting(tab.document, chain) };
 	}
 
 	private post(tab: ClipTab, message: ToClip): void {

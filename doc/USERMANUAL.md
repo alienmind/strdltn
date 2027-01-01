@@ -573,6 +573,9 @@ click on its clip in the Arrangement or the Clips view, or **Edit the clip** in 
 - **Step sequencer:** a row per drum. + under the part's name adds a row for another sound, - takes the selected row out. A click sets or clears a step; a step can have a chance, and a row can be a Euclid ring.
   Four small buttons are beside each name: how many steps the row has before it starts again (rows of different lengths make a polyrhythm), its
   direction (forward, backward, alternate, random), **M** and **S**, for this row alone. The Sequence of the Devices shows them too, **Expand** opens them.
+- **Pads**, beside Steps and Code of a drum part: the sounds of the drum machine to play with your fingers, the mouse or the pads of a controller. A tap sounds
+  at once. While the part records, it is written. Else nothing is written, but the last bar you tapped is remembered: the **red arrow** adds it to
+  the clip, on the grid. Play freely, and keep it only when it was good. It works with the song stopped too, then your first tap is step 1.
 - **Rec** records your MIDI keyboard, or the computer keyboard from A to K, into the part after a bar of count-in, on the
   grid. REC IN and OVR in Music Controls say from where, and whether it adds or replaces.
 - **Render part .mid** writes the part as a MIDI file.
@@ -679,7 +682,7 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
 - **Encoders** (Push) and **knobs** (Launchkey) follow the view you used last: the levels of the parts with the Faders, the knobs of the
   picked device with the Devices. On Push, Mix and Device change the view, the buttons over the display pick a device, and Page left and
   right show its next controls. A knob of the Launchkey that a song uses with `.knob(21)` to `.knob(28)` stays with the song.
-- **Drum pads.** Click the title Drum Rack in the Devices: the pads play its sounds. A click elsewhere gives them back to the clips.
+- **Drum pads.** Click the title Drum Rack in the Devices: the pads play its sounds. The red arrow of the card keeps what you played. A click elsewhere gives them back to the clips.
 - **Push's screen** shows the picked device or the levels. In VS Code it needs nothing. On the web it works in Chrome and Edge: click
   "Push screen" in the status line once and pick the device.
 
@@ -699,6 +702,8 @@ order of the sound:
 
 | Do | What happens |
 |---|---|
+| Tap a pad of the Drum Rack | It sounds. While the part records, it is written; else the red arrow on the card adds the last bar you tapped |
+| Right-click a pad | Adds a row for its sound to the Sequence, or takes the row out |
 | Turn a knob on a `slider(...)` | The sound changes at once, the number in the code a moment later |
 | Turn a knob on a plain number | The code changes when you let go. Right click, **Pin as slider**, makes it a slider |
 | Right-click a knob, **Modulate (LFO)** | A wave moves the knob: pick its shape, its rate in cycles and its range. Right-click again to change it or to take it out |

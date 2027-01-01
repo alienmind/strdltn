@@ -4,13 +4,15 @@
 import type { RackView } from '../devices.ts';
 
 /**
- * The view with every place in the code set to 0: a call's and an argument's `from` and `to`, a missing argument's
+ * The view without `tapped`, which the page shows with no redraw: a pad must stay under the finger that plays it. And
+ * with every place in the code set to 0: a call's and an argument's `from` and `to`, a missing argument's
  * `insert.at`, a bypassed card's `comment`. The page writes by card and param, not by offset. A `from`, `to` or `at`
  * anywhere else (a pad named `at`) is data the page draws, and counts.
  */
 function withoutOffsets(view: RackView): RackView {
 	return {
 		...view,
+		tapped: undefined,
 		cards: view.cards.map((card) => ({
 			...card,
 			calls: card.calls.map((call) => ({ ...call, from: 0, to: 0, ...(call.followed ? { followed: { ...call.followed, after: 0 } } : {}) })),

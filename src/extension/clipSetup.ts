@@ -34,6 +34,8 @@ export function setupClips(p: Parts): Disposable[] {
 			const page = sessions.find(document.place, 'editor');
 			return page && p.clipSlot.open(page, title, chain, clip);
 		},
+		taps: () => p.padTaps,
+		catalog: () => p.browser.all(),
 		selected: (document, chain) => p.rack.select(document, chain),
 	});
 	p.midiExport = new MidiExport(p.output, (document) => p.transport.engineFor(document));

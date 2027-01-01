@@ -27,7 +27,7 @@ async function panelFold(t: Ctx, out: Results): Promise<void> {
 	expect('D1', 'the third click opens it again', [classes(states[3]).join(' '), width(states[3])], [classes(states[0]).join(' '), width(states[0])]);
 }
 
-/** X40 and X41: a dark pad adds its row and `// @drums`; every row has the same height; the pad again takes it out. */
+/** X40, X41 and PAD1: a tap on a pad writes nothing until the red arrow; its menu adds its row with `// @drums` and takes it out; every row has the same height. */
 async function pads(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 	const { textLf, changes, rackShow, shot, expect, expectTrue, expectMatch } = t;
 	await rackShow(file, '$kick');
@@ -35,8 +35,19 @@ async function pads(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 	const index = (all.read?.elements ?? []).findIndex((e) => e.text.startsWith('sd') && !e.classes.includes('on'));
 	out.pads = (all.read?.elements ?? []).map((e) => `${e.text}${e.classes.includes('on') ? '*' : ''}`);
 	if (index < 0) throw new Error('no dark sd pad on the kick');
-	const added = await changes(() => textLf(file), () => gesture(t, '.pad', [{ click: true }], { nth: index }), 3000);
-	expectMatch('X40', 'the sd pad writes // @drums sd (its row has no hit yet) above $kick', added, /\/\/ @drums sd\n\$kick:/);
+	const before = await textLf(file);
+	const tapped = await gesture(t, '.pad', [{ click: true }], { nth: index, read: { selector: '.rack.tapped .capture-button' }, until: (g) => (g.read?.count ?? 0) > 0 });
+	expect('PAD1', 'a tap on a pad waits for the red arrow', [tapped.read?.count, (await textLf(file)) === before], [1, true]);
+	const captured = await changes(() => textLf(file), () => gesture(t, '.capture-button', [{ click: true }]), 3000);
+	expectMatch('PAD1', 'the arrow writes the tap into $kick', captured, /\$kick:.*\bsd\b/);
+	await t.restore(file, before);
+	await lookUntil(t, '.pad', (g) => !(g.read?.elements ?? [])[index]?.classes.includes('on'), 3000);
+	const row = async () => {
+		await gesture(t, '.pad', [{ rightclick: true }], { nth: index, read: { selector: '.menu .menu-item' }, until: (g) => (g.read?.count ?? 0) > 0 });
+		return gesture(t, '.menu .menu-item', [{ click: true }]);
+	};
+	const added = await changes(() => textLf(file), row, 3000);
+	expectMatch('X40', 'the menu of the sd pad writes // @drums sd (its row has no hit yet) above $kick', added, /\/\/ @drums sd\n\$kick:/);
 	// The Rack is read again a moment after the write, then drawn.
 	const rows = await lookUntil(t, '.seq-row', (g) => (g.read?.count ?? 0) >= 2, 3000);
 	const heights = (rows.read?.elements ?? []).map((e) => e.rect.h);
@@ -44,8 +55,8 @@ async function pads(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 	expectTrue('X40', 'an sd row comes under bd', heights.length >= 2);
 	expect('X41', 'every row of the Sequence has the same height', new Set(heights).size, 1);
 	await shot('gesture-pad-added');
-	const removed = await changes(() => textLf(file), () => gesture(t, '.pad', [{ click: true }], { nth: index }), 3000);
-	expectTrue('X40', 'the second click takes sd out, and the list with it', !/\/\/ @drums/.test(removed));
+	const removed = await changes(() => textLf(file), row, 3000);
+	expectTrue('X40', 'the menu again takes sd out, and the list with it', !/\/\/ @drums/.test(removed));
 }
 
 /** X20, X22 and P21: a Sequence cell writes the string, a card folds and unfolds, Expand opens the editor and Escape closes it. */

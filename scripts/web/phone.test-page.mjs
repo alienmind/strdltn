@@ -1,6 +1,7 @@
 // The web editor on a phone: one thing fills the page, the bar at the bottom changes it, Play is always in sight, and a
 // finger launches clips and turns knobs.
 import { until } from './chrome.mjs';
+import { testPads } from './pads.test-page.mjs';
 
 export async function testPhone(tab, base, check) {
 	const { js, click, shot, send, load, press } = tab;
@@ -119,6 +120,7 @@ export async function testPhone(tab, base, check) {
 	await tab.type('mine.strudel');
 	await press('Enter', 'Enter', 0, '\r');
 	check('a new file shows, as code: it has no clips', (await shows('its name', `document.querySelector('.phone-name').textContent.includes('mine')`)) && (await only('songs')) && (await shows('code', `document.querySelector('.phone-view.active')?.dataset.view === 'code'`)));
+	await testPads(tab, { touch, middle, shows, go, check });
 	await row('.phone-name', 'On My Way');
 	check('the list of open files goes back to the demo', await shows('the demo', `document.querySelector('.phone-name').textContent.includes('On My Way')`));
 

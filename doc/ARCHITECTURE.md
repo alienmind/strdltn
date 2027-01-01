@@ -197,7 +197,8 @@ The command posts `editorAction` to the webview, which runs `openSearchPanel` or
 | host -> webview | `play`, `stop` | A VS Code command was run |
 | host -> webview | `samples {samples}` | The samples folder changed. Register the new map |
 | host -> webview | `packs {packs}` | The remote sample packs of the song, with the cached copy of the ones we have |
-| host -> webview | `preview {name, index}` | Play one sound once |
+| host -> webview | `preview {name, index}` | Play one sound once, on the next beat while a song plays |
+| host -> webview | `tap {part, sound, bank?}` | Play a pad at once, with the sound of its part. See "Pads played by hand" |
 | host -> webview | `insert {text}` | Insert into the Strudel editor, by `insertPlan` (below); the page answers `inserted {part}` |
 | host -> webview | `slider {index, value}` | Move a slider of the stage, as a drag would |
 | host -> webview | `sliderValue {index, from, value, auto?}` | Move a slider as a fader does; `auto` for automation playback: the code is not written. See "Automation" |
@@ -2288,14 +2289,14 @@ Sequence (the pads pick the rows), and skips the claimed cards in the chain. The
 (`src/shared/generator.ts`) from the sound list, in General MIDI order; with no bank it is the plain drum sounds. The
 sound list names a bank in lower case (`rolandtr909_bd`), so the bank is matched in any case (measured: an exact match
 gave an empty kit). Up to 16 pads: the kit, then any sound in use it lacks; a sound in use always keeps its pad. A pad
-in use takes the part's color, the others are dark. A click sends `rackPad {sound, clip?}`: a sound without a row is
-heard and gets one, a sound with a row loses it and its hits (`sequenceEdits` with `{pad}`, `padEdits`). A row with
+in use takes the part's color, the others are dark. A press plays the pad ("Pads played by hand", below). Its right-click menu
+sends `rackPad {sound, clip?}`: a sound without a row gets one, a sound with a row loses it and its hits (`sequenceEdits` with `{pad}`, `padEdits`). A row with
 no hit has no form in mini-notation, so the rows without a hit are listed in `// @drums sd hh` above the part
 (`findTagComment` and `tagCommentEdit` of `src/shared/tagComment.ts`, which `// @color` uses too); `withListed` adds an
 empty row for each listed sound the string does not play, after the string's own rows so the string keeps its order.
 Every pad or step edit rewrites the list with the rows left without a hit (`withEmptyList`), so a step click that takes
 a row's last hit adds it to the list and the row stays, and the comment goes when every row has a hit. Pads match rows
-by `drumBase()` (`padInUse`): a `bd:3` or `BD` row is the kit's `bd` pad, lit, and a click on it removes that row. The Sequence's rows are all 22 px high and scroll, with a thin bar, when there are more than fit.
+by `drumBase()` (`padInUse`): a `bd:3` or `BD` row is the kit's `bd` pad, lit, and its menu removes that row. The Sequence's rows are all 22 px high and scroll, with a thin bar, when there are more than fit.
 The step sequencer opened by Expand does not read `// @drums` yet.
 The Sequence card (the `s` component) shows the string as a grid, a row per sound and a cell per step (a beat every 4);
 a click on a cell sends `rackStep {change: {row, step}, clip?}` and the wheel on an Euclid row's ring
@@ -2306,7 +2307,7 @@ A part in clip form shows one clip: the one a tab picked (`rackClip {clip}`, kep
 each new bar while a shown Sequence follows the song. A click on the lit tab follows again. The step that plays is lit (`stepAt` in
 `src/shared/rack/hits.ts`). A drum part built by code
 (`stack(...)`) shows the Sequence read-only with the reason. Expand opens the step sequencer popup as before. The Drum
-Rack card (the `bank` component) has the machine button (`rackBank`, `bankEdits`) and a pad per sound (`rackPad`, its
+Rack card (the `bank` component) has the machine button (`rackBank`, `bankEdits`) and a pad per sound (its
 General MIDI note shown). A melody keeps its `s` card as its sound, and its Notes card first; the
 Notes card of a part that starts with rests is drawn from the bar of its first note (`from` in
 `src/shared/generator.ts`). The separate Euclid cards
@@ -2441,7 +2442,7 @@ button with a menu; a pick sends `rackText` and `rackTextEdits` writes the name.
 | `midi` | `midi`, `midichan`: the MIDI out card | The MIDI button of the Rack's head |
 | `note` | - | The Notes card of a melody part (`note(...)`, `n(...)`) and its Expand to the piano roll |
 | `s` | A drum part's `s` or `sound` (`readDrumPart` of `drums.ts`) | The Sequence card of a drum part (the grid with Euclid rings, clip tabs, Expand to the step sequencer); a melody's `s` card, and the firmware panel's place after one that names `fm1:` |
-| `bank` | A drum part's `bank` (`drums.ts`) | The Drum Rack card: the drum machine button and a pad per sound of the machine; a pad turns its Sequence row on or off |
+| `bank` | A drum part's `bank` (`drums.ts`) | The Drum Rack card: the drum machine button and a pad per sound of the machine; a press plays it, its menu adds or takes out its Sequence row, the red arrow writes what was tapped |
 | `_scope` | - | The scope card of `_scope`, `scope`, `tscope`; the Output card of a Rack without one |
 
 The model's file declares a `RackComponentSpec` (`types.ts`): `method`, and its `cards`, each with a `kind` (the card's
@@ -2567,6 +2568,26 @@ cannot be chosen by L. L is lit while the part has `.midiin` (`liveChains` for t
 Rack). A arms the part's recording with no editor open (`ClipEditors.armPart`, see "Recording into a clip"); it is red
 while armed and blinks during the count-in (`RackView.armed`, `parts {live, armed}` to the Faders page, both from
 `MachineControls.armedPart`).
+
+**Pads played by hand.** The pads of the Drum Rack card, the Pads look of the clip window (`src/clip/pads.ts`) and the drum
+pads of a control surface are one instrument. `padGrid` (`src/ui/padGrid.ts`) draws them and plays on `pointerdown`, not on a click,
+so two fingers play two pads. The Rack sends `rackTap`, the clip window `tap`, a surface calls `PadTaps.tap`
+(`src/extension/padTaps.ts`) itself; all end there. It does three things:
+
+1. It sends `tap {part, sound, bank?}` to the engine that plays the song. `playTap` (`src/webview/padTap.ts`) plays it at once:
+   `preview` waits for the next beat, which is right for the Browser and wrong for a hand. `tapValue` (`src/shared/padSound.ts`) copies the
+   value of a note the part plays near that cycle, so the pad has the part's filter, gain and room, and changes the sound alone. A sample that took over
+   a second to load is not played: it would come out of place.
+2. While the part records, it hands the tap to `ClipRecorder.tap`, which takes it as a note of the take. Overdub decides as for a
+   keyboard: on adds, off replaces.
+3. Else it remembers the tap. Nothing is written until the red arrow (`rackCapture`, or `capture` of the clip window) calls
+   `PadTaps.capture`. `RackView.tapped` and the clip model's `tapped` light the arrow.
+
+`tappedHits` (`src/shared/padTaps.ts`) turns the taps into steps. It takes the last bar tapped; a pause over 2.5 s starts again. With the song
+playing the place of a tap is the cycle that was heard. With the song stopped the first tap is step 1, and the tempo of the hand is
+fitted within a factor of 1.5 of the song's, with a cost for hits off the beat: without that cost four slow even taps were read as
+steps 1, 6, 11 and 16. `addHits` adds the hits to the pattern and takes none out, with a new row for a pad that had none. A note of a
+MIDI keyboard plays through the part as before and is not remembered.
 
 **Pads by MIDI note.** A drum part's pads are played by the note in `// @pads bd=36 sd=38` above the part
 (`src/shared/padMap.ts`: `readPads`, `padsEdits`, one key plays one pad), else by General MIDI. `padNotes` of
@@ -5171,7 +5192,8 @@ edit. A control that follows a pattern does not turn, and the status bar says wh
 with pickup, but a pot the song has a `.knob(cc)` for stays with the song, and so do all while MIDI learn or MIDI map waits.
 
 **The pads of a Drum Rack.** A click on the title of the Drum Rack gives the pads to its sounds: the 4 x 4 pads at the bottom left of
-a Push, both halves of a Launchkey. A hit plays the sound, it is not written. A click elsewhere, Escape or the caret in
+a Push, both halves of a Launchkey. A hit is a tap as on the screen ("Pads played by hand"): heard at once, recorded while the part
+records, else kept for the red arrow. A click elsewhere, Escape or the caret in
 the editor gives the pads back to the Session.
 
 **The screen of a Push.** The format is that of Ableton's "Push 2 MIDI and Display Interface Manual": 960 x 160 pixels of 16

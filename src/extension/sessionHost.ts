@@ -52,7 +52,10 @@ export function createSessionHost(p: Parts): SessionHost {
 function playbackReports(p: Parts): Partial<SessionHost> {
 	return {
 		// Every engine loads the same packs, so the list of the engine that spoke last is the list.
-		onScopes: (document, scopes) => p.mixer.setScopes(document, scopes),
+		onScopes: (document, scopes) => {
+			p.mixer.setScopes(document, scopes);
+			p.controlSurfaces.scopes(document, scopes);
+		},
 		onClock: (document, clock) => {
 			p.clips.setClock(document, clock);
 			p.rack.clockTick(document, clock.cycle, clock.cps);

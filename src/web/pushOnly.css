@@ -2,7 +2,9 @@
 .push-only { position: fixed; inset: 0; z-index: 50; background: var(--vscode-editor-background); color: var(--vscode-foreground); font: var(--vscode-font-size) var(--strdltn-font); touch-action: none; overscroll-behavior: none; }
 .push-only[hidden], .push-only-back[hidden], .push-only-corner button[hidden] { display: none; }
 .push-only-place, .push-only-place > .view { position: absolute; inset: 0; }
-.push-only-corner { position: absolute; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); display: flex; flex-direction: column; gap: 8px; }
+/* Under the rows beside the Push, which keep that corner free while the buttons are there. */
+.push-only-corner { position: absolute; bottom: max(8px, env(safe-area-inset-bottom)); right: max(8px, env(safe-area-inset-right)); display: flex; flex-direction: column; gap: 8px; }
+.push-only:not(.full) .push-side { padding-bottom: 96px; }
 .push-only.full .push-only-corner { display: none; }
 .push-only-corner button, .push-only-back { min-height: 36px; padding: 0 12px; border: 1px solid var(--vscode-panel-border); border-radius: 6px; background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); font: inherit; cursor: pointer; }
 .push-only-back { position: fixed; z-index: 50; right: 14px; bottom: 34px; font: var(--vscode-font-size) var(--strdltn-font); }

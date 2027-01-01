@@ -33,7 +33,7 @@ export async function testPushOnly({ js, click, shot }, base, { start, text, sho
 }
 
 /** Overwrites the song in front and puts it back. */
-export async function testSurface({ js, click, shot, type }, { text, replaceText, shows, check, press }) {
+export async function testSurface({ js, click, shot, type, mouse }, { text, replaceText, shows, check, press }) {
 	await click(SONG_TAB);
 	const original = await text();
 	await replaceText(SONG);
@@ -43,6 +43,17 @@ export async function testSurface({ js, click, shot, type }, { text, replaceText
 	await press('Enter', 'Enter');
 	check('the virtual Push opens with its pads lit', await shows('the Push', `!!document.querySelector('.push .pad.lit')`, 10_000));
 	check('with its display', await js(`(() => { const canvas = document.querySelector('.push canvas'); return canvas.width > 0 && canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some((value, i) => i % 4 < 3 && value > 100); })()`));
+	// The place beside or above the Push depends on the window: its size is set so that there is one.
+	await js(`document.querySelector('.push-stage').style.cssText = 'position: fixed; inset: auto; left: 0; top: 0; width: 1000px; height: 600px; z-index: 9'`);
+	check('beside it is a row for each part and the master', await shows('the rows', `document.querySelector('.push-stage').dataset.sides === 'beside' && [...document.querySelectorAll('.push-levels .side-row')].filter((row) => row.checkVisibility()).length === document.querySelectorAll('.push-sounds .side-row').length && document.querySelectorAll('.push-levels .side-row').length > 1`), await js(`document.querySelector('.push-levels').innerText`));
+	const before = await text();
+	const [x, y] = await js(`(() => { const box = document.querySelector('.push-levels .side-row:not(.master)').getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; })()`);
+	await mouse(x, y, ['mousePressed']);
+	await mouse(x - 30, y, ['mouseMoved']);
+	await mouse(x - 30, y, ['mouseReleased']);
+	check('a row dragged sideways sets the level in the code', await until('the level', async () => (await text()) !== before && (await text()).includes('slider(')).then(() => true, () => false), await text());
+	await shot('web-virtual-push-rows');
+	await js(`document.querySelector('.push-stage').style.cssText = ''`);
 	const hit = (number) => pressed(js, number);
 	await hit(ADD);
 	check('the plus lights up with its menu', await shows('the menu', `${control(ADD)}.matches('.lit:not(.dim)')`));

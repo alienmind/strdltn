@@ -1,6 +1,7 @@
 // The virtual Push in a tab: a control surface with no hardware. The host plays it as it plays a real one; this page has the hand, the
 // lights and the display. See "The virtual Push" in doc/ARCHITECTURE.md.
 import './surface.css';
+import type { SidePart } from '../shared/surfaceSides.ts';
 import type { ScreenView } from '../shared/controlSurface/screen/view.ts';
 import type { FromVirtualSurface, Skin, SurfaceLights, ToVirtualSurface } from '../shared/virtualSurface.ts';
 import { vscodeApi } from '../ui/dom.ts';
@@ -14,6 +15,7 @@ class SurfacePage {
 	private shown?: MountedSkin;
 	private lights?: SurfaceLights;
 	private view?: ScreenView;
+	private parts?: readonly SidePart[];
 
 	constructor(
 		private readonly root: HTMLElement,
@@ -30,14 +32,23 @@ class SurfacePage {
 			case 'screen':
 				this.view = message.view;
 				return this.shown?.screen(message.view);
+			case 'parts':
+				this.parts = message.parts;
+				return this.shown?.parts?.(message.parts);
+			case 'peaks':
+				return this.shown?.peaks?.(message.peaks);
 		}
 	}
 
 	private mount(skin: Skin): void {
 		this.root.replaceChildren();
-		this.shown = MOUNT[skin](this.root, (messages) => this.post({ type: 'hand', messages }));
+		this.shown = MOUNT[skin](this.root, (messages) => this.post({ type: 'hand', messages }), {
+			level: (column, value) => this.post({ type: 'level', column, value }),
+			pick: (column) => this.post({ type: 'pick', column }),
+		});
 		if (this.lights) this.shown.lights(this.lights);
 		if (this.view) this.shown.screen(this.view);
+		if (this.parts) this.shown.parts?.(this.parts);
 	}
 }
 

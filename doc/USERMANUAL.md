@@ -714,6 +714,7 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
   one you played above them. **Octave** moves the notes up and down. **Session** brings the clips back. **Record** records into the part. **Undo** takes back the last change; with Shift it puts it back.
 - **No Push?** The command **strdltn: Virtual Push** opens one in a tab, with its screen. Click its buttons and pads, drag an encoder up or down or turn the mouse wheel over it.
   Right-click a button to keep it held, such as Mute, Shift or Delete, and again to let it go. The setting `strdltn.virtualSurface.skin` changes it to plain buttons with names.
+  Where the page has space left beside or above the Push, it shows a row for each part: drag a row sideways for its level, tap it to pick the part. The other side shows what each part played in the last seconds.
 - **Push alone, on a tablet.** [push.strdltn.com](https://push.strdltn.com) is the web version as a Push and nothing else, in full screen after the first tap. **Sets** (the first button at the top left) makes a new song or
   opens one of yours, a demo or an example; **Save** keeps a demo you changed as a song of yours. **Editor** shows the code and all other views, and **Push** there goes back. Its songs are kept in
   that browser for that address, apart from those of livecode.strdltn.com; to move them use **Download all** in Files. Any address of the web version does the same with `?push` at its end.

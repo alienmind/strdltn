@@ -1,5 +1,6 @@
 // The page of the virtual Push: what its hand sends, as the bytes of the device, and what it is told to show.
-import { type Checks, listOf, messageProblem, within } from './messageCheck.ts';
+import { type Checks, isIndex, isNumber, listOf, messageProblem, within } from './messageCheck.ts';
+import type { SidePart, SidePeaks } from './surfaceSides.ts';
 import type { ScreenView } from './controlSurface/screen/view.ts';
 
 /** `push`: drawn as the device. `plain`: squares and sliders. */
@@ -14,10 +15,10 @@ export interface SurfaceLights {
 	buttons: [controller: number, value: number][];
 }
 
-export type FromVirtualSurface = { type: 'ready' } | { type: 'hand'; messages: number[][] };
-export type ToVirtualSurface = { type: 'skin'; skin: Skin } | { type: 'lights'; lights: SurfaceLights } | { type: 'screen'; view: ScreenView };
+export type FromVirtualSurface = { type: 'ready' } | { type: 'hand'; messages: number[][] } | { type: 'level'; column: number; value: number } | { type: 'pick'; column: number };
+export type ToVirtualSurface = { type: 'skin'; skin: Skin } | { type: 'lights'; lights: SurfaceLights } | { type: 'screen'; view: ScreenView } | { type: 'parts'; parts: SidePart[] } | { type: 'peaks'; peaks: SidePeaks };
 
 const isByte = within(0, 255);
-const CHECKS: Checks = { hand: { messages: listOf(listOf(isByte)) } };
+const CHECKS: Checks = { hand: { messages: listOf(listOf(isByte)) }, level: { column: isIndex, value: isNumber }, pick: { column: isIndex } };
 
 export const virtualSurfaceProblem = (message: unknown): string | undefined => messageProblem(message, CHECKS);

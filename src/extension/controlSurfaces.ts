@@ -3,7 +3,7 @@
 // messages mean and what its lights show is in src/shared/controlSurface/.
 import { actions, desk, type Disposable, notices, settings, type Song } from '#host';
 import type { SurfaceHost, SurfaceRack } from '../shared/controlSurface/controller';
-import type { Level } from '../shared/controlSurface/levels';
+import { type Level, rangeOf } from '../shared/controlSurface/levels';
 import type { MenuHand } from '../shared/controlSurface/menuHand';
 import type { SurfaceMidi } from '../shared/controlSurface/midiPort';
 import type { RingView } from '../shared/controlSurface/ring';
@@ -14,7 +14,10 @@ import { Surfaces } from '../shared/controlSurface/surfaces';
 import { menuPage } from '../shared/controlSurface/screen/menuPage';
 import { levelsPage, type ScreenView } from '../shared/controlSurface/screen/view';
 import { sliderText } from '../shared/macros';
+import type { ScopeFrame } from '../shared/protocol';
 import type { CellPress } from '../shared/sessionGrid';
+import type { SidePart } from '../shared/surfaceSides';
+import { followMeters } from './meterFollow';
 import type { Parts } from './parts';
 import { BridgeSurfaceMidi } from './surfaceMidi';
 import { surfaceMenu } from './surfaceMenu';
@@ -22,6 +25,8 @@ import { VirtualSurface } from './virtualSurface';
 import { SurfaceScreen } from './surfaceScreen';
 
 const SETTING = 'experimental.controlSurfaces';
+
+const loudest = ([left, right]: NonNullable<ScopeFrame['peak']>): number | null => (left === null ? right : right === null ? left : Math.max(left, right));
 /** For this long a moved slider's live value counts more than its number in the code, which is written after the move. */
 const LIVE_MS = 1000;
 /** The longest wait for the engine to know a slider that was just written. */
@@ -83,6 +88,9 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 			plug: (on) => this.draw(on),
 			hand: (messages) => this.drawn?.midi.hand(this.drawn.device, messages),
 			view: () => this.screenView(),
+			parts: () => this.sideParts(),
+			level: (column, value) => this.setLevel(column, value),
+			pick: (column) => this.selectPart(column),
 		});
 		this.listening = settings.onChange((touches) => {
 			if (touches(`strdltn.${SETTING}`)) this.follow();
@@ -122,6 +130,28 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 
 	private get names(): string[] {
 		return this.all.flatMap((surfaces) => surfaces.names);
+	}
+
+	/** The virtual Push shows what is heard of every part. */
+	get drawsPeaks(): boolean {
+		return this.virtual.open;
+	}
+
+	private sideParts(): SidePart[] {
+		const picked = this.selectedPart();
+		return (this.session()?.parts ?? []).map(({ name, color, muted }, column) => {
+			const level = this.level(column);
+			return { name, muted, picked: column === picked, ...(color ? { color } : {}), ...(level.kind === 'none' ? {} : { level: { ...rangeOf(level), value: level.value } }) };
+		});
+	}
+
+	/** The peaks of the engine, by the labels of the parts. */
+	scopes(document: Song, frames: readonly ScopeFrame[]): void {
+		if (!this.virtual.open || document !== this.p.mixer.front()) return;
+		const peaks = new Map(frames.map(({ chain, peak }) => [chain, peak && loudest(peak)]));
+		const labels = this.p.mixer.labels();
+		const parts = this.session()?.parts ?? [];
+		this.virtual.peaks({ parts: parts.map((_, column) => peaks.get(labels[this.part(column)?.part.chain ?? -1] ?? '') ?? null), master: peaks.get('@master') ?? null });
 	}
 
 	/** What the screen of a Push shows. */
@@ -292,6 +322,8 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 		this.drawn = on ? this.plug(new SimulatedPush()) : undefined;
 		this.fingers.clear();
 		this.ringMoved();
+		// The tab is known to be open or closed after this turn.
+		queueMicrotask(() => followMeters(this.p as Parts));
 		return this.drawn?.device;
 	}
 

@@ -5,6 +5,8 @@ import { el, svgEl } from '../ui/dom.ts';
 import { display } from './display.ts';
 import { asButton, asEncoder, asJog, asPad, type Send } from './hand.ts';
 import { ICONS } from './icons.ts';
+import { sideLayout } from '../shared/surfaceSides.ts';
+import { Sides } from './sides.ts';
 import type { MountSkin } from './skin.ts';
 
 const FIRST_PAD = 36;
@@ -111,8 +113,24 @@ function strip(): SVGElement {
 	return node;
 }
 
-export const pushSkin: MountSkin = (root, send) => {
-	const svg = svgEl('svg', { viewBox: `-14 -14 ${PLATE.width + 28} ${PLATE.height + 28}`, class: 'push' });
+/** The plate and the room for its shadow. */
+const [WIDTH, HEIGHT] = [PLATE.width + 28, PLATE.height + 28];
+
+/** The Push in the middle of its place, with the rows of the parts in what is left. */
+function stageOf(svg: SVGElement, sides: Sides): HTMLElement {
+	const stage = el('div', 'push-stage');
+	stage.append(sides.levels, svg, sides.sounds);
+	new ResizeObserver(() => {
+		const { place, width, side } = sideLayout(stage.clientWidth, stage.clientHeight, WIDTH / HEIGHT);
+		stage.dataset.sides = place;
+		stage.style.setProperty('--push-width', `${width}px`);
+		stage.style.setProperty('--side', `${side}px`);
+	}).observe(stage);
+	return stage;
+}
+
+export const pushSkin: MountSkin = (root, send, side) => {
+	const svg = svgEl('svg', { viewBox: `-14 -14 ${WIDTH} ${HEIGHT}`, class: 'push' });
 	svg.append(shades(), svgEl('rect', { x: -8, y: -8, width: PLATE.width + 16, height: PLATE.height + 16, rx: 22, class: 'rim' }), svgEl('rect', { width: PLATE.width, height: PLATE.height, rx: 16, class: 'plate', fill: 'url(#push-plate)' }));
 	for (const plate of PLATES) svg.appendChild(svgEl('rect', { ...plate, rx: 6, class: 'group' }));
 	svg.appendChild(strip());
@@ -127,8 +145,8 @@ export const pushSkin: MountSkin = (root, send) => {
 	const glass = svg.appendChild(svgEl('foreignObject', SCREEN));
 	glass.appendChild(screen.canvas);
 	svg.appendChild(svgEl('rect', { x: SCREEN.x - 5, y: SCREEN.y - 5, width: SCREEN.width + 10, height: SCREEN.height + 10, rx: 6, class: 'glass' }));
-	const stage = root.appendChild(el('div', 'push-stage'));
-	stage.appendChild(svg);
+	const sides = new Sides(side);
+	root.appendChild(stageOf(svg, sides));
 	return {
 		lights({ pads: lit, buttons: values }) {
 			grid.forEach((row, r) => row.forEach((pad, c) => shine(pad, lightHex(lit[r]?.[c] ?? 0))));
@@ -138,5 +156,7 @@ export const pushSkin: MountSkin = (root, send) => {
 			}
 		},
 		screen: screen.show,
+		parts: (parts) => sides.parts(parts),
+		peaks: (peaks) => sides.peaks(peaks),
 	};
 };

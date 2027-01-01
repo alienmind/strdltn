@@ -5347,12 +5347,19 @@ VS Code has no MIDI, so there the extension host is the only way.
 
 **The virtual Push.** The command `strdltn.virtualSurface` opens a tab with a Push drawn on it. The host plugs a `SimulatedPush` in
 for as long as the tab is open, with a `Surfaces` of its own, so a real device can be connected beside it. The page knows nothing of
-songs: it sends the MIDI bytes that the real button, pad or encoder sends, and gets three messages, each only when it changed, looked at every 50 ms:
+songs: it sends the MIDI bytes that the real button, pad or encoder sends, and gets messages, each only when it changed, looked at every 50 ms:
 the skin, the lights (pads and buttons as the device has them) and the screen as a `ScreenView`. `screenImage` (`screen/draw.ts`) draws that view
 on a canvas with the code that draws for the USB display, so both show the same picture. `strdltn.virtualSurface.skin` picks the skin:
 `push` is an SVG made from the plan in `pushFace.ts` (each button by its CC number, in the units of the front), `plain` is a grid of HTML buttons. A skin is
 a function that mounts itself and gives back `lights` and `screen` (`src/surface/skin.ts`). A mouse has one pointer, so a right click keeps a button down
 until the next right click: Mute, Shift and Delete need a second hand.
+
+**The rows beside it.** The drawn Push is almost square, so a wide or an upright page has space left. `sideLayout` (`src/shared/surfaceSides.ts`) gives it to
+two sides, left and right or above and below, of at least 90 px: the Push gives up at most a tenth of its size for them, and with less room there are none.
+`src/surface/sides.ts` draws a row per part on both: its level with the meter under it, and the peaks of the last seconds. The message `parts` has the names,
+colors and levels, as the other messages on change; `peaks` goes out with each `scopes` of the engine, about 20 times a second. The page answers with `level`
+and `pick`, which do what an encoder in the mix and the button under the display do (`ControlSurfaces.setLevel`, `selectPart`). While the tab is open the engine
+meters every part, not only those whose strips are in sight (`metersWanted`).
 
 **A page that is a Push alone.** `src/web/pushOnly.ts`, at an address that starts with `push.` or with `?push` (`pushOnlyAddress.ts`): the same web page with
 the view of the virtual Push in a layer over it. The host runs `strdltn.virtualSurface` when it is ready, and the page puts that view in the layer, not in the tabs, so it stays in

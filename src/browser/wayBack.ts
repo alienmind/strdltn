@@ -16,6 +16,8 @@ export class WayBack {
 	/** The Browser is `depth` places into its history. */
 	at(depth: number): void {
 		this.start = Math.min(this.start ?? depth, depth);
+		// Out of sight the app itself took it to another place, such as that of a new track: nobody went there.
+		if (!this.root.offsetWidth) this.start = Math.max(this.start, depth - this.gone.length);
 		while (this.gone.length > depth - this.start) this.gone.pop()?.();
 		while (this.gone.length < depth - this.start) this.gone.push(layerOpened(() => this.undo(), { over: 'browser' }));
 	}

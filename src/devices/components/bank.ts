@@ -43,6 +43,7 @@ function drumRackCard(drums: DrumPart, ctx: RackContext): HTMLElement {
 		...(editable ? { menu: (pad, node) => padMenu(pad, node, clip, ctx), hint: 'Right-click: its row in the Sequence. In MIDI map mode: click, then hit a pad of your controller to play it with that pad' } : {}),
 	}));
 	const sounding = [...pads.querySelectorAll<HTMLElement>('.pad[data-sound]')];
+	if (sounding.length) ctx.post({ type: 'rackLoadPads', sounds: sounding.map((node) => node.dataset.sound ?? '') });
 	ctx.onHit((hit) => sounding.forEach((node) => playsHit(node.dataset.sound ?? '', hit) && flash(node)));
 	return node;
 }

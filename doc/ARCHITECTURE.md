@@ -199,6 +199,7 @@ The command posts `editorAction` to the webview, which runs `openSearchPanel` or
 | host -> webview | `packs {packs}` | The remote sample packs of the song, with the cached copy of the ones we have |
 | host -> webview | `preview {name, index}` | Play one sound once, on the next beat while a song plays |
 | host -> webview | `tap {part, sound, bank?}` | Play a pad at once, with the sound of its part. See "Pads played by hand" |
+| host -> webview | `loadPads {part, sounds, bank?}` | Fetch and decode the samples of the pads on screen |
 | host -> webview | `insert {text}` | Insert into the Strudel editor, by `insertPlan` (below); the page answers `inserted {part}` |
 | host -> webview | `slider {index, value}` | Move a slider of the stage, as a drag would |
 | host -> webview | `sliderValue {index, from, value, auto?}` | Move a slider as a fader does; `auto` for automation playback: the code is not written. See "Automation" |
@@ -2582,6 +2583,10 @@ so two fingers play two pads. The Rack sends `rackTap`, the clip window `tap`, a
    keyboard: on adds, off replaces.
 3. Else it remembers the tap. Nothing is written until the red arrow (`rackCapture`, or `capture` of the clip window) calls
    `PadTaps.capture`. `RackView.tapped` and the clip model's `tapped` light the arrow.
+
+Pads that come on screen load their samples first, so the first tap of a pad does not wait for a download: the Rack sends `rackLoadPads` with
+its card, the clip window `loadPads` when Pads is picked, and `loadPads` of `padTap.ts` decodes them through superdough's own cache. The step
+sequencer loads none: a clip opened on a phone costs no data for sounds it does not play.
 
 `tappedHits` (`src/shared/padTaps.ts`) turns the taps into steps. It takes the last bar tapped; a pause over 2.5 s starts again. With the song
 playing the place of a tap is the cycle that was heard. With the song stopped the first tap is step 1, and the tempo of the hand is

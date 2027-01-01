@@ -168,7 +168,8 @@ class ClipEditorView implements ClipEditor {
 		this.drawRecord();
 		if (model.kind === 'melody') return this.roll.draw();
 		this.seq.draw();
-		this.pads.draw();
+		// Only when they are shown: drawing them loads their samples.
+		if (this.view === 'pads') this.pads.draw();
 	}
 
 	/** While the song plays: the readout's bar.beat, and the playhead of the roll or the step of the grid. */

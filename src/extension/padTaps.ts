@@ -5,7 +5,7 @@ import { notices, type Song } from '#host';
 import { laneKey } from '../shared/arrangement';
 import { readChains } from '../shared/chains';
 import { readClipSource } from '../shared/clip';
-import type { TapAsked } from '../shared/padSound';
+import type { PadsAsked, TapAsked } from '../shared/padSound';
 import { addHits, type PadTap, tappedHits } from '../shared/padTaps';
 import { drumPartEdits, readPartDrums } from '../shared/rack/drums';
 import { rackCps } from '../shared/rack/songFacts';
@@ -18,6 +18,8 @@ const KEPT = 256;
 export interface PadTapsHost {
 	/** The song's engine plays the sound now. False: none is ready. */
 	sound(document: Song, asked: TapAsked): boolean;
+	/** The song's engine gets the samples of these pads. Without an engine yet the first tap of each loads its own. */
+	load(document: Song, asked: PadsAsked): void;
 	/** The song's cycle heard at `at`, and its cycles a second. Undefined while it is stopped. */
 	heard(document: Song, at: number): { cycle: number; cps: number } | undefined;
 	/** The take armed on the part takes the tap. False: none is armed there. */
@@ -45,6 +47,13 @@ export class PadTaps {
 		const cycle = this.host.heard(document, at)?.cycle;
 		songTaps.set(part.key, [...before, { sound, at, ...(cycle === undefined ? {} : { cycle }) }].slice(-KEPT));
 		if (!before.length) this.host.changed(document);
+	}
+
+	/** The pads of a part are on screen. */
+	load(document: Song, chain: number, sounds: string[]): void {
+		const part = this.part(document, chain);
+		const bank = readClipSource(document.text, chain)?.bank;
+		if (part && sounds.length) this.host.load(document, { part: part.label, sounds, ...(bank ? { bank } : {}) });
 	}
 
 	/** The part has taps that are not written. */

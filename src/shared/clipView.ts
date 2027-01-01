@@ -114,6 +114,8 @@ export type FromClip =
 	| { type: 'key'; pitch: number; on: boolean }
 	/** A pad played by hand, and what was tapped last written into the clip. */
 	| { type: 'tap'; sound: string }
+	/** The pads are on screen: their samples are loaded before the first tap. */
+	| { type: 'loadPads'; sounds: string[] }
 	| { type: 'capture' }
 	/** The Z/X octave shift of the computer keyboard. */
 	| { type: 'octave'; octave: number }

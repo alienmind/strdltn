@@ -473,6 +473,8 @@ export class RackHost {
 				return void this.actions.openClip(document, chain);
 			case 'rackTap':
 				return void this.actions.taps().tap(document, chain, message.sound);
+			case 'rackLoadPads':
+				return void this.actions.taps().load(document, chain, message.sounds);
 			case 'rackCapture':
 				return void this.actions.taps().capture(document, chain, message.clip);
 			case 'rackPad':

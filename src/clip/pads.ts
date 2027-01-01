@@ -19,11 +19,12 @@ export class PadsView {
 
 	/** Drawn again only when the pads changed: one that is pressed stays under its finger. */
 	draw(): void {
-		const pads = this.host.state.model?.pads ?? [];
-		const key = JSON.stringify(pads);
+		const { pads = [], bank, label } = this.host.state.model ?? {};
+		const key = JSON.stringify([label, bank, pads]);
 		if (key === this.drawn) return;
 		this.drawn = key;
 		this.root.replaceChildren(padGrid(pads, { tap: (sound) => this.host.post({ type: 'tap', sound }) }));
+		if (pads.length) this.host.post({ type: 'loadPads', sounds: pads.map((pad) => pad.sound) });
 	}
 
 	/** The pads of the hits that play now light up. */

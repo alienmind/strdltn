@@ -39,7 +39,7 @@ import { askWithOwn, installOwnNames } from './ownNames';
 import { explained, SongProblems } from './songProblems';
 import { caretReport } from './caretReport';
 import { isLaunchMessage, Launches } from './launches';
-import { playTap } from './padTap';
+import { loadPads, playTap } from './padTap';
 import { playPreview } from './songPreview';
 import { PartHaps } from './partHaps';
 import { labelNotes, tagParts } from './partTags';
@@ -203,6 +203,9 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			break;
 		case 'tap':
 			if (sound.here) void withAudio(() => playTap(message, mirror?.repl?.scheduler, (line) => log('info', line)));
+			break;
+		case 'loadPads':
+			if (sound.here) void loadPads(message, mirror?.repl?.scheduler, (line) => log('info', line));
 			break;
 		case 'insert':
 			insert(message);

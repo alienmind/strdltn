@@ -8,6 +8,13 @@ export interface TapAsked {
 	bank?: string;
 }
 
+/** The pads of a part come on screen: their samples are wanted before the first tap. */
+export interface PadsAsked {
+	part: string;
+	sounds: string[];
+	bank?: string;
+}
+
 /**
  * The value superdough gets: the part's own note of that sound, else any note of the part with the sound of the pad, else
  * the sound alone. `notes`: the values the part plays now.

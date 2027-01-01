@@ -384,6 +384,7 @@ export class ClipEditors {
 			case 'key':
 				return this.recorder.take(tab, message.pitch, message.on ? KEY_VELOCITY : 0, message.on, Date.now());
 			case 'tap':
+			case 'loadPads':
 			case 'capture':
 				return this.padMessage(tab, message);
 			case 'octave':
@@ -431,11 +432,12 @@ export class ClipEditors {
 		}
 	}
 
-	/** A pad of the clip window played, or what was tapped last kept. */
-	private async padMessage(tab: ClipTab, message: Extract<FromClip, { type: 'tap' | 'capture' }>): Promise<void> {
+	/** The pads of the clip window: shown, played, or what was tapped last kept. */
+	private async padMessage(tab: ClipTab, message: Extract<FromClip, { type: 'tap' | 'loadPads' | 'capture' }>): Promise<void> {
 		const chain = this.find(tab, tab.document.text)?.chain;
 		if (chain === undefined) return;
 		if (message.type === 'tap') return this.actions.taps().tap(tab.document, chain, message.sound);
+		if (message.type === 'loadPads') return this.actions.taps().load(tab.document, chain, message.sounds);
 		await this.actions.taps().capture(tab.document, chain, tab.clip, tab.steps);
 	}
 

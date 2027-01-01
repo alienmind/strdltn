@@ -30,6 +30,7 @@ const RACK: Checks = {
 	rackDistType: { card: isText, distType: isText, ...chain },
 	rackPad: { sound: isText, clip: optional(isText), ...chain },
 	rackTap: { sound: isText, ...chain },
+	rackLoadPads: { sounds: listOf(isText), ...chain },
 	rackCapture: { clip: optional(isText), ...chain },
 	rackStep: { change: CHANGE, clip: optional(isText), ...chain },
 	rackClip: { clip: optional(isText), ...chain },
@@ -115,6 +116,7 @@ const CLIP: Checks = {
 	key: { pitch: within(0, 127), on: isFlag },
 	octave: { octave: isNumber },
 	tap: { sound: isText },
+	loadPads: { sounds: listOf(isText) },
 };
 
 const VIEWS = { rack: RACK, mixer: MIXER, controls: CONTROLS, arrangement: ARRANGEMENT, clip: CLIP } as const;

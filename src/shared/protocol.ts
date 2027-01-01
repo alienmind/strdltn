@@ -9,7 +9,7 @@ import type { LatencyHint } from './latency';
 import type { MidiOut, MidiPorts } from './midi';
 import type { RenderHap } from './midiRender';
 import type { PackInfo } from './packs';
-import type { TapAsked } from './padSound';
+import type { PadsAsked, TapAsked } from './padSound';
 import type { FromPlugins, ToPlugins } from './plugins';
 import type { PartHit } from './rack/hits';
 import type { LensHap } from './rack/lens';
@@ -129,6 +129,8 @@ export type ToWebview =
 	| { type: 'preview'; name: string; index: number; /** 0 to 1. */ level: number }
 	/** A pad played by hand: heard at once, as its part sounds (src/webview/padTap.ts). */
 	| ({ type: 'tap' } & TapAsked)
+	/** The pads are on screen: fetch and decode their samples. */
+	| ({ type: 'loadPads' } & PadsAsked)
 	/** `bare` replaces `text` when the cursor is inside a string: the name alone, not a call. `bank` adds/updates `.bank("...")` when inserting inside `s("...")`. */
 	| { type: 'insert'; text: string; bare?: string; argument?: InsertArgument; bank?: string }
 	/** Puts the cursor at an offset of the code, from a click on a strip of the Mixer. */

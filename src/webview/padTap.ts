@@ -2,7 +2,7 @@
 // copy of one that the part plays in this bar (its filter, its room, its gain), with the sound of the pad. The same code
 // runs where the song sounds: the song's webview, or the engine page (src/engine/).
 import * as strudelWebaudio from '@strudel/webaudio';
-import { type TapAsked, tapValue } from '../shared/padSound';
+import { type PadsAsked, type TapAsked, tapValue } from '../shared/padSound';
 import { samplesWanted } from '../shared/samplePrefetch';
 import { CHAIN_KEY } from './partTags';
 
@@ -28,12 +28,32 @@ function partNotes(scheduler: TapScheduler | undefined, label: string): unknown[
 	return haps.map((hap) => (hap as { value?: unknown }).value).filter((value) => (value as Record<string, unknown> | undefined)?.[CHAIN_KEY] === label);
 }
 
-/** The sample of the note is decoded: superdough finds it in its cache. Nothing to do for a synth. */
-async function decoded(value: Record<string, unknown>): Promise<void> {
+/** The sample of the note is decoded: superdough finds it in its cache. Nothing to do for a synth. False: the sound is not known (yet). */
+async function decoded(value: Record<string, unknown>): Promise<boolean> {
+	let known = true;
 	for (const want of samplesWanted([value])) {
-		const data = (strudelWebaudio.getSound(want.sound) as { data?: { type?: string; samples?: unknown } } | undefined)?.data;
-		if (data?.type === 'sample' && data.samples) await strudelWebaudio.getSampleBuffer(want.value, data.samples);
+		const sound = strudelWebaudio.getSound(want.sound) as { data?: { type?: string; samples?: unknown } } | undefined;
+		known &&= !!sound;
+		if (sound?.data?.type === 'sample' && sound.data.samples) await strudelWebaudio.getSampleBuffer(want.value, sound.data.samples);
 	}
+	return known;
+}
+
+/** The pads whose samples this page has: a Rack asks again each time it is drawn. */
+const padsLoaded = new Set<string>();
+
+/** All at once: a hand may go to any of them first. A tap in between waits for the same download, not for a second one. */
+export async function loadPads({ part, sounds, bank }: PadsAsked, scheduler: TapScheduler | undefined, log: (message: string) => void): Promise<void> {
+	const key = JSON.stringify([part, bank, sounds]);
+	if (padsLoaded.has(key)) return;
+	padsLoaded.add(key);
+	const notes = partNotes(scheduler, part);
+	const loads = await Promise.all(sounds.map((sound) => decoded(tapValue({ part, sound, bank }, notes)).catch((error: unknown) => {
+		log(`pad: ${sound}: ${(error as Error).message}`);
+		return false;
+	})));
+	// What is missing is asked for again with the next drawing.
+	if (loads.includes(false)) padsLoaded.delete(key);
 }
 
 export async function playTap(asked: TapAsked, scheduler: TapScheduler | undefined, log: (message: string) => void): Promise<void> {

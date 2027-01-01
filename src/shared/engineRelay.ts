@@ -16,7 +16,7 @@ import { isPartHit } from './rack/hits.ts';
 
 /** Down, host to page. `slider` is the live value of a slider by its id (`slider_<offset>` of the evaluated code). */
 export type ToPage =
-	| Extract<ToWebview, { type: 'seek' | 'launch' | 'launchClip' | 'release' | 'loop' | 'limiter' | 'preview' | 'tap' | 'midiIn' | 'midiPong' | 'midiPorts' | 'midiMonitor' | 'device' | 'meters' | 'spectrum' }>
+	| Extract<ToWebview, { type: 'seek' | 'launch' | 'launchClip' | 'release' | 'loop' | 'limiter' | 'preview' | 'tap' | 'loadPads' | 'midiIn' | 'midiPong' | 'midiPorts' | 'midiMonitor' | 'device' | 'meters' | 'spectrum' }>
 	| { type: 'slider'; id: string; value: number }
 	| ToPlugins;
 
@@ -112,6 +112,8 @@ export function readToPage(value: unknown): ToPage | undefined {
 			return str(value.name) && Number.isInteger(value.index) ? { type: 'preview', name: value.name, index: value.index as number, level: previewLevel(value.level) } : undefined;
 		case 'tap':
 			return str(value.part) && str(value.sound) && (value.bank === undefined || str(value.bank)) ? { type: 'tap', part: value.part, sound: value.sound, ...(value.bank ? { bank: value.bank } : {}) } : undefined;
+		case 'loadPads':
+			return str(value.part) && strings(value.sounds) && optional(value.bank, str) ? { type: 'loadPads', part: value.part, sounds: value.sounds, ...(value.bank ? { bank: value.bank as string } : {}) } : undefined;
 		case 'slider':
 			return str(value.id) && num(value.value) ? { type: 'slider', id: value.id, value: value.value } : undefined;
 		case 'device': {
@@ -211,6 +213,7 @@ export function pageMessageFor(message: ToWebview): ToPage | undefined {
 		case 'limiter':
 		case 'preview':
 		case 'tap':
+		case 'loadPads':
 		case 'midiMonitor':
 		case 'device':
 		case 'meters':

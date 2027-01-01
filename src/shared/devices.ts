@@ -203,6 +203,8 @@ export type FromDevices =
 	| { type: 'rackExpand'; chain?: number }
 	/** A pad of the Drum Rack card played by hand, and what was tapped last written into the part (`clip`: the clip shown). */
 	| { type: 'rackTap'; sound: string; chain?: number }
+	/** The card is drawn: the samples of its pads are loaded before the first tap. */
+	| { type: 'rackLoadPads'; sounds: string[]; chain?: number }
 	| { type: 'rackCapture'; clip?: string; chain?: number }
 	/** The menu of a pad: its row of the Sequence on or off; `clip` is the clip shown. */
 	| { type: 'rackPad'; sound: string; clip?: string; chain?: number }

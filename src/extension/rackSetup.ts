@@ -14,9 +14,10 @@ export function setupRack(p: Parts): Disposable[] {
 	p.padTaps = new PadTaps({
 		sound: (document, asked) => {
 			const session = sessions.ready(document);
-			session?.tap(asked);
+			session?.pads({ type: 'tap', ...asked });
 			return !!session;
 		},
+		load: (document, asked) => sessions.ready(document)?.pads({ type: 'loadPads', ...asked }),
 		heard: (document, at) => p.clips.heard(document, at),
 		record: (document, chain, sound, at) => p.clips.recordTap(document, chain, sound, at),
 		evaluate: (document) => sessions.evaluateIfPlaying(document),

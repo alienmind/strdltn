@@ -27,6 +27,7 @@ export async function testPads({ js, click, shot, heard }, { touch, middle, show
 	await go('devices');
 	const rack = '.view-devices .rack';
 	check('the Devices show the pads', await shows('the pads', `!!${pad(rack, 'sd')}`, 20_000));
+	check('the samples of all pads come before a tap', await shows('the samples', `['rd', 'cr', 'sd', 'cp'].every((sound) => performance.getEntriesByType('resource').some(({ name }) => name.toLowerCase().includes('tr909-' + sound)))`), await js(`performance.getEntriesByType('resource').map(({ name }) => name).filter((name) => /909/.test(name)).join(' ')`));
 	await js(`${pad(rack, 'sd')}.scrollIntoView({ block: 'center' })`);
 	check('they fill their card', await js(`(() => { const grid = document.querySelector('${rack} .pads'); const card = grid.closest('.rack-card').getBoundingClientRect(); return card.right - grid.getBoundingClientRect().right < 20; })()`));
 	await tap(rack, 'sd');

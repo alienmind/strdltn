@@ -183,6 +183,12 @@ editor has no room for Music Controls: its title bar has Play or Stop, and a men
 Back and Forward in the views are **Alt+Left** and **Alt+Right**.
 Both edit the same file; pick the one that suits the moment.
 
+### Where you are, and the way back
+
+A line says where you are: `Clips > kick / Four` is the clip Four of the part kick, opened from the Clips. On the web it is at the top on a phone and under the tabs on
+a computer, and starts with the name of the song; in VS Code it is at the top of an open clip. Click a step to go back to it. The arrow at its left goes one step back: out of what is open, then to
+the view before. On the web so does Back of the browser or the phone. On a phone the name of the song opens the list of open files.
+
 ### Music Controls
 
 The row on top of the song. When it is narrow, what does not fit moves into the menu at its right end (the two sliders); the
@@ -566,9 +572,9 @@ edited here: the toolbar says why.
 
 ### The piano roll and the step sequencer
 
-The button beside a melody or drum part, left of its line, opens the part in the clip window over the song. So does a double
-click or a double tap on its clip in the Arrangement or the Clips view, or **Edit the clip** in its menu. Escape closes it, and on a phone
-Back or a swipe from the edge. With a finger and the song stopped it opens on the Pads or the Piano, to play; else on the steps or the notes.
+The button beside a melody or drum part, left of its line, opens the part in the clip window, in the place of the view you are in. So does a double
+click or a double tap on its clip in the Arrangement or the Clips view, or **Edit the clip** in its menu. The arrow at its left and Escape go
+back to that view, and on the web Back or a swipe from the edge. With a finger and the song stopped it opens on the Pads or the Piano, to play; else on the steps or the notes.
 
 - **Piano roll:** draw, move and stretch notes, and set their velocity. Press a key at its left to hear it.
 - **Step sequencer:** a row per drum. + under the part's name adds a row for another sound, - takes the selected row out. A click sets or clears a step; a step can have a chance, and a row can be a Euclid ring.

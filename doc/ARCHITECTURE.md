@@ -2734,7 +2734,7 @@ file. The context key `strdltn.viewMode` says to the key bindings which view sho
 | Modes and history | `src/shared/viewHistory.ts` | `ViewMode`, `visit`, `step`, `otherSongView`; up to 50 places, a new place drops what was ahead. Tests in `viewHistory.test.ts` |
 | Host | `src/extension/viewModes.ts`, `ViewModes` | The commands, the context key, Back and Forward, `jump`/`jumped` for a click on a clip's code |
 | Page | `src/webview/viewport.ts`, `Viewport` | Hides the code and mounts `ArrangementPanel` in the Strudel editor's page |
-| Clip window | `src/webview/clipWindow.ts` | One clip over the viewport, whatever mode it shows: name, length, and its notes, steps, sample or code. See "Clip editors" |
+| Clip window | `src/webview/clipWindow.ts` | One clip in the place of the view it was opened from: the way back, name, length, and its notes, steps, sample or code. See "Clip editors" |
 
 Strudel, Arrangement and Session are drawn by the engine's page, so the sound and the unlocked audio stay while the mode
 changes; Text reopens the tab in VS Code's editor (`toggleMode`), which stops the song as before. The host's
@@ -3335,8 +3335,9 @@ The comparison covers one pass.
 
 ## Clip editors
 
-The clip window (`src/webview/clipWindow.ts`) is a large popup over the central viewport of the song's tab (24 px from each edge), one at a
-time as Live's clip view, over the code, the Arrangement or the Session; Close, Escape or a click outside takes it away.
+The clip window (`src/webview/clipWindow.ts`) takes the place of the central viewport of the song's tab, one at a
+time as Live's clip view. Its head says which view it was opened from and goes back to it (`placeLine.ts`); Escape and the Back button of a mouse do the same.
+Another view of the song closes it, since it would come unseen behind it.
 The Devices view keeps showing the part's Rack (and a firmware's panel in it) while the notes are edited. The host (`ClipEditors`) talks to a `ClipSurface`; `ClipSlot`
 (`src/extension/clipSlot.ts`) gives one on the Strudel editor's page of the song (messages `clipEditorOpen`,
 `clipEditor`, `clipEditorClose` to the page, `clipEditor` and `clipEditorClosed` back, through the session's channel),
@@ -3344,7 +3345,7 @@ and the page mounts `mountClipEditor` in the window (held by the `Viewport`).
 The head of the window has the name, Rename, Length and the views. What it says of a clip comes from `clipFacts`
 (`src/shared/clipFacts.ts`), read from the text again after every edit: a clip of one sound that is no drum opens as the
 shape of its sample (`clipSample.ts`), one the clip editor can read as notes or steps, anything else as code
-(`clipCode.ts`). After a rename the window follows the clip that starts at the same bar. The window stays open while the viewport changes mode; a page that closes or reloads closes it or gets it
+(`clipCode.ts`). After a rename the window follows the clip that starts at the same bar. A page that closes or reloads closes it or gets it
 back. A melody part gets a piano roll, a drum part a step sequencer with an Euclid ring. In a short window the velocity
 lane shrinks (28 to 64 px, 22% of the height) so the notes keep most of it. The code stays the
 song: every edit is written into the part's string as plain mini-notation, so the song still plays on strudel.cc.
@@ -5512,7 +5513,7 @@ A view that sets `scrollbar-width` itself takes `--scroll-bar`, else those rules
 
 **On a phone** (`src/web/frame.ts` says when, `phone.ts` and `phone.css` draw it) one thing fills the page: the clips, the
 timeline, the code, the Devices, the Faders or the Browser, one tap each in the bar at the bottom. The strip is always in sight at
-the top, under the song's name, and the rest (files, Share, Settings, MIDI, Visuals, the commands of the view) is a list behind the dots. Held
+the top, under the place line, and the rest (files, Share, Settings, MIDI, Visuals, the commands of the view) is a list behind the dots. Held
 sideways both bars are one column at the left, with Play, Stop and the strip's menu at its top. The parts stay mounted, so a song plays on behind the Browser. A song with
 sections opens in the Session (`strdltn.view.opensIn`), one without as code, and the first visit gets the version of the
 demo made of clips. Upright, a picture of a turning phone comes once (`rotateHint.ts`) until the phone was turned once.
@@ -5530,16 +5531,28 @@ gesture and `(pointer: coarse)` the sizes, so nothing changes for a mouse:
 **Two taps.** A browser sends `dblclick` for a finger only sometimes, so `src/web/doubleTap.ts` counts the taps of the page itself and sends
 one. Every view that knows a double click then knows a double tap.
 
-**Back on a phone.** Back, or a swipe from the edge, closes what is on top, then goes to the view before, then leaves the page.
+**Where the user is.** The web page has one place line (`src/web/placeBar.ts`), the first line of a phone and the one under the tabs of a large page: the file,
+the view, and what is open over that view (`Clips > kick / Four`, `Arrange > More > Settings`). A step is a button that goes back to it, and the arrow before them is
+one step back. In VS Code, whose breadcrumbs take nothing of ours, the head of the clip window has the line (`src/ui/placeLine.ts`); so has a phone held
+sideways, where a line of its own costs too much height.
+
+**Pages in place of dialogs** (`src/web/dialog.ts`). On a phone everything the page asks or lists takes the place of the views, not modal, so Play and the bar of
+views work on; a key of the bar closes it (`closePages`). The views below are `inert` meanwhile. The menu of the strip is a page there too (`--page-top` and the others in `phone.css` say where).
+On a large page that holds for Settings, Share and a clip; a question, a name and the list of commands stay small boxes, because one field in a window of 1400
+pixels is harder to find than a box. A menu and a popover stay beside what they belong to everywhere, and have no step in the line.
+
+**Back.** Back of the browser or the phone, the arrow, or a swipe from the edge closes what is on top, then goes to the view before, then leaves the page.
 `BackStack` (`src/shared/backStack.ts`) keeps the steps and an entry of the browser's history for each; `Back` (`src/web/back.ts`)
 joins it to `popstate`. There are two kinds of steps:
 
-- A layer: a dialog, a menu, the clip window. It calls `layerOpened(close)` (`src/ui/layer.ts`) when it opens and the function that
+- A layer: a dialog, a menu, the clip window, a place of the Browser (`src/browser/wayBack.ts`). With a `title` it is in the place line, over the part `over`. On a large page only those count: a
+  menu there has Escape. It calls `layerOpened(close, { title, over })` (`src/ui/layer.ts`) when it opens and the function that
   gives back when it goes. It sends a DOM event, so a view needs to know nothing of the page, and in VS Code nobody listens.
 - A view: `ViewHistory` (`src/web/viewHistory.ts`) adds one when the page stands at another place for 150 ms, 12 at most.
 
 A layer closed by its own button leaves an entry too many. `BackStack` takes it out 800 ms later, when no finger is down: the touch that
-starts a swipe may close a menu, and going back before the swipe ends would go back twice. A large page adds no steps.
+starts a swipe may close a menu, and going back before the swipe ends would go back twice. The arrow does not wait for the browser: `undo` takes the step and its entry goes later. An entry that is no step (an address
+with a song) is one too many as well (`stray`); read as Back it undid every step.
 
 **A track without a keyboard.** On a coarse pointer the gestures that need a key or a right click have buttons too:
 

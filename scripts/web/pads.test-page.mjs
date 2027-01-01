@@ -5,7 +5,7 @@ import { sleep, until } from './chrome.mjs';
 const CONTENT = `document.querySelector('.view-webview .cm-content')`;
 const VIEW = `(${CONTENT}.cmTile ?? ${CONTENT}.cmView).view`;
 const SONG = `setcpm(120/4)
-$kick: s("bd*4").bank("RolandTR909").lpf(900).gain(.7)
+$kick: s("bd*4").bank("RolandTR808").lpf(900).gain(.7)
 `;
 /** A beat of the song, in milliseconds. */
 const BEAT = 500;
@@ -24,18 +24,18 @@ export async function testPads({ js, click, shot, heard }, { touch, middle, show
 	const waits = (place) => shows('taps that wait', `!!document.querySelector('${place}.tapped .capture-button')`);
 
 	await js(`${VIEW}.dispatch({ changes: { from: 0, to: ${VIEW}.state.doc.length, insert: ${JSON.stringify(SONG)} } })`);
-	// A slow network: the notice would be gone before it is seen.
-	await js(`{ const real = window.fetch; window.fetch = async (...asked) => { if (/tr909-/i.test(String(asked[0]?.url ?? asked[0]))) await new Promise((done) => setTimeout(done, 1500)); return real(...asked); }; window.fastFetch = () => { window.fetch = real; }; }`);
+	// A slow network: the notice would be gone before it is seen. And a machine no song before this one had.
+	await js(`{ const real = window.fetch; window.fetch = async (...asked) => { if (/tr808-/i.test(String(asked[0]?.url ?? asked[0]))) await new Promise((done) => setTimeout(done, 1500)); return real(...asked); }; window.fastFetch = () => { window.fetch = real; }; }`);
 	await go('devices');
 	const rack = '.view-devices .rack';
 	check('the Devices show the pads', await shows('the pads', `!!${pad(rack, 'sd')}`, 20_000));
 	const notice = (text) => shows('the notice', `[...document.querySelectorAll('.notice')].some((one) => one.textContent.includes(${JSON.stringify(text)}))`);
-	check('a notice says that they load', await notice('loading RolandTR909'));
+	check('a notice says that they load', await notice('loading RolandTR808'));
 	await shot('web-pads-loading');
 	check('and that they are ready', await notice('ready'));
 	check('and goes', await shows('no notice', `!document.querySelector('.notice.working')`));
 	await js('fastFetch()');
-	check('the samples of all pads come before a tap', await shows('the samples', `['rd', 'cr', 'sd', 'cp'].every((sound) => performance.getEntriesByType('resource').some(({ name }) => name.toLowerCase().includes('tr909-' + sound)))`), await js(`performance.getEntriesByType('resource').map(({ name }) => name).filter((name) => /909/.test(name)).join(' ')`));
+	check('the samples of all pads come before a tap', await shows('the samples', `['lt', 'cr', 'sd', 'cp'].every((sound) => performance.getEntriesByType('resource').some(({ name }) => name.toLowerCase().includes('tr808-' + sound)))`), await js(`performance.getEntriesByType('resource').map(({ name }) => name).filter((name) => /808/.test(name)).join(' ')`));
 	await js(`${pad(rack, 'sd')}.scrollIntoView({ block: 'center' })`);
 	check('they fill their card', await js(`(() => { const grid = document.querySelector('${rack} .pads'); const card = grid.closest('.rack-card').getBoundingClientRect(); return card.right - grid.getBoundingClientRect().right < 20; })()`));
 	await tap(rack, 'sd');
@@ -78,4 +78,16 @@ export async function testPads({ js, click, shot, heard }, { touch, middle, show
 	check('a take that is armed records the taps', await written('oh'), await text());
 	await click('.strip .stop');
 	await click('.clip-window-close');
+
+	// No network for one machine, then it is back.
+	await js(`{ const real = window.fetch; window.fetch = (...asked) => (/linndrum-/i.test(String(asked[0]?.url ?? asked[0])) ? Promise.reject(new Error('offline')) : real(...asked)); window.fastFetch = () => { window.fetch = real; }; }`);
+	await js(`${VIEW}.dispatch({ changes: { from: 0, to: ${VIEW}.state.doc.length, insert: ${JSON.stringify(SONG.replace('RolandTR808', 'LinnDrum'))} } })`);
+	await go('devices');
+	check('sounds that do not come are named', await notice('could not be loaded'));
+	await js('fastFetch()');
+	await js(`document.querySelectorAll('.notice .action').forEach((cross) => cross.click())`);
+	await shows('the pads', `!!${pad(rack, 'sd')}`);
+	await js(`${pad(rack, 'sd')}.scrollIntoView({ block: 'center' })`);
+	await tap(rack, 'sd');
+	check('and a tap tries again', await shows('the sample', `performance.getEntriesByType('resource').some(({ name }) => /linndrum-sd/i.test(name))`));
 }

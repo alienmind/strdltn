@@ -29,13 +29,26 @@ function partNotes(scheduler: TapScheduler | undefined, label: string): unknown[
 	return haps.map((hap) => (hap as { value?: unknown }).value).filter((value) => (value as Record<string, unknown> | undefined)?.[CHAIN_KEY] === label);
 }
 
+/**
+ * Fails when the file cannot be had. superdough keeps a download that failed and never asks again, so it gets only files
+ * that are there: then a second tap is a second try. The browser keeps the file for superdough's own request.
+ */
+async function reach(url: string): Promise<void> {
+	const response = await fetch(url);
+	if (!response.ok) throw new Error(`HTTP ${response.status}`);
+	await response.arrayBuffer();
+}
+
 /** The sample of the note is decoded: superdough finds it in its cache. Nothing to do for a synth. False: the sound is not known (yet). */
 async function decoded(value: Record<string, unknown>): Promise<boolean> {
 	let known = true;
 	for (const want of samplesWanted([value])) {
 		const sound = strudelWebaudio.getSound(want.sound) as { data?: { type?: string; samples?: unknown } } | undefined;
 		known &&= !!sound;
-		if (sound?.data?.type === 'sample' && sound.data.samples) await strudelWebaudio.getSampleBuffer(want.value, sound.data.samples);
+		if (sound?.data?.type !== 'sample' || !sound.data.samples) continue;
+		const url = (strudelWebaudio.getSampleInfo(want.value, sound.data.samples) as { url?: string }).url?.replace('#', '%23');
+		if (url && !strudelWebaudio.getLoadedBuffer(url)) await reach(url);
+		await strudelWebaudio.getSampleBuffer(want.value, sound.data.samples);
 	}
 	return known;
 }

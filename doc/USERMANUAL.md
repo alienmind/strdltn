@@ -716,7 +716,8 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
   Right-click a button to keep it held, such as Mute, Shift or Delete, and again to let it go. The setting `strdltn.virtualSurface.skin` changes it to plain buttons with names.
   Where the page has space left beside or above the Push, it shows a row for each part: drag a row sideways for its level, tap it to pick the part. The other side shows what each part played in the last seconds.
 - **Push alone, on a tablet.** [push.strdltn.com](https://push.strdltn.com) is the web version as a Push and nothing else, in full screen after the first tap. **Sets** (the first button at the top left) makes a new song or
-  opens one of yours, a demo or an example; **Save** keeps a demo you changed as a song of yours. **Editor** shows the code and all other views, and **Push** there goes back. Its songs are kept in
+  opens one of yours, a demo or an example; **Save** keeps a demo you changed as a song of yours. **Editor** shows the code and all other views, and **Push** there goes back.
+  Hold the tablet upright and the code is above the Push, which takes the whole width. Its songs are kept in
   that browser for that address, apart from those of livecode.strdltn.com; to move them use **Download all** in Files. Any address of the web version does the same with `?push` at its end.
 - **Push's screen** shows the menu, the picked device or the levels. In VS Code it needs nothing. On the web it works in Chrome and Edge: click
   "Push screen" in the status line once and pick the device.

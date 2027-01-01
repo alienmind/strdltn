@@ -2,12 +2,19 @@
 .push-only { position: fixed; inset: 0; z-index: 50; background: var(--vscode-editor-background); color: var(--vscode-foreground); font: var(--vscode-font-size) var(--strdltn-font); touch-action: none; overscroll-behavior: none; }
 .push-only[hidden], .push-only-back[hidden], .push-only-corner button[hidden] { display: none; }
 .push-only-place, .push-only-place > .view { position: absolute; inset: 0; }
+.push-only-code { display: none; }
+/* Upright: the Push over the whole width at the bottom, where the hands are, and the code in the rest. The numbers are those of its picture (pushSkin.ts). */
+.push-only.upright { display: flex; flex-direction: column; }
+.push-only.upright[hidden] { display: none; }
+.push-only.upright .push-only-code { display: block; order: -1; flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: auto; }
+.push-only.upright .push-only-place { position: relative; inset: auto; flex: none; width: 100%; aspect-ratio: 1048 / 878; max-height: 75%; }
 /* Under the rows beside the Push, which keep that corner free while the buttons are there. */
 .push-only-corner { position: absolute; bottom: max(8px, env(safe-area-inset-bottom)); right: max(8px, env(safe-area-inset-right)); display: flex; flex-direction: column; gap: 8px; }
 .push-only:not(.full) .push-side { padding-bottom: 96px; }
+.push-only.upright .push-only-corner { bottom: calc(min(75%, 100vw * 878 / 1048) + 8px); flex-direction: row; }
 .push-only.full .push-only-corner { display: none; }
 .push-only-corner button, .push-only-back { min-height: 36px; padding: 0 12px; border: 1px solid var(--vscode-panel-border); border-radius: 6px; background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); font: inherit; cursor: pointer; }
-.push-only-back { position: fixed; z-index: 50; right: 14px; bottom: 34px; font: var(--vscode-font-size) var(--strdltn-font); }
+.push-only-back { position: fixed; z-index: 50; right: 14px; bottom: 92px; font: var(--vscode-font-size) var(--strdltn-font); }
 .push-only-welcome { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; overflow: auto; background: color-mix(in srgb, var(--vscode-editor-background) 88%, transparent); touch-action: auto; }
 .push-only-welcome > div { max-width: 480px; font-size: 15px; line-height: 1.5; }
 .push-only-welcome h1 { margin: 0 0 8px; font-size: 26px; font-weight: 600; }

@@ -1,5 +1,6 @@
 // The page as a Push and nothing else, for a tablet: the virtual Push over the whole page, full screen, with the editor behind it.
-// Its buttons open and save songs, so nothing else is needed. At push.strdltn.com, or with ?push at the end of any address of the editor.
+// Its buttons open and save songs, so nothing else is needed. Upright it has the code of the song over it.
+// At push.strdltn.com, or with ?push at the end of any address of the editor.
 import { el } from '../ui/dom';
 
 const STEPS: readonly [button: string, what: string][] = [
@@ -15,8 +16,12 @@ export class PushOnly {
 	private readonly corner = this.root.appendChild(el('div', 'push-only-corner'));
 	private readonly back = el('button', 'push-only-back', 'Push');
 	private awake: WakeLockSentinel | undefined;
+	/** The code of the song, over the Push on an upright screen. */
+	private readonly code = this.root.appendChild(el('div', 'push-only-code'));
+	private readonly upright = window.matchMedia('(max-aspect-ratio: 1)');
 
-	constructor() {
+	/** `lend`: puts the page of the songs in an element of this one, or back in its tab. `showSong`: that tab comes to the front. */
+	constructor(private readonly lend: (to: HTMLElement | undefined) => void, private readonly showSong: () => void) {
 		const full = this.corner.appendChild(el('button', undefined, 'Full screen'));
 		full.hidden = !document.documentElement.requestFullscreen;
 		full.addEventListener('click', () => this.fill());
@@ -27,8 +32,9 @@ export class PushOnly {
 		document.addEventListener('fullscreenchange', () => this.root.classList.toggle('full', !!document.fullscreenElement));
 		// The browser lets the lock go when the page is out of sight.
 		document.addEventListener('visibilitychange', () => this.awake && !document.hidden && void this.stayAwake());
+		this.upright.addEventListener('change', () => this.arrange());
 		document.body.append(this.root, this.back);
-		this.set(true);
+		this.back.hidden = true;
 		this.welcome();
 	}
 
@@ -37,9 +43,19 @@ export class PushOnly {
 		this.place.replaceChildren(root);
 	}
 
+	/** Puts the code where it belongs: after a turn of the screen, and when the page of the songs is there. */
+	arrange(): void {
+		const upright = this.upright.matches;
+		this.root.classList.toggle('upright', upright);
+		this.lend(upright && !this.root.hidden ? this.code : undefined);
+	}
+
 	private set(on: boolean): void {
 		this.root.hidden = !on;
 		this.back.hidden = on;
+		this.arrange();
+		// The tab in front is that of the Push itself, and its view is here.
+		if (!on) this.showSong();
 		if (!on && document.fullscreenElement) void document.exitFullscreen();
 	}
 

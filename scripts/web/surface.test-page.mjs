@@ -13,13 +13,14 @@ const control = (number) => `document.querySelector('.push [data-cc="${number}"]
 const pressed = (js, number) => js(`(() => { const node = ${control(number)}; const event = { bubbles: true, cancelable: true, pointerId: 5, button: 0 }; node.dispatchEvent(new PointerEvent('pointerdown', event)); window.dispatchEvent(new PointerEvent('pointerup', event)); })()`);
 
 /** The page with ?push: a Push over everything, which opens its songs by itself. Leaves that page open. */
-export async function testPushOnly({ js, click, shot }, base, { start, text, shows, check }) {
+export async function testPushOnly({ js, click, shot, send }, base, { start, text, shows, check }) {
 	await start(`${base}?push`);
 	check('with ?push the page is a Push', await shows('the Push', `!!document.querySelector('.push-only .push .pad.lit')`, 15_000));
 	check('over all the rest', await js(`!!document.elementFromPoint(20, 20).closest('.push-only')`));
 	await shot('web-push-only-start');
 	await click('.push-only-start');
 	check('Start takes the cover away', await shows('no cover', `!document.querySelector('.push-only-welcome')`));
+	const size = (width, height) => send(width ? 'Emulation.setDeviceMetricsOverride' : 'Emulation.clearDeviceMetricsOverride', width ? { width, height, deviceScaleFactor: 1, mobile: false } : {});
 	const songs = await js(`document.querySelectorAll('.tab').length`);
 	await pressed(js, SETS);
 	await shows('the songs', `${control(SETS)}.matches('.lit:not(.dim)')`);
@@ -28,8 +29,14 @@ export async function testPushOnly({ js, click, shot }, base, { start, text, sho
 	check('Sets makes a new song', await shows('one more tab', `document.querySelectorAll('.tab').length === ${songs + 1}`), await js(`[...document.querySelectorAll('.tab')].map((one) => one.textContent).join()`));
 	check('and the Push stays in front', await js(`!!document.elementFromPoint(20, 20).closest('.push-only')`));
 	check('with the new song', await until('its text', async () => (await text()).includes('$kick')).then(() => true, () => false));
+	// The song of the page with the code over the Push, as on a tablet held upright.
+	await size(800, 1200);
+	check('upright the code is over the Push', await shows('the code', `(() => { const [code, push] = ['.push-only-code .cm-content', '.push-only .push'].map((one) => document.querySelector(one)?.getBoundingClientRect()); return !!code && code.height > 20 && code.top < push.top && push.width > 780; })()`));
+	await shot('web-push-only-upright');
+	await size();
+	check('and goes back to its tab when the page is wide', await shows('the code', `!document.querySelector('.push-only-code .cm-content') && !!document.querySelector('.pages .cm-content')`));
 	await click('.push-only-corner button:last-child');
-	check('Editor shows the code', await shows('the editor', `!document.elementFromPoint(20, 20).closest('.push-only')`));
+	check('Editor shows the code', await shows('the editor', `!document.elementFromPoint(20, 20).closest('.push-only') && !!document.querySelector('.pages .cm-content')?.checkVisibility()`));
 }
 
 /** Overwrites the song in front and puts it back. */

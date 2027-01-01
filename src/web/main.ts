@@ -75,7 +75,7 @@ class WebEditor {
 	private front: number | undefined;
 	private phone: Phone | undefined;
 	/** The page is a Push and nothing else. */
-	private readonly pushOnly = isPushOnly(location) ? new PushOnly() : undefined;
+	private readonly pushOnly = isPushOnly(location) ? new PushOnly((to) => this.tabs.lendSong(to), () => this.tabs.showSong()) : undefined;
 	private readonly back = new Back(() => this.frame.small, () => this.shownPart);
 
 	start(): void {
@@ -151,6 +151,7 @@ class WebEditor {
 		if (view) this.frame.pane(view).replaceChildren(root);
 		else this.tabs.place(mounted, root);
 		if (mounted.place === 'song') {
+			this.pushOnly?.arrange();
 			this.visuals.watch(root);
 			this.besideShown = '';
 			this.stripShown = undefined;

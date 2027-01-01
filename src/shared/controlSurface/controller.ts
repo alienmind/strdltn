@@ -45,6 +45,8 @@ export interface SurfaceRack {
 	key?(note: number, on: boolean): void;
 	/** A step of the sound of `pads().steps`, on or off. */
 	step?(step: number): void;
+	/** How many steps the row of that sound has. */
+	setLength?(length: number): void;
 	/** Arms the part, or ends its take. */
 	record?(): void;
 	readonly recording?: boolean;
@@ -154,9 +156,9 @@ export class SurfaceController {
 	private withMenu(lights: Light[]): Light[] {
 		const { menu, rack } = this.host;
 		if (!menu || this.profile.levels !== 'encoders') return lights;
-		const on: Partial<Record<PlainButton, boolean>> = { notes: !!rack?.notes, session: !rack?.notes, record: !!rack?.recording };
+		const on: Partial<Record<PlainButton, boolean>> = { notes: !!rack?.notes, session: !rack?.notes, record: !!rack?.recording, layout: this.notes.changed };
 		if (menu.open) on[menu.open.which] = true;
-		const buttons = (['add', 'swap', 'sets', 'save', 'undo', 'notes', 'session', 'record'] as const).map((name): Light => ({ target: { kind: 'button', name }, color: { hex: name === 'record' ? '#ff0000' : '#ffffff', dim: !on[name] } }));
+		const buttons = (['add', 'swap', 'sets', 'save', 'undo', 'notes', 'session', 'record', 'layout'] as const).map((name): Light => ({ target: { kind: 'button', name }, color: { hex: name === 'record' ? '#ff0000' : '#ffffff', dim: !on[name] } }));
 		const own = menu.lights();
 		return [...(own.length ? lights.filter(({ target }) => target.kind !== 'device' && target.kind !== 'lower') : lights), ...own, ...buttons];
 	}
@@ -229,7 +231,7 @@ export class SurfaceController {
 		if (!session) return this.host.say('open a song first');
 		switch (action.type) {
 			case 'pad':
-				if (this.host.rack && this.notes.press(this.host.rack, action.column, action.row)) return this.refresh();
+				if (this.host.rack && this.notes.press(this.host.rack, action.column, action.row, this.held.has('delete'))) return this.refresh();
 				return this.pad(session, this.ringNow.column + action.column, this.ringNow.row + action.row);
 			case 'release':
 				return this.notes.release(this.host.rack, action.column, action.row);
@@ -237,6 +239,8 @@ export class SurfaceController {
 				return this.host.rack?.setNotes?.(action.mode === 'notes');
 			case 'record':
 				return this.host.rack?.record?.();
+			case 'layout':
+				return this.notes.changeLayout(this.host.rack) ? this.refresh() : this.host.say('Layout is for the drums of Note mode');
 			case 'scene':
 				return this.scene(session, this.ringNow.row + action.row);
 			case 'stopColumn':
@@ -246,6 +250,7 @@ export class SurfaceController {
 			case 'move':
 				// Octave up and down.
 				if (action.whole && action.rows && this.notes.shiftOctave(this.host.rack, -action.rows)) return this.refresh();
+				if (action.columns && this.notes.turnPage(this.host.rack, action.columns)) return this.refresh();
 				return this.move(session, action);
 			case 'transport':
 				return this.host.transport(action.action === 'toggle' ? (session.playing ? 'stop' : 'play') : action.action);

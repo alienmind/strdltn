@@ -711,7 +711,9 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
   wheel or an encoder to move, press the wheel to go in or to choose, push it left to go back. The buttons under the display pick what is over them. A kit or
   an instrument becomes a new part. **Preview** lets you hear a sound before you take it. **Swap** gives the part in front another kit or sound, and stays open so you can try several.
 - **Play notes on a Push.** **Note** turns the pads into the notes of the part in front, in the scale of the song, or into its drums with the steps of the last
-  one you played above them. **Octave** moves the notes up and down. **Session** brings the clips back. **Record** records into the part. **Undo** takes back the last change; with Shift it puts it back.
+  one you played above them. The 16 pads at the bottom right are the loop of that sound, 4 steps each: press one after the end to make it longer, hold one and press another to end it there,
+  or hold **Delete** and press one to end it before that pad. A longer loop than 32 steps shows the part you press; the left and right arrows do the same. **Layout** gives all pads to the drums, and back.
+  **Octave** moves the notes up and down. **Session** brings the clips back. **Record** records into the part. **Undo** takes back the last change; with Shift it puts it back.
 - **No Push?** The command **strdltn: Virtual Push** opens one in a tab, with its screen. Click its buttons and pads, drag an encoder up or down or turn the mouse wheel over it.
   Right-click a button to keep it held, such as Mute, Shift or Delete, and again to let it go. The setting `strdltn.virtualSurface.skin` changes it to plain buttons with names.
   Where the page has space left beside or above the Push, it shows a row for each part: drag a row sideways for its level, tap it to pick the part. The other side shows what each part played in the last seconds.

@@ -26,8 +26,14 @@ interface Grid {
 	rows: number;
 }
 
+/** `whole`: the Drum Rack has every pad of a big surface, four of them for each sound. */
+export interface DrumGrid extends Grid {
+	whole?: boolean;
+}
+
 /** The pad of the Drum Rack under a pad of the surface, counted from its top left. Undefined: none. */
-export function drumPadAt(column: number, row: number, { rows }: Grid): number | undefined {
+export function drumPadAt(column: number, row: number, { columns, rows, whole }: DrumGrid): number | undefined {
+	if (whole) return Math.floor(((rows - 1 - row) * ROW) / rows) * ROW + Math.floor((column * ROW) / columns);
 	const high = Math.min(ROW, rows);
 	const up = rows - 1 - row;
 	const block = Math.floor(column / ROW);
@@ -38,7 +44,7 @@ export function drumPadAt(column: number, row: number, { rows }: Grid): number |
 const WHITE = '#ffffff';
 
 /** The lights of every pad: the sounds in the Sequence bright, the others of the machine low, white while one is hit. */
-export function drumLights({ pads, color = WHITE }: SurfacePads, grid: Grid, hit: (pad: number) => boolean): Light[] {
+export function drumLights({ pads, color = WHITE }: SurfacePads, grid: DrumGrid, hit: (pad: number) => boolean): Light[] {
 	const lights: Light[] = [];
 	for (let row = 0; row < grid.rows; row++) {
 		for (let column = 0; column < grid.columns; column++) {

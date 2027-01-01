@@ -74,3 +74,36 @@ test('Push: the pads over a Drum Rack are steps, the others are its sounds', () 
 	assert.deepEqual(calls, ['step 2', 'hit bd']);
 	assert.deepEqual([device.pads()[0]![0], device.pads()[2]![0]], [123, 0]);
 });
+
+const row = (length: number) => ({ sound: 'bd', hits: Array.from({ length }, (_, i) => (i % 4 ? 0 : 1)), rate: 16 });
+const drumsOf = (length: number): Partial<SurfaceRack> => ({ notes: true, pads: () => ({ part: 'drums', color: '#ff4032', pads: [{ sound: 'bd', used: true }], steps: row(length) }) });
+
+test('Push: the pads at the bottom right are the loop of the sound, and show its later steps', () => {
+	const calls: string[] = [];
+	const { device, hand } = onPush({ ...drumsOf(48), step: (step) => void calls.push(`step ${step}`), setLength: (length) => void calls.push(`length ${length}`) });
+	const [red, redLow] = [1, 65];
+	assert.deepEqual([device.pads()[4]![4], device.pads()[6]![4], device.pads()[7]![4]], [red, redLow, 0], 'the steps in sight, the rest of the loop, and after its end');
+	hand([...device.press(4, 6), ...device.press(0, 0)]);
+	assert.deepEqual([device.pads()[4]![4], device.pads()[6]![4]], [redLow, red]);
+	assert.equal(device.pads()[2]![0], 0, 'the second page has 16 steps');
+	hand([...device.button(44), ...device.press(0, 0), ...device.press(7, 7)]);
+	assert.deepEqual(calls, ['step 32', 'step 0', 'length 64']);
+});
+
+test('Push: a second pad of the loop sets its end while the first is held, Delete ends it before the pad', () => {
+	const lengths: number[] = [];
+	const { device, hand } = onPush({ ...drumsOf(16), setLength: (length) => void lengths.push(length) });
+	const [down = [], up = []] = device.press(4, 4);
+	hand([down, ...device.press(5, 4), up, ...device.hold(118, true), ...device.press(7, 4), ...device.press(4, 4), ...device.hold(118, false)]);
+	assert.deepEqual(lengths, [8, 12, 4]);
+});
+
+test('Push: Layout gives every pad to the drums, four for each sound, and back', () => {
+	const hits: string[] = [];
+	const pads = Array.from({ length: 16 }, (_, i) => ({ sound: `s${i}`, used: true }));
+	const { device, hand } = onPush({ notes: true, pads: () => ({ part: 'drums', pads, steps: row(16) }), hit: (sound) => void hits.push(sound) });
+	hand([...device.button(31), ...device.press(0, 7), ...device.press(1, 6), ...device.press(7, 7), ...device.press(7, 0)]);
+	assert.deepEqual(hits, ['s0', 's0', 's3', 's15']);
+	hand([...device.button(31), ...device.press(7, 0)]);
+	assert.equal(hits.length, 4);
+});

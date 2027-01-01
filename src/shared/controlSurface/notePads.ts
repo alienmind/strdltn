@@ -3,6 +3,7 @@
 // the bottom left corner (drumPads.ts) and, on a surface with eight rows, the steps of the picked sound above it.
 import { degreeToMidi, readScale } from '../pianoroll.ts';
 import type { LightColor } from './model.ts';
+import { loopLight, loopPadAt, PAGE_STEPS } from './loopPads.ts';
 import type { Light } from './sessionPads.ts';
 
 interface Grid {
@@ -67,19 +68,31 @@ function everyPad({ columns, rows }: Grid, color: (column: number, row: number) 
 	});
 }
 
-/** The step under a pad: from the top left, row after row. Undefined: none there. */
-export function stepAt({ hits }: SurfaceSteps, column: number, row: number, { columns, rows }: Grid): number | undefined {
-	const step = row * columns + column;
+/** The step under a pad: from the top left, row after row, on page `page` of them. Undefined: none there. */
+export function stepAt({ hits }: SurfaceSteps, column: number, row: number, { columns, rows }: Grid, page = 0): number | undefined {
+	const step = page * PAGE_STEPS + row * columns + column;
 	return rows > STEP_ROWS && row < rows - STEP_ROWS && step < (hits.length || NEW_STEPS) ? step : undefined;
 }
 
+/** The step that plays at cycle `position` of the song; -1: none. */
+const playing = ({ hits, rate }: SurfaceSteps, position: number | undefined) => (position === undefined || !hits.length ? -1 : Math.floor(position * rate) % hits.length);
+
 /** `position`: the cycle of the song, while it plays. */
-export function stepLights(steps: SurfaceSteps, color: string | undefined, grid: Grid, position: number | undefined): Light[] {
-	const now = position === undefined || !steps.hits.length ? -1 : Math.floor(position * steps.rate) % steps.hits.length;
+export function stepLights(steps: SurfaceSteps, color: string | undefined, grid: Grid, position: number | undefined, page = 0): Light[] {
+	const now = playing(steps, position);
 	return everyPad({ columns: grid.columns, rows: Math.max(0, grid.rows - STEP_ROWS) }, (column, row) => {
-		const step = stepAt(steps, column, row, grid);
+		const step = stepAt(steps, column, row, grid, page);
 		if (step === undefined) return undefined;
 		if (step === now) return { hex: GREEN };
 		return steps.hits[step] ? { hex: color ?? WHITE } : { hex: WHITE, dim: true };
 	});
+}
+
+/** The pads of the loop, at the bottom right. */
+export function loopLights(steps: SurfaceSteps, color: string | undefined, grid: Grid, position: number | undefined, page: number): Light[] {
+	const now = playing(steps, position);
+	return everyPad(grid, (column, row) => {
+		const pad = loopPadAt(column, row, grid);
+		return pad === undefined ? undefined : loopLight(steps, pad, page, now, color);
+	}).filter(({ target }) => target.kind === 'pad' && loopPadAt(target.column, target.row, grid) !== undefined);
 }

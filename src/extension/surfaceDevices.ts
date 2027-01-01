@@ -32,6 +32,9 @@ export function isSurfaceTouch(message: FromDevices): message is Touch {
 	return message.type === 'rackTouch' || message.type === 'rackPads';
 }
 
+/** The row of the Sequence that plays `sound`; -1: none yet. */
+const rowOf = ({ drums }: RackView, sound: string): number => drums?.sequence.rows.findIndex((one) => drumBase(one.sound) === drumBase(sound)) ?? -1;
+
 export class SurfaceDevices implements SurfaceRack, Disposable {
 	private readonly picker = new DevicePicker();
 	private readonly view = new ViewFront();
@@ -320,13 +323,24 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		if (rack && sound !== undefined) this.stepping = this.stepping.then(() => this.toggle(rack, sound, step));
 	}
 
+	setLength(length: number): void {
+		const rack = this.padRack;
+		const steps = this.pads()?.steps;
+		if (!rack || !steps) return;
+		if (!steps.hits.some((hit) => hit > 0)) return void notices.hint(`strdltn: put a step for ${steps.sound} first, then set how long its loop is`, 4000);
+		this.stepping = this.stepping.then(async () => {
+			const now = this.racks.find((r) => r.chain === rack.chain && r.name === rack.name);
+			const row = now ? rowOf(now, steps.sound) : -1;
+			if (now && row >= 0) await this.sequence(now, { row, length });
+		});
+	}
+
 	private async toggle({ chain, name }: RackView, sound: string, step: number): Promise<void> {
 		const now = () => this.racks.find((r) => r.chain === chain && r.name === name);
-		const rowOf = (rack?: RackView) => rack?.drums?.sequence.rows.findIndex((one) => drumBase(one.sound) === drumBase(sound)) ?? -1;
 		const before = now();
-		if (before && rowOf(before) < 0) await this.sequence(before, { pad: sound });
+		if (before && rowOf(before, sound) < 0) await this.sequence(before, { pad: sound });
 		const rack = now();
-		const row = rowOf(rack);
+		const row = rack ? rowOf(rack, sound) : -1;
 		if (rack && row >= 0) await this.sequence(rack, { row, step });
 	}
 

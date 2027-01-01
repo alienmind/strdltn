@@ -25,6 +25,7 @@ const MIX_VIEW = 112;
 /** The first button under the display, and Mute. */
 const FIRST_PART = 20;
 const MUTE = 60;
+const DELETE = 118;
 /** The plus, the wheel's press, Undo, Note and Session of a Push 3. */
 const [ADD, JOG_PRESS, UNDO, NOTE, SESSION] = [32, 94, 119, 50, 51];
 
@@ -209,6 +210,9 @@ async function pushAdds(t: Ctx): Promise<unknown> {
 	const added = await t.text(t.demo);
 	hand([...device.button(NOTE), ...device.press(0, 0)]);
 	expectTrue('CS21', 'a pad of the upper half writes a step', await until(async () => (await t.text(t.demo)) !== added, 5000));
+	const stepped = await t.text(t.demo);
+	hand([...device.hold(DELETE, true), ...device.press(6, 4), ...device.hold(DELETE, false)]);
+	expectTrue('CS23', 'Delete and a pad of the loop end the loop of the sound there', await until(async () => (await t.text(t.demo)) !== stepped, 5000));
 	const played = await t.text(t.demo);
 	hand(device.button(SESSION));
 	expectTrue('CS21', 'Session gives the pads back to the clips', await until(() => !api.surfaceState().pads, 3000));

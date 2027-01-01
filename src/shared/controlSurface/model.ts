@@ -12,7 +12,7 @@ export type HoldKey = 'mute' | 'delete' | 'stop';
 export type MenuButton = 'add' | 'swap' | 'sets';
 
 /** A button with a light and no other meaning to the rules of the lights. */
-export type PlainButton = MenuButton | 'save' | 'undo' | 'notes' | 'session' | 'record';
+export type PlainButton = MenuButton | 'save' | 'undo' | 'notes' | 'session' | 'record' | 'layout';
 
 /** What a hand did. Columns and rows count from the top left pad. */
 export type SurfaceAction =
@@ -21,6 +21,8 @@ export type SurfaceAction =
 	| { type: 'release'; column: number; row: number }
 	/** What the pads are: the notes or drums of the part in front, or the clips. */
 	| { type: 'pads'; mode: 'notes' | 'session' }
+	/** The pads of Note mode laid out another way, and back. */
+	| { type: 'layout' }
 	/** Arms the part in front, or ends its take. */
 	| { type: 'record' }
 	/** The launch button of a row of pads. */

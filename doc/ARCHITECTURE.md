@@ -5222,7 +5222,7 @@ simulated device only.
 | `deviceControls.ts`, `drumPads.ts`, `viewFront.ts` | The devices of a part under the encoders, the pads of a Drum Rack, and which view the encoders follow |
 | `drumRows.ts` | The open Drum Rack: its pads under the display and the row of one on the encoders |
 | `menu.ts`, `menuHand.ts`, `addTree.ts` | The menu of the + and the Swap button: lists in lists, the controls that walk them, and what is in them |
-| `notePads.ts`, `noteHand.ts` | Note mode: the notes of a melody part, or the steps of a sound over its Drum Rack |
+| `notePads.ts`, `loopPads.ts`, `noteHand.ts` | Note mode: the notes of a melody part, or the steps of a sound over its Drum Rack with its loop beside it |
 | `screen/` | What the screen of a Push shows (`view.ts`), its picture (`draw.ts`, `raster.ts`) and the sender (`sender.ts`) |
 | `deviceLights.ts` | The lights of a Push's buttons around its display |
 | `controller.ts`, `surfaces.ts` | One connected device on a `SurfaceHost`; all of them, as they are plugged in and out |
@@ -5311,8 +5311,12 @@ or of the Rack, so it is one undo step. The FM-1 firmwares are not in the lists.
 
 **Note mode.** The Note button gives the pads to the part in front until Session takes them back; a click on the screen of the computer does
 not end it, unlike the pads of a Drum Rack taken by their title. A melody part has its notes on the pads in the song's `SCALE`, or in C major without one,
-each row three notes of the scale higher. A drum part has its Drum Rack at the bottom left and, in the four rows above, up to 32 steps of the
-sound played last. A note is a key of the part's clip editor (`ClipHand`), so a take hears it; Record arms the take as the A button of the part does.
+each row three notes of the scale higher. A drum part has its Drum Rack at the bottom left and, in the four rows above, 32 steps of the
+sound played last. At the bottom right is its loop, 16 pads of 4 steps, so they are the longest row the Sequence takes (`MAX_LENGTH`, 64): a pad
+inside the loop shows its steps above, one after its end makes the row that long, and while another pad is held the loop ends with the pressed one.
+With Delete it ends before it. The length is that of the sound alone, as the Sequence card writes it, so a sound with no hit yet has none to set.
+The left and right arrows turn the pages of steps when there are two. Layout gives all 64 pads to the 16 sounds, four pads each. Live's third layout,
+16 velocities, is not built: a tap has no velocity in the code. A note is a key of the part's clip editor (`ClipHand`), so a take hears it; Record arms the take as the A button of the part does.
 
 The numbers of +, Swap, Record, the wheel and the D-pad are those DrivenByMoss uses for Push 3; they are not in Ableton's manual and were not
 tried on the device. On a Push 2 Add Device and Add Track both open the menu.

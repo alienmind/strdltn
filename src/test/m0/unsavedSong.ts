@@ -1,7 +1,7 @@
 // Steps of the integration test: a demo from the Browser plays, is edited and is saved without a file of it before.
 import * as vscode from 'vscode';
 import { songId } from '../../shared/builtIn';
-import { type Ctx, EDITOR } from './context';
+import { type Ctx, EDITOR, sleep } from './context';
 
 /** One that the test's workspace has no file of: a file of the user hides the built-in song of its name. */
 const EXAMPLE = 'on-my-way-to-hell';
@@ -37,8 +37,10 @@ async function editorsOf(t: Ctx): Promise<void> {
 	await vscode.commands.executeCommand('strdltn.toggleMode');
 	const began = Date.now();
 	expectTrue('US3', 'back in the Strudel editor', await kind('custom'));
-	// It fails at times on a slow machine: whether the tab came late, came twice or did not come.
 	t.steps.unsavedSongBack = { ms: Date.now() - began, before, after: frontTab(), drafts: drafts().map((uri) => [uri.toString(), ...tabs(uri)]) };
+	// VS Code opens a text tab for a changed document with no tab after 0.8 s: nothing says that it will not.
+	await sleep(1500);
+	expectTrue('US12', 'with one tab, also a moment later', await kind('custom'));
 	expectTrue('US4', 'the edit is still there', !!documentAt(drafts()[0]!)?.getText().startsWith('// changed'));
 }
 

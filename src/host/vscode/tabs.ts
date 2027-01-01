@@ -62,7 +62,11 @@ export const tabs: Tabs = {
 		if (document) {
 			// VS Code drops the text of an unsaved document when its tab changes the editor (measured in 1.130): a new one gets it.
 			const next = await vscode.workspace.openTextDocument({ language: document.languageId, content: document.getText() });
-			return moveTab(place, placeOf(next.uri), editor);
+			// It opens before the old tab closes: VS Code gives a changed document a text tab of its own when it has none for a moment
+			// (about 0.8 s), and on a slow machine the song then had two.
+			const to = placeOf(next.uri);
+			await openWith(to, editor, shownIn(place)?.column);
+			return moveTab(place, to, editor);
 		}
 		const shows = (tab: vscode.Tab | undefined) => !!tab && tabOf(tab).place?.key === place.key;
 		const { all, activeTabGroup } = vscode.window.tabGroups;

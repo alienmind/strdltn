@@ -46,6 +46,8 @@ export async function testSurface({ js, click, shot, type, mouse }, { text, repl
 	// The place beside or above the Push depends on the window: its size is set so that there is one.
 	await js(`document.querySelector('.push-stage').style.cssText = 'position: fixed; inset: auto; left: 0; top: 0; width: 1000px; height: 600px; z-index: 9'`);
 	check('beside it is a row for each part and the master', await shows('the rows', `document.querySelector('.push-stage').dataset.sides === 'beside' && [...document.querySelectorAll('.push-levels .side-row')].filter((row) => row.checkVisibility()).length === document.querySelectorAll('.push-sounds .side-row').length && document.querySelectorAll('.push-levels .side-row').length > 1`), await js(`document.querySelector('.push-levels').innerText`));
+	// The sides follow the size a frame later, and the row is somewhere else before that.
+	await shows('the new size', `Math.abs(document.querySelector('.push-stage .push').getBoundingClientRect().height - 600) < 2`);
 	const before = await text();
 	const [x, y] = await js(`(() => { const box = document.querySelector('.push-levels .side-row:not(.master)').getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; })()`);
 	await mouse(x, y, ['mousePressed']);

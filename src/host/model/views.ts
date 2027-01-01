@@ -87,5 +87,7 @@ export interface Views {
 	popOut(): Promise<void>;
 	/** A name the `when` rules of package.json read. */
 	flag(name: string, value: unknown): void;
+	/** What a view shows now, in a few words beside its name. */
+	describe(view: string, text: string): void;
 	readonly inside: InsideBrowser;
 }

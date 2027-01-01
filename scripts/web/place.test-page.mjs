@@ -28,7 +28,8 @@ export async function testPhonePlace({ js, click, shot }, { shows, go, check }) 
 	await shot('web-phone-place-clip');
 	await go('devices');
 	await part('devices');
-	check('another view over it is another place', await at('Devices', 'Devices'));
+	check('another view over it is another place', await shows('Devices', `${line('.phone-path')}[1] === 'Devices'`));
+	check('with the part it shows', await shows('the part', `${line('.phone-path')}.length === 3`), await js(line('.phone-path')));
 	await sleep(400);
 	await back();
 	check('back from it the clip is still open', (await part('song')) && (await js(OPEN)));
@@ -68,7 +69,7 @@ export async function testPhonePlace({ js, click, shot }, { shows, go, check }) 
 	const place = `document.querySelector('.view-browser .path .here')?.textContent`;
 	const top = await js(place);
 	await sleep(400);
-	await click(`([...document.querySelectorAll('.view-browser .list .row, .view-browser [role=option]')].find((one) => /^\\s*Drums/.test(one.textContent)))`);
+	await click(`([...document.querySelectorAll('.view-browser .row-place .label')].find((one) => one.textContent === 'Drums'))`);
 	await shows('the drums', `${place} !== ${JSON.stringify(top)}`);
 	await back();
 	check('back in the Browser is one place up', (await shows('the top', `${place} === ${JSON.stringify(top)}`)) && (await js(`document.querySelector('.shell').dataset.part`)) === 'browser');

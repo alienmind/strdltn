@@ -189,6 +189,9 @@ A line says where you are: `Clips > kick / Four` is the clip Four of the part ki
 a computer, and starts with the name of the song; in VS Code it is at the top of an open clip. Click a step to go back to it. The arrow at its left goes one step back: out of what is open, then to
 the view before. On the web so does Back of the browser or the phone. On a phone the name of the song opens the list of open files.
 
+The Devices and the Faders also say which parts they show: `Devices > kick`. Click that name to choose another part, **All parts**, or **Playing now**, which follows the
+song from section to section. On a computer the name is at the right of the view's title; in VS Code it is beside the title, and the button with the lines opens the list.
+
 ### Music Controls
 
 The row on top of the song. When it is narrow, what does not fit moves into the menu at its right end (the two sliders); the

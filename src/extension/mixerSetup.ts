@@ -10,7 +10,7 @@ import { registerMixerTitle } from './mixerTitle';
 import type { Parts } from './parts';
 import { followMeters } from './meterFollow';
 import { FadersSight } from './fadersSight';
-import { makePartsShown } from './partChoice';
+import { makePartsShown, tellParts } from './partChoice';
 import { StripHost } from './strip';
 import { Mount } from './surface';
 import { transportOn } from './transport';
@@ -76,6 +76,7 @@ function mixerSongs(p: Parts): Pick<MixerActions, 'reveal' | 'moveSlider' | 'eva
 		// The strips shown follow the editor's cursor; until the Mount exists no engine is told what to meter.
 		sight: (document, chains) => p.partsShown.of('mixer', document, chains.length) ?? p.fadersSight.of(document, chains),
 		sightChanged: () => {
+			tellParts(p, 'mixer');
 			if (p.mixerPlace) followMeters(p);
 		},
 	};

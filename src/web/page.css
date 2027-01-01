@@ -97,6 +97,8 @@ body {
 	border-radius: var(--strdltn-radius-sm);
 }
 .action:hover:not(:disabled) { background: var(--vscode-toolbar-hoverBackground); }
+.action:has(> .choice) { width: auto; padding: 0 8px; }
+.choice::after { content: '\25be'; margin-left: 6px; color: var(--vscode-descriptionForeground); }
 .action:disabled { opacity: 0.4; cursor: default; }
 
 /* ---- the songs */
@@ -297,7 +299,8 @@ body {
 .view-webview > :is(#unlock, #error-toast, .viewport-song, .clip-window, .mappings-back) { position: absolute; }
 /* The page has one line that says where the user is; a phone held sideways has no room for it. */
 :root:not(:has(.shell.small)) .clip-window-place { display: none; }
-@media (orientation: portrait) { .clip-window-place { display: none; } }
+/* As exact as the line above: the window's own style comes later. */
+@media (orientation: portrait) { :root .clip-window-place { display: none; } }
 /* A song's visuals are as large as their place, whatever size the canvas was made in. */
 :is(.view-webview, .visuals-stage) > :is(#test-canvas, #hydra-canvas) { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; }
 /* A song that is not in the user's files yet. */

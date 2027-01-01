@@ -1,8 +1,8 @@
 // Which parts the Devices and the Faders show (src/shared/partChoice.ts): each view has its own choice, made from a list
-// in its title or, on a phone, over it. Kept in memory: it is view state, never in the song.
-import { actions, type Disposable, notices, Signal, type Song, views } from '#host';
+// behind a button of its title or, on a phone, the last step of the place line. Kept in memory: it is view state, never in the song.
+import { actions, type Choice, type Disposable, notices, Signal, type Song, views } from '#host';
 import { readChains } from '../shared/chains';
-import { isPartsMode, type PartChoice, PARTS_MODES, type PartsMode, type PartsView } from '../shared/partChoice';
+import { isPartsMode, type PartChoice, PARTS_MODES, type PartsMode, type PartsView, shownParts } from '../shared/partChoice';
 import type { Parts } from './parts';
 
 const VIEWS: Record<PartsView, string> = { devices: 'Devices', mixer: 'Faders' };
@@ -65,20 +65,30 @@ export function makePartsShown(p: Parts): PartsShown {
 export function setupPartChoice(p: Parts): Disposable[] {
 	return [
 		p.partsShown.onChange((view) => (view === 'devices' ? p.rack.refresh() : p.mixer.sendSight())),
-		actions.register('strdltn.devices.parts', () => pickMode(p, 'devices')),
-		actions.register('strdltn.mixer.parts', () => pickMode(p, 'mixer')),
-		// The three of the page on a phone, which has a list of its own.
-		actions.register('strdltn.parts.list', (view: PartsView) => list(p, view)),
+		actions.register('strdltn.devices.parts', () => pickParts(p, 'devices')),
+		actions.register('strdltn.mixer.parts', () => pickParts(p, 'mixer')),
 		actions.register('strdltn.parts.mode', (view: PartsView, mode: unknown) => void (isPartsMode(mode) && p.partsShown.set(view, mode))),
-		actions.register('strdltn.parts.choose', (view: PartsView, chain: number) => choosePart(p, view, chain)),
 	];
 }
 
-async function pickMode(p: Parts, view: PartsView): Promise<void> {
-	const now = p.partsShown.mode(view);
-	const items = PARTS_MODES.map(({ mode, label, detail }) => ({ mode, label, detail, ...(mode === now ? { description: 'shown now' } : {}) }));
-	const picked = await notices.pick(items, { hint: `The parts the ${VIEWS[view]} show` });
-	if (picked) p.partsShown.set(view, picked.mode);
+/** Every part, those that play, or one by its name. */
+async function pickParts(p: Parts, view: PartsView): Promise<void> {
+	const { mode, parts } = list(p, view);
+	const now = (on: boolean) => (on ? { description: 'shown now' } : {});
+	const picked = await notices.pick<Choice & { run?: () => void }>(
+		[
+			...PARTS_MODES.map((one) => ({ label: one.label, detail: one.detail, ...now(one.mode === mode), run: () => p.partsShown.set(view, one.mode) })),
+			...(parts.length ? [{ label: 'Parts', heading: true }] : []),
+			...parts.map(({ name, shown }, chain) => ({ label: name, ...now(mode === 'chosen' && shown), run: () => choosePart(p, view, chain) })),
+		],
+		{ title: 'Parts', hint: `The parts the ${VIEWS[view]} show` },
+	);
+	picked?.run?.();
+}
+
+/** Says beside the name of a view which parts it shows. */
+export function tellParts(p: Parts, view: PartsView): void {
+	views.describe(`strdltn.${view}`, shownParts(list(p, view)));
 }
 
 export function choosePart(p: Pick<Parts, 'fadersSight' | 'mixer' | 'partsShown' | 'rack'>, view: PartsView, chain: number): void {
@@ -109,5 +119,5 @@ function list(p: Parts, view: PartsView): PartChoice {
 	const model = song && readChains(song.text);
 	if (!model || 'error' in model) return { mode, parts: [] };
 	const shown = view === 'devices' ? p.rack.shownChains() : p.mixer.current().sight;
-	return { mode, parts: model.chains.map(({ name, color }, chain) => ({ name, ...(color ? { color } : {}), shown: shown.includes(chain) })) };
+	return { mode, parts: model.chains.map(({ name }, chain) => ({ name, shown: shown.includes(chain) })) };
 }

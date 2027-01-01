@@ -52,6 +52,7 @@ export type ToShell =
 	| { type: 'tabs'; tabs: TabInfo[]; active?: number }
 	| { type: 'shown'; tab: number; content: Shown }
 	| { type: 'context'; key: string; value: unknown }
+	| { type: 'describe'; view: string; text: string }
 	| { type: 'settings'; values: Record<string, unknown> }
 	| { type: 'reveal'; view: string; focus: boolean }
 	| { type: 'openSettings' }

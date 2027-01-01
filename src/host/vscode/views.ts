@@ -87,19 +87,36 @@ function openTab({ kind, title, beside, quietly, keep }: TabOptions): PageTab {
 	return tabOf(panel);
 }
 
+/** The views that were opened, and what each says beside its name. */
+const opened = new Map<string, vscode.WebviewView>();
+const described = new Map<string, string>();
+
+function open(view: string, one: vscode.WebviewView, made: (view: View) => void): void {
+	opened.set(view, one);
+	one.description = described.get(view);
+	one.onDidDispose(() => opened.get(view) === one && opened.delete(view));
+	made(viewOf(one));
+}
+
 export const views: Views = {
 	reveal: async (view, { quietly } = {}) => {
 		// A view that was never opened has no other way to open than its focus command.
 		await run(`${view}.focus`);
 		if (quietly) await run('workbench.action.focusActiveEditorGroup');
 	},
-	fill: (view, made, { keep } = {}) => vscode.window.registerWebviewViewProvider(view, { resolveWebviewView: (one) => made(viewOf(one)) }, { webviewOptions: { retainContextWhenHidden: keep } }),
+	fill: (view, made, { keep } = {}) => vscode.window.registerWebviewViewProvider(view, { resolveWebviewView: (one) => open(view, one, made) }, { webviewOptions: { retainContextWhenHidden: keep } }),
 	tab: openTab,
 	editor: (open) =>
 		// Without retainContextWhenHidden the webview is destroyed when its tab is hidden, and the sound stops with it.
 		vscode.window.registerCustomEditorProvider(SONG_EDITOR, { resolveCustomTextEditor: (document, panel) => open(songInEditor(document), tabOf(panel)) }, { webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: false }),
 	popOut: async () => void (await run('workbench.action.moveEditorToNewWindow')),
 	flag: (name, value) => void run('setContext', name, value),
+	describe: (view, text) => {
+		if (described.get(view) === text) return;
+		described.set(view, text);
+		const one = opened.get(view);
+		if (one) one.description = text;
+	},
 	inside: {
 		there: async () => (await vscode.commands.getCommands()).includes(BROWSER_OPEN_COMMAND),
 		open: async (address) => {

@@ -4,7 +4,6 @@
 import { el } from '../ui/dom';
 import type { Actions } from './actions';
 import type { Host } from './host';
-import { type PartChoice, PARTS_MODES, type PartsView } from '../shared/partChoice';
 import { closePages } from './dialog';
 import { iconHtml } from './icons';
 import { NEON_ICONS } from './neonIcons';
@@ -47,8 +46,6 @@ export class Phone {
 	private readonly save = el('button', 'phone-button phone-save');
 	private readonly targets = new Map<string, HTMLButtonElement>();
 	private readonly hint: RotateHint;
-	/** Over the Devices and the Faders: which parts they show. There is no cursor in sight to choose one. */
-	private readonly choice = el('div', 'phone-parts');
 	private readonly shell: HTMLElement;
 	private part: PhonePart = 'song';
 	private readonly views: ViewHistory;
@@ -81,15 +78,12 @@ export class Phone {
 		// The strip of the song comes first in it (main.ts).
 		top.append(more);
 		this.path.append(this.save);
-		shell.append(this.path, top, this.choice, this.viewBar());
+		shell.append(this.path, top, this.viewBar());
 		this.shell = shell;
 		this.hint = new RotateHint(shell);
 		// One part of the devices fits; the strips are narrow, so all of them can show.
 		host.on('ready', () => shell.classList.contains('small') && host.run('strdltn.parts.mode', 'mixer', 'all'));
-		host.on('tabs', () => {
-			this.draw();
-			void this.drawChoice();
-		});
+		host.on('tabs', () => this.draw());
 		parts.actions.watch(() => this.draw());
 		this.draw();
 	}
@@ -99,7 +93,6 @@ export class Phone {
 		this.part = part;
 		this.shell.dataset.part = part;
 		this.draw();
-		void this.drawChoice();
 	}
 
 	private viewBar(): HTMLElement {
@@ -167,40 +160,12 @@ export class Phone {
 		return true;
 	}
 
-	private async drawChoice(): Promise<void> {
-		const { host } = this.parts;
-		const view = this.part;
-		if (view !== 'devices' && view !== 'mixer') return;
-		const { mode, parts } = (await host.ask('strdltn.parts.list', view)) as PartChoice;
-		if (view !== this.part) return;
-		const names = mode === 'chosen' ? parts.map((part, chain) => this.partButton(view, part, chain)) : [];
-		this.choice.replaceChildren(this.modeList(view, mode), ...names);
-		this.choice.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'center' });
-	}
-
-	private modeList(view: PartsView, mode: PartChoice['mode']): HTMLSelectElement {
-		const list = el('select', 'phone-mode');
-		list.setAttribute('aria-label', 'Parts to show');
-		list.append(...PARTS_MODES.map((one) => new Option(one.label, one.mode, false, one.mode === mode)));
-		list.addEventListener('change', () => {
-			this.parts.host.run('strdltn.parts.mode', view, list.value);
-			void this.drawChoice();
-		});
-		return list;
-	}
-
-	private partButton(view: PartsView, { name, color, shown }: PartChoice['parts'][number], chain: number): HTMLElement {
-		const button = el('button', `phone-part${shown ? ' active' : ''}`, name);
-		if (color) button.style.setProperty('--track-color', color);
-		button.addEventListener('click', () => {
-			this.parts.host.run('strdltn.parts.choose', view, chain);
-			void this.drawChoice();
-		});
-		return button;
-	}
-
 	private drawPlace(): void {
-		this.placeBar.draw({ small: this.parts.small, part: this.part, view: this.mode });
+		const { small, actions, host } = this.parts;
+		const view = `strdltn.${this.part}`;
+		// On a large page the parts are in the head of the view: the line is about the song there.
+		const parts = small ? { label: actions.shownIn(view), choose: () => host.run(`${view}.parts`) } : undefined;
+		this.placeBar.draw({ small, part: this.part, view: this.mode, parts });
 	}
 
 	private draw(): void {
@@ -260,9 +225,9 @@ export class Phone {
 	private more(): Promise<void> {
 		const { tabs, host, actions, status, entries, palette } = this.parts;
 		const front = tabs.activeTab;
-		// The views have the bar, Save has a button, and Settings are among the page's entries.
+		// The views have the bar, Save has a button, the parts are in the place line, and Settings are among the page's entries.
 		const view = this.part === 'devices' || this.part === 'mixer' || this.part === 'visuals' ? `strdltn.${this.part}` : undefined;
-		const own = this.part === 'song' || view ? actions.title(view).filter(({ command }) => !/^strdltn\.(view\.(session|arrangement|code)|saveSong|openSettings|\w+\.(dock|float)$)/.test(command)) : [];
+		const own = this.part === 'song' || view ? actions.title(view).filter(({ command }) => !/^strdltn\.(view\.(session|arrangement|code)|saveSong|openSettings|\w+\.(dock|float|parts)$)/.test(command)) : [];
 		return this.pick('More', [
 			{ label: '$(song) Open files...', run: () => void this.songs(), opens: true },
 			{ label: '$(files) All files...', run: () => this.show('files') },

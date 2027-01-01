@@ -2,20 +2,20 @@
    views. Held sideways the height is what is short, so both bars are one column at the left. */
 @scope (:root) to (.view) {
 
-.phone-path, .phone-top, .phone-parts, .phone-views, .rotate-hint { display: none; }
+.phone-path, .phone-top, .phone-views, .rotate-hint { display: none; }
 
 .shell.small {
 	/* Where the views are, for what takes their place without being in this grid (src/strip/strip.css). */
 	--page-top: 86px;
 	--page-bottom: 66px;
 	--page-left: 0px;
-	grid-template: 37px 49px auto minmax(0, 1fr) var(--page-bottom) / minmax(0, 1fr);
-	grid-template-areas: 'path' 'top' 'parts' 'middle' 'views';
+	grid-template: 37px 49px minmax(0, 1fr) var(--page-bottom) / minmax(0, 1fr);
+	grid-template-areas: 'path' 'top' 'middle' 'views';
 }
 .small > .rail, .small .tabs, .small .crumbs { display: none; }
 .small .dock { grid-area: middle; }
 
-.phone-button, .phone-view, .phone-part, .rotate-hint {
+.phone-button, .phone-view, .rotate-hint {
 	margin: 0;
 	padding: 0;
 	border: 0;
@@ -31,7 +31,7 @@
 .phone-path > .place { display: flex; flex: 1; align-items: center; min-width: 0; padding-left: 12px; font-size: 13.5px; }
 .phone-path > .place:has(> .place-back:not([hidden])) { padding-left: 2px; }
 .phone-path .place-step:not(.here) { max-width: 46vw; overflow: hidden; text-overflow: ellipsis; }
-.phone-name.here::after { content: '\25be'; margin-left: 6px; color: var(--vscode-descriptionForeground); }
+:is(.phone-name.here, .place-parts)::after { content: '\25be'; margin-left: 6px; color: var(--vscode-descriptionForeground); }
 .small .phone-top {
 	grid-area: top;
 	display: grid;
@@ -81,12 +81,6 @@
 .phone-view[data-view='mixer'] { --glow: var(--strdltn-view-mixer); }
 .phone-view svg { width: 23px; height: 23px; }
 .phone-view .logo { width: 30px; height: 21px; margin: 1px 0; }
-
-/* Over the Devices and the Faders: every part, those that play, or one by its name. */
-.small:is([data-part='devices'], [data-part='mixer']) .phone-parts { grid-area: parts; display: flex; gap: 6px; padding: 6px 8px; overflow-x: auto; scrollbar-width: none; background: var(--vscode-sideBar-background); }
-.phone-mode { flex: none; height: 34px; padding: 0 8px; border: 1px solid var(--strdltn-line-strong); border-radius: var(--strdltn-radius-sm); background: var(--vscode-dropdown-background, var(--strdltn-raised)); color: var(--vscode-foreground); font: inherit; font-weight: 600; }
-.phone-part { flex: none; height: 34px; padding: 0 12px; border-left: 4px solid var(--track-color, var(--strdltn-grey)); border-radius: var(--strdltn-radius-sm); background: var(--strdltn-raised); color: var(--strdltn-dim); }
-.phone-part.active { background: color-mix(in srgb, var(--track-color, var(--strdltn-grey)) 35%, var(--strdltn-raised)); color: var(--strdltn-white); }
 
 /* What the status line says for a moment, and an error of the code, float over the bar below. */
 .small > .status {
@@ -151,20 +145,21 @@ body:has(> .small :is(.pads-view, .keys-view)) .notices { top: 92px; bottom: aut
 /* ---- held sideways */
 @media (orientation: landscape) {
 	.shell.small {
-		/* The strip and the dots are 84 px high, beside the list of parts where there is one. */
-		--parts: 0px;
+		/* The strip and the dots are 84 px high, beside the place line where there is one. */
+		--path: 0px;
 		--page-top: 0px;
 		--page-bottom: 0px;
 		--page-left: 92px;
-		grid-template: var(--parts) calc(84px - var(--parts)) minmax(0, 1fr) / var(--page-left) minmax(0, 1fr);
-		grid-template-areas: 'top parts' 'top middle' 'views middle';
+		grid-template: var(--path) calc(84px - var(--path)) minmax(0, 1fr) / var(--page-left) minmax(0, 1fr);
+		grid-template-areas: 'top path' 'top middle' 'views middle';
 	}
-	.small:is([data-part='devices'], [data-part='mixer']) { --parts: 46px; }
+	.small:is([data-part='devices'], [data-part='mixer']) { --path: 38px; }
 	/* Play and Stop side by side, then the strip's menu and the dots. */
 	.small .phone-top { display: block; position: relative; border-bottom: 0; border-right: var(--line); }
 	.small .strip-place { height: 100%; }
-	/* The line costs height that the clip needs: what is open over a view has the way back in its own head. */
-	.small .phone-path { display: none; }
+	/* The line costs height that the clip needs: what is open over a view has the way back in its own head. The Devices and
+	   the Faders have it, for the choice of their parts. */
+	.small:not([data-part='devices'], [data-part='mixer']) .phone-path { display: none; }
 	.phone-more { position: absolute; right: 3px; bottom: 2px; height: 40px; }
 	.small .phone-views { flex-direction: column; gap: 4px; padding: 4px 6px; border-top: 0; border-right: 1px solid var(--strdltn-line-strong); }
 	.phone-view { gap: 1px; font-size: 9.5px; }
@@ -181,8 +176,9 @@ body:has(> .small :is(.pads-view, .keys-view)) .notices { top: 92px; bottom: aut
 }
 
 /* ---- what the page asks or lists, in the place of the view */
-.small > .box.page { grid-area: parts-start / middle-start / middle-end / middle-end; }
+.small > .box.page { grid-area: middle; }
 @media (orientation: portrait) { .small > .box.page > .box-head { display: none; } }
+@media (orientation: landscape) { .small > .box.page { grid-row: path-start / middle-end; } }
 @media (pointer: coarse) {
 	.pick-row { padding-block: 12px; }
 	/* The keyboard's place in the list: no keyboard here. */

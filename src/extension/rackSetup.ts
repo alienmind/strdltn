@@ -3,6 +3,7 @@ import type { Disposable } from '#host';
 import { DevicesView } from './devices';
 import type { Parts } from './parts';
 import { PadTaps } from './padTaps';
+import { tellParts } from './partChoice';
 import { RackHost } from './rack';
 import { registerDeviceAnimations } from './deviceAnimations';
 import { SurfaceDevices } from './surfaceDevices';
@@ -38,6 +39,7 @@ export function setupRack(p: Parts): Disposable[] {
 		post: (message) => {
 			p.devices.postView(message);
 			p.surfaceDevices?.heard(message);
+			if (message.type === 'racks') tellParts(p, 'devices');
 		},
 		openClip: (document, chain) => void p.clipOpener.open(document, chain),
 		taps: () => p.padTaps,

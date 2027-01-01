@@ -14,6 +14,8 @@ export interface PlaceShown {
 	/** What fills a small page. */
 	part: PhonePart;
 	view: SongView | undefined;
+	/** The parts of the song it shows, of a part that shows some of them, and the list to choose others. */
+	parts?: { label: string; choose(): void } | undefined;
 }
 
 export class PlaceBar {
@@ -31,13 +33,16 @@ export class PlaceBar {
 		this.root.append(this.arrow);
 	}
 
-	draw({ small, part, view }: PlaceShown): void {
+	draw({ small, part, view, parts }: PlaceShown): void {
 		this.arrow.hidden = !this.back.possible;
 		const over = this.back.over(small ? part : 'song');
 		const name = part === 'song' || !small ? view && VIEWS[view] : PARTS[part];
+		const top = over.length ? { run: () => closeFrom(over, 0) } : {};
 		const steps: PlaceStep[] = [
 			...(small ? [this.song()] : this.path()),
-			...(name ? [{ label: name, ...(over.length ? { run: () => closeFrom(over, 0) } : {}) }] : []),
+			...(name ? [{ label: name, ...top }] : []),
+			// With the list open over it, a click on it closes the list.
+			...(parts?.label ? [{ label: parts.label, title: 'Choose the parts', className: 'place-parts', run: parts.choose, ...top }] : []),
 			...over.map(({ title }, index) => ({ label: title, ...(index < over.length - 1 ? { run: () => closeFrom(over, index + 1) } : {}) })),
 		];
 		// Drawn on every change of a menu or a view: a line that stays keeps its place and its focus.

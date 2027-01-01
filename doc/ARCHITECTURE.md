@@ -5569,8 +5569,9 @@ lie over its line number (`src/webview/page.css`), so they take no width. The li
 with the code there: the gutters are clear for the visuals behind them, and the code ran through the numbers.
 
 **Which parts the Devices and the Faders show** (`src/extension/partChoice.ts`, `src/shared/partChoice.ts`): the chosen part
-(at the cursor), the parts that play now, or all, for each view on its own. The list is behind a button in the view's title,
-and over the view on a phone, with the names of the parts. Playing now means the section where the song is, from the lanes
+(at the cursor, or picked by its name), the parts that play now, or all, for each view on its own. One list has them all (`pickParts`), and
+what is shown is said beside the name of the view (`views.describe`): in VS Code as the description in its title, where a button opens the list; on a large page as
+that button; on a phone as the last step of the place line (`Devices > kick`), also held sideways, where only these two views have the line. Playing now means the section where the song is, from the lanes
 the engine samples, with the clips launched and stopped by hand; the view changes only when that set changes.
 
 **As an app.** `scripts/web/app.mjs` writes the manifest, the icons and `service-worker.js`, which has the list of all files of

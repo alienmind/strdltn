@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Lane } from './arrangement.ts';
-import { playingChains, type PlayingSong } from './partChoice.ts';
+import { type PartChoice, type PartsMode, playingChains, type PlayingSong, shownParts } from './partChoice.ts';
 
 const lane = (chain: string, ...clips: [start: number, bars: number][]): Lane => ({
 	chain,
@@ -15,6 +15,18 @@ const song: PlayingSong = {
 		{ label: 'drop', start: 4, cycles: 8 },
 	],
 };
+
+test('what a view shows, in a few words', () => {
+	const choice = (mode: PartsMode, ...shown: boolean[]): PartChoice => ({ mode, parts: shown.map((on, i) => ({ name: ['kick', 'bass', 'pad'][i] ?? '', shown: on })) });
+	assert.equal(shownParts(choice('chosen', false, true, false)), 'bass');
+	assert.equal(shownParts(choice('chosen', true, true, false)), 'kick +1');
+	assert.equal(shownParts(choice('chosen', true, true, true)), 'All parts', 'no part was chosen yet');
+	assert.equal(shownParts(choice('chosen', true)), 'kick', 'the only part has its name');
+	assert.equal(shownParts(choice('chosen', false, false)), 'No part');
+	assert.equal(shownParts(choice('all', true, true)), 'All parts');
+	assert.equal(shownParts(choice('playing', true, false)), 'Playing now');
+	assert.equal(shownParts(choice('all')), '', 'a song with no parts');
+});
 
 test('the parts of the section where the song is', () => {
 	assert.deepEqual(playingChains(song, 1.5, []), [1, 2]);

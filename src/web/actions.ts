@@ -23,6 +23,7 @@ const keyOf = (one: { key: string; mac?: string }) => (isMac ? one.mac : undefin
 
 export class Actions {
 	private readonly values = new Map<string, unknown>();
+	private readonly described = new Map<string, string>();
 	private readonly listeners: (() => void)[] = [];
 	private settings: Record<string, unknown> = {};
 	private waiting = false;
@@ -30,6 +31,10 @@ export class Actions {
 	constructor(private readonly host: Host) {
 		host.on('context', ({ key, value }) => {
 			this.values.set(key, value);
+			this.changed();
+		});
+		host.on('describe', ({ view, text }) => {
+			this.described.set(view, text);
 			this.changed();
 		});
 		host.on('settings', ({ values }) => {
@@ -41,6 +46,11 @@ export class Actions {
 	/** A context key of the extension, as its `when` clauses read it. */
 	value(key: string): unknown {
 		return this.values.get(key);
+	}
+
+	/** What a view shows now: the parts of the Devices and the Faders. */
+	shownIn(view: string): string {
+		return this.described.get(view) ?? '';
 	}
 
 	setting(key: string): unknown {
@@ -82,7 +92,10 @@ export class Actions {
 	private button(command: string, context: Context): HTMLButtonElement {
 		const { title = command, icon = '', enablement } = known.get(command) ?? {};
 		const button = el('button', 'action');
-		button.innerHTML = iconHtml(icon);
+		// The choice of what a view shows says what that is.
+		const shown = this.shownIn(command.replace(/\.parts$/, ''));
+		if (shown) button.append(el('span', 'choice', shown));
+		else button.innerHTML = iconHtml(icon);
 		button.disabled = !holds(enablement, context);
 		button.title = nameOf(title, this.keyFor(command));
 		button.dataset.command = command;

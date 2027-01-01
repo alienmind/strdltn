@@ -56,7 +56,9 @@ export async function testPhone(tab, base, check) {
 	await click(`([...document.querySelectorAll('.menu-item')].find((one) => one.textContent === 'Devices'))`);
 	check('its Devices fill the page', (await shows('the devices', `document.querySelectorAll('.view-devices .panel.rack').length === 1`)) && (await only('panel')) && (await lit()) === 'devices', await parts());
 
-	await click(`([...document.querySelectorAll('.phone-part')].find((one) => one.textContent === 'growl'))`);
+	const choose = (part) => row('.phone-path .place-parts', part);
+	await choose('growl');
+	check('the place line says whose they are', await shows('the part', `document.querySelector('.phone-path .place-step.here').textContent === 'growl'`));
 	const knob = `document.querySelector('.view-devices .knob-cell:not(.disabled)')`;
 	await shows('a knob', `!!${knob}`);
 	await js(`${knob}.scrollIntoView({ block: 'center', inline: 'center' })`);
@@ -65,10 +67,10 @@ export async function testPhone(tab, base, check) {
 	await slide(await middle(knob), [0, -60]);
 	check('a finger turns a knob', (await value()) > before, [before, await value()]);
 	await shot('web-phone-devices');
-	const choose = (mode) => js(`(() => { const list = document.querySelector('.phone-mode'); list.value = '${mode}'; list.dispatchEvent(new Event('change')); })()`);
-	await choose('all');
+	await choose('All parts');
 	check('every part shows its devices', await shows('all', `document.querySelectorAll('.view-devices .panel.rack').length > 5`));
-	await choose('chosen');
+	check('and the line says so', await shows('all', `document.querySelector('.phone-path .place-step.here').textContent === 'All parts'`));
+	await choose('growl');
 	check('and one again', await shows('one', `document.querySelectorAll('.view-devices .panel.rack').length === 1`));
 
 	await go('mixer');

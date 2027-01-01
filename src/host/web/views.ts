@@ -9,6 +9,7 @@ export const views: Views = {
 	editor: (open) => window.editWith(open),
 	popOut: async () => undefined,
 	flag: (key, value) => post({ type: 'context', key, value }),
+	describe: (view, text) => post({ type: 'describe', view, text }),
 	// The sound of the web editor is in a document of its own already.
 	inside: {
 		there: async () => false,

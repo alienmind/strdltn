@@ -17,6 +17,8 @@ interface Open {
 
 export class PadLoads {
 	private readonly open = new Map<string, Open>();
+	/** The notice that says ready, by what was loaded. */
+	private readonly ready = new Map<string, () => void>();
 
 	heard(load: PadLoad): void {
 		const over = load.done >= load.total;
@@ -29,9 +31,19 @@ export class PadLoads {
 		this.open.delete(load.id);
 		if (open) {
 			clearTimeout(open.lost);
-			setTimeout(open.close, load.failed.length ? 0 : READY_MS);
+			this.end(load, open.close);
 		}
 		if (load.failed.length) void notices.warn(`strdltn: ${[...new Set(load.failed)].join(', ')} could not be loaded. Check the network, then play again.`);
+	}
+
+	/** Two views ask for the sounds of one machine: while the other load goes on, or already says ready, this one goes without a word. */
+	private end({ what, failed }: PadLoad, close: () => void): void {
+		if (failed.length || this.ready.has(what) || [...this.open.values()].some(({ last }) => last.what === what)) return close();
+		this.ready.set(what, close);
+		setTimeout(() => {
+			this.ready.delete(what);
+			close();
+		}, READY_MS);
 	}
 
 	private show(load: PadLoad): Open {

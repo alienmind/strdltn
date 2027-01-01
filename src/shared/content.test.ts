@@ -11,7 +11,7 @@ const snippets = readdirSync('content/snippets', { recursive: true, encoding: 'u
 const all = [...shippedSongs, ...snippets];
 
 test('every song and snippet that comes with strdltn has a title', () => {
-	assert.ok(shippedSongs.length >= 15 && snippets.length > 15);
+	assert.ok(shippedSongs.length > 10 && snippets.length > 15);
 	assert.deepEqual(all.filter(({ text }) => !songTitle(text)).map(({ name }) => name), []);
 });
 

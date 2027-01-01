@@ -34,7 +34,7 @@ test('a file of the old template hides its built-in song or snippet', () => {
 	const ids = builtInItems(content, ['demo-on-my-way-to-hell.strudel', 'examples/02-acid-techno.strudel', 'lib/drums/Four-on-the-floor.strudel']).map(({ id }) => id);
 	assert.ok(!ids.includes(songId(DEMO_SONG)));
 	assert.ok(!ids.includes(songId('acid-techno')));
-	assert.ok(ids.includes(songId('on-my-way-to-hell-live')));
+	assert.ok(ids.includes(songId('on-my-way-to-hell-session')));
 	assert.ok(!ids.includes('built-in:snippet:drums/four-on-the-floor'));
 });
 

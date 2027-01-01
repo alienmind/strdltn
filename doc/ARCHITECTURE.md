@@ -1249,7 +1249,7 @@ their own, [strdltn-demos](https://github.com/alienmind/strdltn-demos): a folder
 
 | Folder | Holds |
 |---|---|
-| `songs.json` | Every demo and example: name, group, title, the address of its file, and the song itself packed as in a shared link (`#~...`, `src/shared/shareLink.ts`). The demos are "On My Way to Hell", with credit to Tinnitus: the song, `-session` (the song as clips: 14 scenes by 10 parts, over the song's 176 bars), `-live` (no arrangement, played from the code with eight MIDI knobs) and `-scenes` (the song cut where a part comes in, goes out or changes its clip), and "Sea of Souls" by AlienMind, the club mix and `-video` (with two of the examples as more sections) |
+| `songs.json` | Every demo and example: name, group, title, the address of its file, and the song itself packed as in a shared link (`#~...`, `src/shared/shareLink.ts`). The demos are "On My Way to Hell", with credit to Tinnitus: the song, `-session` (the song as clips: 14 scenes by 10 parts, over the song's 176 bars) and `-scenes` (the song cut where a part comes in, goes out or changes its clip), and "Sea of Souls" by AlienMind, the club mix and `-video` (with two of the examples as more sections) |
 | `snippets/` | Snippets by category, one folder each |
 | `strdltn.code-profile` | The VS Code profile the Welcome tab imports |
 

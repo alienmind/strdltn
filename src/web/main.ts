@@ -41,6 +41,9 @@ import { fromAddress, fromLightEditor, sharedSong, taken } from './visit';
 import { VisualsPanel } from './visualsPanel';
 
 const BROWSER = 'strdltn.browser';
+/** From the start of the page, and the fade after it (page.css). */
+const LOGO_MS = 1200;
+const FADE_MS = 400;
 const PUSH_COMMAND = 'strdltn.virtualSurface';
 /** The view that command opens. */
 const PUSH_VIEW = 'strdltn.virtualSurface';
@@ -106,7 +109,7 @@ class WebEditor {
 		host.on('ready', () => {
 			this.running = true;
 			taken();
-			part('starting').remove();
+			this.started();
 			// The host registers its views in the same turn, so they are there when this arrives.
 			this.arranged();
 			if (this.pushOnly) this.host.run(PUSH_COMMAND);
@@ -138,6 +141,16 @@ class WebEditor {
 		document.addEventListener('visibilitychange', () => document.hidden && host.post({ type: 'flush' }));
 		// A file dropped beside a view would replace the page.
 		for (const type of ['dragover', 'drop'] as const) window.addEventListener(type, (event) => !event.defaultPrevented && event.dataTransfer?.types.includes('Files') && event.preventDefault());
+	}
+
+	/** The logo stays long enough to be seen, also when the page is quick. */
+	private started(): void {
+		const logo = part('starting');
+		const go = () => {
+			logo.classList.add('gone');
+			setTimeout(() => logo.remove(), FADE_MS);
+		};
+		setTimeout(go, Math.max(0, LOGO_MS - performance.now()));
 	}
 
 	private place(mounted: Parameters<Tabs['place']>[0], root: HTMLElement): void {
@@ -396,7 +409,7 @@ class WebEditor {
 
 	private failed(problem: string): void {
 		const place = document.querySelector('.starting');
-		if (place) place.textContent = `The editor did not start: ${problem}`;
+		if (place && !this.running) place.textContent = `The editor did not start: ${problem}`;
 		else void this.prompts.notice(problem, 'error');
 	}
 }

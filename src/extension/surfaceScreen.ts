@@ -8,7 +8,7 @@ import { USB, USB_BINARY_ENV } from '../shared/nativeBinaries';
 
 const LOOK_MS = 50;
 /** The logo stays this long, or until a hand touches the device. */
-const LOGO_MS = 4000;
+export const LOGO_MS = 4000;
 
 export class SurfaceScreen implements Disposable {
 	private thread?: Thread;

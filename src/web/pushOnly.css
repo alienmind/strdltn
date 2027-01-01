@@ -17,7 +17,7 @@
 .push-only-back { position: fixed; z-index: 50; right: 14px; bottom: 92px; font: var(--vscode-font-size) var(--strdltn-font); }
 .push-only-welcome { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; overflow: auto; background: color-mix(in srgb, var(--vscode-editor-background) 88%, transparent); touch-action: auto; }
 .push-only-welcome > div { max-width: 480px; font-size: 15px; line-height: 1.5; }
-.push-only-welcome h1 { margin: 0 0 8px; font-size: 26px; font-weight: 600; }
+.push-only-logo { display: block; width: 100%; margin-bottom: 20px; }
 .push-only-welcome dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 18px 0; }
 .push-only-welcome dt { font-weight: 600; }
 .push-only-welcome dd { margin: 0; }

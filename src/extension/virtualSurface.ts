@@ -6,6 +6,7 @@ import type { SidePart, SidePeaks } from '../shared/surfaceSides';
 import type { ScreenView } from '../shared/controlSurface/screen/view';
 import { type FromVirtualSurface, isSkin, type Skin, type ToVirtualSurface, virtualSurfaceProblem } from '../shared/virtualSurface';
 import { setPage } from './surface';
+import { LOGO_MS } from './surfaceScreen';
 
 const SETTING = 'strdltn.virtualSurface.skin';
 /** As often as a device gets its lights. */
@@ -26,6 +27,8 @@ export class VirtualSurface implements Disposable {
 	private tab?: PageTab;
 	private device?: SimulatedPush;
 	private timer?: ReturnType<typeof setInterval>;
+	/** Our logo is on the display when it comes, as on a real one, until a hand touches it. */
+	private logoUntil = 0;
 	/** What the page has, as JSON: only a change is sent. */
 	private readonly sent = new Map<ToVirtualSurface['type'], string>();
 	private readonly ends: Disposable[];
@@ -44,6 +47,7 @@ export class VirtualSurface implements Disposable {
 		const tab = views.tab({ kind: 'strdltn.virtualSurface', title: 'strdltn::Virtual Push', beside: true, keep: true });
 		this.tab = tab;
 		this.device = this.host.plug(true);
+		this.logoUntil = Date.now() + LOGO_MS;
 		tab.page.hear((message: FromVirtualSurface) => this.heard(message));
 		tab.onClose(() => this.closed());
 		setPage(tab.page, { name: 'surface' });
@@ -60,7 +64,10 @@ export class VirtualSurface implements Disposable {
 
 	private heard(message: FromVirtualSurface): void {
 		if (virtualSurfaceProblem(message)) return;
-		if (message.type === 'hand') return this.host.hand(message.messages);
+		if (message.type === 'hand') {
+			this.logoUntil = 0;
+			return this.host.hand(message.messages);
+		}
 		if (message.type === 'level') return this.host.level(message.column, message.value);
 		if (message.type === 'pick') return this.host.pick(message.column);
 		this.sent.clear();
@@ -76,7 +83,7 @@ export class VirtualSurface implements Disposable {
 		if (!this.device || !this.tab) return;
 		this.post({ type: 'skin', skin: this.skin });
 		this.post({ type: 'lights', lights: { pads: this.device.pads(), buttons: [...this.device.lights] } });
-		this.post({ type: 'screen', view: this.host.view() });
+		this.post({ type: 'screen', view: Date.now() < this.logoUntil ? { kind: 'logo' } : this.host.view() });
 		this.post({ type: 'parts', parts: this.host.parts() });
 	}
 

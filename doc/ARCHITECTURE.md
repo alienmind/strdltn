@@ -563,6 +563,9 @@ its strips, cables included, no longer scroll (`scrolls` in its state, `panelGro
 cables hung below the panel in every picture. The runner saves the place of the side bar, the editor area and the panel beside every picture (`<name>.layout.json`), and `python scripts/doc-pictures.py` cuts the doc and manual pictures from them (which shot goes to which file is its `JOBS` list); no crop box is written by hand. The pictures of 0.6.0 were made this way on 2026-11-29.
 
 **Logo and icons.** The Browser has no logo: its colors do not match the theme and it takes room. `doc/logo.jpg` stays for the README and `doc/ABOUT.md`.
+`media/logo.png` is the same picture with a transparent ground. The web page shows it while it starts, for at least 1.2 seconds
+(`started()` in `src/web/main.ts`), and the page that is a Push alone has it on its cover. The display of the virtual Push
+shows the logo of the real one's display for its first 4 seconds, or until a hand touches it.
 
 Play and Stop in the editor's title are `media/play.svg` (green) and `media/stop.svg`
 (a red square), fixed colors, because a codicon (`$(play)`) is drawn in the theme's one

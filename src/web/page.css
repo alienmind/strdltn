@@ -311,7 +311,10 @@ body {
 .buttons.quick { justify-content: flex-start; margin-bottom: 10px; }
 .notice .buttons { grid-column: 1 / -1; }
 
-.starting { position: fixed; inset: auto 0 45%; margin: 0; text-align: center; }
+/* Over the page until its views are there. Once it goes it takes no click. */
+.starting { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: var(--vscode-editor-background); transition: opacity 400ms; }
+.starting img { width: min(70vw, 560px); height: auto; }
+.starting.gone { opacity: 0; pointer-events: none; }
 
 @media (max-width: 760px) {
 	.link-row { grid-template-columns: 1fr auto; }

@@ -12,6 +12,8 @@ const STEPS: readonly [button: string, what: string][] = [
 	['Play', 'at the bottom left'],
 ];
 
+const logo = () => Object.assign(el('img', 'push-only-logo'), { src: 'media/logo.png', alt: '[str]dltn Live[code]' });
+
 export interface PushOnlyHost {
 	/** Puts the page of the songs in an element of this one, or back in its tab. */
 	lend(to: HTMLElement | undefined): void;
@@ -89,7 +91,7 @@ export class PushOnly {
 	private welcome(): void {
 		const cover = this.root.appendChild(el('div', 'push-only-welcome'));
 		const box = cover.appendChild(el('div'));
-		box.append(el('h1', undefined, '[str]dltn Live[code]'), el('p', undefined, 'Make a track on a virtual Push. What you play is written as Strudel code.'));
+		box.append(logo(), el('p', undefined, 'Make a track on a virtual Push. What you play is written as Strudel code.'));
 		const list = box.appendChild(el('dl'));
 		for (const [button, what] of STEPS) list.append(el('dt', undefined, button), el('dd', undefined, what));
 		const start = box.appendChild(el('button', 'push-only-start', 'Start'));

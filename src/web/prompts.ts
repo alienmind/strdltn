@@ -6,7 +6,7 @@ import { el } from '../ui/dom';
 import { isTouch } from '../ui/touch';
 import { openDialog } from './dialog';
 import type { Host } from './host';
-import { iconHtml, withIcons } from './icons';
+import { withIcons } from './icons';
 
 type Of<K extends Question['kind']> = Extract<Question, { kind: K }>;
 type Progress = Extract<ToShell, { type: 'progress' }>;

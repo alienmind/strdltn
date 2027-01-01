@@ -18,7 +18,7 @@ import { KNOWN_FAILURES, runFailed } from './known-failures.mjs';
 import { downloadAndUnzipVSCode } from '@vscode/test-electron';
 
 const root = resolve(import.meta.dirname, '..');
-// --no-build: the corpus run (scripts/test-corpus.mjs) builds once and starts several windows on the same dist/.
+// --no-build: for several windows side by side on the same dist/, built once before.
 if (!process.argv.includes('--no-build')) execFileSync(process.execPath, [join(root, 'scripts/build.mjs'), '--test'], { cwd: root, stdio: 'inherit' });
 
 // Set VSCODE_EXE to test against a VS Code you already have. Otherwise the stable
@@ -36,12 +36,9 @@ env.STRDLTN_TEST_OUT = out;
 // --smoke (pnpm test:smoke): the smoke suite of src/test/m0.ts, without the long parts as --quick.
 const smoke = process.argv.includes('--smoke');
 if (smoke) env.STRDLTN_TEST_SMOKE = '1';
-// --corpus (pnpm test:corpus): only the corpus step (src/test/m0/corpus.ts), over the songs of src/test/corpus/.
-const corpus = process.argv.includes('--corpus');
-if (corpus) {
-	env.STRDLTN_TEST_ONLY = 'corpus';
-	env.STRDLTN_TEST_CORPUS = '1';
-}
+// STRDLTN_TEST_STEP=<file.cjs>: only the step in that file (`runStepFile` in src/test/m0.ts).
+const stepFile = !!env.STRDLTN_TEST_STEP;
+if (stepFile) env.STRDLTN_TEST_ONLY = 'file';
 // --stress: only the audio step, on the stress song and all of its 104 bars. STRDLTN_AUDIO_BARS asks for fewer.
 if (process.argv.includes('--stress')) {
 	env.STRDLTN_TEST_ONLY = 'audio';
@@ -101,7 +98,7 @@ const args = [
 	'--skip-welcome',
 	'--skip-release-notes',
 	'--disable-updates',
-	...process.argv.slice(2).filter((argument) => !['--quick', '--smoke', '--audible', '--corpus', '--stress', '--no-build', '--isolated', '--no-folder'].includes(argument)),
+	...process.argv.slice(2).filter((argument) => !['--quick', '--smoke', '--audible', '--stress', '--no-build', '--isolated', '--no-folder'].includes(argument)),
 	...(process.argv.includes('--no-folder') ? ['--new-window'] : [workspace]),
 ];
 if (process.argv.includes('--no-folder')) env.STRDLTN_TEST_ONLY = 'noFolder';
@@ -110,7 +107,7 @@ if (process.argv.includes('--no-folder')) env.STRDLTN_TEST_ONLY = 'noFolder';
 // doc/ARCHITECTURE.md). The extension shows a "Click to enable audio" overlay for that.
 // Nobody is there to click in a test, so we click the overlay through the Chrome
 // DevTools Protocol. `userGesture: true` makes the browser treat it as a real click.
-// Several corpus windows run side by side, each on its own port.
+// Several windows can run side by side, each on its own port.
 const DEBUG_PORT = Number(process.env.STRDLTN_TEST_PORT ?? 9339);
 args.unshift(`--remote-debugging-port=${DEBUG_PORT}`);
 // Silent unless --audible is given: Chromium's own switch. The engine runs as always (the meters, scopes and spectrum
@@ -563,7 +560,7 @@ const listTargets = async () => (await fetch(`http://127.0.0.1:${DEBUG_PORT}/jso
 const child = spawn(executable, args, { env, stdio: 'inherit' });
 // A guard for a window that hangs: each step has its own limit (src/test/m0.ts), the full run with every example
 // played is well inside this.
-const timeout = setTimeout(() => child.kill(), (corpus ? 6 * 60 : 30) * 60 * 1000);
+const timeout = setTimeout(() => child.kill(), (stepFile ? 6 * 60 : 30) * 60 * 1000);
 let reported = false;
 /** Prints the result and ends the run. */
 function report(code) {

@@ -1,4 +1,4 @@
-// A part placed in time by an `arrange` of its own, the form most corpus songs with a form use for sections:
+// A part placed in time by an `arrange` of its own, the form most songs by other people with a form use for sections:
 // the part's pattern in a `const`, and the part's line an `arrange` over it.
 //
 //     const bass = note("c2 eb2 g2 c3").s("sawtooth").lpf(600)

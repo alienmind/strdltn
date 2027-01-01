@@ -15,6 +15,3 @@ src/test/workspace/firmware/
 /firmware/
 # Local secrets
 /.env
-
-# Copies of the corpus songs that pnpm test:corpus plays.
-src/test/workspace/corpus/

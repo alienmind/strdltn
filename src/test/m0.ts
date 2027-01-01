@@ -2,6 +2,7 @@
 // It drives the extension through its commands and reads what the webviews logged. Most steps record facts; the
 // checks (m0/checks.ts) compare a fact with what should happen, and never stop the run.
 // The steps are in m0/, one file per area, and run in this order: each leaves the demo playing for the next.
+import { createRequire } from 'node:module';
 import * as vscode from 'vscode';
 import type { StrdltnApi } from '../extension/extension';
 import { runArrangement } from './m0/arrangement';
@@ -14,7 +15,6 @@ import { runClipEditors, runPartClips } from './m0/clips';
 import { runSessionClips } from './m0/sessionClips';
 import { createContext, type Ctx } from './m0/context';
 import { type Snapshot, snapshotSongs } from './m0/workspaceSnapshot';
-import { runCorpus } from './m0/corpus';
 import { runControlSurfaces } from './m0/controlSurfaces';
 import { runControlsEdits, runControlsWhilePlaying } from './m0/controls';
 import { runDocShots } from './m0/docShots';
@@ -53,6 +53,13 @@ import { runTour } from './m0/tour';
 import { runTyping } from './m0/typing';
 import { runNoFolder } from './m0/noFolder';
 import { runUnsavedSong } from './m0/unsavedSong';
+
+/** A step kept outside src/: STRDLTN_TEST_STEP is a CommonJS file with `run(t)`, for a check of your own over your own songs. */
+async function runStepFile(t: Ctx): Promise<void> {
+	const file = process.env.STRDLTN_TEST_STEP;
+	if (!file) throw new Error('STRDLTN_TEST_STEP names no file');
+	await (createRequire(file)(file) as { run(t: Ctx): Promise<void> }).run(t);
+}
 
 const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['editor', runEditor],
@@ -107,11 +114,11 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['files', runFiles],
 	['docShots', runDocShots],
 	['hydra', runHydra],
-	['corpus', runCorpus],
+	['file', runStepFile],
 ];
 
-/** Steps that run only when named: Hydra, and every song of src/test/corpus/ (pnpm test:corpus). */
-const ONLY_NAMED = ['hydra', 'corpus', 'noFolder'];
+/** Steps that run only when named. */
+const ONLY_NAMED = ['hydra', 'file', 'noFolder'];
 
 /**
  * The smoke suite (pnpm test:smoke): one step per area, the most used paths, for a check during the work. The editor
@@ -123,7 +130,7 @@ const SMOKE = ['editor', 'controls', 'mixerButtons', 'controlsEdits', 'arrangeme
 /** The longest a step may take; the full run plays every example in one step, so it gets more. */
 const STEP_LIMIT_MS = 4 * 60_000;
 // audio: a gauge run (STRDLTN_AUDIO_WAIT, 64 bars) waits and plays for close to 4 minutes by itself.
-const LONG_STEPS: Record<string, number> = { files: 20 * 60_000, corpus: 6 * 60 * 60_000, audio: 8 * 60_000 };
+const LONG_STEPS: Record<string, number> = { files: 20 * 60_000, file: 6 * 60 * 60_000, audio: 8 * 60_000 };
 
 function withinLimit(work: Promise<void>, name: string): Promise<void> {
 	const ms = LONG_STEPS[name] ?? STEP_LIMIT_MS;

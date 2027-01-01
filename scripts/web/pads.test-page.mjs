@@ -56,7 +56,8 @@ export async function testPads({ js, click, shot, heard }, { touch, middle, show
 	check('four even taps are four beats', await written('hh*4'), await text());
 
 	await go('session');
-	await shows('the clip', `!!document.querySelector('.session .slot')`);
+	// In sight, not only there: the view keeps its clips while it is hidden, and closes an open clip when it comes.
+	await shows('the clip', `document.querySelector('.session .slot')?.offsetWidth > 0`);
 	await js(`document.querySelector('.session .slot').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
 	const clip = '.clip-window .clip-editor';
 	check('a clip opened by a finger with the song stopped shows its pads', await shows('the pads', `document.querySelectorAll('${clip} .pad').length === 16 && !document.querySelector('${clip} .seq')`));

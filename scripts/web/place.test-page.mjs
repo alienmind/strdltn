@@ -19,6 +19,7 @@ export async function testPhonePlace({ js, click, shot }, { shows, go, check }) 
 	const part = (name) => shows(name, `document.querySelector('.shell').dataset.part === '${name}'`);
 
 	await go('session');
+	await shows('the clips', `document.querySelector('.session .slot.filled')?.offsetWidth > 0`);
 	check('the place line names the view', await at('Clips', 'Clips'), await js(line('.phone-path')));
 	await js(`document.querySelector('.session .slot.filled').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
 	await shows('the clip', OPEN);
@@ -80,7 +81,7 @@ export async function testDeskPlace({ js, click, shot, press }, { shows, check }
 	const at = (what, ...names) => shows(what, ENDS('.crumbs', names));
 	await js(`document.querySelector('.strip-view[data-view="session"]').click()`);
 	await at('Clips', 'Clips');
-	await shows('the clips', `!!document.querySelector('.session .slot.filled')`);
+	await shows('the clips', `document.querySelector('.session .slot.filled')?.offsetWidth > 0`);
 	check('the line under the tabs names the view', await at('Clips', 'Clips'), await js(line('.crumbs')));
 	await js(`document.querySelector('.session .slot.filled').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
 	await shows('the clip', OPEN);

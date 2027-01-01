@@ -113,6 +113,9 @@ export async function testPiano({ js, click, shot, heard, send }, { touch, middl
 	await twice(slot);
 	check('while the song plays a double tap opens the piano roll', await shows('the roll', `!!document.querySelector('${CLIP} .roll canvas')`));
 	await send('Emulation.setDeviceMetricsOverride', { width: 760, height: 360, deviceScaleFactor: 2, mobile: true });
+	// A tap before the page has turned lands where the button was.
+	await shows('the page turned', `document.querySelector('.clip-window-views').getBoundingClientRect().left > innerWidth / 2`);
+	await sleep(300);
 	await look('Piano');
 	check('sideways the keyboard has room', await shows('the keys', `document.querySelector('${CLIP} .piano-key.white')?.offsetHeight > 120`), await js(`document.querySelector('${CLIP} .piano-key.white')?.offsetHeight`));
 	await shot('web-piano-sideways');
@@ -133,6 +136,7 @@ export async function testPiano({ js, click, shot, heard, send }, { touch, middl
 	await shows('the pads', `document.querySelectorAll('${CLIP} .pad').length === 16`);
 	await look('Code');
 	check('its own clip opens, and shows its code', await shows('the code', `document.querySelector('.clip-window:not([hidden])[data-look="code"] .cm-content')?.textContent.includes('$kick')`));
+	check('over the whole width', await js(`document.querySelector('.clip-window-box').offsetWidth === innerWidth`));
 	await shot('web-clip-code');
 	await click('.clip-window-close');
 }

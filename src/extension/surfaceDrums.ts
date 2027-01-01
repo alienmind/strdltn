@@ -80,6 +80,11 @@ export class SurfaceDrums {
 		this.edit(rack, from, { copyTo: to });
 	}
 
+	vary(rack: RackView, sound: string, variation: number): void {
+		if (!rowOf(rack, sound)) return void notices.hint(`strdltn: put a step for ${sound} first, then choose another sample of it`, 4000);
+		this.edit(rack, sound, { variation });
+	}
+
 	/** Every row twice as long, its steps once more. */
 	double(rack: RackView): void {
 		const rows = rack.drums?.sequence.rows.filter(({ hits }) => hits.some((hit) => hit > 0)) ?? [];

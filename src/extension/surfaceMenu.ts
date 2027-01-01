@@ -5,7 +5,7 @@ import { addLine, addPart, swapSound } from '../shared/addPart';
 import type { PartEdit } from '../shared/partMove';
 import { type CatalogItem, soundCode } from '../shared/catalog';
 import { readClipSource } from '../shared/clip';
-import { type AddChoice, type AddEntry, addTree, songTree, swapTree } from '../shared/controlSurface/addTree';
+import { type AddChoice, type AddEntry, addTree, devices, songTree, swapTree, variationTree } from '../shared/controlSurface/addTree';
 import { lengthTree, scaleTree } from '../shared/controlSurface/setupTree';
 import { DEFAULT_SCALE } from '../shared/controlSurface/notePads';
 import { readSongScale, songScaleEdits } from '../shared/songScale';
@@ -49,6 +49,12 @@ class SurfaceMenuHost implements MenuDeps {
 			const favorites = new Set(Object.keys(marks).filter((id) => marks[id]?.colors?.includes(STAR)));
 			return { title: 'Add', entries: addTree({ items, favorites, recent: this.recent, ...(part ? { part } : {}) }) };
 		}
+		const other = this.p.surfaceDevices.swappable;
+		if (part && other && 'card' in other) return { title: `In place of ${other.title}`, entries: devices(part.addable) };
+		if (other && 'pad' in other) {
+			const entries = variationTree(items, other.pad, other.bank);
+			return entries.length ? { title: `Samples of ${other.pad}`, entries } : { refused: `there is one sample of ${other.pad} only. Go back from the Drum Rack to swap the whole kit` };
+		}
 		const source = part && readClipSource(song.text, part.chain);
 		if (!part || !source) return { refused: 'pick a part that plays a sound of its own, then press Swap' };
 		return { title: `Sound of ${part.name}`, entries: swapTree(items, source.kind) };
@@ -63,6 +69,7 @@ class SurfaceMenuHost implements MenuDeps {
 		if (!song) return;
 		if (choice.type === 'scale') return this.scale(song, choice.value);
 		if (which === 'swap') return this.swap(song, choice);
+		if (choice.type === 'variation') return;
 		const entry = nameOf(choice, this.p.browser.all());
 		this.recent = [entry, ...this.recent.filter(({ label }) => label !== entry.label)].slice(0, KEPT);
 		if (choice.type === 'effect') return this.effect(choice.kind);
@@ -105,6 +112,9 @@ class SurfaceMenuHost implements MenuDeps {
 	}
 
 	private swap(song: Song, choice: AddChoice): void {
+		const other = this.p.surfaceDevices.swappable;
+		if (choice.type === 'variation') return this.p.surfaceDevices.swapPad(choice.of, choice.index);
+		if (choice.type === 'effect') return other && 'card' in other ? this.p.surfaceDevices.swapCard(other.card, choice.kind) : undefined;
 		const part = this.p.surfaceDevices.addable;
 		if (part && choice.type === 'part') void this.p.arrangement.writer.edit(song, 'swap', (text) => swapSound(text, part.chain, choice.part));
 	}

@@ -29,6 +29,8 @@ export interface DeviceControl {
 	/** Why no hand can turn it. */
 	fixed?: string;
 	slider?: number;
+	/** Names to choose from: `value` is the place of one. */
+	options?: readonly string[];
 }
 
 export interface SurfaceDevice {
@@ -37,6 +39,8 @@ export interface SurfaceDevice {
 	off: boolean;
 	/** It can be switched on and off. */
 	switches: boolean;
+	/** It can change places with its neighbors: the order of the others is the engine's. */
+	moves?: true;
 }
 
 export interface DeviceView {
@@ -68,12 +72,22 @@ const titleOf = (card: RackCard) => (card.title === 's' || card.title === 'sound
 /** The devices a surface shows: the cards the Rack draws, with the Drum Rack first in a drum part. */
 function cardsOf(view: RackView): { device: SurfaceDevice; card?: RackCard }[] {
 	const claimed = new Set([...(view.drums?.claims ?? []), ...(view.generator?.kind === 'melody' ? melodyClaims(view.cards) : [])]);
-	const cards = view.cards.filter((card) => !claimed.has(card.id)).map((card) => ({ device: { id: card.id, title: titleOf(card), off: card.bypassed, switches: !!card.bypassable }, card }));
+	const cards = view.cards.filter((card) => !claimed.has(card.id)).map((card) => ({ device: { id: card.id, title: titleOf(card), off: card.bypassed, switches: !!card.bypassable, ...(card.movable ? { moves: true as const } : {}) }, card }));
 	return view.drums ? [{ device: { id: DRUM_RACK, title: 'Drum Rack', off: false, switches: false } }, ...cards] : cards;
 }
 
+/** A menu of names as an encoder turns it: the first is what the code plays when it says none. */
+function choiceOf(card: RackCard, param: RackParam, options: readonly string[], live: LiveValue): DeviceControl {
+	const written = param.text?.trim().replace(/^(['"`])(.*)\1$/, '$2');
+	const at = written === undefined ? 0 : options.indexOf(written);
+	const value = live(card.id, param) ?? Math.max(0, at);
+	const fixed = card.bypassed ? `${card.title} is bypassed` : at < 0 ? `it follows ${written}` : undefined;
+	return { card: card.id, param: param.name, label: param.label, value, def: 0, range: { min: 0, max: Math.max(1, options.length - 1), step: 1 }, text: (at < 0 ? written : options[value]) ?? '', options, ...(fixed ? { fixed } : {}) };
+}
+
 function controlOf(card: RackCard, param: RackParam, live: LiveValue): DeviceControl | undefined {
-	if (param.kind === 'text' || (param.options && param.kind === 'missing')) return undefined;
+	if (param.options && (param.kind === 'text' || param.kind === 'missing')) return choiceOf(card, param, param.options, live);
+	if (param.kind === 'text') return undefined;
 	const value = live(card.id, param) ?? param.value ?? param.def;
 	const fixed = param.kind === 'modulated' ? `it follows ${param.text ?? 'a pattern'}` : card.bypassed ? `${card.title} is bypassed` : undefined;
 	return {

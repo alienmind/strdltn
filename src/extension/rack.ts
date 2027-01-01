@@ -3,8 +3,8 @@ import { type Edits, type MixerModel, readChains } from '../shared/chains';
 import type { FromDevices, RackPageState, RackView, ToDevices } from '../shared/devices';
 import { curveReport } from '../shared/filterCurve';
 import { clampRackValue, engineLabel, formatRackValue, labelEdits, rackAddEdits, rackBypassEdits, rackCurveEdits, rackLfoEdits, rackMapEdits, rackOrderEdits, rackPinEdits, rackRemoveEdits, rackSlopeEdits, rackTextEdits, rackValueEdits } from '../shared/rack/edits';
+import { rackSwapEdits } from '../shared/rack/swapEdits';
 import { distortTypeEdits } from '../shared/rack/distortion';
-import type { FunctionDoc } from '../shared/catalog';
 import { type DrumPart, readDrumPart, sequenceEdits, withDrumHelp } from '../shared/rack/drums';
 import type { FromWebview } from '../shared/protocol';
 import { cardHelp } from '../shared/rack/help';
@@ -18,7 +18,7 @@ import { orbitPeers, partMidi, rackCps, sectionsOf } from '../shared/rack/songFa
 import { readPads } from '../shared/padMap';
 import { chainsInSight, spectrumLabels } from '../shared/rack/sight';
 import { chainsInRanges, chosenChains } from '../shared/selection';
-import type { CatalogItem } from '../shared/catalog';
+import type { CatalogItem, FunctionDoc } from '../shared/catalog';
 import type { Switch } from '../shared/switch';
 import { viewMessageProblem } from '../shared/viewMessages';
 import { onStrudelSelection } from './editorSelection';
@@ -454,7 +454,7 @@ export class RackHost {
 			case 'rackOrder':
 				return this.write(document, text, `order ${message.order.join(',')}`, rackOrderEdits(text, chain, message.order, this.actions.signatures()));
 			case 'rackAdd':
-				return this.write(document, text, `add ${message.kind}`, this.actions.addFunction(text, chain, message.kind) ?? rackAddEdits(text, chain, message.kind, message.values, this.actions.signatures()));
+				return this.write(document, text, `add ${message.kind}`, rackSwapEdits(text, chain, message.replace, (code) => this.actions.addFunction(code, chain, message.kind) ?? rackAddEdits(code, chain, message.kind, message.values, this.actions.signatures()), this.actions.signatures()));
 			case 'rackSlope':
 				return this.write(document, text, `slope ${message.slope}`, rackSlopeEdits(text, chain, message.slope, this.actions.signatures()));
 			case 'rackText':

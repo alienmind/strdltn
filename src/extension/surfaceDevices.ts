@@ -55,6 +55,8 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	private padsOf?: string;
 	private readonly live = new Map<string, { value: number; at: number }>();
 	private pending = new Map<string, RackChange>();
+	/** As `pending`, of the controls with names. */
+	private chosen = new Map<string, { card: string; param: string; value: string }>();
 	private pendingChain = 0;
 	/** The row of a Drum Rack being turned: its values by the name of the control. */
 	private row?: { rack: RackView; sound: string; turned: Map<string, number> };
@@ -151,6 +153,30 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		return this.rack && { chain: this.rack.chain, name: this.rack.name, addable: this.rack.addable };
 	}
 
+	/** What Swap changes besides the sound of the part: the picked pad of an open Drum Rack, or the picked effect. */
+	get swappable(): { pad: string; bank?: string | undefined } | { card: string; title: string } | undefined {
+		const view = this.front === 'devices' ? this.shown() : undefined;
+		const pad = view?.open ? view.drum?.pads[view.drum.picked] : undefined;
+		if (pad) return { pad: pad.sound, bank: this.rack?.drums?.drumRack.bank };
+		const device = view?.devices[view.picked];
+		return device?.switches ? { card: device.id, title: device.title } : undefined;
+	}
+
+	swapPad(sound: string, variation: number): void {
+		const rack = this.padRack ?? this.rack;
+		if (rack) this.drums.vary(rack, sound, variation);
+	}
+
+	/** The new device has the place of the old one, and the encoders. */
+	swapCard(card: string, kind: string): void {
+		const { rack } = this;
+		if (!rack) return;
+		this.write();
+		void this.p.rack.handle({ type: 'rackAdd', kind, replace: card, chain: rack.chain });
+		// A pattern effect is named by its place, the others by their kind.
+		this.pick(/^p\d+$/.test(card) ? card : kind);
+	}
+
 	/** The part under the encoders. */
 	get chain(): number | undefined {
 		return this.rack?.chain;
@@ -220,6 +246,20 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		this.change({ card: id });
 	}
 
+	move(id: string, by: number): void {
+		const { rack } = this;
+		const section = rack?.cards.find((card) => card.id === id)?.section;
+		const order = rack?.cards.filter((card) => card.movable && card.section === section).map((card) => card.id) ?? [];
+		const at = order.indexOf(id);
+		const other = order[at + by];
+		if (!rack || other === undefined) return;
+		this.write();
+		[order[at], order[at + by]] = [other, id];
+		void this.p.rack.handle({ type: 'rackOrder', order, chain: rack.chain });
+		// A card is named by its place, so the moved one has the name of the other now.
+		this.pick(other);
+	}
+
 	private change(card: { card: string; remove?: boolean }): void {
 		const { rack } = this;
 		// A turn that waits would be written over the edit.
@@ -254,7 +294,9 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		if (this.pendingChain !== rack.chain) this.write();
 		const key = this.place(rack.name, control.card, control.param);
 		this.live.set(key, { value, at });
-		this.pending.set(key, change);
+		const name = control.options?.[value];
+		if (name === undefined) this.pending.set(key, change);
+		else this.chosen.set(key, { card: control.card, param: control.param, value: name });
 		this.pendingChain = rack.chain;
 		clearTimeout(this.timer);
 		this.timer = setTimeout(() => this.write(), SETTLE_MS);
@@ -282,6 +324,9 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	private write(): void {
 		clearTimeout(this.timer);
 		void this.writeRow();
+		const names = [...this.chosen.values()];
+		this.chosen = new Map();
+		for (const name of names) void this.p.rack.handle({ type: 'rackText', ...name, chain: this.pendingChain });
 		if (!this.pending.size) return;
 		const changes = [...this.pending.values()];
 		this.pending = new Map();

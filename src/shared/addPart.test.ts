@@ -59,3 +59,12 @@ test('another sound takes the place of the one a part has, of its own kind only'
 	assert.match(swapped(1, { kind: 'melody', sound: 'piano' }) ?? '', /\.s\("piano"\)/);
 	assert.equal(swapped(1, { kind: 'drums', bank: 'RolandTR909' }), undefined);
 });
+
+test('a part with a firmware brings the line that loads it, once', () => {
+	const part: NewPart = { kind: 'melody', sound: 'vibefm1:moog', load: 'https://x.org/moog.wasm' };
+	const once = addPart('$kick: s("bd*4")\n', part);
+	assert.ok('code' in once);
+	assert.match(once.code, /firmware\('https:\/\/x\.org\/moog\.wasm'\)[\s\S]*\.s\("vibefm1:moog"\)/);
+	const twice = addPart(once.code, part);
+	assert.equal('code' in twice && twice.code.match(/firmware\(/g)?.length, 1);
+});

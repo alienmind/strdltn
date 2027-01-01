@@ -435,3 +435,18 @@ test('Push: the wheel and the arrows go from pad to pad of an open Drum Rack', (
 	hand([[0xb0, 70, 1], ...device.button(94)]);
 	assert.deepEqual(rack.taken(), ['row rim'], 'the press gives a pad without a row one');
 });
+
+test('a control with names turns through them, from the first one when the code says none', () => {
+	const choice = (text?: string): RackView => ({ ...BASS, cards: [{ ...FILTER, params: [{ ...FILTER.params[0]!, kind: text ? 'text' : 'missing', ...(text ? { text } : { text: undefined }), options: ['12db', 'ladder', '24db'] }] } as (typeof BASS.cards)[number]] });
+	const control = (rack: RackView) => new DevicePicker().view(rack).controls[0]!;
+	assert.deepEqual([control(choice()).text, control(choice("'24db'")).value, control(choice('"<a b>"')).fixed], ['12db', 2, 'it follows <a b>']);
+});
+
+test('Push: Shift and the wheel move a pattern effect, and say why another stays', () => {
+	const rack = new FakeRack(BASS);
+	const { hand, held } = onPush(rack);
+	hand([]);
+	rack.pick(FILTER.id);
+	held(SHIFT, [[0xb0, 70, 1]]);
+	assert.match(rack.taken()[0] ?? '', /^say .*only pattern effects/);
+});

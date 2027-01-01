@@ -32,6 +32,8 @@ export interface SurfaceRack {
 	bypass(id: string): void;
 	/** Takes a device out of the part. */
 	remove?(id: string): void;
+	/** A device that can move changes places with the one before or after it. */
+	move?(id: string, by: number): void;
 	bank(page: number): void;
 	page(by: 1 | -1): void;
 	setControl(control: DeviceControl, value: number): void;
@@ -290,7 +292,7 @@ export class SurfaceController {
 			case 'device':
 				return this.devices.upper(action.index);
 			case 'jog':
-				return this.devices.wheel(action.by);
+				return this.devices.wheel(action.by, this.shift);
 			case 'enter':
 				return this.devices.enter();
 			case 'back':

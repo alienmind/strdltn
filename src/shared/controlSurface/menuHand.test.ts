@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { type CatalogItem, soundItems } from '../catalog.ts';
-import { type AddChoice, addTree, songTree, swapTree } from './addTree.ts';
+import { type AddChoice, addTree, instruments, songTree, swapTree, variationTree } from './addTree.ts';
 import { SurfaceController, type SurfaceHost } from './controller.ts';
 import { type MenuEntry, SurfaceMenu } from './menu.ts';
 import { MenuHand } from './menuHand.ts';
@@ -160,4 +160,14 @@ test('the screen shows the path, the entries over their buttons and the marked o
 	assert.deepEqual([view.title, view.lower.map((name) => name?.text), view.big?.title], ['Add > letters', ['i', 'j', 'k', 'l', undefined, undefined, undefined, undefined], 'i']);
 	assert.deepEqual(view.more, { left: true, right: false });
 	assert.notDeepEqual(screenFrame(view), screenFrame({ ...view, big: { title: 'other', line: '' } }));
+});
+
+test('Swap on a pad lists the samples of its drum, and an installed firmware is an instrument', () => {
+	const item = (more: Partial<CatalogItem>): CatalogItem => ({ ...ITEMS[0]!, ...more });
+	const kick = item({ id: 'sound:bd', kind: 'sound', label: 'bd', bank: 'RolandTR909', count: 3 });
+	assert.deepEqual(labels(variationTree([kick], 'bd:2', 'RolandTR909')), ['bd', 'bd:1', 'bd:2']);
+	assert.deepEqual(variationTree([{ ...kick, count: 1 }], 'bd', 'RolandTR909'), []);
+	const firmware = item({ id: 'firmware:moog', kind: 'firmware', label: 'Moog', sound: 'vibefm1', runtime: 'vibe', url: 'https://x.org/moog.fwsc', available: false });
+	const [moog] = instruments([firmware, { ...firmware, id: 'firmware:other', available: true }]).find(({ label }) => label === 'FM-1')!.entries!();
+	assert.deepEqual(moog!.choice, { type: 'part', part: { kind: 'melody', sound: 'vibefm1:moog', load: 'https://x.org/moog.fwsc' }, item: 'firmware:moog' });
 });

@@ -135,6 +135,8 @@ export type SequenceChange =
 	| { row: number; double: true }
 	/** The steps of the row for another sound too. */
 	| { row: number; copyTo: string }
+	/** Another sample of the same drum: `bd:3`, 0 for `bd`. */
+	| { row: number; variation: number }
 	| { row: number; rate: number }
 	| { row: number; reverse: true }
 	| { row: number; dir: RowDir | 'forward' }
@@ -184,6 +186,7 @@ function changed(drums: Drums, change: RowChange): Drums | undefined {
 	if ('step' in change && (change.grid !== undefined || change.chance !== undefined)) return editCell(drums, row, change.step, change.grid, (now) => change.chance ?? (now > 0 ? 0 : 1));
 	if ('solo' in change) return toggleRowSolo(drums, row);
 	if ('double' in change) return doubled(drums);
+	if ('variation' in change) return Number.isInteger(change.variation) && change.variation >= 0 ? { ...drums, rows: drums.rows.map((one, i) => (i === row ? { ...one, sound: `${one.sound.split(':')[0]}${change.variation ? `:${change.variation}` : ''}` } : one)) } : undefined;
 	if ('copyTo' in change) return SOUND_WORD.test(change.copyTo) ? copiedRow(drums, row, change.copyTo) : undefined;
 	if ('step' in change) return Number.isInteger(change.step) && change.step >= 0 && change.step < (drums.rows[row]?.hits.length ?? 0) ? toggleStep(drums, row, change.step) : undefined;
 	if ('euclid' in change) return setEuclid(drums, row, change.euclid.k, change.euclid.n, change.euclid.r);

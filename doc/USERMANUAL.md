@@ -700,7 +700,7 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
   picked device with the Devices. On Push, Mix and Device change the view, the buttons over the display pick a device, and Page left and
   right show its next controls. A knob of the Launchkey that a song uses with `.knob(21)` to `.knob(28)` stays with the song.
 - **Devices on a Push** work as in Live. The buttons under the display choose a part, those over it a device. Press the same device again
-  to open it: the buttons under the display are then its pages, and the first one over it goes back. The wheel does the same: turn it to pick a device, press it to open, push it left to go back. Hold **Mute** and press a device to switch it
+  to open it: the buttons under the display are then its pages, and the first one over it goes back. The wheel does the same: turn it to pick a device, press it to open, push it left to go back. With **Shift** the wheel moves a pattern effect before or after its neighbor; the other devices have their place in the sound. Hold **Mute** and press a device to switch it
   off or on. Hold **Shift** to turn finely. Hold **Delete** and touch an encoder to set its control back, or press a device to take it out of the part. Hold **Stop Clip** and press a button under
   the display to stop that part; Shift and Stop Clip stops them all.
 - **Drum pads.** Click the title Drum Rack in the Devices: the pads play its sounds. The red arrow of the card keeps what you played. A click elsewhere gives them back to the clips.
@@ -712,7 +712,8 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
   and then another: the second gets the steps of the first.
 - **Add with a Push.** **+** opens a menu on its screen: a drum kit, an instrument, an effect or device for the part in front, a sample or a snippet. Turn the
   wheel or an encoder to move, press the wheel to go in or to choose, push it left to go back. The buttons under the display pick what is over them. A kit or
-  an instrument becomes a new part. **Preview** lets you hear a sound before you take it. **Swap** gives the part in front another kit or sound, and stays open so you can try several.
+  an instrument becomes a new part. **Preview** lets you hear a sound before you take it. **Swap** gives the part in front another kit or sound, and stays open so you can try several. With an effect picked it puts another device in its place, and in an open Drum Rack another sample of the sound you picked.
+  The FM-1 firmwares you installed are under Instruments, FM-1.
 - **Play notes on a Push.** **Note** turns the pads into the notes of the part in front, in the scale of the song, or into its drums with the steps of the last
   one you played above them. The 16 pads at the bottom right are the loop of that sound, 4 steps each: press one after the end to make it longer, hold one and press another to end it there,
   or hold **Delete** and press one to end it before that pad. A longer loop than 32 steps shows the part you press; the left and right arrows do the same. **Layout** gives all pads to the drums, and back.

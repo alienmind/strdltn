@@ -57,14 +57,16 @@ export class DeviceHand {
 		rack.pickPad(sound);
 	}
 
-	/** The wheel, by steps. */
-	wheel(by: number): void {
+	/** The wheel, by steps. With Shift the picked device changes places with the next one. */
+	wheel(by: number, shift: boolean): void {
 		const { rack } = this.host;
 		const view = rack?.devices();
 		if (!rack || !view) return;
 		if (view.open) return view.drum ? this.step(rack, view, by) : rack.bank(Math.max(0, Math.min(view.pages - 1, view.page + by)));
+		const here = view.devices[view.picked];
+		if (shift && here) return here.moves ? rack.move?.(here.id, Math.sign(by)) : this.host.say(`${here.title} has its place in the sound: only pattern effects can move`);
 		const device = view.devices[Math.max(0, Math.min(view.devices.length - 1, view.picked + by))];
-		if (device && device !== view.devices[view.picked]) rack.pick(device.id);
+		if (device && device !== here) rack.pick(device.id);
 	}
 
 	/** An arrow. False: no Drum Rack is open, so it is not for the devices. */

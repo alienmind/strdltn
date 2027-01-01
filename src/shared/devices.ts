@@ -191,7 +191,7 @@ export type FromDevices =
 	/** The pattern FX cards in their new order, by id. */
 	| { type: 'rackOrder'; order: string[]; chain?: number }
 	/** `+ Add effect`, or a double click on the filter curve (with the frequency clicked). */
-	| { type: 'rackAdd'; kind: string; values?: Record<string, number>; chain?: number }
+	| { type: 'rackAdd'; kind: string; /** The card it takes the place of. */ replace?: string; values?: Record<string, number>; chain?: number }
 	| { type: 'rackSlope'; slope: FilterSlope; chain?: number }
 	/** A choice of a card's menu, written as a string; `raw`: a list of numbers, written as it is. */
 	| { type: 'rackModMap'; card: string; control: string; chain?: number }

@@ -25,7 +25,7 @@ const RACK: Checks = {
 	rackLfo: { card: isText, param: isText, lfo: optional(lfo), ...chain },
 	rackBypass: { card: isText, remove: optional(isFlag), ...chain },
 	rackOrder: { order: listOf(isText), ...chain },
-	rackAdd: { kind: isText, values: optional((value) => isFields(value) && Object.values(value).every(isNumber)), ...chain },
+	rackAdd: { kind: isText, replace: optional(isText), values: optional((value) => isFields(value) && Object.values(value).every(isNumber)), ...chain },
 	rackSlope: { slope: oneOf('12db', '24db', 'ladder'), ...chain },
 	rackModMap: { card: isText, control: isText, ...chain },
 	rackText: { card: isText, param: isText, value: isText, ...chain },

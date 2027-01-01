@@ -5307,7 +5307,9 @@ row of names over the buttons. A kit or an instrument is always a new part (`add
 song has sections or clips, so a step or a take has a place. The devices are those of the Rack's own `+`, sorted for both by
 `src/shared/rack/addPlaces.ts`. Swap opens the kits or the instruments for the part in front and stays open. Preview is off
 until its button is pressed, as in Live, and plays what the play button of the Browser plays. Every choice goes through the writer of the Clips view
-or of the Rack, so it is one undo step. The FM-1 firmwares are not in the lists.
+or of the Rack, so it is one undo step. An installed FM-1 firmware is an instrument; its part comes with the line that loads it (`firmwareLoadEdit`).
+Swap follows what the encoders are on (`SurfaceDevices.swappable`): an effect gives its place to another device in one edit (`rackSwapEdits`, a pattern effect at the same place in the chain), a pad of an open Drum Rack another sample of its drum (`bd:3`), and
+anything else the sound of the part. The same drum of another machine is not offered: `.bank()` names one machine for the whole part. A control with named choices turns through them and is written as the menu of its card writes it (`rackText`).
 
 **The clip of the hand.** `src/extension/surfaceClips.ts` knows which clip of a part the pads edit, the keys play into and Record records: the one New or
 Duplicate made, else the one launched by hand, else the one that plays in the song. New adds an empty clip to the part's clips and Duplicate the text of the clip of

@@ -9,7 +9,7 @@ import type { RackAddable } from '../rack/types.ts';
 import type { MenuEntry } from './menu.ts';
 
 /** `item`: what the preview plays, an item of the Browser. */
-export type AddChoice = { item?: string } & ({ type: 'part'; part: NewPart } | { type: 'line'; item: string } | { type: 'effect'; kind: string } | { type: 'song'; item: string } | { type: 'newSong' } | { type: 'scale'; value: string } | { type: 'chromatic'; on: boolean } | { type: 'bars'; bars: number });
+export type AddChoice = { item?: string } & ({ type: 'part'; part: NewPart } | { type: 'line'; item: string } | { type: 'effect'; kind: string } | { type: 'variation'; of: string; index: number } | { type: 'song'; item: string } | { type: 'newSong' } | { type: 'scale'; value: string } | { type: 'chromatic'; on: boolean } | { type: 'bars'; bars: number });
 export type AddEntry = MenuEntry<AddChoice>;
 
 export interface AddSource {
@@ -71,12 +71,22 @@ const SOUND_ORDER = ['Oscillator', 'Bass', 'Lead', 'Pad', 'Keys', 'Plucked', 'St
 const KNOWN_WAVES = ['sawtooth', 'square', 'triangle', 'sine', 'supersaw', 'pulse'];
 const waveRank = ({ label }: CatalogItem) => (KNOWN_WAVES.includes(label) ? KNOWN_WAVES.indexOf(label) : KNOWN_WAVES.length);
 
+/** The installed firmwares of the FM-1 that play in the song. Each needs the line that loads it. */
+const firmwares = (items: readonly CatalogItem[]): AddEntry[] =>
+	items.filter((item) => item.kind === 'firmware' && !item.available && item.runtime !== 'hardware').map((item) => {
+		const sound = `${item.sound}:${item.id.slice('firmware:'.length)}`;
+		const load = item.runtime !== 'fwsc' && item.url ? { load: item.url } : {};
+		return { label: item.label, detail: [item.label, item.detail].filter(Boolean).join(', '), choice: { type: 'part', part: { kind: 'melody', sound, ...load }, item: item.id } };
+	});
+
 /** What a melody can be played with. */
 export function instruments(items: readonly CatalogItem[]): AddEntry[] {
-	return grouped([...melodySounds(items)].sort((a, b) => waveRank(a) - waveRank(b)), (item) => tagOf(item, 'Sounds') ?? item.group, (item) => {
+	const list = grouped([...melodySounds(items)].sort((a, b) => waveRank(a) - waveRank(b)), (item) => tagOf(item, 'Sounds') ?? item.group, (item) => {
 		const label = item.label.replace(/^gm_/, '').replaceAll('_', ' ');
 		return { label, detail: `${label}, ${item.group}`, choice: { type: 'part', part: { kind: 'melody', sound: item.sound ?? item.label }, item: item.id } };
 	}, SOUND_ORDER);
+	const own = firmwares(items);
+	return own.length ? [...list, { label: 'FM-1', detail: `${own.length} installed`, entries: () => own }] : list;
 }
 
 /** The devices of a part: a category with one group only has no list in between. */
@@ -114,6 +124,15 @@ export function songTree(items: readonly CatalogItem[]): AddEntry[] {
 	const own = songs.filter(({ place }) => place === 'project');
 	const groups = grouped(songs.filter(({ place }) => place !== 'project'), ({ group }) => group, song);
 	return [{ label: 'New song', detail: 'A file of your own with a kick', choice: { type: 'newSong' } }, ...(own.length ? [{ label: 'Your songs', detail: `${own.length} to choose from`, entries: () => own.map(song) }] : []), ...groups];
+}
+
+/** Behind Swap with a pad of the Drum Rack picked: the samples its machine has of that drum. */
+export function variationTree(items: readonly CatalogItem[], sound: string, bank: string | undefined): AddEntry[] {
+	const base = sound.split(':')[0] ?? sound;
+	const item = items.find((one) => one.kind === 'sound' && one.label === base && one.bank === bank) ?? items.find((one) => one.kind === 'sound' && one.label === base);
+	const count = item?.count ?? 1;
+	if (!item || count < 2) return [];
+	return Array.from({ length: count }, (_, index) => ({ label: index ? `${base}:${index}` : base, detail: `${base}, sample ${index + 1} of ${count}`, choice: { type: 'variation', of: sound, index, item: item.id } }));
 }
 
 /** Behind Swap: another kit for a drum part, another sound for a melody. */

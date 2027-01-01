@@ -7,6 +7,7 @@ import { clipGesture } from './clipEdit.ts';
 import { keepScenes, parseArrangement } from './controls.ts';
 import { addEmptyPart, type PartKind } from './emptyPart.ts';
 import { bankEdits } from './generator.ts';
+import { firmwareLoadEdit } from './firmware.ts';
 import { type Inserted, insertPlan } from './newPart.ts';
 import { partForms } from './partClips.ts';
 import { type PartEdit, pastePart } from './partMove.ts';
@@ -14,7 +15,7 @@ import { partSoundEdits, readPartSound } from './partSound.ts';
 import { songParts } from './songParts.ts';
 
 /** `sound`: what a melody plays. `bank`: the drum machine, none for the sounds Strudel starts with. */
-export type NewPart = { kind: 'drums'; bank?: string } | { kind: 'melody'; sound: string };
+export type NewPart = { kind: 'drums'; bank?: string } | { kind: 'melody'; sound: string; /** The firmware a sound of the FM-1 plays, loaded by a line of its own. */ load?: string };
 
 const plain = (part: NewPart): { kind: PartKind; text: string } =>
 	part.kind === 'drums'
@@ -24,7 +25,14 @@ const plain = (part: NewPart): { kind: PartKind; text: string } =>
 /** Whether the song is laid out in bars already: a part of one line would play through all of it with no clip to launch. */
 const hasClips = (song: string): boolean => parseArrangement(song).sections.length > 0 || partForms(song).some(({ form }) => form === 'clips');
 
-export function addPart(song: string, part: NewPart): PartEdit {
+/** The song with the line that loads the firmware of `part`, when it needs one and has none. */
+function loaded(song: string, part: NewPart): string {
+	const line = part.kind === 'melody' && part.load ? firmwareLoadEdit(song, part.load) : undefined;
+	return line ? song.slice(0, line.offset) + line.text + song.slice(line.offset) : song;
+}
+
+export function addPart(before: string, part: NewPart): PartEdit {
+	const song = loaded(before, part);
 	const model = readChains(song);
 	if ('error' in model) return { refused: 'the code does not parse right now' };
 	const { kind, text } = plain(part);
@@ -65,7 +73,8 @@ export function addLine(song: string, line: Omit<Inserted, 'covered'>): PartEdit
 }
 
 /** Part `chain` plays what it plays with the kit or the sound of `part`. */
-export function swapSound(song: string, chain: number, part: NewPart): PartEdit {
+export function swapSound(before: string, chain: number, part: NewPart): PartEdit {
+	const song = loaded(before, part);
 	const source = readClipSource(song, chain);
 	if (!source) return { refused: 'this part has no sound of its own' };
 	if ((source.kind === 'drums') !== (part.kind === 'drums')) return { refused: `a ${source.kind === 'drums' ? 'drum' : 'melody'} part cannot play that` };

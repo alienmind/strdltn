@@ -7,6 +7,9 @@ import { el } from '../ui/dom.ts';
 
 /** The peaks a row keeps, about 20 a second. */
 const KEPT = 160;
+/** A stopped engine sends no peaks: after this long the bars fall, as often as peaks come. */
+const SILENT_MS = 250;
+const FALL_MS = 50;
 /** A press that moves less is a tap. */
 const SLACK = 4;
 
@@ -26,6 +29,8 @@ interface Row {
 	past: number[];
 }
 
+const shownOf = ({ left, right }: MeterState): number => lit(Math.max(left, right));
+
 const MASTER: SidePart = { name: 'Master' };
 
 export class Sides {
@@ -34,6 +39,7 @@ export class Sides {
 	/** The whole mix first, then the parts in their order. */
 	private rows: Row[] = [];
 	private frame = 0;
+	private silent?: ReturnType<typeof setTimeout>;
 
 	constructor(private readonly hand: SideHand) {
 		this.parts([]);
@@ -62,6 +68,17 @@ export class Sides {
 			if (row.past.length > KEPT) row.past.shift();
 		});
 		this.schedule();
+		this.fallIn(SILENT_MS);
+	}
+
+	private fallIn(ms: number): void {
+		clearTimeout(this.silent);
+		this.silent = setTimeout(() => {
+			const now = performance.now();
+			for (const { meter } of this.rows) feedMeter(meter, [null, null], now);
+			this.schedule();
+			if (this.rows.some(({ meter }) => shownOf(meter) > 0)) this.fallIn(FALL_MS);
+		}, ms);
 	}
 
 	private row(column: number): Row {
@@ -134,7 +151,7 @@ export class Sides {
 			const sizes = this.rows.map(({ canvas }) => [canvas.clientWidth, canvas.clientHeight, getComputedStyle(canvas).color] as const);
 			this.rows.forEach((row, i) => {
 				const [width, height, color] = sizes[i] ?? [0, 0, ''];
-				row.level.style.setProperty('--lit', lit(Math.max(row.meter.left, row.meter.right)).toFixed(3));
+				row.level.style.setProperty('--lit', shownOf(row.meter).toFixed(3));
 				if (width && height) drawPast(row.canvas, row.past, width, height, color);
 			});
 		});

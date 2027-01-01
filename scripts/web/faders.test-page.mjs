@@ -93,6 +93,14 @@ async function testOrder({ js, click, shot, mouse }, { text, replaceText, shows,
 	const card = (title) => `[...document.querySelectorAll('.view-devices .rack-card.movable .card-head .title')].find((one) => one.textContent === '${title}')`;
 	check('the effects on the pattern can be moved', await shows('the cards', `!!(${card('fast')}) && !!(${card('rev')})`), await js(`document.querySelector('.view-devices')?.innerText`));
 	await js(`(${card('fast')}).scrollIntoView({ inline: 'start', block: 'nearest' })`);
+	// The cards before these get their size when their sounds are there, and move them: a drag from where one was misses it.
+	let [last, same] = ['', 0];
+	await until('the cards to stand still', async () => {
+		const now = String([...(await middle(card('rev'))), ...(await middle(card('fast')))]);
+		same = now === last ? same + 1 : 0;
+		last = now;
+		return same > 3;
+	});
 	await drag(card('rev'), card('fast'), '1');
 	check('a device dragged before another swaps the calls', await became('the calls', (code) => code.includes('.rev().fast(2)')), await text());
 	await shot('web-devices-order');

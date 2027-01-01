@@ -31,6 +31,7 @@ export async function testPads({ js, click, shot, heard }, { touch, middle, show
 	check('the Devices show the pads', await shows('the pads', `!!${pad(rack, 'sd')}`, 20_000));
 	const notice = (text) => shows('the notice', `[...document.querySelectorAll('.notice')].some((one) => one.textContent.includes(${JSON.stringify(text)}))`);
 	check('a notice says that they load', await notice('loading RolandTR808'));
+	check('above the buttons of the page', await js(`[...document.querySelectorAll('.notice')].every((one) => one.getBoundingClientRect().bottom <= document.querySelector('.phone-views').getBoundingClientRect().top)`));
 	await shot('web-pads-loading');
 	check('and that they are ready', await notice('ready'));
 	check('and goes', await shows('no notice', `!document.querySelector('.notice.working')`));

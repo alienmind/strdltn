@@ -13,7 +13,9 @@ const BEAT = 500;
 /** `touch` and `middle` are those of the phone's test. The song in front is overwritten. */
 export async function testPads({ js, click, shot, heard }, { touch, middle, shows, go, check }) {
 	const text = () => js(`__strdltnTest.text()`);
-	const written = (part) => until(part, async () => (await text()).includes(part)).then(() => true, () => false);
+	/** Of the part's line: `setcpm` has a cp of its own. */
+	const has = async (part) => (await text()).split('$kick:')[1].includes(part);
+	const written = (part) => until(part, () => has(part)).then(() => true, () => false);
 	const pad = (place, sound) => `document.querySelector('${place} .pad[data-sound="${sound}"]')`;
 	const tap = async (place, sound) => {
 		await touch('touchStart', await middle(pad(place, sound)));
@@ -26,7 +28,7 @@ export async function testPads({ js, click, shot, heard }, { touch, middle, show
 	const rack = '.view-devices .rack';
 	check('the Devices show the pads', await shows('the pads', `!!${pad(rack, 'sd')}`, 20_000));
 	await js(`${pad(rack, 'sd')}.scrollIntoView({ block: 'center' })`);
-	check('they fill their card', await js(`(() => { const grid = document.querySelector('${rack} .pads'); return grid.offsetWidth > 0.85 * grid.closest('.rack-card').offsetWidth; })()`));
+	check('they fill their card', await js(`(() => { const grid = document.querySelector('${rack} .pads'); const card = grid.closest('.rack-card').getBoundingClientRect(); return card.right - grid.getBoundingClientRect().right < 20; })()`));
 	await tap(rack, 'sd');
 	check('a tap is heard with the song stopped', await heard());
 	check('it waits for the red arrow and writes nothing', (await waits(rack)) && (await text()) === SONG, await text());
@@ -54,7 +56,9 @@ export async function testPads({ js, click, shot, heard }, { touch, middle, show
 	await click('.strip .play');
 	await shows('the song', `/\\d\\.\\d/.test(document.querySelector('${clip} .readout').textContent)`, 20_000);
 	await tap(clip, 'cp');
-	check('a tap over the song waits too', (await waits(clip)) && !(await text()).includes('cp'), await text());
+	check('a tap over the song waits too', (await waits(clip)) && !(await has('cp')), await text());
+	const arrow = (place) => js(`getComputedStyle(document.querySelector('${place} .capture-button')).color`);
+	check('the arrow is lit in the clip', (await arrow(`${clip}.tapped`)) === (await js(`(() => { const probe = document.body.appendChild(document.createElement('i')); probe.style.color = 'var(--strdltn-rec)'; const { color } = getComputedStyle(probe); probe.remove(); return color; })()`)));
 	await shot('web-pads-clip');
 	await click(`${clip} .capture-button`);
 	check('and goes where it was played', await written('cp'), await text());

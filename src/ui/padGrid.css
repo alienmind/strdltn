@@ -38,7 +38,8 @@
 .pad-sound { font-size: 10px; font-weight: 600; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pad-note { font-size: 8px; line-height: 1; opacity: .7; }
 
-/* Writes what was tapped: dim with nothing to write, red while taps wait. */
-.capture-button { display: inline-flex; align-items: center; justify-content: center; color: color-mix(in srgb, var(--strdltn-rec) 45%, var(--strdltn-dim)); }
+/* Writes what was tapped: dim with nothing to write, red while taps wait. The clip editor colors every .tool of its own, so
+   these rules name the button as well. */
+button.tool.capture-button { display: inline-flex; align-items: center; justify-content: center; color: color-mix(in srgb, var(--strdltn-rec) 45%, var(--strdltn-dim)); }
 .capture-button path { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.tapped .capture-button { color: var(--strdltn-rec); border-color: var(--strdltn-rec); }
+.tapped button.tool.capture-button { color: var(--strdltn-rec); border-color: var(--strdltn-rec); }

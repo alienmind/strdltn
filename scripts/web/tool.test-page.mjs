@@ -231,6 +231,14 @@ export async function testTool(tab, base, check) {
 	await until('the question', () => js(`!!document.querySelector('dialog .buttons')`));
 	await click(named('dialog button', 'Delete'));
 	check('a file can be deleted', await shows('gone', `!document.querySelector('.file-row[data-path="Kept from before.strudel"]')`));
+	// ---- a song with Hydra
+	await fromBrowser('Hydra visuals');
+	await until('the example', async () => (await text()).includes('initHydra'));
+	await play();
+	check('a song with Hydra is heard', await tab.heard(), await js(`document.querySelector('.status').textContent`));
+	await shot('web-tool-hydra');
+	check('and stops', await stop());
+
 	// ---- nothing open
 	for (let open = await js(`document.querySelectorAll('.tab').length`); open; open--) {
 		await click('.tab .tab-close');

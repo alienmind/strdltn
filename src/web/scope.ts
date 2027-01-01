@@ -14,8 +14,9 @@ interface Heard {
 
 /** Keys reach the view that has the focus, as they reach only the frame that has it. */
 const KEYS = new Set(['keydown', 'keyup', 'keypress', 'beforeinput', 'paste', 'copy', 'cut']);
+const pageFrame = window.requestAnimationFrame;
 /** Before a song's visuals put their own in its place. */
-const nextFrame = window.requestAnimationFrame.bind(window);
+const nextFrame = pageFrame.bind(window);
 
 const isMethod = (value: unknown): value is (...args: unknown[]) => unknown => typeof value === 'function' && !Object.hasOwn(value, 'prototype');
 
@@ -86,8 +87,10 @@ export class Scope {
 			get: (_, key) => {
 				if (typeof key === 'string' && Object.hasOwn(own, key)) return typeof own[key] === 'object' && own[key] instanceof Live ? own[key].read() : own[key];
 				const value: unknown = Reflect.get(real, key, real);
+				// What a song's visuals put there is given as it is; the page's own wants the real window, as every method.
+				if (key === 'requestAnimationFrame') return value === pageFrame ? nextFrame : value;
 				// A method of the page wants the real object as `this`. A class (`window.AudioContext`) stays as it is.
-				if (!isMethod(value) || key === 'requestAnimationFrame') return value;
+				if (!isMethod(value)) return value;
 				if (!bound.has(key)) bound.set(key, value.bind(real) as unknown);
 				return bound.get(key);
 			},

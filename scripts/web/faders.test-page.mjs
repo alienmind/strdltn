@@ -53,4 +53,48 @@ export async function testFaders({ js, click, press, shot, mouse }, { text, repl
 	check('the macro knobs open in the same line', await shows('8 knobs', `document.querySelectorAll('.view-mixer .macro').length === 8`));
 	await shot('web-faders-macros');
 	await click('.view-mixer .macro-fold');
+	await testOrder({ js, click, shot, mouse }, { text, replaceText, shows, check });
+}
+
+const PARTS = 'setcpm(120/4)\n$kick: s("bd*4").gain(.5)\n\n$hats: s("hh*8").fast(2).rev().gain(.3)\n\n$bass: note("c2*4").s("sawtooth").gain(.4)\n';
+
+/** Strips and devices dragged to another place: the parts and the calls change places in the code. */
+async function testOrder({ js, click, shot, mouse }, { text, replaceText, shows, check }) {
+	const select = (from, to) => js(`(() => { const editor = document.querySelector('.view-webview .cm-content'); (editor.cmTile ?? editor.cmView).view.dispatch({ selection: { anchor: ${from}, head: ${to} } }); })()`);
+	const middle = (node) => js(`(() => { const box = (${node}).getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; })()`);
+	const drag = async (from, to, seen) => {
+		const [start, end] = [await middle(from), await middle(to)];
+		await mouse(...start, ['mousePressed']);
+		await mouse((start[0] + end[0]) / 2, end[1], ['mouseMoved']);
+		await mouse(...end, ['mouseMoved']);
+		const marked = await js(seen);
+		await mouse(...end, ['mouseReleased']);
+		return marked;
+	};
+	const became = (what, test) => until(what, async () => test(await text())).then(() => true, () => false);
+	const labels = (code) => [...code.matchAll(/^\$(\w+):/gm)].map(([, name]) => name).join(' ');
+	const strip = (name) => `[...document.querySelectorAll('.view-mixer .strip[data-chain] header .name')].find((one) => one.textContent === '${name}')`;
+
+	await replaceText(PARTS);
+	await select(0, PARTS.length - 1);
+	check('three strips', await shows('the strips', `document.querySelectorAll('.view-mixer .strip[data-chain]').length === 3`));
+	const marked = await drag(strip('bass'), strip('kick'), `document.querySelectorAll('.view-mixer .strip.drop-left').length`);
+	check('a dragged strip shows where it goes', marked === 1, marked);
+	check('a strip dragged to the left moves its part in the code', await became('the order', (code) => labels(code) === 'bass kick hats'), await text());
+	await shot('web-faders-order');
+	check('the strips follow', await shows('the order', `[...document.querySelectorAll('.view-mixer .strip[data-chain] header .name')].map((one) => one.textContent).join(' ') === 'bass kick hats'`));
+	await js(`${strip('bass')}.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 200 }))`);
+	await click(`([...document.querySelectorAll('.menu .menu-item')].find((one) => one.textContent === 'Move right'))`);
+	check('its menu moves it back by one', await became('the order', (code) => labels(code) === 'kick bass hats'), await text());
+
+	const at = (await text()).indexOf('hh*8');
+	await select(at, at);
+	await click(`([...document.querySelectorAll('.panel-name[data-view="strdltn.devices"]')].find((name) => name.checkVisibility()))`);
+	const card = (title) => `[...document.querySelectorAll('.view-devices .rack-card.movable .card-head .title')].find((one) => one.textContent === '${title}')`;
+	check('the effects on the pattern can be moved', await shows('the cards', `!!(${card('fast')}) && !!(${card('rev')})`), await js(`document.querySelector('.view-devices')?.innerText`));
+	await js(`(${card('fast')}).scrollIntoView({ inline: 'start', block: 'nearest' })`);
+	await drag(card('rev'), card('fast'), '1');
+	check('a device dragged before another swaps the calls', await became('the calls', (code) => code.includes('.rev().fast(2)')), await text());
+	await shot('web-devices-order');
+	await click('.panel-name[data-view="strdltn.mixer"]');
 }

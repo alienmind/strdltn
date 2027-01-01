@@ -158,7 +158,7 @@ class CardReader {
 		if (PATTERN_FX.has(item.name) || (!claim && !placed && (patternFile(signature) || familyOf(item.name)))) {
 			const n = this.count.pattern++;
 			const params = argParams(this.code, this.model, item, signature);
-			this.cards.push({ id: `p${n}`, kind: item.name, title: item.name, section: 'pattern', order: n, ...base, params, bypassable: true });
+			this.cards.push({ id: `p${n}`, kind: item.name, title: item.name, section: 'pattern', order: n, ...base, params, bypassable: true, movable: true });
 			return;
 		}
 		if (claim) return this.claimed(item, base, claim.card, claim.param);
@@ -172,7 +172,7 @@ class CardReader {
 		}
 		const n = this.count.other++;
 		const params = argParams(this.code, this.model, item, signature);
-		this.cards.push({ id: off ? `o${n}~` : `o${n}`, kind: name, title: item.name, section: 'other', order: 100 + n, ...base, params, bypassable: !item.name.startsWith('_') && item.name !== 'p' });
+		this.cards.push({ id: off ? `o${n}~` : `o${n}`, kind: name, title: item.name, section: 'other', order: 100 + n, ...base, params, bypassable: !item.name.startsWith('_') && item.name !== 'p', ...(signature?.file === SONG_FUNCTIONS ? { movable: true as const } : {}) });
 	}
 
 	/** `.lfo({...})`, `.env({...})` and `.bmod({...})`: a device each, as they add up. `before` holds the calls it may move. */

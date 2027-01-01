@@ -60,6 +60,8 @@ export type FromMixer =
 	| { type: 'knob'; index: number; toggle?: boolean }
 	/** Put the cursor of the editor at the start of a chain. */
 	| { type: 'reveal'; chain: number }
+	/** A strip dragged, or moved from its menu: its part goes in front of part `before`, the number of parts puts it last. */
+	| { type: 'movePart'; chain: number; before: number }
 	/** A cable from the duck jack of `from` dropped on the strip of `to`. `move`: the orbit of a cable pulled off another strip. */
 	| { type: 'duck'; from: number; to: number; move?: number }
 	/** A cable pulled off its strip and dropped on nothing. */

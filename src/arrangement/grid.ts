@@ -14,7 +14,7 @@ import type { RingView } from '../shared/controlSurface/ring.ts';
 import type { ArrangementSection } from '../shared/controls.ts';
 import { countdownLabel } from '../shared/quantize.ts';
 import { clipProgress, columnsOn, type ColumnState, columnState, runProgress } from '../shared/sessionColumn.ts';
-import { blockOf, type CellBlock, type CellPlace, inBlock } from '../shared/sessionBlock.ts';
+import { blockOf, type CellBlock, type CellPlace, inBlock, sameCell } from '../shared/sessionBlock.ts';
 import { clipLabel, columnCells, isFilled, pressCell, type SessionCell, type SessionRow, sessionRows } from '../shared/sessionGrid.ts';
 import type { SamplePlace } from '../shared/sampleClip.ts';
 import { pickAudio, readSamples, takeAudioDrops } from '../ui/audioFiles.ts';
@@ -22,7 +22,7 @@ import { el } from '../ui/dom.ts';
 import { type MenuEntry, showMenu, showMenuUnder } from '../ui/menu.ts';
 import { nameBox } from '../ui/nameBox.ts';
 import { DOUBLE_MS, isTouch } from '../ui/touch.ts';
-import { CellDrag } from './cellDrag.ts';
+import { PlaceDrag } from '../ui/placeDrag.ts';
 import { type EditedGrid, GridEdits } from './gridEdit.ts';
 import { HandBar } from './handBar.ts';
 import { type HeadedGrid, PartHeads } from './partHeads.ts';
@@ -90,8 +90,9 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 		this.edits = new GridEdits(this, post, say);
 		this.heads = new PartHeads(this, post);
 		this.moves = new GridMoves(this, this.edits, post, say);
-		new CellDrag(this.root, {
-			cellOf: (target) => this.cellOf(target),
+		new PlaceDrag<CellPlace>(this.root, {
+			placeOf: (target) => this.cellOf(target),
+			same: sameCell,
 			canDrag: ({ row, column }) => (column === this.song.tracks.length ? this.rows[row]?.section !== undefined : isFilled(this.cells[column]?.[row]) && this.cells[column]?.[row]?.kind !== 'code'),
 			markDrop: (place) => this.markDrop(place),
 			markLifted: (place) => {

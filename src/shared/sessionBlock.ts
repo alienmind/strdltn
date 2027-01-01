@@ -7,6 +7,8 @@ export interface CellPlace {
 	column: number;
 }
 
+export const sameCell = (one: CellPlace, other: CellPlace): boolean => one.row === other.row && one.column === other.column;
+
 /** The selected cells, both ends included. */
 export interface CellBlock {
 	top: number;

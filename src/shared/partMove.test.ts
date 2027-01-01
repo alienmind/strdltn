@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { copyPart, movePart, type PartEdit, pastePart, removePart, renamePart } from './partMove.ts';
+import { copyPart, moveChain, movePart, type PartEdit, pastePart, removePart, renamePart } from './partMove.ts';
 import { readChains } from './chains.ts';
 import { songParts } from './songParts.ts';
 
@@ -24,6 +24,20 @@ test('partMove: a part takes its comments along, the tags of the song stay on to
 	const last = done(movePart(COLORED, 0, 3));
 	assert.equal(names(last.code), 'hats bass kick');
 	assert.deepEqual(last.order, [1, 2, 0]);
+});
+
+test('moveChain: a strip of the Faders moves its whole part, also a stack with a column per voice', () => {
+	const song = '$a: s("bd")\n\n$drums: stack(\n  s("hh"),\n  s("cp"),\n)\n\n$b: note("c2")\n';
+	const first = done(moveChain(song, '$drums', 1, 0));
+	assert.equal(first.code.replaceAll(/\/\/ @color.*\n/g, ''), '$drums: stack(\n  s("hh"),\n  s("cp"),\n)\n\n$a: s("bd")\n\n$b: note("c2")\n');
+	assert.deepEqual(first.order, [1, 2, 0, 3]);
+	assert.deepEqual(done(moveChain(song, '$drums', 1, 3)).order, [0, 3, 1, 2]);
+	assert.deepEqual(colors(first.code), colors(song));
+	assert.deepEqual(done(moveChain(COLORED, '$hats', 1, 0)), done(movePart(COLORED, 1, 0)));
+});
+
+test('moveChain: a song that changed meanwhile is left alone', () => {
+	assert.deepEqual(moveChain(COLORED, '$drums', 1, 0), { refused: 'the song changed meanwhile' });
 });
 
 test('partMove: a move to its own place changes nothing', () => {

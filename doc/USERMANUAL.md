@@ -399,7 +399,7 @@ The Faders view reads your code. It never needs the song to play.
 
 | Part | Shows, does |
 |---|---|
-| Arrow and name | Unfold the inner sliders. A click on the name shows the chain in the code |
+| Arrow and name | Unfold the inner sliders. A click on the name shows the chain in the code. Drag the name onto another strip to change the order of the parts, in the code too; a finger holds it for a moment first. **Move left** and **Move right** are in the right-click menu |
 | Dot beside the name | The part ducks another or is ducked; the tooltip says which |
 | Stack and bus | On a part made of `stack(...)`: "stack 3" unfolds a strip for each of its patterns, "bus 5" lists the effects on the whole stack |
 | Peak number | The loudest moment of the last 3 seconds, in dB below full scale. A dash before any sound. Orange once it went over 0 dB (clipping); a click clears it |
@@ -718,9 +718,9 @@ The **strdltn::Devices** tab of the bottom panel shows the Rack of the part you 
 The Rack holds the part under the cursor, or the one you clicked in the Faders view, as cards from left to right in the
 order of the sound:
 
-1. the **pattern effects** (`.fast()`, `.rev()`, `.euclid()`) in the order of the code. Drag one onto another to change it;
+1. the **pattern effects** (`.fast()`, `.rev()`, `.euclid()`) in the order of the code. Drag one by its title onto another to change it. Functions your song declares move the same way;
 2. the **source**: a synth with its wave, a sample with its waveform, a drum machine with its pads;
-3. the **audio effects**, in the order the engine plays them;
+3. the **audio effects**, in the order the engine plays them. It is always the same, so these do not move;
 4. the **sends**: delay, reverb, DJ filter and duck.
 
 | Do | What happens |
@@ -820,6 +820,7 @@ heavy for VS Code stops with a message in Output > strdltn: use **Run Native** f
 | Double click an **Available** plugin, or **Install** | It is downloaded and checked, and strdltn offers to put it on your song |
 | Double click an **Installed** one, or **Open** | It goes on the master of your song and its window opens |
 | **Uninstall** | It leaves this computer. A song that names it plays without it |
+| Open a song with a plugin you do not have | strdltn says so and offers **Install**, when the plugin is in our catalog |
 | **+** in Plugins > WebCLAP, or **strdltn: Add a Master Plugin...** | Adds a plugin from a file or an address |
 
 The song keeps its plugins and their settings in a comment at the top (`// @master 1 wclap ...`), which strudel.cc skips.
@@ -1050,7 +1051,7 @@ this manual. From the project's source, `pnpm web` builds it and serves it at ht
 - **The bar at the left** is hidden, so the song has the whole width. The [str]dltn key at the edge brings it: Browser, Files, the panel below, Layout, Share, Manual
   and Settings. It goes when you leave it. **Keep this bar open** in the Layout list leaves it there.
 - **Your files** stay in the browser, on this computer. The **Files** view lists them; take them out one by one or all as a
-  `.zip`, and drop files in. Clearing the browser's data for the page deletes them, so keep a copy.
+  `.zip`, and drop files in. Under them are the **Demos and examples** that come with strdltn: one opens as a copy, and Ctrl+S makes it yours. Clearing the browser's data for the page deletes them, so keep a copy.
 - **An unsaved song** is still there after a reload. **Ctrl+S** gives it a name and puts it in Files.
 - **As an app.** Chrome and Edge can install the page, from **Install** in the status line. It then has a window of its own and
   starts without a network.

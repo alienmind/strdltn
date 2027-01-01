@@ -37,6 +37,8 @@ export interface StripPage {
 	/** Unfolds or folds a strip and draws again. */
 	setOpen(name: string, open: boolean): void;
 	fader(slider: MixerSlider, chain: number, metered?: boolean): HTMLElement;
+	/** Move left and Move right, where there is a strip to pass. */
+	orderEntries(chain: number): MenuEntry[];
 	/** What the fader under a right click adds to the strip's menu. */
 	faderEntries(event: MouseEvent): MenuEntry[];
 }
@@ -82,6 +84,7 @@ export class ChainStrip {
 			{ label: 'Color...', run: () => this.page.colors.show(strip.querySelector<HTMLElement>('.track-dot') ?? strip, index, chain) },
 			{ label: chain.gain === undefined ? 'Put a fader on the gain' : 'Take the gain fader out of the code', run: () => toggle('gain') },
 			{ label: chain.scope ? 'Take the scope out of the code' : 'Add a scope to the code', run: () => toggle('scope') },
+			...this.page.orderEntries(index),
 			{ label: this.page.cables.shown ? 'Back to the faders' : 'Show the sidechain cables', run: () => post({ type: 'turn' }) },
 		]);
 	}
@@ -108,7 +111,7 @@ export class ChainStrip {
 		const name = head.appendChild(el('button', 'name', chain.bare && song ? song.replace(/\.strudel$/, '') : chain.name));
 		name.title = chain.bare
 			? 'The whole song: it has no labels, so its last expression is what plays. Click to show it in the code'
-			: `${chain.label}:  -  click to show it in the code${chain.nameRule !== 'label' ? `\n(named from: ${chain.nameRule})` : ''}`;
+			: `${chain.label}:  -  click to show it in the code, drag it to move the part${chain.nameRule !== 'label' ? `\n(named from: ${chain.nameRule})` : ''}`;
 		name.addEventListener('click', () => post({ type: 'reveal', chain: index }));
 	}
 

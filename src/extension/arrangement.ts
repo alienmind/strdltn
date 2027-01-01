@@ -415,6 +415,11 @@ export class ArrangementView {
 		else if (off) this.actions.launch(document, { type: 'loop' });
 	}
 
+	/** A strip of the Faders is in another place: its part moves in the song, in turn with the edits made here. */
+	moveStrip(song: Song, label: string, from: number, before: number): Promise<void> {
+		return this.writer.strip(song, label, from, before);
+	}
+
 	private launchScene(section: number): void {
 		const document = this.document;
 		if (!document) return;

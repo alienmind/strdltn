@@ -112,6 +112,23 @@ export function movePart(song: string, from: number, before: number): PartEdit {
 	});
 }
 
+/**
+ * Part `from` in front of part `before`, as the Faders count them: a strip per statement, where a stack has a column for
+ * each of its voices. The number of parts puts it last. `label`: the one the strip has, so a song that changed is left alone.
+ */
+export function moveChain(song: string, label: string, from: number, before: number): PartEdit {
+	return onLines(song, (code) => {
+		const chains = chainStatements(code);
+		const model = readChains(code);
+		if ('error' in model) return NO_PARSE;
+		if (model.chains[from]?.label !== label) return { refused: 'the song changed meanwhile' };
+		const parts = songParts(code);
+		const turned = moved(chains.map((_, i) => i), from, before);
+		const order = turned.flatMap((chain) => parts.flatMap((part, column) => (part.chain === chain ? [column] : [])));
+		return turned.every((old, i) => old === i) ? { code, order } : moveStatement(code, from, before, order);
+	});
+}
+
 /** Part `from` of the song in front of part `before`, both by statement. */
 function moveStatement(code: string, from: number, before: number, order: number[]): PartEdit {
 	const statements = chainStatements(code);

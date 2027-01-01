@@ -695,6 +695,10 @@ bar, the duck mark of a strip and `strdltn.faders.turn` turn the set around (`tu
 (`src/mixer/turn.ts`) turns the strips over, top to bottom, to 90 degrees, builds the other side while they are edge on, and turns them on from -90 to 0:
 the back is never drawn mirrored and each part keeps its place. A turn sideways would look as if left and right changed
 places. The cables made for the back start above their jacks and fall (`falls` in `cables.ts`). With reduced motion, or in a hidden page, the side changes at once.
+**The order of the strips** is the order of the parts in the song. A strip dragged by its head, or Move left and Move right of its menu
+(`src/mixer/stripOrder.ts`), sends `movePart`, and `ClipWriter.strip` writes it with `moveChain`, in one queue with the edits of the
+Session. A strip is a statement, where the Session has a column for each voice of a stack: the stack moves whole.
+
 The back of a strip (`backPlate` in `chainStrip.ts`) has the orbit and the jack; meters, faders and scopes are not made there. Which
 side shows is kept by the host until the window closes, not in a setting.
 
@@ -1242,7 +1246,7 @@ edited.
 
 | Folder | Holds |
 |---|---|
-| `demos/` | "On My Way to Hell", with credit to Tinnitus: the song, `-session` (the song as clips: 14 scenes by 10 parts that start with sub and growl and add a layer each, over the song's 176 bars; its scenes are the comment `// INTRO 16, KICK 16, ... = 176 bars`) and `-live` (no arrangement, played from the code with eight MIDI knobs). And "Sea of Souls (club mix)" by AlienMind, with the vocals of `github:alienmind/strdltn-template/main/samples` |
+| `demos/` | "On My Way to Hell", with credit to Tinnitus: the song, `-session` (the song as clips: 14 scenes by 10 parts that start with sub and growl and add a layer each, over the song's 176 bars; its scenes are the comment `// INTRO 16, KICK 16, ... = 176 bars`) and `-live` (no arrangement, played from the code with eight MIDI knobs) and `-scenes` (the song cut where a part comes in, goes out or changes its clip). And "Sea of Souls" by AlienMind, the club mix and `-video` (with two of the examples as more sections), with the vocals of `github:alienmind/strdltn-template/main/samples` |
 | `examples/` | Songs to learn from |
 | `snippets/` | Snippets by category, one folder each |
 | `strdltn.code-profile` | The VS Code profile the Welcome tab imports |
@@ -1251,6 +1255,9 @@ edited.
 builds. `BuiltInContent` reads it when the Browser starts; `builtInItems` (`src/shared/builtIn.ts`) makes the rows.
 A song or snippet of the user with the same file name hides the built-in one, so a project made from the older template does
 not show each twice.
+
+**Where they are found.** In the Browser under Songs; on the web page also in the Files view, under the user's own files
+(`strdltn.examples` gives the list); and with the command `strdltn.openExample`, which asks which one. No folder has to be copied or cloned.
 
 **A song without a file.** A row opens as a copy (`songs.create`): in VS Code an untitled document in our custom editor, on the page
 a draft. It plays and takes edits from every view: the views ask `isSong` in `workspace.ts`, because an unsaved song has no
@@ -2062,6 +2069,11 @@ JSON and makes the rows; `src/extension/plugins/market.ts` reads `https://plugin
 answer the known list is shown. An entry has the plugin's id, an https address (which may be relative to the catalog) and the SHA-256 of
 the file: a download with another hash is not installed. An entry of the catalog replaces the known one of its id.
 
+**A song with a plugin that is not installed** (`MasterPlugins.tellMissing`, `PluginCommands.offer`). The id of its `// @master` line is looked
+up in the catalog: a plugin that is there installs with one click, and no address is asked. Only an unknown one leads to "Add a Plugin...". A
+plugin with the camera or the screen is not offered on the web page or in a remote window, where its window cannot open.
+An install waits until the catalog was read: a page may fetch from our address and not from a release on GitHub, which sends no CORS header.
+
 ```json
 { "plugins": [{ "id": "eu.alienmind.dawcamweb", "name": "DAWCamWeb", "vendor": "AlienMind", "version": "0.1.0", "license": "MIT", "description": "...",
   "features": ["audio-effect"], "url": "webclap/.../dawcamweb.wasm", "sha256": "...", "image": "...", "homepage": "...", "featured": true }] }
@@ -2255,7 +2267,9 @@ Every card that is not a component's is a generic card: titled by the call as th
 argument (below). Sections, left to right:
 
 - **Pattern FX**, one card per call, in the order of the code. Their order changes what plays. A card dragged onto another
-  moves its call there (`rackOrderEdits`: the calls swap places, everything between them stays).
+  moves its call there (`rackOrderEdits`: the calls swap places, everything between them stays). The functions the song declares
+  are dragged the same way, among themselves (`movable` of a card, `src/devices/cardOrder.ts`). The audio effects and the sends are not:
+  superdough builds them in a fixed order, so another order in the code sounds the same.
 - **Source**: what the spine hangs on (`note("c3 e3")`, `chord(...)`, `stack(...)`), titled by its call, then one card per
   call of `SOURCE` (`s`, `n`, `note`, `bank`, `scale`, `voicing`, `chord`, `arp`, `octave`...) in the order of the
   code (ids `src0`, `src1`...), each with its value as text or a knob (none for a call without an argument, `.voicing()`);
@@ -3200,7 +3214,7 @@ of scenes. A shorter pattern loops on and is left. A run over the edited bars st
 result is read back, and refused when its scenes are not the ones asked for (scenes made by code). A plain number equal to the old
 length (`t % 176`) cannot be followed: it is counted, and the user is told.
 
-**Columns.** `PartHeads` (`src/arrangement/partHeads.ts`) holds the titles of the parts: focus, keys, menu and a second `CellDrag`, whose
+**Columns.** `PartHeads` (`src/arrangement/partHeads.ts`) holds the titles of the parts: focus, keys, menu and a second `PlaceDrag`, whose
 places are the titles as row -1. It sends `partEdit`, and `ClipWriter.part` writes it with `src/shared/partMove.ts`. A part is its
 labeled statement with the comment lines above it, down from the last tag that is the song's (`@title`, `@length`). A move permutes these blocks over
 their places, so the empty lines and the code between them stay. When a part would then stand above a `const`, a function or a
@@ -5579,7 +5593,7 @@ with a song) is one too many as well (`stray`); read as Back it undid every step
 | Where | What |
 |---|---|
 | Clips view (`src/arrangement/handBar.ts`, `handButtons` in `gridEdit.ts`) | A tapped clip, empty cell or scene stays picked and gets a row of buttons: Edit, its bars, Copy, Delete; New clip, Paste; Name, bars, Duplicate. After Copy each tapped cell takes a copy until Done |
-| Dragging a clip (`cellDrag.ts`, `lift` in `touchPan.ts`) | A finger that rests 280 ms (`LIFT_MS` in `src/ui/touch.ts`) lifts the clip; the drop asks Move here or Copy here. Before that the finger scrolls |
+| Dragging a clip (`src/ui/placeDrag.ts`, which also drags titles, strips and devices; `lift` in `touchPan.ts`) | A finger that rests 280 ms (`LIFT_MS` in `src/ui/touch.ts`) lifts the clip; the drop asks Move here or Copy here. Before that the finger scrolls |
 | Tempo and bars (`src/ui/nudge.ts`) | - and + around the number. The value is sent 350 ms after the last tap: the answer of the host came between two taps and lost some |
 | Piano roll (`src/clip/rollHand.ts`) | Delete, Duplicate, Lower, Higher; a drag on the keys scrolls. The rows are a fixed range, so they do not move after an edit |
 | Step editor (`clip.css`, `stepDrag.ts`) | Eight steps to a line in a narrow window. A mouse keeps one line and scrolls it |

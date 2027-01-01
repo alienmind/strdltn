@@ -28,6 +28,7 @@ import { Meters } from './meters.ts';
 import { MacroBar } from './perform.ts';
 import { PumpScopes } from './scopes.ts';
 import { StripButtons } from './stripButtons.ts';
+import { dragStrips, orderEntries } from './stripOrder.ts';
 import { Faders } from './fader.ts';
 import { showValue } from './faderParts.ts';
 import { allOpen, foldTargets } from '../shared/fadersSight.ts';
@@ -126,7 +127,9 @@ const chainStrip = new ChainStrip({
 	setOpen: (name, open) => setFold(unfolded, name, open),
 	fader: (slider, chain, metered) => faders.build(slider, chain, metered),
 	faderEntries: (target) => faders.entriesAt(target),
+	orderEntries: (chain) => orderEntries(strips, chain),
 });
+dragStrips(strips);
 const levels = new StripLevels({ meters, cables, pumpScopes, model: () => model });
 
 let song: string | undefined;

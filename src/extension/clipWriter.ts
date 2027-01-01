@@ -8,7 +8,7 @@ import { type ClipGesture, type CopiedClip, singleEdit } from '../shared/clipEdi
 import { keepScenes, MAX_SONG_LENGTH, parseArrangement } from '../shared/controls';
 import { addEmptyPart } from '../shared/emptyPart';
 import { CLIP_KEY } from '../shared/partClips';
-import { copyPart, type CopiedPart, movePart, type PartEdit, pastePart, removePart, renamePart } from '../shared/partMove';
+import { copyPart, type CopiedPart, moveChain, movePart, type PartEdit, pastePart, removePart, renamePart } from '../shared/partMove';
 import { blockGestures, partCopy, partGesture } from '../shared/partGesture';
 import { renameScene, type SceneEdit, sceneEdit, type SceneEditResult, type TimeEdit, timeEdit } from '../shared/sceneEdit';
 import type { BlockGesture } from '../shared/sessionBlock';
@@ -90,6 +90,15 @@ export class ClipWriter {
 			if (op === 'duplicate') return this.writePart(song, op, pastePart(text, copied, before));
 			this.partBoard = copied;
 			if (op === 'cut') return this.writePart(song, op, removePart(text, column));
+		});
+	}
+
+	/** A strip of the Faders moved in front of strip `before`. That view has no line for a notice. */
+	strip(song: Song, label: string, from: number, before: number): Promise<void> {
+		return this.queue(`move of ${label}`, async () => {
+			const result = moveChain(song.text, label, from, before);
+			if ('refused' in result) void notices.hint(`strdltn: not moved: ${result.refused}`, 5000);
+			await this.writePart(song, 'move', result);
 		});
 	}
 

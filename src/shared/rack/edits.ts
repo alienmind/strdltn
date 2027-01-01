@@ -215,12 +215,13 @@ export function rackBypassEdits(code: string, chain: number, cardId: string, sig
 	return { edits: [{ from: comment.from, to: comment.to, insert: rest ? `/* ${rest} */${own}` : own }] };
 }
 
-/** Pattern FX cards dragged into a new order: the calls swap places, everything else stays where it is. */
+/** The pattern FX, or the functions of the song, dragged into a new order: the calls swap places, everything else stays where it is. */
 export function rackOrderEdits(code: string, chain: number, order: string[], signatures: Signatures = []): Edits {
 	const rack = rackOrRefuse(code, chain, signatures);
 	if ('refused' in rack) return rack;
-	const cards = rack.cards.filter((c) => c.section === 'pattern');
-	if (order.length !== cards.length || !cards.every((c) => order.includes(c.id))) return { refused: 'The pattern FX changed meanwhile' };
+	const section = rack.cards.find((c) => c.id === order[0])?.section;
+	const cards = rack.cards.filter((c) => c.movable && c.section === section);
+	if (order.length !== cards.length || !cards.every((c) => order.includes(c.id))) return { refused: 'The devices changed meanwhile' };
 	const span = (card: RackCard) => {
 		if (!card.bypassed) {
 			const call = must(card.calls[0], 'the call of a pattern FX card');
@@ -230,11 +231,11 @@ export function rackOrderEdits(code: string, chain: number, order: string[], sig
 		return rack.cards.filter((c) => c.comment?.from === card.comment!.from).length === 1 ? card.comment! : undefined;
 	};
 	const slots = cards.map(span);
-	if (slots.some((s) => !s)) return { refused: 'A bypassed pattern FX shares its comment with other calls' };
+	if (slots.some((s) => !s)) return { refused: 'A bypassed device shares its comment with other calls' };
 	const texts = new Map(cards.map((c, i) => [c.id, code.slice(slots[i]!.from, slots[i]!.to)]));
 	const edits = slots.map((slot, i) => ({ from: slot!.from, to: slot!.to, insert: texts.get(must(order[i], 'a card of the new order'))!, followed: cards[i]?.calls[0]?.followed }))
 		.filter((e) => code.slice(e.from, e.to) !== e.insert);
-	if (edits.some((e) => e.followed)) return { refused: 'A pattern FX of a const or a helper stays where it is: other parts may use it' };
+	if (edits.some((e) => e.followed)) return { refused: 'A device of a const or a helper stays where it is: other parts may use it' };
 	return { edits: edits.map(({ from, to, insert }) => ({ from, to, insert })).sort((a, b) => b.from - a.from) };
 }
 

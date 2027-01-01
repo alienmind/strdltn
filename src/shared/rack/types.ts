@@ -95,8 +95,10 @@ export interface RackCard {
 	params: RackParam[];
 	/** The block comment that holds a bypassed card. */
 	comment?: { from: number; to: number };
-	/** Bypass, reorder and Pin are offered: not for the Source, a duck or an orbit. */
+	/** Bypass and Pin are offered: not for the Source, a duck or an orbit. */
 	bypassable: boolean;
+	/** The order of the code is heard: it can change places with the others of its section. The engine has an order of its own for the sound effects. */
+	movable?: true;
 	/** A component's card: the calls it stands for as the code writes them, in code order, once each. */
 	resolves?: string[];
 	/** The control a modulator (`lfo`, `env`, `bmod`) moves: the one it names, else the one before it in the chain. */

@@ -127,6 +127,11 @@ button:disabled { cursor: default; opacity: .35; }
 }
 
 .strip header { display: flex; align-items: center; gap: 3px; padding: 4px 5px 2px; min-width: 0; }
+.strip[data-chain] > header { cursor: grab; }
+.strip.lifted { opacity: .6; }
+/* Where a dragged strip goes, in the gap beside this one. */
+.strip.drop-left { box-shadow: -4px 0 0 var(--strdltn-cyan); }
+.strip.drop-right { box-shadow: 4px 0 0 var(--strdltn-cyan); }
 .strip header .fold { flex: none; font-size: 11px; color: var(--strdltn-dim); }
 /* A strip with nothing to unfold gives the room to its name. */
 .strip:not(.master) header .fold:disabled { display: none; }

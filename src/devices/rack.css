@@ -103,7 +103,9 @@
 .rack-card:hover { border-color: var(--strdltn-line-strong); }
 .rack-card.movable { cursor: grab; }
 .rack-card.lifted { opacity: .45; }
-.rack-card.drop-ok { outline: 2px dashed var(--track-color, var(--vscode-focusBorder)); outline-offset: -2px; }
+/* Where a dragged device goes: before or after this one. */
+.rack-card.drop-left { box-shadow: -4px 0 0 var(--strdltn-cyan); }
+.rack-card.drop-right { box-shadow: 4px 0 0 var(--strdltn-cyan); }
 .rack-card.bypassed > :not(.card-head) { opacity: .4; filter: saturate(.25); }
 .rack-card.bypassed .title { color: var(--strdltn-dim); }
 /* The three widths of a device (sizes.ts); its picture takes the room its knobs leave. */

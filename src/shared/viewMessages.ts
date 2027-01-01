@@ -47,6 +47,7 @@ const MIXER: Checks = {
 	knob: { index: isIndex, toggle: optional(isFlag) },
 	toggle: { chain: isIndex, button: oneOf('mute', 'solo', 'gain', 'scope') },
 	member: { member: isIndex, button: muteOrSolo },
+	movePart: { chain: isIndex, before: isIndex },
 	duck: { from: isIndex, to: isIndex, move: optional(isNumber) },
 	unduck: { from: isIndex, orbit: isNumber },
 	live: { chain: isIndex },

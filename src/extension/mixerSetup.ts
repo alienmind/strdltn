@@ -5,7 +5,8 @@ import { Switch } from '../shared/switch';
 import { Automation } from './automation';
 import { KnobLearn } from './knobs';
 import { fadersExtras, registerFadersExtras } from './fadersExtras';
-import { MixerView, type MixerActions } from './mixer';
+import { MixerView } from './mixer';
+import type { MixerActions } from './mixerActions';
 import { registerMixerTitle } from './mixerTitle';
 import type { Parts } from './parts';
 import { followMeters } from './meterFollow';
@@ -42,9 +43,10 @@ export function setupMixer(p: Parts): Disposable[] {
 }
 
 /** What the Mixer asks of the song it shows: its engine, its text, the cursor. */
-function mixerSongs(p: Parts): Pick<MixerActions, 'reveal' | 'moveSlider' | 'evaluate' | 'learnKnob' | 'isPlaying' | 'busy' | 'hasError' | 'dropItem' | 'pointerEntered' | 'armPart' | 'visible' | 'frontChanged' | 'sight' | 'sightChanged'> {
+function mixerSongs(p: Parts): Pick<MixerActions, 'movePart' | 'reveal' | 'moveSlider' | 'evaluate' | 'learnKnob' | 'isPlaying' | 'busy' | 'hasError' | 'dropItem' | 'pointerEntered' | 'armPart' | 'visible' | 'frontChanged' | 'sight' | 'sightChanged'> {
 	const sessions = p.sessions;
 	return {
+		movePart: (document, label, from, before) => void p.arrangement.moveStrip(document, label, from, before),
 		reveal: (document, offset) => {
 			void p.edits.revealOffset(document, offset);
 			// A click on a strip's name: the Rack shows that part.

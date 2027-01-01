@@ -15,6 +15,7 @@ import { el } from '../ui/dom.ts';
 import { liveArmButtons } from '../ui/liveArm.ts';
 import { closeMenu, type MenuEntry, showMenuUnder } from '../ui/menu.ts';
 import { Sight } from '../ui/sight.ts';
+import { dragCards } from './cardOrder.ts';
 import { chainRow } from './chainRow.ts';
 import { outputCard } from './components/_scope.ts';
 import { RackDrawing } from './components/context.ts';
@@ -84,6 +85,7 @@ export class RackPanel {
 		this.sight.watch(this.root);
 		this.listenForMap();
 		this.listenForTouch();
+		dragCards(this.root, { view: () => this.view, hold: () => (this.dragging = true), post: (message) => this.post(message) });
 		window.addEventListener('pointerup', () => {
 			if (!this.dragging) return;
 			this.dragging = false;

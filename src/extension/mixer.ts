@@ -1,8 +1,8 @@
 import { type Disposable, disposable, type Log, type Page, project, type Song, songs, tabs, texts } from '#host';
 import { isSong } from './workspace';
-import { type Edits, gainEdit, labelEdit, memberToggleEdits, type MixerChain, type MixerModel, readChains, scopeEdit } from '../shared/chains';
+import { type Edits, gainEdit, labelEdit, memberToggleEdits, type MixerModel, readChains, scopeEdit } from '../shared/chains';
 import { controlEdits, isSongControl, type SongControl, songControlsView } from '../shared/controlEdits';
-import { type ClockSnapshot, type ControlsState, type FromControls, isTransportAction, type MachineControl, parseArrangement, type TransportAction } from '../shared/controls';
+import { type ClockSnapshot, type ControlsState, type FromControls, isTransportAction, type MachineControl, parseArrangement } from '../shared/controls';
 import { type LfoInCode, readLfos } from '../shared/lfo';
 import { liveChains } from '../shared/midiIn';
 import { mixerSongEdits, type SongEdit } from '../shared/mixerSongEdits';
@@ -10,7 +10,7 @@ import type { FromMixer, ToMixer } from '../shared/mixer';
 import type { ScopeFrame } from '../shared/protocol';
 import { ScopeTally } from '../shared/scopeTally';
 import { gainTexts, sightLabels, stackBuses } from '../shared/songParts';
-import { FADERS_EXTRAS, type FadersExtras } from './fadersExtras';
+import { FADERS_EXTRAS } from './fadersExtras';
 import { withMapped } from '../shared/fadersSight';
 import { viewMessageProblem } from '../shared/viewMessages';
 import { SliderWrites } from './sliderWrite';
@@ -19,53 +19,8 @@ import { SongHistory } from './songHistory';
 import { setPage, type Surface } from './surface';
 import { Performance } from './performance';
 import { applyEdits } from './textEdits';
+import type { MixerActions } from './mixerActions';
 import { setMixerTitle } from './mixerTitle';
-import type { Switch } from '../shared/switch';
-import type { MachineControls } from './machine';
-
-export interface MixerActions {
-	/** Puts the cursor at an offset of a song, in whichever editor shows it. */
-	reveal(document: Song, offset: number): void;
-	/** Gives a slider move to the engine of the song, which changes the sound and writes the number; false when none has it. */
-	moveSlider(document: Song, index: number, from: number | undefined, value: string): boolean;
-	/** Evaluates the song again when it is playing, so a mute or solo is heard at once. */
-	evaluate(document: Song): void;
-	/** MIDI learn for the slider whose number starts at `from`; `toggle` takes a knob that is there off instead. */
-	learnKnob(document: Song, from: number, toggle?: boolean): Promise<void>;
-	/** Plays, stops, records or renders the song, as the buttons of Music Controls ask. Stop comes also with no song. */
-	transport(document: Song | undefined, action: Exclude<TransportAction, 'undo' | 'redo'>): void;
-	isPlaying(document: Song): boolean;
-	/** Record is on, or a render is being made, for the song. */
-	busy(document: Song): { recording: boolean; rendering: boolean };
-	/** What Music Controls show changed. */
-	controls(state: ControlsState): void;
-	/** The speaker guard: the LIM button of the Master strip. */
-	limiter?: Switch;
-	/** What the strips show on demand: jacks with cables, scopes. */
-	extras?: FadersExtras;
-	/** The machine's settings in Music Controls (MAP, recording); MAP also maps faders here. */
-	machine?: MachineControls;
-	/** A of a strip: arms the part's recording with no editor open, or ends the take. */
-	armPart?(document: Song, chain: number): void;
-	/** Whether the active document currently has an evaluation error. */
-	hasError?(document: Song): boolean;
-	/** A Browser item was dropped onto the Mixer to append as a new chain. */
-	dropItem?(document: Song, info: { id?: string; index?: number; text?: string }): Promise<void>;
-	/** The pointer came into the Mixer's strips: the drop relay of the Browser decides whether it was a drop. */
-	pointerEntered?(document: Song): void;
-	/** Record Automation or Re-enable Automation, from Music Controls. */
-	automation?(document: Song | undefined, action: 'record' | 'reenable'): void;
-	/** What the automation buttons of Music Controls show for a song. */
-	automationState?(document: Song | undefined): { armed: boolean; overridden: boolean };
-	/** The Faders view can be seen. The streams that only animate it (clock, live sliders, meters) are not posted otherwise. */
-	visible?(): boolean;
-	/** The song the Faders show changed. */
-	frontChanged?(): void;
-	/** The parts whose strips are shown, among `chains` of the song as last read: those the editor's cursor or selection touches. */
-	sight?(document: Song, chains: readonly MixerChain[]): number[];
-	/** Other strips are shown: the engine meters their parts. */
-	sightChanged?(): void;
-}
 
 /** A pause after typing before the model is read again. Long enough to skip a half typed word, short enough to feel live. */
 const PAUSE = 300;
@@ -277,6 +232,14 @@ export class MixerView implements Surface {
 		this.actions.controls(this.lastControls);
 	}
 
+	/** The name of a strip: clicked, or dragged to another place. */
+	private onPart(message: Extract<FromMixer, { type: 'reveal' | 'movePart' }>): void {
+		const part = this.model?.chains[message.chain];
+		if (!part || !this.document) return;
+		if (message.type === 'reveal') this.actions.reveal(this.document, part.from);
+		else this.actions.movePart(this.document, part.label, message.chain, message.before);
+	}
+
 	/** A message of the Mixer's page, or as the page would send it (the integration test). */
 	receive(message: FromMixer): void {
 		const problem = viewMessageProblem('mixer', message);
@@ -289,11 +252,9 @@ export class MixerView implements Surface {
 			case 'limiter':
 			case 'mapMode':
 				return (message.type === 'limiter' ? this.actions.limiter : this.actions.machine?.mapMode)?.set(message.on);
-			case 'reveal': {
-				const chain = this.model?.chains[message.chain];
-				if (chain && this.document) this.actions.reveal(this.document, chain.from);
-				return;
-			}
+			case 'reveal':
+			case 'movePart':
+				return this.onPart(message);
 			case 'slider':
 				return this.moveSlider(message.index, message.value);
 			case 'knob': {

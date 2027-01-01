@@ -1,8 +1,7 @@
 // The generic card of the Rack: what every card no component claims looks like. A head with the power LED and the
 // title, then a control per param: a knob for a number, the code as text for a name or mini-notation, a dimmed knob
 // that shows the code for a pattern or a signal. A knob on a slider moves the sound at once (`move` on each step);
-// a knob on a plain number changes only the code, when the hand lets go (`end`), as one edit. A pattern FX card is
-// dragged onto another to reorder the calls.
+// a knob on a plain number changes only the code, when the hand lets go (`end`), as one edit.
 import type { FromDevices, RackView } from '../../shared/devices.ts';
 import type { Lfo } from '../../shared/lfoShape.ts';
 import type { RackCard, RackParam } from '../../shared/rack/types.ts';
@@ -52,7 +51,8 @@ export function genericCard(card: RackCard, host: GenericHost): HTMLElement {
 	const knobs = node.appendChild(el('div', 'card-knobs'));
 	for (const param of card.params) if (!inHeadLine(param)) knobs.appendChild(cellOf(card, param, host));
 	if (!card.params.length && !card.face) knobs.appendChild(el('span', 'card-note', card.section === 'other' ? 'no knobs' : 'no value'));
-	if (card.section === 'pattern') reorderable(node, card, host);
+	// src/devices/cardOrder.ts has the drag.
+	node.classList.toggle('movable', !!card.movable);
 	node.title = card.calls.length ? '' : card.title;
 	return node;
 }
@@ -150,34 +150,4 @@ function knob(card: RackCard, param: RackParam, host: GenericHost): HTMLElement 
 	signalKnob(control, param, host.motion, (value) => host.moved(card, param, value));
 	host.knobAdded(card, param, control);
 	return control.root;
-}
-
-/** A pattern FX card is dragged onto another: the order of the calls in the code changes. */
-function reorderable(node: HTMLElement, card: RackCard, host: GenericHost): void {
-	node.draggable = true;
-	node.classList.add('movable');
-	node.addEventListener('dragstart', (event) => {
-		event.dataTransfer?.setData('application/x-strdltn-rack', card.id);
-		node.classList.add('lifted');
-	});
-	node.addEventListener('dragend', () => node.classList.remove('lifted'));
-	node.addEventListener('dragover', (event) => {
-		if (!event.dataTransfer?.types.includes('application/x-strdltn-rack')) return;
-		event.preventDefault();
-		node.classList.add('drop-ok');
-	});
-	node.addEventListener('dragleave', () => node.classList.remove('drop-ok'));
-	node.addEventListener('drop', (event) => {
-		node.classList.remove('drop-ok');
-		const moved = event.dataTransfer?.getData('application/x-strdltn-rack');
-		if (!moved || moved === card.id) return;
-		event.preventDefault();
-		const order = host.view.cards.filter((c) => c.section === 'pattern').map((c) => c.id);
-		const from = order.indexOf(moved);
-		const to = order.indexOf(card.id);
-		if (from < 0 || to < 0) return;
-		order.splice(from, 1);
-		order.splice(to, 0, moved);
-		host.post({ type: 'rackOrder', order });
-	});
 }

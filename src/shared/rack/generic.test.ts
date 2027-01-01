@@ -81,6 +81,15 @@ test('a documented function of pattern.mjs is a pattern FX that can be reordered
 	assert.equal(apply(song, rackOrderEdits(song, 0, ['p1', 'p0'], SIGNATURES)), '$a: s("bd").fast(2).zap(3)\n');
 });
 
+test('functions of the song change places among themselves, not with a pattern FX or a function we do not know', () => {
+	const own: Signature[] = [...SIGNATURES, ...['acid', 'pump'].map((name): Signature => ({ name, file: 'song', params: [] }))];
+	const song = '$a: s("bd").acid().zap(3).pump().myfx(3)\n';
+	const cards = readRack(song, 0, own)!.cards;
+	assert.deepEqual(cards.filter((c) => c.movable).map((c) => [c.id, c.title]), [['p0', 'zap'], ['o0', 'acid'], ['o1', 'pump']]);
+	assert.equal(apply(song, rackOrderEdits(song, 0, ['o1', 'o0'], own)), '$a: s("bd").pump().zap(3).acid().myfx(3)\n');
+	assert.ok('refused' in rackOrderEdits(song, 0, ['o1', 'p0'], own));
+});
+
 test('each component claims its calls and their aliases', () => {
 	for (const component of COMPONENTS) {
 		for (const spec of component.cards) {

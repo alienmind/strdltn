@@ -2,13 +2,13 @@
 // cut, copy, paste, duplicate, rename and delete it, and a drag moves the column. The host moves the part's code (src/shared/partMove.ts).
 import type { ArrangementTrack, FromArrangement } from '../shared/arrangement.ts';
 import type { PartKind } from '../shared/emptyPart.ts';
-import type { CellPlace } from '../shared/sessionBlock.ts';
+import { type CellPlace, sameCell } from '../shared/sessionBlock.ts';
 import { cellEditOf, type GridEdit } from '../shared/sessionEdit.ts';
 import { el } from '../ui/dom.ts';
 import { type MenuEntry, showMenu } from '../ui/menu.ts';
 import { nameBox } from '../ui/nameBox.ts';
+import { PlaceDrag } from '../ui/placeDrag.ts';
 import { isTouch } from '../ui/touch.ts';
-import { CellDrag } from './cellDrag.ts';
 
 type PartOp = Extract<FromArrangement, { type: 'partEdit' }>['op'];
 
@@ -40,10 +40,11 @@ export class PartHeads {
 		private readonly grid: HeadedGrid,
 		private readonly post: (message: FromArrangement) => void,
 	) {
-		new CellDrag(grid.root, {
-			cellOf: (target) => this.placeOf(target),
+		new PlaceDrag<CellPlace>(grid.root, {
+			placeOf: (target) => this.placeOf(target),
+			same: sameCell,
 			canDrag: ({ row }) => row === TITLES,
-			markDrop: (to) => this.markDrop(to?.column),
+			markDrop: (to, from) => this.markDrop(to?.column, from.column),
 			markLifted: (place) => this.titles.forEach((title, column) => title.classList.toggle('lifted', column === place?.column)),
 			drop: (from, to, copy) => {
 				const before = to.column > from.column ? to.column + 1 : to.column;
@@ -104,8 +105,7 @@ export class PartHeads {
 		this.titles[column]?.focus();
 	}
 
-	private markDrop(column: number | undefined): void {
-		const from = this.picked;
+	private markDrop(column: number | undefined, from: number): void {
 		this.titles.forEach((title, i) => {
 			title.classList.toggle('drop-left', i === column && i < from);
 			title.classList.toggle('drop-right', i === (column === undefined ? undefined : Math.min(column, this.titles.length - 1)) && i > from);

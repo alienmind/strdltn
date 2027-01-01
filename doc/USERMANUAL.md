@@ -719,6 +719,8 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
   opens one of yours, a demo or an example; **Save** keeps a demo you changed as a song of yours. **Editor** shows the code and all other views, and **Push** there goes back.
   Hold the tablet upright and the code is above the Push, which takes the whole width. Its songs are kept in
   that browser for that address, apart from those of livecode.strdltn.com; to move them use **Download all** in Files. Any address of the web version does the same with `?push` at its end.
+- **Push over the editor.** The **Push** key in the bar at the left of the web version (on a phone: **More**, then **Push**) puts the same page over the song that is open. On a touch screen it fills the screen.
+  **Editor** goes back to the song and its code.
 - **Push's screen** shows the menu, the picked device or the levels. In VS Code it needs nothing. On the web it works in Chrome and Edge: click
   "Push screen" in the status line once and pick the device.
 

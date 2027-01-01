@@ -16,6 +16,7 @@ export const NEON_ICONS = {
 	files: icon('<path d="M4.5 7.5v12a1.5 1.5 0 0 0 1.5 1.5h9"/>', '<path d="M8.5 3h6.500l4.5 4.500v9.500h-11zM15 3v4.500h4.5"/>'),
 	panel: icon('<rect x="2.8" y="4" width="18.4" height="16" rx="2.2"/>', '<rect class="solid" x="5.4" y="13" width="13.2" height="4.5" rx="1.2"/>'),
 	layout: icon('<rect x="2.8" y="4" width="18.4" height="16" rx="2.2"/>', '<path d="M9.2 4.500v15M9.7 12.500h11"/>'),
+	push: icon('<rect x="2.8" y="2.8" width="18.4" height="18.4" rx="2.2"/>', '<path d="M6 6.5h12"/><path d="M7 11.500h.01M12 11.500h.01M17 11.500h.01M7 16.800h.01M12 16.800h.01M17 16.800h.01" stroke-width="3.2"/>'),
 	share: icon('<path d="M8.3 10.700l7.2-3.800M8.3 13.300l7.2 3.8"/>', '<circle cx="5.9" cy="12" r="2.7"/><circle cx="18" cy="5.7" r="2.7"/><circle cx="18" cy="18.3" r="2.7"/>'),
 	manual: icon('<path d="M12 6.500C9.5 4.7 6.5 4.3 3 4.500v13.500c3.5-.2 6.5.2 9 2 2.5-1.8 5.5-2.2 9-2V4.500c-3.5-.2-6.5.2-9 2z"/>', '<path d="M12 6.500v13"/>'),
 	settings: icon('<path d="M12 2.800v2.700M12 18.500v2.700M2.8 12h2.700M18.5 12h2.700M5.5 5.500l1.9 1.900M16.6 16.600l1.9 1.900M18.5 5.500l-1.9 1.900M7.4 16.600l-1.9 1.9"/>', '<circle cx="12" cy="12" r="3.6"/>'),

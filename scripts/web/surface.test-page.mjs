@@ -73,5 +73,11 @@ export async function testSurface({ js, click, shot, type, mouse }, { text, repl
 	await click(`(document.querySelector('.tab.active .tab-close') ?? document.querySelector('.tab.active button:last-child'))`);
 	check('its tab closes', await shows('closed', `!document.querySelector('.push')`));
 	await click(SONG_TAB);
+	await click('.rail-button[data-opens="push"]');
+	check('the Push button of the page puts one over all of it', await shows('the Push', `!!document.querySelector('.push-only .push .pad.lit') && !!document.elementFromPoint(20, 20).closest('.push-only')`, 10_000));
+	check('with no cover to take away', await js(`!document.querySelector('.push-only-welcome')`));
+	await shot('web-push-mode');
+	await click('.push-only-corner button:last-child');
+	check('Editor goes back to the song, with no tab left over', await shows('the editor', `!document.querySelector('.push') && !document.elementFromPoint(20, 20).closest('.push-only') && !!document.querySelector('.pages .cm-content')?.checkVisibility() && document.querySelector('.tab.active .tab-name')?.title === 'test/first.strudel'`), await js(`[...document.querySelectorAll('.tab')].map((one) => one.className + one.textContent).join()`));
 	await replaceText(original);
 }

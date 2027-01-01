@@ -74,8 +74,8 @@ class WebEditor {
 	/** The tab in front. */
 	private front: number | undefined;
 	private phone: Phone | undefined;
-	/** The page is a Push and nothing else. */
-	private readonly pushOnly = isPushOnly(location) ? new PushOnly((to) => this.tabs.lendSong(to), () => this.tabs.showSong()) : undefined;
+	/** The Push over the whole page: from the start at its own address, else once its button was pressed. */
+	private pushOnly = isPushOnly(location) ? this.pushPage(true) : undefined;
 	private readonly back = new Back(() => this.frame.small, () => this.shownPart);
 
 	start(): void {
@@ -141,7 +141,7 @@ class WebEditor {
 	}
 
 	private place(mounted: Parameters<Tabs['place']>[0], root: HTMLElement): void {
-		if (this.pushOnly && mounted.view === PUSH_VIEW) {
+		if (this.pushOnly?.active && mounted.view === PUSH_VIEW) {
 			this.pushOnly.show(root);
 			this.views.setShown(root, true);
 			return;
@@ -177,11 +177,30 @@ class WebEditor {
 		// A server that asks for a sign-in says where the way out is.
 		const out = document.querySelector<HTMLMetaElement>('meta[name=sign-out]')?.content;
 		return [
+			{ key: 'push', icon: 'layout-grid', label: 'Push: the song on a virtual Push, over the whole page', run: () => this.openPush() },
 			{ key: 'share', icon: 'share', label: 'Share the song as a link', run: () => void this.share() },
 			{ key: 'manual', icon: 'text', label: 'Manual', run: () => this.host.post({ type: 'file', request: { action: 'open', path: 'help/USERMANUAL.md' } }) },
 			{ key: 'settings', icon: 'gear', label: 'Settings', run: () => this.settings() },
 			...(out ? [{ key: 'sign-out' as const, icon: 'sign-out', label: 'Sign out', run: () => location.assign(out) }] : []),
 		];
+	}
+
+	private pushPage(always: boolean): PushOnly {
+		const changed = (on: boolean) => {
+			// The button of the editor's page takes the Push away again: it would go on to draw in a tab nobody looks at.
+			if (!on && !always) this.tabs.closeView(this.views.named(PUSH_VIEW));
+			this.arranged();
+		};
+		return new PushOnly({ lend: (to) => this.tabs.lendSong(to), showSong: () => this.tabs.showSong(), changed }, always);
+	}
+
+	private openPush(): void {
+		this.pushOnly ??= this.pushPage(false);
+		this.pushOnly.open();
+		const open = this.views.named(PUSH_VIEW);
+		if (!open) return this.host.run(PUSH_COMMAND);
+		this.pushOnly.show(open);
+		this.views.setShown(open, true);
 	}
 
 	private drawPhone(): Phone {
@@ -232,7 +251,7 @@ class WebEditor {
 			const shown = frame.shows(view);
 			views.setShown(frame.pane(view).querySelector<HTMLElement>('.view') ?? undefined, shown);
 			// The Push has them on its display, so what they read has to go on.
-			const read = shown || (!!this.pushOnly && view !== 'browser');
+			const read = shown || (!!this.pushOnly?.active && view !== 'browser');
 			host.post({ type: 'sight', view: view === 'browser' ? BROWSER : view, visible: read });
 		}
 		this.visuals.setShown(frame.shows('strdltn.visuals'));

@@ -86,6 +86,12 @@ export class Tabs {
 		if (song && song.id !== this.active) this.host.post({ type: 'tab', tab: song.id, action: 'show' });
 	}
 
+	/** Closes the tab of a view of the extension. */
+	closeView(root: HTMLElement | undefined): void {
+		const tab = root && this.tabs.find(({ webview }) => this.views.rootOf(webview) === root);
+		if (tab) this.host.post({ type: 'tab', tab: tab.id, action: 'close' });
+	}
+
 	/** The page of the songs in another place, in sight whichever tab is in front, or back here. */
 	lendSong(to: HTMLElement | undefined): void {
 		const root = this.songRoot;

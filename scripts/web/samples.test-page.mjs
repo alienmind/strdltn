@@ -54,7 +54,7 @@ export async function testSamples({ js, click, shot, press }, { text, replaceTex
 	await shot('web-clip-window-sample');
 	await drop(`document.querySelector('.clip-window-sample')`, 'Breath.wav', 0.5);
 	check('a file on the shape of a clip is its sound from then on', await written('the sound', 'ChoirAh: "breath"'), await text());
-	await click('.clip-window-close');
+	await click('.crumbs .place-back');
 	await js(`${cell(0, 1)}.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 300, clientY: 200 }))`);
 	await js(`[...document.querySelectorAll('.menu-item')].find((item) => item.textContent.trim() === 'Edit the clip').click()`);
 	await shows('the clip editor', `!!document.querySelector('.clip-window:not([hidden]) .clip-editor')`);
@@ -64,7 +64,7 @@ export async function testSamples({ js, click, shot, press }, { text, replaceTex
 	await drop(`document.querySelector('.clip-window-box')`, 'Bell.wav', 1);
 	check('a file on an open clip is its sound from then on', await written('the sound', 'One: "bell"'), await text());
 	check('the clip shows its new sample', await shows('the sample', `[...document.querySelectorAll('.clip-window-views button')].some((button) => button.textContent === 'Sample')`));
-	await click('.clip-window-close');
+	await click('.crumbs .place-back');
 
 	await view('arrangement');
 	await shows('the Arrangement', `document.querySelector('.view-webview .viewport-song').innerText.includes('pad')`);

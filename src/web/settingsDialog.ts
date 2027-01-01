@@ -61,7 +61,7 @@ const nameOf = (key: string) =>
 		.replace(/^./, (first) => first.toUpperCase());
 
 export function openSettings(actions: Actions, set: Set): void {
-	const dialog = openDialog('Settings', 'settings');
+	const dialog = openDialog('Settings', 'settings', undefined, true);
 	const search = Object.assign(el('input', 'field'), { type: 'search', placeholder: 'Search settings' });
 	const list = el('div', 'setting-list');
 	dialog.body.append(search, list);

@@ -33,6 +33,9 @@ export interface ViewportOptions {
 	onMode?(mode: PageMode): void;
 }
 
+/** The views as the place line calls them. */
+const VIEW_NAMES: Record<PageMode, string> = { strudel: 'Code', arrangement: 'Arrange', session: 'Clips' };
+
 export class Viewport {
 	mode: PageMode = 'strudel';
 	/** The row of controls on top of the song. */
@@ -46,7 +49,11 @@ export class Viewport {
 	private compare: ReturnType<typeof setTimeout> | undefined;
 
 	constructor(private readonly options: ViewportOptions) {
-		this.strip = new Strip((ask) => options.post({ type: 'strip', ask }));
+		this.strip = new Strip((ask) => {
+			// The view the clip lies over: its button goes back to it.
+			if (ask.type === 'view' && ask.mode === this.mode) this.clip.close();
+			options.post({ type: 'strip', ask });
+		});
 		this.strip.setMode(this.mode);
 		this.box.hidden = true;
 		options.host.appendChild(this.box);
@@ -60,11 +67,14 @@ export class Viewport {
 			preview: options.preview,
 			say: options.say,
 			playing: () => this.strip.playing,
+			view: () => VIEW_NAMES[this.mode],
 			left: () => this.mode !== 'strudel' && this.panel?.focus(),
 		});
 	}
 
 	show(mode: PageMode): void {
+		// The clip covers the whole view: another one would come unseen behind it.
+		if (mode !== this.mode) this.clip.close();
 		this.mode = mode;
 		const song = mode !== 'strudel';
 		this.options.code.hidden = song;
@@ -116,7 +126,7 @@ export class Viewport {
 		this.panes?.sync();
 	}
 
-	/** A message of the host for the clip window. It stays open while the viewport changes mode. */
+	/** A message of the host for the clip window. */
 	clipEditor(message: ToClipPopup): void {
 		this.clip.handle(message);
 	}

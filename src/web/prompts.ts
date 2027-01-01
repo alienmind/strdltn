@@ -43,8 +43,9 @@ export class Prompts {
 		return new Promise((resolve) => this.message({ kind: 'message', level, text, modal: false, buttons }, (value) => resolve(value as number | undefined)));
 	}
 
-	pick(items: PickItem[], title: string, placeHolder: string): Promise<number | undefined> {
-		return new Promise((resolve) => this.list({ kind: 'pick', items, many: false, title, placeHolder }, (value) => resolve((value as number[] | undefined)?.[0])));
+	/** `stays`: true for a row that was answered with the list still open. */
+	pick(items: PickItem[], title: string, placeHolder: string, stays?: (row: number) => boolean): Promise<number | undefined> {
+		return new Promise((resolve) => this.list({ kind: 'pick', items, many: false, title, placeHolder }, (value) => resolve((value as number[] | undefined)?.[0]), stays));
 	}
 
 	/** A line of text, or undefined when the question was closed. */
@@ -90,7 +91,7 @@ export class Prompts {
 
 	private modal({ text, detail, buttons }: Of<'message'>, answer: (value: unknown) => void): void {
 		let value: number | undefined;
-		const dialog = openDialog('strdltn', 'question', () => answer(value));
+		const dialog = openDialog(buttons.length ? 'Question' : 'Message', 'question', () => answer(value));
 		dialog.body.append(el('p', 'asked', text), ...(detail ? [el('p', 'detail', detail)] : []));
 		const row = this.buttons(buttons.length ? buttons : ['OK'], (i) => {
 			value = buttons.length ? i : undefined;
@@ -101,9 +102,9 @@ export class Prompts {
 		row.querySelector('button')?.focus();
 	}
 
-	private list({ items, many, title, placeHolder }: Of<'pick'>, answer: (value: unknown) => void): void {
+	private list({ items, many, title, placeHolder }: Of<'pick'>, answer: (value: unknown) => void, stays?: (row: number) => boolean): void {
 		let value: number[] | undefined;
-		const dialog = openDialog(title ?? '', `pick${title ? '' : ' no-title'}`, () => answer(value));
+		const dialog = openDialog(title || placeHolder || 'Choose', `pick${title ? '' : ' no-title'}`, () => answer(value));
 		const field = Object.assign(el('input', 'field'), { type: 'text', placeholder: placeHolder ?? '' });
 		const rows = el('div', 'pick-rows');
 		const picked = new Set(items.flatMap((item, i) => (item.picked ? [i] : [])));
@@ -112,7 +113,7 @@ export class Prompts {
 			dialog.close();
 		};
 		const choose = (i: number) => {
-			if (!many) return finish([i]);
+			if (!many) return stays?.(i) ? undefined : finish([i]);
 			if (!picked.delete(i)) picked.add(i);
 			all[i]!.classList.toggle('picked', picked.has(i));
 		};

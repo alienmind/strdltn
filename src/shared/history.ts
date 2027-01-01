@@ -125,6 +125,11 @@ export class BrowserHistory {
 		return this.index > 0;
 	}
 
+	/** How many stops are behind this one. */
+	get depth(): number {
+		return Math.max(0, this.index);
+	}
+
 	canForward(): boolean {
 		return this.index >= 0 && this.index < this.entries.length - 1;
 	}

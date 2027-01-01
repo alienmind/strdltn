@@ -24,7 +24,8 @@ export class Tabs {
 	private readonly buttons = el('div', 'actions');
 	/** Buttons of the page beside those of the open tab. */
 	readonly tools = el('div', 'actions');
-	private readonly path = el('div', 'crumbs');
+	/** Where the user is: the page fills it (placeBar.ts). */
+	readonly path = el('div', 'crumbs');
 	private readonly pages = el('div', 'pages');
 	private readonly empty = el('div', 'nothing-open');
 
@@ -101,7 +102,6 @@ export class Tabs {
 		}
 		redraw(this.list, tabs.map((tab) => this.tab(tab)));
 		this.list.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-		this.path.replaceChildren(...(this.activeTab?.path?.split('/') ?? []).map((part) => el('span', undefined, part)));
 		this.actions.fill(this.buttons);
 		this.front();
 		document.title = `${this.activeTab?.title ? `${this.activeTab.title} - ` : ''}[str]dltn Live[code]`;

@@ -2,6 +2,7 @@
 // finger launches clips and turns knobs.
 import { until } from './chrome.mjs';
 import { testPads } from './pads.test-page.mjs';
+import { testPhonePlace } from './place.test-page.mjs';
 import { testPiano } from './piano.test-page.mjs';
 
 export async function testPhone(tab, base, check) {
@@ -125,6 +126,8 @@ export async function testPhone(tab, base, check) {
 	await testPiano(tab, { touch, middle, shows, go, check, newTrack: () => row('.phone-name', 'New track') });
 	await row('.phone-name', 'On My Way');
 	check('the list of open files goes back to the demo', await shows('the demo', `document.querySelector('.phone-name').textContent.includes('On My Way')`));
+
+	await testPhonePlace(tab, { shows, go, check });
 
 	await size(760, 360);
 	check('held sideways the song still has the page', (await until('the song', () => only('songs').then((yes) => yes || js(`document.querySelector('.pane[data-view="song"]').offsetWidth >= innerWidth - 92`))).then(() => true, () => false)) && (await fits()), await parts());

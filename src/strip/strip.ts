@@ -188,9 +188,11 @@ export class Strip {
 		openPopover(this.menu, () => {
 			this.menuButton.setAttribute('aria-expanded', 'false');
 			this.fit();
-		});
+		}, this.phone ? 'Song controls' : undefined);
 		this.menuButton.setAttribute('aria-expanded', 'true');
-		placeUnder(this.menu, this.menuButton.getBoundingClientRect(), 'end');
+		// On a phone it fills the place of the views (strip.css).
+		this.menu.removeAttribute('style');
+		if (!this.phone) placeUnder(this.menu, this.menuButton.getBoundingClientRect(), 'end');
 	}
 
 	// ---- the width

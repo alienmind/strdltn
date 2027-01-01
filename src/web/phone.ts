@@ -1,12 +1,14 @@
 // The page on a phone (layout.ts says when): the strip with Play is always in sight, one tap changes between the clips, the timeline,
 // the code, the mixer and the Browser, and the rest is one list behind the dots. Upright the bars are above and below
-// the song, sideways they are one column at its left (phone.css).
+// the song, sideways they are one column at its left (phone.css). Upright the place line is the first of all (placeBar.ts).
 import { el } from '../ui/dom';
 import type { Actions } from './actions';
 import type { Host } from './host';
 import { type PartChoice, PARTS_MODES, type PartsView } from '../shared/partChoice';
+import { closePages } from './dialog';
 import { iconHtml } from './icons';
 import { NEON_ICONS } from './neonIcons';
+import { PlaceBar } from './placeBar';
 import type { Prompts } from './prompts';
 import { RotateHint } from './rotateHint';
 import type { StatusBar } from './statusBar';
@@ -17,7 +19,7 @@ import { type Place, ViewHistory } from './viewHistory';
 export type SongView = 'session' | 'arrangement' | 'code';
 /** What fills the page: the song, or one other thing over it. */
 export type PhonePart = 'song' | 'devices' | 'mixer' | 'visuals' | 'output' | 'browser' | 'files';
-type Item = { label: string; detail?: string; run: () => void };
+type Item = { label: string; detail?: string; run: () => void; /** It opens a page of its own, and Back from that is this list. */ opens?: boolean };
 
 const SONG_VIEWS: [SongView, string][] = [
 	['session', 'Clips'],
@@ -31,6 +33,8 @@ export interface PhoneParts {
 	tabs: Tabs;
 	status: StatusBar;
 	prompts: Prompts;
+	/** One part fills the page; on a large one the song is the place. */
+	readonly small: boolean;
 	/** Fills the page with a part. */
 	show(part: PhonePart): void;
 	/** The entries of the page's own: Share, Manual, Settings... */
@@ -40,7 +44,6 @@ export interface PhoneParts {
 }
 
 export class Phone {
-	private readonly name = el('button', 'phone-name');
 	private readonly save = el('button', 'phone-button phone-save');
 	private readonly targets = new Map<string, HTMLButtonElement>();
 	private readonly hint: RotateHint;
@@ -49,6 +52,10 @@ export class Phone {
 	private readonly shell: HTMLElement;
 	private part: PhonePart = 'song';
 	private readonly views: ViewHistory;
+	/** Where the user is. The page puts it where it belongs (main.ts). */
+	readonly placeBar: PlaceBar;
+	/** The first line upright: where the user is, and Save. */
+	readonly path = el('header', 'phone-path');
 	/** A view asked for while another kind of file was in front: it shows once the song is. */
 	private wanted: SongView | undefined;
 
@@ -57,20 +64,24 @@ export class Phone {
 		shell: HTMLElement,
 	) {
 		const { host } = parts;
+		this.placeBar = new PlaceBar(parts.back, parts.tabs, () => {
+			closePages();
+			void this.songs();
+		});
+		parts.back.watch(() => this.drawPlace());
 		this.views = new ViewHistory(parts.back, () => this.place, (place) => this.goTo(place));
 		const top = el('header', 'phone-top');
 		const more = el('button', 'phone-button phone-more');
 		more.innerHTML = iconHtml('more');
 		more.title = 'More';
 		more.addEventListener('click', () => void this.more());
-		this.name.title = 'The open files';
-		this.name.addEventListener('click', () => void this.songs());
 		this.save.innerHTML = iconHtml('save');
 		this.save.title = 'Save the song in your files';
 		this.save.addEventListener('click', () => host.run('strdltn.saveSong'));
 		// The strip of the song comes first in it (main.ts).
-		top.append(this.name, this.save, more);
-		shell.append(top, this.choice, this.viewBar());
+		top.append(more);
+		this.path.append(this.save);
+		shell.append(this.path, top, this.choice, this.viewBar());
 		this.shell = shell;
 		this.hint = new RotateHint(shell);
 		// One part of the devices fits; the strips are narrow, so all of them can show.
@@ -102,16 +113,25 @@ export class Phone {
 			button.addEventListener('click', run);
 			this.targets.set(id, button);
 		};
-		add('browser', 'Browser', () => this.parts.show('browser'));
+		add('browser', 'Browser', () => this.show('browser'));
 		for (const [view, label] of SONG_VIEWS) add(view, label, () => this.songView(view));
-		add('devices', 'Devices', () => this.parts.show('devices'));
-		add('mixer', 'Faders', () => this.parts.show('mixer'));
+		add('devices', 'Devices', () => this.show('devices'));
+		add('mixer', 'Faders', () => this.show('mixer'));
 		return bar;
 	}
 
+	/** Another part: a list or a question that is open has no place there. */
+	private show(part: PhonePart): void {
+		closePages();
+		this.parts.show(part);
+	}
+
+	/** A view of the song. The one that is in sight already comes back from what is open over it. */
 	private songView(view: SongView): void {
-		const { host, tabs } = this.parts;
-		this.parts.show('song');
+		const { host, tabs, back } = this.parts;
+		const here = this.part === 'song' && view === this.mode;
+		this.show('song');
+		if (here) return back.over('song').reverse().forEach((layer) => layer.close());
 		if (tabs.activeTab?.kind === 'song') return host.run(`strdltn.view.${view}`);
 		const song = tabs.lastSong;
 		if (!song) return host.run('strdltn.openDemo', true);
@@ -128,7 +148,8 @@ export class Phone {
 
 	/** What fills the page, for Back. Unknown while the song in front has not said how it shows. */
 	private get place(): Place | undefined {
-		const { part, mode } = this;
+		const { mode } = this;
+		const part = this.parts.small ? this.part : 'song';
 		if (part !== 'song') return { part };
 		const { activeTab } = this.parts.tabs;
 		return activeTab?.kind === 'song' && !mode ? undefined : { part, tab: activeTab?.id, view: mode };
@@ -178,9 +199,13 @@ export class Phone {
 		return button;
 	}
 
+	private drawPlace(): void {
+		this.placeBar.draw({ small: this.parts.small, part: this.part, view: this.mode });
+	}
+
 	private draw(): void {
 		const { tabs, host } = this.parts;
-		this.name.textContent = tabs.activeTab?.title ?? 'No file';
+		this.drawPlace();
 		this.save.hidden = !tabs.activeTab?.unsaved;
 		this.views.changed();
 		const { mode } = this;
@@ -201,7 +226,11 @@ export class Phone {
 
 	private async pick(title: string, items: Item[]): Promise<void> {
 		const rows = items.map(({ label, detail }) => ({ label, ...(detail ? { description: detail } : {}) }));
-		const at = await this.parts.prompts.pick(rows, title, '');
+		const at = await this.parts.prompts.pick(rows, title, '', (row) => {
+			const item = items[row];
+			if (item?.opens) item.run();
+			return !!item?.opens;
+		});
 		if (at !== undefined) items[at]!.run();
 	}
 
@@ -212,18 +241,18 @@ export class Phone {
 				label: tab.title,
 				...(tab.id === tabs.activeTab?.id ? { detail: 'in front' } : tab.unsaved ? { detail: 'not saved' } : {}),
 				run: () => {
-					this.parts.show('song');
+					this.show('song');
 					host.post({ type: 'tab', tab: tab.id, action: 'show' });
 				},
 			})),
 			{ label: '$(add) New track', run: () => this.newTrack() },
-			{ label: '$(files) All files...', run: () => this.parts.show('files') },
+			{ label: '$(files) All files...', run: () => this.show('files') },
 		]);
 	}
 
 	/** It opens on its clips, with no name asked for. */
 	private newTrack(): void {
-		this.parts.show('song');
+		this.show('song');
 		this.wanted = 'session';
 		this.parts.host.run('strdltn.newTrack', { rename: false });
 	}
@@ -235,13 +264,13 @@ export class Phone {
 		const view = this.part === 'devices' || this.part === 'mixer' || this.part === 'visuals' ? `strdltn.${this.part}` : undefined;
 		const own = this.part === 'song' || view ? actions.title(view).filter(({ command }) => !/^strdltn\.(view\.(session|arrangement|code)|saveSong|openSettings|\w+\.(dock|float)$)/.test(command)) : [];
 		return this.pick('More', [
-			{ label: '$(song) Open files...', run: () => void this.songs() },
-			{ label: '$(files) All files...', run: () => this.parts.show('files') },
+			{ label: '$(song) Open files...', run: () => void this.songs(), opens: true },
+			{ label: '$(files) All files...', run: () => this.show('files') },
 			...own.map(({ command, title, icon }) => ({ label: `${icon?.startsWith('$(') ? `${icon} ` : ''}${title.replace(/^strdltn: /, '')}`, run: () => host.run(command) })),
 			...(front ? [{ label: `$(close) Close ${front.title}`, run: () => host.post({ type: 'tab', tab: front.id, action: 'close' }) }] : []),
 			...status.signs.map(({ text, run }) => ({ label: text, run })),
-			{ label: '$(eye) Visuals', run: () => this.parts.show('visuals') },
-			{ label: '$(text) Output', run: () => this.parts.show('output') },
+			{ label: '$(eye) Visuals', run: () => this.show('visuals') },
+			{ label: '$(text) Output', run: () => this.show('output') },
 			...entries,
 			{ label: '$(search) All commands...', run: palette },
 		]);

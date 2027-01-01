@@ -1,4 +1,4 @@
-// The window of one clip, over the viewport of the song's page: its name and its length, and the clip as notes, as steps, as
+// The window of one clip, in the place of the view it was opened from: the way back to that view, its name and its length, and the clip as notes, as steps, as
 // the shape of its sample, or as code. A double click on a clip, its menu, the Rack's Expand and the gutter of the code all
 // open this one. The notes and the steps are the clip editor (src/clip/editor.ts), which the host opens and feeds
 // (src/extension/clipSlot.ts); the rest is read from the text here (src/shared/clipFacts.ts), again after every edit.
@@ -10,9 +10,9 @@ import type { FromClipPopup, ToClipPopup } from '../shared/clipView';
 import { type SongKey, songKeyOf } from '../shared/songKeys';
 import type { SampleFile } from '../shared/sampleClip';
 import { takeAudioDrop } from '../ui/audioFiles';
-import { closeButton } from '../ui/closeButton';
 import { el } from '../ui/dom';
-import { layerOpened } from '../ui/layer';
+import { layerNamed, layerOpened } from '../ui/layer';
+import { backButton, placeSteps } from '../ui/placeLine';
 import { isTouch } from '../ui/touch';
 import { type ClipCode, showClipCode } from './clipCode';
 import { showClipSample } from './clipSample';
@@ -33,6 +33,8 @@ export interface ClipWindowOptions {
 	say(problem: string): void;
 	/** The song plays. */
 	playing(): boolean;
+	/** The name of the view it lies over. */
+	view(): string;
 	/** The window closed with the keys in it: they go back to the view behind it. */
 	left(): void;
 }
@@ -76,7 +78,12 @@ export class ClipWindow {
 	constructor(private readonly options: ClipWindowOptions) {
 		this.root.hidden = true;
 		options.host.appendChild(this.root);
-		this.root.addEventListener('pointerdown', (event) => event.target === this.root && this.close());
+		// The Back button of a mouse, which nothing else answers in a page of VS Code.
+		this.root.addEventListener('mouseup', (event) => {
+			if (event.button !== 3) return;
+			event.preventDefault();
+			this.close();
+		});
 		takeAudioDrop(this.root, (samples) => this.takeSample(samples), options.say);
 	}
 
@@ -182,7 +189,7 @@ export class ClipWindow {
 		const editing = isEdited(look);
 		if (editing) this.editor?.show(isPlayed(look) ? 'play' : 'edit');
 		this.root.hidden = false;
-		this.gone ??= layerOpened(() => this.goBack());
+		this.gone ??= layerOpened(() => this.goBack(), { title: () => this.title, over: 'song' });
 		this.root.dataset.look = look;
 		this.editorPlace.hidden = !editing;
 		this.otherPlace.hidden = editing;
@@ -196,6 +203,22 @@ export class ClipWindow {
 		document.addEventListener('keydown', this.onKey, true);
 	}
 
+	/** What the place line calls it: the part and its clip. */
+	private get title(): string {
+		const { facts } = this;
+		return !facts ? '' : facts.key ? `${facts.name} / ${facts.key}` : facts.name;
+	}
+
+	/** The way back and where this is. The web page has a line of its own for that. */
+	private placeLine(): HTMLElement {
+		const line = el('span', 'clip-window-place');
+		const view = this.options.view();
+		const back = backButton(() => this.close(), `Back to ${view} (Escape)`);
+		back.classList.add('clip-window-close');
+		line.append(back, placeSteps([{ label: view, run: () => this.close() }, { label: this.title }]));
+		return line;
+	}
+
 	private drawHead(facts: ClipFacts): void {
 		const { toArrangement } = this.options;
 		const button = (text: string, title: string, run: () => void, on = false) => {
@@ -205,7 +228,7 @@ export class ClipWindow {
 			return node;
 		};
 		const { key, run } = facts;
-		const parts: HTMLElement[] = [el('span', 'clip-window-title', key ? `${facts.name} / ${key}` : facts.name)];
+		const parts: HTMLElement[] = [this.placeLine()];
 		if (key) parts.push(button('Rename...', 'Give the clip another name', () => toArrangement({ type: 'clipRename', chain: facts.lane, key })));
 		if (run) {
 			const { start, bars, max } = run;
@@ -215,9 +238,8 @@ export class ClipWindow {
 		const views = el('span', 'clip-window-views');
 		const looks: ClipLook[] = [...new Set<ClipLook>([facts.look, ...(facts.editor ? [facts.editor] : []), ...(facts.editor ? [instrumentOf(facts.editor)] : []), 'code'])];
 		for (const look of looks) views.append(button(LOOKS[look], TITLES[look] ?? `Show the clip as ${LOOKS[look].toLowerCase()}`, () => this.show(look), look === this.look));
-		const close = closeButton(() => this.close(), 'Close (Escape)');
-		close.classList.add('clip-window-close');
-		this.head.replaceChildren(...parts, el('span', 'gap'), ...(looks.length > 1 ? [views] : []), close);
+		this.head.replaceChildren(...parts, el('span', 'gap'), ...(looks.length > 1 ? [views] : []));
+		layerNamed();
 	}
 
 	/** A clip tab of the editor, or Follow, went to another clip. */

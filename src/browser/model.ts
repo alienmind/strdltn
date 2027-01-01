@@ -143,6 +143,11 @@ export class Model {
 		return this.history.peekBack();
 	}
 
+	/** How many places are behind this one. */
+	get depth(): number {
+		return this.history.depth;
+	}
+
 	back(): void {
 		this.restore(this.history.back());
 	}

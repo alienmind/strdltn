@@ -21,6 +21,7 @@ import { Player } from './player.ts';
 import { setPreviewLevel } from './preview.ts';
 import { Splitter } from './splitter.ts';
 import { Tree } from './tree.ts';
+import { WayBack } from './wayBack.ts';
 
 /** Two columns only where both can show names. Not on a phone held sideways, which has no height for a tree. */
 const WIDE = 440;
@@ -38,6 +39,7 @@ export class BrowserPage implements App {
 	private readonly player: Player;
 	private readonly details: Details;
 	private readonly splitter: Splitter;
+	private readonly wayBack: WayBack;
 	private readonly chipsOpen: Set<string>;
 	private detailsOpen: boolean;
 	/** The ids of the sounds added last. */
@@ -61,6 +63,7 @@ export class BrowserPage implements App {
 		this.player = new Player(this, { detailsOpen: () => this.detailsOpen, toggleDetails: () => this.showDetails(!this.detailsOpen) });
 		this.details = new Details(this, () => editTags(this));
 		this.splitter = new Splitter(this.tree.root, saved.splitRatio, () => this.keep());
+		this.wayBack = new WayBack(root, () => this.model.back());
 		this.mount();
 	}
 
@@ -105,6 +108,7 @@ export class BrowserPage implements App {
 		this.list.build(fresh);
 		this.drawPicked();
 		this.list.draw();
+		this.wayBack.at(model.depth);
 		this.report();
 	}
 

@@ -97,16 +97,16 @@ export async function testPiano({ js, click, shot, heard, send }, { touch, middl
 	await back();
 	check('and to the one before that', await view('session'));
 
-	// A dialog closed by its cross takes its step along.
+	// A page closed by the arrow takes its step along.
 	await go('code');
 	await view('code');
 	await sleep(400);
 	await click('.phone-more');
 	await shows('the list', `!!document.querySelector('dialog[open]')`);
-	await click('dialog .box-head .action');
+	await click('.phone-path .place-back');
 	await sleep(1200);
 	await back();
-	check('a dialog closed by its cross leaves no Back that does nothing', await view('session'));
+	check('a page closed by the arrow leaves no Back that does nothing', await view('session'));
 
 	await click('.strip .play');
 	await shows('the song', playing, 20_000);
@@ -125,8 +125,6 @@ export async function testPiano({ js, click, shot, heard, send }, { touch, middl
 	// Another song comes while the clip is open. It is much shorter: a place in the code of the clip is past its end.
 	await js(`${VIEW}.dispatch({ changes: { from: 0, insert: '// a long line before the part\\n'.repeat(20) } })`);
 	await look('Notes');
-	await js(`document.querySelector('.clip-window-head').scrollIntoView()`);
-	check('the cross of the clip is in the middle of its button', await js(`(() => { const button = document.querySelector('.clip-window-close').getBoundingClientRect(); const cross = document.querySelector('.clip-window-close svg').getBoundingClientRect(); return Math.abs(button.x + button.width / 2 - cross.x - cross.width / 2) < 1 && Math.abs(button.y + button.height / 2 - cross.y - cross.height / 2) < 1; })()`));
 	await newTrack();
 	check('the clip of the song before goes with it', (await shows('the new song', `__strdltnTest.text().includes('@title New Track')`)) && !(await js(open)), await text());
 	await go('session');
@@ -138,5 +136,5 @@ export async function testPiano({ js, click, shot, heard, send }, { touch, middl
 	check('its own clip opens, and shows its code', await shows('the code', `document.querySelector('.clip-window:not([hidden])[data-look="code"] .cm-content')?.textContent.includes('$kick')`));
 	check('over the whole width', await js(`document.querySelector('.clip-window-box').offsetWidth === innerWidth`));
 	await shot('web-clip-code');
-	await click('.clip-window-close');
+	await click('.phone-path .place-back');
 }

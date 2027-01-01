@@ -100,7 +100,7 @@ function openLinkForm(note: HTMLElement, opened: (song: string) => void): HTMLEl
 }
 
 export function openShare(shared: SharedSong | undefined, opened: (song: string) => void): void {
-	const dialog = openDialog('Share', 'share');
+	const dialog = openDialog('Share', 'share', undefined, true);
 	const note = el('p', 'detail');
 	if (!shared) dialog.body.append(el('p', 'detail', 'Open a song to get its link.'));
 	else {

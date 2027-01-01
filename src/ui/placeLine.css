@@ -1,0 +1,29 @@
+/* The line that says where the user is (placeLine.ts). */
+.place-back {
+	display: grid;
+	flex: none;
+	place-content: center;
+	box-sizing: border-box;
+	width: 26px;
+	height: 22px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: inherit;
+	cursor: pointer;
+}
+.place-back:hover { background: var(--vscode-toolbar-hoverBackground); }
+.place-back svg { width: 16px; height: 16px; }
+.place-steps { display: flex; align-items: center; min-width: 0; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+.place-step { flex: none; margin: 0; padding: 0; border: 0; background: none; color: var(--vscode-descriptionForeground); font: inherit; }
+button.place-step { cursor: pointer; }
+button.place-step:hover { color: var(--vscode-foreground); text-decoration: underline; }
+.place-step.here { color: var(--vscode-foreground); font-weight: 600; }
+.place-step:not(:last-child)::after { content: '\203a'; display: inline-block; margin: 0 7px; color: var(--vscode-descriptionForeground); font-weight: 400; }
+@media (pointer: coarse) {
+	.place-back { width: 40px; height: 36px; }
+	.place-back svg { width: 20px; height: 20px; }
+	.place-step { line-height: 36px; }
+}

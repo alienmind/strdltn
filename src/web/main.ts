@@ -6,6 +6,7 @@ import './theme.css';
 import './page.css';
 import './neonKey.css';
 import './phone.css';
+import { closePages } from './dialog';
 import { el } from '../ui/dom';
 import { showMenuUnder } from '../ui/menu';
 import { Actions } from './actions';
@@ -67,7 +68,7 @@ class WebEditor {
 	/** The tab in front. */
 	private front: number | undefined;
 	private phone: Phone | undefined;
-	private readonly back = new Back(() => this.frame.small);
+	private readonly back = new Back(() => this.frame.small, () => this.shownPart);
 
 	start(): void {
 		showBarsNearPointer();
@@ -106,7 +107,10 @@ class WebEditor {
 		host.on('settings', ({ values }) => this.visuals.settings(values));
 		host.on('reveal', ({ view, focus }) => this.reveal(view, focus));
 		host.on('tabs', ({ active }) => {
-			if (active !== this.front) this.frame.showSong();
+			if (active !== this.front) {
+				closePages();
+				this.frame.showSong();
+			}
 			this.front = active;
 		});
 		host.on('context', ({ key, value }) => {
@@ -144,6 +148,7 @@ class WebEditor {
 
 	private drawRail(): void {
 		const rail = part('rail');
+		rail.addEventListener('click', closePages, true);
 		const add = (name: keyof typeof NEON_ICONS, title: string, run: () => void) => {
 			const button = rail.appendChild(el('button', 'rail-button neon-key'));
 			button.innerHTML = NEON_ICONS[name];
@@ -174,7 +179,7 @@ class WebEditor {
 	}
 
 	private drawPhone(): Phone {
-		const { host, actions, tabs, status, prompts } = this;
+		const { host, actions, tabs, status, prompts, frame } = this;
 		return new Phone(
 			{
 				host,
@@ -182,13 +187,21 @@ class WebEditor {
 				tabs,
 				status,
 				prompts,
+				get small() {
+					return frame.small;
+				},
 				show: (which) => this.fill(which),
-				entries: this.services().map(({ icon, label, run }) => ({ label: `$(${icon}) ${label}`, run })),
+				entries: this.services().map(({ key, icon, label, run }) => ({ label: `$(${icon}) ${label}`, run, opens: key === 'settings' })),
 				palette: () => void this.palette(),
 				back: this.back,
 			},
 			part('shell'),
 		);
+	}
+
+	/** The part that fills the page: on a large one the song, with the others beside it. */
+	private get shownPart(): PhonePart {
+		return this.frame.small ? (this.frame.part.replace('strdltn.', '') as PhonePart) : 'song';
 	}
 
 	/** On a phone one part fills the page. */
@@ -220,7 +233,7 @@ class WebEditor {
 		redraw(this.tabs.tools, frame.small ? [] : frame.tools('song'));
 		this.showBeside();
 		this.showStrip();
-		this.phone?.shown(frame.part.replace('strdltn.', '') as PhonePart);
+		this.phone?.shown(this.shownPart);
 	}
 
 	/** Tells the song's page which of its places are in sight. */
@@ -234,6 +247,9 @@ class WebEditor {
 
 	private showStrip(): void {
 		const phone = this.frame.small;
+		const line = this.phone?.placeBar.root;
+		const over = phone ? this.phone?.path : this.tabs.path;
+		if (line && over && line.parentElement !== over) over.prepend(line);
 		const place = phone ? part('phone-top') : part('shell');
 		if (this.strip.parentElement !== place) place.prepend(this.strip);
 		if (this.stripShown === String(phone) || !this.tabs.songRoot) return;

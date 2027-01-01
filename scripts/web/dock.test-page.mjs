@@ -1,5 +1,6 @@
 // The layout of the desktop page: views beside each other, moved by hand, in the full window, kept, and put back.
 import { sleep, until } from './chrome.mjs';
+import { testDeskPlace } from './place.test-page.mjs';
 
 const SONG = `// A 4, B 4 = 8 bars
 setcpm(120/4)
@@ -26,15 +27,15 @@ export async function testDock({ js, click, shot, press, mouse }, { replaceText,
 	await js(`document.querySelector('.pane[data-view="session"] .slot.filled').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 700, clientY: 200 }))`);
 	await js(`[...document.querySelectorAll('.menu-item')].find((item) => item.textContent.trim() === 'Edit the clip').click()`);
 	check('a clip of that Session opens in the clip window', await shows('the window', `!!document.querySelector('.clip-window:not([hidden]) .clip-editor')`));
-	await click('.clip-window-close');
+	await click('.crumbs .place-back');
 	await js(`document.querySelector('.pane[data-view="session"] .slot.filled').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
 	check('a double click on a clip opens it too', await shows('the window', `!!document.querySelector('.clip-window:not([hidden]) .clip-editor')`));
-	await click('.clip-window-close');
+	await click('.crumbs .place-back');
 	await replaceText('// @length 4\nconst turns = (...clips) => arrange(...clips.map((clip) => [2, clip]))\n$made: s(turns("bd ~ ~ ~", "bd*4")).bank("RolandTR909")\n');
 	await shows('the part made by code', `document.querySelector('.pane[data-view="session"] .title:not(.scenes-title)')?.textContent.includes('made') && !!document.querySelector('.pane[data-view="session"] .slot.filled')`);
 	await js(`document.querySelector('.pane[data-view="session"] .slot.filled').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
 	check('a drum part made by code opens with its steps, not empty', await shows('the steps', `!!document.querySelector('.clip-window:not([hidden]) .clip-editor')`));
-	await click('.clip-window-close');
+	await click('.crumbs .place-back');
 	await replaceText(SONG);
 
 	await layout('Reset to the default');
@@ -57,4 +58,5 @@ export async function testDock({ js, click, shot, press, mouse }, { replaceText,
 	check('the layout is kept', await js(`localStorage.getItem('strdltn.dock').includes('strdltn.mixer')`));
 	await layout('Reset to the default');
 	check('and the default comes back', (await kept()) === first, [first, await kept()]);
+	await testDeskPlace({ js, click, shot, press }, { shows, check });
 }

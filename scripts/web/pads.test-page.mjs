@@ -76,7 +76,7 @@ export async function testPads({ js, click, shot, heard }, { touch, middle, show
 	await tap(clip, 'oh');
 	check('a take that is armed records the taps', await written('oh'), await text());
 	await click('.strip .stop');
-	await click('.clip-window-close');
+	await click('.phone-path .place-back');
 
 	// No network for one machine, then it is back.
 	await js(`{ const real = window.fetch; window.fetch = (...asked) => (/linndrum-/i.test(String(asked[0]?.url ?? asked[0])) ? Promise.reject(new Error('offline')) : real(...asked)); window.fastFetch = () => { window.fetch = real; }; }`);

@@ -122,8 +122,10 @@ body {
 .tab-close:hover { background: var(--vscode-toolbar-hoverBackground); }
 .tab.active .tab-close, .tab:hover .tab-close, .tab-close:focus-visible { opacity: 1; }
 .crumbs { display: flex; flex: none; height: 22px; padding: 0 16px; align-items: center; color: var(--vscode-descriptionForeground); font-size: 12px; }
-.crumbs:empty { display: none; }
-.crumbs span:not(:last-child)::after { content: '\203a'; margin: 0 6px; }
+.crumbs:not(:has(.place-step)) { display: none; }
+.crumbs > .place { display: flex; align-items: center; min-width: 0; }
+.crumbs .place-step { line-height: 22px; }
+.crumbs .place-back { width: 26px; height: 22px; margin-left: -6px; }
 .pages { position: relative; flex: 1; min-height: 0; }
 .nothing-open { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--vscode-descriptionForeground); }
 
@@ -210,6 +212,11 @@ body {
 .box[open] { display: flex; flex-direction: column; }
 .box::backdrop { background: var(--strdltn-shade-half); }
 .box.settings { width: min(820px, calc(100vw - 24px)); }
+/* In the place of the views, between the bars (dialog.ts). */
+.box.page { position: relative; grid-area: dock; z-index: 46; width: auto; max-width: none; height: auto; max-height: none; margin: 0; border: 0; border-radius: 0; background: var(--vscode-editor-background); box-shadow: none; outline: none; }
+.box.page > * { box-sizing: border-box; width: min(820px, 100%); margin-inline: auto; }
+.box.page > .box-head { padding: 8px 16px 4px 8px; gap: 4px; }
+.box.page > .box-body { flex: 1; padding-top: 12px; }
 .box-head { display: flex; flex: none; align-items: center; padding: 10px 10px 4px 16px; }
 .box-head h2 { flex: 1; margin: 0; font-size: 13px; font-weight: 600; }
 .box-body { display: flex; flex-direction: column; gap: 10px; min-height: 0; padding: 6px 16px 16px; overflow: auto; }
@@ -288,6 +295,9 @@ body {
 .view-webview { overflow: hidden; }
 .view-webview > #editor { position: absolute; inset: 0; overflow: auto; min-height: 0; }
 .view-webview > :is(#unlock, #error-toast, .viewport-song, .clip-window, .mappings-back) { position: absolute; }
+/* The page has one line that says where the user is; a phone held sideways has no room for it. */
+:root:not(:has(.shell.small)) .clip-window-place { display: none; }
+@media (orientation: portrait) { .clip-window-place { display: none; } }
 /* A song's visuals are as large as their place, whatever size the canvas was made in. */
 :is(.view-webview, .visuals-stage) > :is(#test-canvas, #hydra-canvas) { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; }
 /* A song that is not in the user's files yet. */

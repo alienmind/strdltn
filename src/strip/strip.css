@@ -96,6 +96,9 @@ body.with-strip > :is(.viewport-song, .clip-window) { top: 37px; }
 	body.with-strip > :is(.viewport-song, .clip-window) { top: 48px; }
 }
 
+/* On a phone the menu is a page: between the bars, which the page of the web editor says the size of (src/web/phone.css). */
+.strip.phone + .strip-menu { inset: var(--page-top, 48px) 0 var(--page-bottom, 0) var(--page-left, 0); width: auto; max-width: none; max-height: none; overflow-y: auto; border: 0; border-radius: 0; box-shadow: none; }
+
 /* A place as narrow as two buttons (a phone held sideways): Play and Stop, the menu below them, and the rest in it. */
 .strip.narrow { height: auto; border: 0; padding: 0 3px; background: none; }
 .strip.narrow .strip-row { flex-wrap: wrap; gap: 2px 4px; }

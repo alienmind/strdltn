@@ -59,6 +59,19 @@ export class BackStack {
 		if (this.depth > this.steps.length) this.entries.later();
 	}
 
+	/** The page got an entry that is no step: an address with a song was typed. It goes as the others nobody took back. */
+	stray(): void {
+		this.depth++;
+		this.entries.later();
+	}
+
+	/** One step back by a button of the page: the browser's entry of it goes later. */
+	undo(): void {
+		let undone = false;
+		while (!undone && this.steps.length) undone = this.steps.pop()?.undo() !== false;
+		this.entries.later();
+	}
+
 	/** Takes back the entries of steps that went by themselves. */
 	settle(): void {
 		const spare = this.depth - this.steps.length;

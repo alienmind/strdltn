@@ -42,6 +42,29 @@ test('Back undoes the last step, one at a time, and then leaves', () => {
 	assert.equal(page.left, true);
 });
 
+test('a button of the page goes one step back, and the entry of the browser follows', async () => {
+	const { log, page, stack, back, open, settled } = browser();
+	open('devices');
+	stack.add(() => false);
+	stack.undo();
+	assert.deepEqual(log, ['devices'], 'a step that was gone already takes the one before it along');
+	assert.equal(stack.size, 0);
+	await settled();
+	assert.equal(page.at, 0);
+	stack.undo();
+	back();
+	assert.equal(page.left, true);
+});
+
+test('an entry that is no step is taken back by itself', async () => {
+	const { log, page, stack, open, settled } = browser();
+	open('devices');
+	page.at++;
+	stack.stray();
+	await settled();
+	assert.deepEqual([page.at, stack.size, log], [1, 1, []]);
+});
+
 test('a dialog closed by its cross leaves no Back that does nothing', async () => {
 	const { log, page, back, open, settled } = browser();
 	open('clip');

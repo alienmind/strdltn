@@ -33,11 +33,14 @@ export function placeUnder(node: HTMLElement, anchor: Anchor, align: 'start' | '
 // A page shows one floating thing at a time, so the one that is open is kept here for the whole page.
 let open: { node: HTMLElement; closed?: () => void; gone: () => void } | undefined;
 
-/** Shows `node` as the page's popover, closing the one that was open. `closed` runs when it goes, however it goes. */
-export function openPopover(node: HTMLElement, closed?: () => void): void {
+/**
+ * Shows `node` as the page's popover, closing the one that was open. `closed` runs when it goes, however it goes. `title`:
+ * it fills the page, so the place line names it.
+ */
+export function openPopover(node: HTMLElement, closed?: () => void, title?: string): void {
 	closePopover();
 	if (!node.isConnected) document.body.appendChild(node);
-	open = { node, ...(closed ? { closed } : {}), gone: layerOpened(closePopover) };
+	open = { node, ...(closed ? { closed } : {}), gone: layerOpened(closePopover, title === undefined ? {} : { title: () => title }) };
 }
 
 /** Closes the open one. False when there was none. */

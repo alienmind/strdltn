@@ -2,11 +2,12 @@
 // a velocity lane under them. One canvas, so a redraw for the playhead is one pass. Every gesture sends the whole new
 // clip to the host, which writes it into the song as one undoable edit.
 import { mixColors } from '../shared/colors.ts';
-import { degreeToken, degreeToMidi, drawnVelocity, GRIDS, noteName, type RollNote } from '../shared/pianoroll.ts';
+import { degreeToken, degreeToMidi, drawnVelocity, noteName, type RollNote } from '../shared/pianoroll.ts';
 import { fitBar, type Picked } from '../shared/noteEdit.ts';
 import { scaleFlats } from '../shared/scaleLock.ts';
 import { cssContext, fitCanvas, roundRect } from '../ui/canvas.ts';
 import { el } from '../ui/dom.ts';
+import { barTools, snapTools, soundTool } from './melodyTools.ts';
 import { handTools, KeysDrag, ROW_TOUCH } from './rollHand.ts';
 import { isTouch } from '../ui/touch.ts';
 import { type KeyedRoll, RollKeys } from './rollKeys.ts';
@@ -54,7 +55,7 @@ export class PianoRoll implements KeyedRoll {
 	private velocityTouched = false;
 	private drag: Drag | undefined;
 	readonly keys: RollKeys;
-	private readonly keysDrag = new KeysDrag(this);
+	private readonly keysDrag = new KeysDrag(this, (row, on) => this.hear(row, on));
 	/** A canvas does not read CSS variables: the theme's font, as the page has it. */
 	private readonly font = getComputedStyle(document.body).fontFamily || 'sans-serif';
 
@@ -97,17 +98,12 @@ export class PianoRoll implements KeyedRoll {
 		if (reset) this.scrolled = false;
 	}
 
-	/** The toolbar's part for a melody: bars shown, snap and fold. */
+	/** The toolbar's part for the roll. */
 	tools(): HTMLElement[] {
-		const model = this.host.state.model;
-		if (!model) return [];
 		return [
-			el('span', 'label', 'Bars'),
-			...model.lengths.map((length) => toolButton(String(length), `Show ${length} bar${length > 1 ? 's' : ''}`, length === model.cycles, () => this.host.post({ type: 'length', cycles: length }))),
-			el('span', 'label', 'Snap'),
-			...GRIDS.map((g) =>
-				toolButton(`1/${g}`, `New and moved notes snap to 1/${g} of a bar (Ctrl+1 finer, Ctrl+2 wider)`, g === this.snap, () => this.setSnap(g)),
-			),
+			soundTool(this.host),
+			...barTools(this.host),
+			...snapTools(this.snap, (snap) => this.setSnap(snap)),
 			scaleButton(this.host),
 			toolButton('Fold', 'Only the rows that have notes (F)', this.fold, () => this.toggleFold()),
 			...handTools(this),
@@ -397,6 +393,14 @@ export class PianoRoll implements KeyedRoll {
 		}
 	}
 
+	/** A key at the left is pressed: its note is heard, and the key lit. A degree of a scale we cannot name has no pitch. */
+	private hear(row: number, on: boolean): void {
+		const { melody, scaleSteps } = this.host.state.model ?? {};
+		const pitch = melody?.style !== 'degrees' ? row : scaleSteps && degreeToMidi(row, scaleSteps);
+		if (pitch !== undefined && pitch >= 0 && pitch <= 127) this.host.post({ type: 'note', pitch, on, heard: true });
+		this.draw();
+	}
+
 	private drawKeys(g: CanvasRenderingContext2D, list: number[]): void {
 		const colors = this.host.colors();
 		const gridBottom = RULER + this.gridH();
@@ -410,6 +414,10 @@ export class PianoRoll implements KeyedRoll {
 			if (black) {
 				g.fillStyle = colors.keyBlack;
 				g.fillRect(0, y, 34, this.rowH);
+			}
+			if (this.keysDrag.pressed === value) {
+				g.fillStyle = this.track();
+				g.fillRect(0, y, KEYS - 1, this.rowH);
 			}
 			g.fillStyle = colors.border;
 			g.fillRect(0, y + this.rowH - 1, KEYS - 1, 1);
@@ -464,14 +472,16 @@ export class PianoRoll implements KeyedRoll {
 	private pointerDown(event: PointerEvent): void {
 		this.root.focus();
 		const model = this.host.state.model;
-		if (!model?.melody || !model.editable) return;
+		if (!model?.melody) return;
 		const { x, y } = this.local(event);
+		if (x < KEYS && y >= RULER && y <= RULER + this.gridH()) {
+			this.canvas.setPointerCapture(event.pointerId);
+			return this.keysDrag.start(y, this.rowAtY(y, this.rows()));
+		}
+		if (!model.editable) return;
 		if (y > RULER + this.gridH()) return this.grabVelocity(event, x, y);
 		if (y < RULER) return;
-		if (x < KEYS) {
-			this.canvas.setPointerCapture(event.pointerId);
-			return this.keysDrag.start(y);
-		}
+		if (x < KEYS) return;
 		const list = this.rows();
 		const hit = this.noteAt(x, y, list);
 		if (event.button === 2) return this.cycleChance(hit);
@@ -534,7 +544,7 @@ export class PianoRoll implements KeyedRoll {
 	private pointerMove(event: PointerEvent): void {
 		const { x, y } = this.local(event);
 		const drag = this.drag;
-		if (this.keysDrag.move(y, this.rowH)) return;
+		if (this.keysDrag.move(y, this.rowH, () => this.rowAtY(y, this.rows()))) return;
 		if (!drag) return this.hover(x, y);
 		if (drag.kind === 'velocity') return this.setVelocity(y);
 		if (drag.kind === 'resize') {

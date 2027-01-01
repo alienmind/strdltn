@@ -7,20 +7,22 @@ import { themeColors } from '../ui/canvas.ts';
 import { el } from '../ui/dom.ts';
 import { clipTabs } from './clipTabs.ts';
 import { RecordBar } from './record.ts';
+import { KeysView } from './keys.ts';
+import { barTools, snapTools, soundTool } from './melodyTools.ts';
 import { PadsView } from './pads.ts';
 import { PianoRoll } from './roll.ts';
 import { type ClipColors, type ClipHost, clipPosition, newClipState, PROBES } from './state.ts';
 import { StepSequencer } from './steps.ts';
 import './clip.css';
 
-export type DrumView = 'steps' | 'pads';
+/** The clip to edit (piano roll, steps), or its instrument to play (keyboard, pads). */
+export type EditorView = 'edit' | 'play';
 
 export interface ClipEditor {
 	readonly root: HTMLElement;
 	/** A message from the host. */
 	set(message: ToClip): void;
-	/** Drums: the steps, or the pads to play. */
-	show(view: DrumView): void;
+	show(view: EditorView): void;
 	/** Escape: what is picked is not any more. False when nothing was. */
 	unpick(): boolean;
 	dispose(): void;
@@ -45,9 +47,10 @@ class ClipEditorView implements ClipEditor {
 	private readonly roll: PianoRoll;
 	private readonly seq: StepSequencer;
 	private readonly pads: PadsView;
-	private view: DrumView = 'steps';
+	private readonly keys: KeysView;
+	private view: EditorView = 'edit';
 	private readonly record: RecordBar;
-	private readonly resize = new ResizeObserver(() => this.roll.draw());
+	private readonly resize = new ResizeObserver(() => (this.roll.draw(), this.keys.draw()));
 	private frame = 0;
 
 	constructor(
@@ -67,6 +70,7 @@ class ClipEditorView implements ClipEditor {
 		this.roll = new PianoRoll(host);
 		this.seq = new StepSequencer(host);
 		this.pads = new PadsView(host);
+		this.keys = new KeysView(host);
 		this.record = new RecordBar(host, () => (this.state.model?.kind === 'drums' ? this.seq.steps : this.roll.snap));
 		const midi = el('button', 'tool', 'Render part .mid');
 		midi.title = 'Write this part to a MIDI file next to the song. The whole song: MIDI FILE in the menu of Music Controls';
@@ -80,6 +84,7 @@ class ClipEditorView implements ClipEditor {
 		switch (m.type) {
 			case 'model': {
 				const reset = state.model?.kind !== m.model.kind || state.model?.cycles !== m.model.cycles;
+				if (state.model?.label !== m.model.label || state.model?.clip !== m.model.clip) this.keys.reset();
 				state.model = m.model;
 				this.roll.setModel(reset);
 				this.seq.setModel();
@@ -95,6 +100,7 @@ class ClipEditorView implements ClipEditor {
 					this.readoutEl.textContent = '';
 					this.roll.draw();
 					this.seq.tick();
+					this.keys.tick();
 				}
 				return this.loop();
 			case 'refused':
@@ -111,8 +117,9 @@ class ClipEditorView implements ClipEditor {
 		}
 	}
 
-	show(view: DrumView): void {
+	show(view: EditorView): void {
 		this.view = view;
+		this.keys.releaseAll();
 		this.render();
 	}
 
@@ -122,6 +129,7 @@ class ClipEditorView implements ClipEditor {
 
 	dispose(): void {
 		cancelAnimationFrame(this.frame);
+		this.keys.releaseAll();
 		this.resize.disconnect();
 		this.record.dispose();
 		this.root.remove();
@@ -136,7 +144,7 @@ class ClipEditorView implements ClipEditor {
 		this.title.textContent = model.label || model.name;
 		this.title.title = model.line;
 		this.song.textContent = `${model.song}${model.bank ? `  ${model.bank}` : ''}${model.scale ? `  ${model.scale}` : ''}`;
-		this.tools.replaceChildren(...clipTabs(model, this.post), ...(model.kind === 'melody' ? this.roll.tools() : this.view === 'pads' ? [] : this.seq.tools()));
+		this.tools.replaceChildren(...clipTabs(model, this.post), ...this.viewTools());
 		const lines: string[] = [];
 		if (refused) lines.push(`Not written: ${refused}`);
 		// A drum clip that changes from cycle to cycle is drawn from its string, at the bar of the scene.
@@ -151,25 +159,39 @@ class ClipEditorView implements ClipEditor {
 		this.message.hidden = !lines.length;
 	}
 
+	private viewTools(): HTMLElement[] {
+		const { state, post } = this;
+		if (state.model?.kind !== 'melody') return this.view === 'play' ? [] : this.seq.tools();
+		if (this.view === 'edit') return this.roll.tools();
+		return [soundTool({ state, post }), ...this.keys.tools(), ...barTools({ state, post }), ...snapTools(this.roll.snap, (snap) => this.roll.setSnap(snap))];
+	}
+
+	/** What fills the body: the clip to edit, or its instrument. */
+	private shown(): HTMLElement {
+		const melody = this.state.model?.kind === 'melody';
+		if (this.view === 'play') return (melody ? this.keys : this.pads).root;
+		return (melody ? this.roll : this.seq).root;
+	}
+
 	private drawRecord(): void {
 		this.record.draw();
 		this.root.classList.toggle('recording', this.state.record.phase === 'recording');
 		this.seq.markHits();
 	}
 
-	/** The piano roll or the step sequencer, whichever the part is, in the body. */
 	private render(): void {
 		const model = this.state.model;
 		if (!model) return;
-		const shown = (model.kind === 'melody' ? this.roll : this.view === 'pads' ? this.pads : this.seq).root;
+		const shown = this.shown();
 		if (shown.parentElement !== this.body || this.body.childElementCount > 1) this.body.replaceChildren(shown);
 		this.root.classList.toggle('tapped', !!model.tapped);
 		this.drawBar();
 		this.drawRecord();
-		if (model.kind === 'melody') return this.roll.draw();
+		// The pads and the keys only when they are shown: drawing them loads their samples.
+		const play = this.view === 'play';
+		if (model.kind === 'melody') return play ? this.keys.draw() : this.roll.draw();
 		this.seq.draw();
-		// Only when they are shown: drawing them loads their samples.
-		if (this.view === 'pads') this.pads.draw();
+		if (play) this.pads.draw();
 	}
 
 	/** While the song plays: the readout's bar.beat, and the playhead of the roll or the step of the grid. */
@@ -183,9 +205,9 @@ class ClipEditorView implements ClipEditor {
 				const at = model.from + position;
 				this.readoutEl.textContent = `${Math.floor(at) + 1}.${Math.floor((at % 1) * 4) + 1}`;
 			}
-			if (model?.kind === 'melody') this.roll.draw();
-			else if (this.view === 'pads') this.pads.tick();
-			else this.seq.tick();
+			const play = this.view === 'play';
+			if (model?.kind === 'melody' && !play) this.roll.draw();
+			else (model?.kind === 'melody' ? this.keys : play ? this.pads : this.seq).tick();
 			this.loop();
 		});
 	}

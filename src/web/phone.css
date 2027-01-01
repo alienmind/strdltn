@@ -98,8 +98,8 @@
 }
 /* The notices are beside the shell, not in it. */
 body:has(> .small) .notices { bottom: 138px; }
-/* Pads fill the lower part of the page, and a hand plays them. */
-body:has(> .small .pads-view) .notices { top: 70px; bottom: auto; }
+/* Pads and keys fill the lower part of the page, and a hand plays them. */
+body:has(> .small :is(.pads-view, .keys-view)) .notices { top: 70px; bottom: auto; }
 .small .status-item { display: none; }
 /* Over the song its own message says the same, with Jump to error. */
 .small:not([data-part='song']) .status-item.error { display: flex; height: 30px; border-radius: var(--strdltn-radius-sm); }

@@ -19,7 +19,7 @@ export const sharedSong = (text: string): Song => ({ text, folder: SHARED });
 export function fromAddress(): { song?: Song; problem?: string } {
 	const link = location.hash || (sessionStorage.getItem(PENDING) ?? '');
 	sessionStorage.removeItem(PENDING);
-	if (location.hash) history.replaceState(null, '', location.pathname);
+	if (location.hash) history.replaceState(history.state, '', location.pathname);
 	try {
 		const text = songFromLink(link);
 		return text === undefined ? {} : { song: sharedSong(text) };

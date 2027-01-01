@@ -66,7 +66,39 @@
 	.pads-view .pad { padding: 0 10px; border-radius: 8px; }
 	.pads-view .pad-sound { font-size: 15px; }
 	.pads-view .pad-note { font-size: 10px; }
-	.capture-button[hidden] { display: none; }
+	/* The keyboard: a row, or two one above the other, the black keys over the white ones. A finger on it plays: it does not
+	   scroll, select or zoom. */
+	.keys-view { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 10px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+	.piano-row { position: relative; flex: 1; min-height: 0; max-height: 320px; border-radius: 6px; background: var(--strdltn-well); overflow: hidden; }
+	.piano-key {
+		position: absolute;
+		top: 0;
+		display: flex;
+		align-items: flex-end;
+		justify-content: center;
+		padding: 0 0 8px;
+		border: 1px solid var(--strdltn-well);
+		border-radius: 0 0 6px 6px;
+		touch-action: none;
+		-webkit-tap-highlight-color: transparent;
+	}
+	.piano-key.white { height: 100%; color: var(--vscode-editor-background); background: color-mix(in srgb, var(--vscode-foreground) 82%, var(--vscode-editor-background)); }
+	.piano-key.black { z-index: 1; height: 60%; background: linear-gradient(180deg, var(--strdltn-well), var(--strdltn-raised)); border-color: var(--strdltn-line-strong); }
+	/* Under a scale the keys outside it are dim, and the root has a mark. */
+	.piano-key.white.outside { background: color-mix(in srgb, var(--vscode-foreground) 48%, var(--vscode-editor-background)); }
+	.piano-key.black.outside { opacity: .75; }
+	.piano-key.root::after { content: ''; position: absolute; bottom: 26px; width: 8px; height: 8px; border-radius: 50%; background: var(--track-color); }
+	.piano-key.lit { background: color-mix(in srgb, var(--track-color) 65%, var(--vscode-foreground)); }
+	.piano-key.down { background: var(--track-color); }
+	.piano-key:focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: -3px; }
+	.piano-name { font-size: 10px; pointer-events: none; }
+	/* A phone held sideways has no height to spare: the buttons are one line that scrolls. */
+	@media (pointer: coarse) and (orientation: landscape) {
+		.bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+		.bar .toolbar { flex: none; flex-wrap: nowrap; }
+		.bar .song { display: none; }
+		.keys-view, .pads-view { padding: 6px; }
+	}
 
 	/* Step sequencer: rows of cells and the ring beside them (under them when narrow). */
 	/* One height for both: the editor's, or the ring panel's where that is higher. */

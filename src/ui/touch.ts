@@ -3,6 +3,9 @@
 /** Whether the main pointer is a finger: targets are larger there and nothing depends on a hover. */
 export const isTouch = (): boolean => matchMedia('(pointer: coarse)').matches;
 
+/** Two taps within this time are a double tap. */
+export const DOUBLE_MS = 300;
+
 /** A finger held still this long lifts what is under it, so it can be dragged; the menu of a long press comes later. */
 export const LIFT_MS = 280;
 

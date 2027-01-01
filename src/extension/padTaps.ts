@@ -39,7 +39,7 @@ export class PadTaps {
 		const part = this.part(document, chain);
 		if (!part) return;
 		const bank = readClipSource(document.text, chain)?.bank;
-		if (!this.host.sound(document, { part: part.label, sound, ...(bank ? { bank } : {}) })) void notices.hint('strdltn: the song is still loading', 3000);
+		this.play(document, { part: part.label, sound, ...(bank ? { bank } : {}) });
 		if (this.host.record(document, chain, sound, at)) return;
 		const songTaps = this.taps.get(document) ?? new Map<string, PadTap[]>();
 		this.taps.set(document, songTaps);
@@ -49,11 +49,21 @@ export class PadTaps {
 		if (!before.length) this.host.changed(document);
 	}
 
+	/** Only the sound: of a pad, or of a key of a melody part. */
+	play(document: Song, asked: TapAsked): void {
+		if (!this.host.sound(document, asked)) void notices.hint('strdltn: the song is still loading', 3000);
+	}
+
 	/** The pads of a part are on screen. */
 	load(document: Song, chain: number, sounds: string[]): void {
 		const part = this.part(document, chain);
 		const bank = readClipSource(document.text, chain)?.bank;
 		if (part && sounds.length) this.host.load(document, { part: part.label, sounds, ...(bank ? { bank } : {}) });
+	}
+
+	/** So are the keys of a melody part. */
+	loadKeys(document: Song, asked: PadsAsked): void {
+		this.host.load(document, asked);
 	}
 
 	/** The part has taps that are not written. */

@@ -31,7 +31,7 @@ export class PadLoads {
 			clearTimeout(open.lost);
 			setTimeout(open.close, load.failed.length ? 0 : READY_MS);
 		}
-		if (load.failed.length) void notices.warn(`strdltn: ${load.failed.join(', ')} could not be loaded. Check the network, then tap again.`);
+		if (load.failed.length) void notices.warn(`strdltn: ${[...new Set(load.failed)].join(', ')} could not be loaded. Check the network, then play again.`);
 	}
 
 	private show(load: PadLoad): Open {

@@ -6,7 +6,7 @@ import { songBars, songSections } from './arrangement.ts';
 import { loopRuns, partForms, placeRuns, runAt } from './partClips.ts';
 import { type SongPart, songParts } from './songParts.ts';
 
-export type ClipLook = 'notes' | 'steps' | 'pads' | 'sample' | 'code';
+export type ClipLook = 'notes' | 'steps' | 'pads' | 'keys' | 'sample' | 'code';
 
 export interface ClipFacts {
 	/** The part's place among the lanes of the Arrangement and the Session, and among the chains of the code. */

@@ -32,6 +32,13 @@
 	.clip-window-head > .gap { display: none; }
 	.clip-window-head::before { content: ''; order: -1; flex-basis: 100%; height: 0; }
 }
+/* Sideways it is all one line: the clip needs the height. */
+@media (pointer: coarse) and (orientation: landscape) {
+	.clip-window-head { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 4px 8px; }
+	.clip-window-head::before { display: none; }
+	.clip-window-head > * { flex: none; }
+	.clip-window-head .clip-window-close { position: sticky; right: 0; order: 1; background: var(--strdltn-raised); }
+}
 /* The Arrangement or the Session in the viewport, over the whole page. */
 .viewport-song { position: fixed; inset: 0; z-index: 30; display: flex; background: var(--vscode-editor-background); }
 .viewport-song[hidden] { display: none; }

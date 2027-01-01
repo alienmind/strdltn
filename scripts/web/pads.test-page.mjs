@@ -59,9 +59,7 @@ export async function testPads({ js, click, shot, heard }, { touch, middle, show
 	await shows('the clip', `!!document.querySelector('.session .slot')`);
 	await js(`document.querySelector('.session .slot').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
 	const clip = '.clip-window .clip-editor';
-	await shows('the steps', `!!document.querySelector('${clip} .seq')`);
-	await click(`([...document.querySelectorAll('.clip-window-views button')].find((one) => one.textContent === 'Pads'))`);
-	check('the clip has its pads beside the steps', await shows('the pads', `document.querySelectorAll('${clip} .pad').length === 16 && !document.querySelector('${clip} .seq')`));
+	check('a clip opened by a finger with the song stopped shows its pads', await shows('the pads', `document.querySelectorAll('${clip} .pad').length === 16 && !document.querySelector('${clip} .seq')`));
 	check('they are large', await js(`(() => { const { width, height } = ${pad(clip, 'cp')}.getBoundingClientRect(); return width > 70 && height > 70; })()`));
 	await click('.strip .play');
 	await shows('the song', `/\\d\\.\\d/.test(document.querySelector('${clip} .readout').textContent)`, 20_000);

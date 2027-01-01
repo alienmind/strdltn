@@ -1,11 +1,14 @@
-// The note a pad plays (src/webview/padTap.ts).
+// The note a pad or a key plays (src/webview/padTap.ts).
 import { drumBase } from './gmDrums.ts';
 
 export interface TapAsked {
 	/** The part's label as the engine has it, and a sound of its drum machine. */
 	part: string;
+	/** Of a key: the part's sound, or nothing when only the song knows it. */
 	sound: string;
 	bank?: string;
+	/** A key of a keyboard: its MIDI note. */
+	note?: number;
 }
 
 /** The pads of a part come on screen: their samples are wanted before the first tap. */
@@ -13,6 +16,8 @@ export interface PadsAsked {
 	part: string;
 	sounds: string[];
 	bank?: string;
+	/** The keys of a keyboard instead: the samples of the part's sound for these MIDI notes. */
+	notes?: number[];
 }
 
 /**
@@ -28,4 +33,18 @@ export function tapValue({ sound, bank }: TapAsked, notes: readonly unknown[]): 
 	// The number of the other sound's sample, and its pitch, are not this one's.
 	const { n: _n, note: _note, ...rest } = like;
 	return { ...rest, s: sound, ...(bank ? { bank } : {}) };
+}
+
+/** What Strudel plays for notes with no sound. */
+const PLAIN = 'triangle';
+
+/**
+ * The value of a key: a note the part plays, with the pitch of the key, so it goes through the part's effects. `sound`: the
+ * part's as the code has it now, which is newer than what was evaluated. `notes`: the values the part plays.
+ */
+export function keyValue({ sound, note }: { sound: string; note: number }, notes: readonly unknown[]): Record<string, unknown> {
+	const like = notes.find((value): value is Record<string, unknown> => !!value && typeof value === 'object');
+	// `freq` wins over `note` in superdough.
+	const { note: _note, freq: _freq, ...rest } = like ?? {};
+	return { ...rest, s: sound || (typeof rest.s === 'string' && rest.s) || PLAIN, note };
 }

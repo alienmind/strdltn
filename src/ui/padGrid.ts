@@ -58,8 +58,8 @@ export function padGrid(pads: readonly PadView[], hand: PadHand): HTMLElement {
 /** Red arrow back: it is lit by `.tapped` on a parent while taps wait. */
 export function captureButton(capture: () => void): HTMLButtonElement {
 	const button = el('button', 'tool capture-button');
-	button.title = 'Keep what you tapped: writes the last bar you played on the pads into the pattern, on the grid. It adds to what is there. Until then nothing is written';
-	button.setAttribute('aria-label', 'Keep what you tapped');
+	button.title = 'Keep what you played: writes the last bars you played on the pads or the keys into the clip, on the grid. It adds to what is there. Until then nothing is written';
+	button.setAttribute('aria-label', 'Keep what you played');
 	const icon = button.appendChild(svgEl('svg', { viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': 'true' }));
 	icon.appendChild(svgEl('path', { d: 'M14 8H3M7.5 3.5 3 8l4.5 4.5' }));
 	button.addEventListener('click', capture);

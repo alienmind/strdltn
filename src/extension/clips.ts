@@ -19,6 +19,7 @@ import { drumPartEdits } from '../shared/rack/drums';
 import { padViews } from '../shared/rack/padViews';
 import { viewMessageProblem } from '../shared/viewMessages';
 import { ArmSurface } from './armSurface';
+import { ClipHand, isOfHand } from './clipHand';
 import { ClipRecorder } from './clipRecorder';
 import type { MachineControls } from './machine';
 import { type ClipSurface, type ClipTab, RECORD_LATENCY } from './clipTab';
@@ -71,6 +72,7 @@ export class ClipEditors {
 	/** One write at a time per song: each reads the text the last one left. */
 	private writing: Promise<unknown> = Promise.resolve();
 	private readonly recorder: ClipRecorder;
+	private readonly hand: ClipHand;
 
 	constructor(
 		ends: Disposable[],
@@ -88,6 +90,16 @@ export class ClipEditors {
 			post: (tab, message) => this.post(tab, message),
 			headless: (tab) => tab.surface instanceof ArmSurface,
 			armed: (tab) => this.monitor(tab),
+		});
+		this.hand = new ClipHand({
+			recorder: this.recorder,
+			pads: actions.taps,
+			catalog: actions.catalog,
+			find: (tab, text) => this.find(tab, text),
+			cyclesOf: (tab, source) => this.cyclesOf(tab, source),
+			heard: (document, at) => this.heard(document, at),
+			edit: (tab, make) => this.queue(() => this.apply(tab, tab.document.text, make(tab.document.text))),
+			changed: (document) => this.tapsChanged(document),
 		});
 		for (const setting of [actions.machine.overdub, actions.machine.recordInput]) setting.onChange(() => this.recorder.followSettings());
 		ends.push(
@@ -373,6 +385,7 @@ export class ClipEditors {
 	private async handle(tab: ClipTab, message: FromClip): Promise<void> {
 		const problem = viewMessageProblem('clip', message);
 		if (problem) return this.output.line(`clip: message dropped: ${problem}`);
+		if (isOfHand(message)) return this.hand.handle(tab, message);
 		switch (message.type) {
 			case 'ready':
 				await this.refresh(tab);
@@ -383,10 +396,6 @@ export class ClipEditors {
 				return this.recorder.arm(tab, message);
 			case 'key':
 				return this.recorder.take(tab, message.pitch, message.on ? KEY_VELOCITY : 0, message.on, Date.now());
-			case 'tap':
-			case 'loadPads':
-			case 'capture':
-				return this.padMessage(tab, message);
 			case 'octave':
 				tab.octave = message.octave;
 				return this.recorder.sendRecord(tab);
@@ -430,15 +439,6 @@ export class ClipEditors {
 				this.output.line(`clip: ${message.message}`);
 				return;
 		}
-	}
-
-	/** The pads of the clip window: shown, played, or what was tapped last kept. */
-	private async padMessage(tab: ClipTab, message: Extract<FromClip, { type: 'tap' | 'loadPads' | 'capture' }>): Promise<void> {
-		const chain = this.find(tab, tab.document.text)?.chain;
-		if (chain === undefined) return;
-		if (message.type === 'tap') return this.actions.taps().tap(tab.document, chain, message.sound);
-		if (message.type === 'loadPads') return this.actions.taps().load(tab.document, chain, message.sounds);
-		await this.actions.taps().capture(tab.document, chain, tab.clip, tab.steps);
 	}
 
 	/** A step of another drum part's group: that part becomes the tab's part, then its clip is written. */
@@ -574,7 +574,8 @@ export class ClipEditors {
 		const song = tab.document.name;
 		const built = buildClipModel({ song, text, source, span, from: tab.from, stringFrom: at, cycles: this.cyclesOf(tab, source), played: tab.played, rows: tab.rows, steps: tab.steps, follow: tab.follow, ...(withGroups && source.kind === 'drums' ? this.scene(tab, text, chain, source) : {}) });
 		tab.rows = built.rows;
-		if (source.kind !== 'drums' || !withGroups) return built.model;
+		if (source.kind !== 'drums') return { ...built.model, ...this.hand.facts(tab, source, text) };
+		if (!withGroups) return built.model;
 		const pads = padViews(text, chain, source.bank, built.model.drums?.rows.map((row) => row.sound) ?? [], this.actions.catalog());
 		return { ...built.model, pads, tapped: this.actions.taps().waiting(tab.document, chain) };
 	}

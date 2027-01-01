@@ -11,6 +11,8 @@ import { type SongKey, songKeyOf } from '../shared/songKeys';
 import type { SampleFile } from '../shared/sampleClip';
 import { takeAudioDrop } from '../ui/audioFiles';
 import { el } from '../ui/dom';
+import { layerOpened } from '../ui/layer';
+import { isTouch } from '../ui/touch';
 import { type ClipCode, showClipCode } from './clipCode';
 import { showClipSample } from './clipSample';
 import './clipWindow.css';
@@ -28,14 +30,22 @@ export interface ClipWindowOptions {
 	/** Plays a sound once. */
 	preview(sound: string): void;
 	say(problem: string): void;
+	/** The song plays. */
+	playing(): boolean;
 	/** The window closed with the keys in it: they go back to the view behind it. */
 	left(): void;
 }
 
-const LOOKS: Record<ClipLook, string> = { notes: 'Notes', steps: 'Steps', pads: 'Pads', sample: 'Sample', code: 'Code' };
+const LOOKS: Record<ClipLook, string> = { notes: 'Notes', steps: 'Steps', pads: 'Pads', keys: 'Piano', sample: 'Sample', code: 'Code' };
 
 /** Shown by the clip editor, which the host feeds. */
-const isEdited = (look: ClipLook): boolean => look === 'notes' || look === 'steps' || look === 'pads';
+const isEdited = (look: ClipLook): boolean => look === 'notes' || look === 'steps' || isPlayed(look);
+
+/** The instrument of the part, to play. */
+const isPlayed = (look: ClipLook): boolean => look === 'pads' || look === 'keys';
+const instrumentOf = (editor: 'notes' | 'steps'): ClipLook => (editor === 'steps' ? 'pads' : 'keys');
+
+const TITLES: Partial<Record<ClipLook, string>> = { pads: 'Play the drums of the part with your fingers', keys: 'Play the part on a keyboard' };
 
 export class ClipWindow {
 	private readonly root = el('div', 'clip-window');
@@ -49,6 +59,8 @@ export class ClipWindow {
 	private editor: ClipEditor | undefined;
 	private other: ClipCode | undefined;
 	private timer: ReturnType<typeof setTimeout> | undefined;
+	/** Says to the page that the window went. */
+	private gone: (() => void) | undefined;
 	private readonly onKey = (event: KeyboardEvent) => {
 		const typing = event.target instanceof Element && event.target.closest('input, select, textarea, [contenteditable]');
 		const key = typing || event.key === 'Tab' ? undefined : songKeyOf(event);
@@ -73,7 +85,9 @@ export class ClipWindow {
 		this.asked = asked;
 		this.facts = this.read(lane);
 		if (!this.facts) return;
-		this.show(this.facts.look);
+		// A finger that opens a clip of a song that stands still wants to play it; while it plays, to see it.
+		const { look, editor } = this.facts;
+		this.show(isTouch() && look === editor && !this.options.playing() ? instrumentOf(editor) : look);
 	}
 
 	/** The host opened the clip editor, or sends it something. */
@@ -102,8 +116,17 @@ export class ClipWindow {
 		if (held) this.options.left();
 	}
 
+	/** False when another view covers it. */
+	private goBack(): boolean {
+		const seen = this.root.offsetWidth > 0;
+		this.close();
+		return seen;
+	}
+
 	private closed(): void {
 		clearTimeout(this.timer);
+		this.gone?.();
+		this.gone = undefined;
 		this.editor?.dispose();
 		this.editor = undefined;
 		this.other?.dispose();
@@ -126,12 +149,14 @@ export class ClipWindow {
 		if (!this.facts) return;
 		this.editor?.dispose();
 		this.editor = mountClipEditor(this.editorPlace, (message) => this.options.toHost({ type: 'clipEditor', message }));
-		this.display(this.look === 'pads' && this.editing === 'steps' ? 'pads' : this.editing);
+		const { editing } = this;
+		const instrument = instrumentOf(editing);
+		this.display(this.look === instrument ? instrument : editing);
 		this.options.toHost({ type: 'clipEditor', message: { type: 'ready' } });
 	}
 
 	/** What the open editor shows. */
-	private get editing(): ClipLook {
+	private get editing(): 'notes' | 'steps' {
 		return this.facts?.editor ?? 'notes';
 	}
 
@@ -154,8 +179,9 @@ export class ClipWindow {
 		if (!facts || !state) return;
 		this.look = look;
 		const editing = isEdited(look);
-		if (editing) this.editor?.show(look === 'pads' ? 'pads' : 'steps');
+		if (editing) this.editor?.show(isPlayed(look) ? 'play' : 'edit');
 		this.root.hidden = false;
+		this.gone ??= layerOpened(() => this.goBack());
 		this.root.dataset.look = look;
 		this.editorPlace.hidden = !editing;
 		this.otherPlace.hidden = editing;
@@ -186,8 +212,8 @@ export class ClipWindow {
 			parts.push(button(`Length: ${bars} bar${bars === 1 ? '' : 's'}`, `It plays from bar ${start + 1}. Click to make it longer or shorter, up to ${max} bars${scenes ? ', the length of its scene' : ''}`, () => toArrangement({ type: 'clipLength', chain: facts.lane, part: facts.part, start, bars, max, scenes })));
 		}
 		const views = el('span', 'clip-window-views');
-		const looks: ClipLook[] = [...new Set<ClipLook>([facts.look, ...(facts.editor ? [facts.editor] : []), ...(facts.editor === 'steps' ? (['pads'] as const) : []), 'code'])];
-		for (const look of looks) views.append(button(LOOKS[look], look === 'pads' ? 'Play the drums of the part with your fingers' : `Show the clip as ${LOOKS[look].toLowerCase()}`, () => this.show(look), look === this.look));
+		const looks: ClipLook[] = [...new Set<ClipLook>([facts.look, ...(facts.editor ? [facts.editor] : []), ...(facts.editor ? [instrumentOf(facts.editor)] : []), 'code'])];
+		for (const look of looks) views.append(button(LOOKS[look], TITLES[look] ?? `Show the clip as ${LOOKS[look].toLowerCase()}`, () => this.show(look), look === this.look));
 		const close = button('Close', 'Close (Escape)', () => this.close());
 		close.classList.add('clip-window-close');
 		this.head.replaceChildren(...parts, el('span', 'gap'), ...(looks.length > 1 ? [views] : []), close);

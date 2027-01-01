@@ -1,5 +1,6 @@
 // Floating things of a page: a popover or a menu, placed inside the window, one at a time, closed by a click outside,
-// Escape or the page losing focus.
+// Escape, the page losing focus or Back on a phone.
+import { layerOpened } from './layer.ts';
 
 /** Places `node` (position: fixed) at a point, moved left or up as far as needed to stay inside the window. */
 export function placeAt(node: HTMLElement, x: number, y: number): void {
@@ -30,19 +31,20 @@ export function placeUnder(node: HTMLElement, anchor: Anchor, align: 'start' | '
 }
 
 // A page shows one floating thing at a time, so the one that is open is kept here for the whole page.
-let open: { node: HTMLElement; closed?: () => void } | undefined;
+let open: { node: HTMLElement; closed?: () => void; gone: () => void } | undefined;
 
 /** Shows `node` as the page's popover, closing the one that was open. `closed` runs when it goes, however it goes. */
 export function openPopover(node: HTMLElement, closed?: () => void): void {
 	closePopover();
 	if (!node.isConnected) document.body.appendChild(node);
-	open = closed ? { node, closed } : { node };
+	open = { node, ...(closed ? { closed } : {}), gone: layerOpened(closePopover) };
 }
 
 /** Closes the open one. False when there was none. */
 export function closePopover(): boolean {
 	const was = open;
 	open = undefined;
+	was?.gone();
 	was?.node.remove();
 	was?.closed?.();
 	return !!was;

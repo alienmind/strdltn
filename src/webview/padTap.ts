@@ -1,9 +1,9 @@
-// A pad played by hand: it sounds at once, not on the next beat as a preview does, and as its part sounds. The note is a
+// A pad or a key played by hand: it sounds at once, not on the next beat as a preview does, and as its part sounds. The note is a
 // copy of one that the part plays in this bar (its filter, its room, its gain), with the sound of the pad. The same code
 // runs where the song sounds: the song's webview, or the engine page (src/engine/).
 import * as strudelWebaudio from '@strudel/webaudio';
 import { type PadLoad, trackPadLoad } from '../shared/padLoading';
-import { type PadsAsked, type TapAsked, tapValue } from '../shared/padSound';
+import { keyValue, type PadsAsked, type TapAsked, tapValue } from '../shared/padSound';
 import { samplesWanted } from '../shared/samplePrefetch';
 import { CHAIN_KEY } from './partTags';
 
@@ -20,12 +20,20 @@ const AHEAD = 0.01;
 const LATE_MS = 1000;
 /** A pad has no length: a sample plays to its end, a synth this long. */
 const SECONDS = 0.25;
+/** superdough wants the length when a note starts, so how long a key is held cannot be heard. */
+const KEY_SECONDS = 0.5;
+/** An empty clip has nothing to copy: the part may play in one of these bars. */
+const BARS_AHEAD = 32;
 
 /** The notes of part `label` in the bar that plays, or in the first bar of a song that is stopped. */
 function partNotes(scheduler: TapScheduler | undefined, label: string): unknown[] {
+	const bar = scheduler?.started ? Math.floor(scheduler.now?.() ?? 0) : 0;
+	return notesIn(scheduler, label, bar, bar + 1);
+}
+
+function notesIn(scheduler: TapScheduler | undefined, label: string, from: number, to: number): unknown[] {
 	if (!scheduler?.pattern) return [];
-	const bar = scheduler.started ? Math.floor(scheduler.now?.() ?? 0) : 0;
-	const haps = scheduler.pattern.queryArc(bar, bar + 1, { _cps: scheduler.cps ?? 0.5 });
+	const haps = scheduler.pattern.queryArc(from, to, { _cps: scheduler.cps ?? 0.5 });
 	return haps.map((hap) => (hap as { value?: unknown }).value).filter((value) => (value as Record<string, unknown> | undefined)?.[CHAIN_KEY] === label);
 }
 
@@ -65,20 +73,36 @@ export class PadPlayer {
 	private readonly loaded = new Set<string>();
 	/** The pads that load now. Their notice says so: a tap in between brings no second one. */
 	private loads = 0;
+	/** Per pattern of the song: a note of each part, for the keys of a part that rests now. */
+	private readonly likes = new WeakMap<object, Map<string, unknown[]>>();
 
 	constructor(private readonly deps: PadPlayerDeps) {}
 
 	/** All at once: a hand may go to any of them first. A tap in between waits for the same download, not for a second one. */
-	async load({ part, sounds, bank }: PadsAsked): Promise<void> {
-		const key = JSON.stringify([part, bank, sounds]);
+	async load({ part, sounds, bank, notes: keys }: PadsAsked): Promise<void> {
+		const key = JSON.stringify([part, bank, sounds, keys]);
 		if (this.loaded.has(key)) return;
 		this.loaded.add(key);
-		const notes = partNotes(this.deps.scheduler(), part);
+		const [sound = ''] = sounds;
+		const notes = keys ? this.keyNotes(part) : partNotes(this.deps.scheduler(), part);
+		const values = keys ? keys.map((note) => keyValue({ sound, note }, notes)) : sounds.map((pad) => tapValue({ part, sound: pad, bank }, notes));
 		this.loads++;
-		const known = await this.track(bank ?? 'the drum sounds', sounds, sounds.map((sound) => decoded(tapValue({ part, sound, bank }, notes))));
+		const known = await this.track(keys ? sound : (bank ?? 'the drum sounds'), keys ? keys.map(() => sound) : sounds, values.map(decoded));
 		this.loads--;
 		// A sound the engine did not know yet is asked for again with the next drawing. One that failed is tried again by its tap.
 		if (known.includes(false)) this.loaded.delete(key);
+	}
+
+	/** The notes of the part now, else some it plays later: a query of many bars takes too long for each key. */
+	private keyNotes(part: string): unknown[] {
+		const scheduler = this.deps.scheduler();
+		const now = partNotes(scheduler, part);
+		if (now.length || !scheduler?.pattern) return now;
+		const known = this.likes.get(scheduler.pattern) ?? new Map<string, unknown[]>();
+		this.likes.set(scheduler.pattern, known);
+		const later = known.get(part) ?? notesIn(scheduler, part, 0, BARS_AHEAD).slice(0, 1);
+		known.set(part, later);
+		return later;
 	}
 
 	async tap(asked: TapAsked): Promise<void> {
@@ -86,12 +110,13 @@ export class PadPlayer {
 		const scheduler = this.deps.scheduler();
 		const from = performance.now();
 		try {
-			const value = tapValue(asked, partNotes(scheduler, asked.part));
+			const { note } = asked;
+			const value = note === undefined ? tapValue(asked, partNotes(scheduler, asked.part)) : keyValue({ ...asked, note }, this.keyNotes(asked.part));
 			const sample = decoded(value);
 			if (this.loads) await sample;
 			else if ((await this.track(asked.sound, [asked.sound], [sample]))[0] === undefined) return;
 			if (performance.now() - from > LATE_MS) return this.deps.log(`pad: ${asked.sound} was still loading`);
-			await strudelWebaudio.superdough(value, context.currentTime + context.baseLatency + AHEAD, SECONDS, scheduler?.cps);
+			await strudelWebaudio.superdough(value, context.currentTime + context.baseLatency + AHEAD, note === undefined ? SECONDS : KEY_SECONDS, scheduler?.cps);
 		} catch (error) {
 			this.deps.log(`pad: ${asked.sound}: ${(error as Error).message}`);
 		}

@@ -117,6 +117,9 @@ const CLIP: Checks = {
 	octave: { octave: isNumber },
 	tap: { sound: isText },
 	loadPads: { sounds: listOf(isText) },
+	note: { pitch: within(0, 127), on: isFlag, heard: optional(isFlag) },
+	loadKeys: { pitches: listOf(within(0, 127)) },
+	capture: { snap: optional(isPositive) },
 };
 
 const VIEWS = { rack: RACK, mixer: MIXER, controls: CONTROLS, arrangement: ARRANGEMENT, clip: CLIP } as const;

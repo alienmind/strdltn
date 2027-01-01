@@ -49,8 +49,10 @@ export interface ClipModel {
 	scene?: number;
 	/** Drums: the pads of the part's Drum Rack. */
 	pads?: PadView[];
-	/** The pads were tapped and the taps are not written yet. */
+	/** The pads or the keys were played and that is not written yet. */
 	tapped?: boolean;
+	/** A melody: the sound it plays, and why another one cannot be picked. */
+	sound?: { name?: string; fixed?: string };
 }
 
 /** What a recording shows in the tab: its phase, the count-in, and the notes or hits heard so far. */
@@ -116,7 +118,14 @@ export type FromClip =
 	| { type: 'tap'; sound: string }
 	/** The pads are on screen: their samples are loaded before the first tap. */
 	| { type: 'loadPads'; sounds: string[] }
-	| { type: 'capture' }
+	/** A key of a keyboard on the screen, down or up. `heard`: it is only listened to, neither recorded nor remembered. */
+	| { type: 'note'; pitch: number; on: boolean; heard?: boolean }
+	/** The keys are on screen: as `loadPads`. */
+	| { type: 'loadKeys'; pitches: number[] }
+	/** `snap`: steps a cycle the keys played are written on. */
+	| { type: 'capture'; snap?: number }
+	/** The Sound button: asks for the sound of the part. */
+	| { type: 'pickSound' }
 	/** The Z/X octave shift of the computer keyboard. */
 	| { type: 'octave'; octave: number }
 	/** "Render .mid" of the toolbar: this part to a MIDI file. */

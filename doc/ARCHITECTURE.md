@@ -198,8 +198,8 @@ The command posts `editorAction` to the webview, which runs `openSearchPanel` or
 | host -> webview | `samples {samples}` | The samples folder changed. Register the new map |
 | host -> webview | `packs {packs}` | The remote sample packs of the song, with the cached copy of the ones we have |
 | host -> webview | `preview {name, index}` | Play one sound once, on the next beat while a song plays |
-| host -> webview | `tap {part, sound, bank?}` | Play a pad at once, with the sound of its part. See "Pads played by hand" |
-| host -> webview | `loadPads {part, sounds, bank?}` | Fetch and decode the samples of the pads on screen |
+| host -> webview | `tap {part, sound, bank?, note?}` | Play a pad, or a key (`note`), at once, with the sound of its part. See "Pads played by hand" and "Keys played by hand" |
+| host -> webview | `loadPads {part, sounds, bank?, notes?}` | Fetch and decode the samples of the pads on screen, or of the keys `notes` |
 | host -> webview | `insert {text}` | Insert into the Strudel editor, by `insertPlan` (below); the page answers `inserted {part}` |
 | host -> webview | `slider {index, value}` | Move a slider of the stage, as a drag would |
 | host -> webview | `sliderValue {index, from, value, auto?}` | Move a slider as a fader does; `auto` for automation playback: the code is not written. See "Automation" |
@@ -2595,6 +2595,22 @@ playing the place of a tap is the cycle that was heard. With the song stopped th
 fitted within a factor of 1.5 of the song's, with a cost for hits off the beat: without that cost four slow even taps were read as
 steps 1, 6, 11 and 16. `addHits` adds the hits to the pattern and takes none out, with a new row for a pad that had none. A note of a
 MIDI keyboard plays through the part as before and is not remembered.
+
+**Keys played by hand.** The Piano view of the clip window (`src/clip/keys.ts`) is for a melody part what Pads are for drums: a
+keyboard that lies, beside the piano roll that writes. `pianoKeys.ts` in `src/shared/` counts its keys from the width: whole octaves
+of white keys a finger can hit, in two rows when it is high enough. Several fingers play, and a finger that slides plays the keys it
+crosses. The clip window sends `note {pitch, on}`, and `ClipHand` (`src/extension/clipHand.ts`) does with it what `PadTaps` does
+with a tap: it sounds, a take that is armed records it, else it is remembered until the red arrow. `playedNotes`
+(`src/shared/keyTaps.ts`) then takes the last bars, as many as the clip shows, with the length each key was held.
+superdough has to know a note's length when it starts, so a key always sounds for half a second; the length
+that is written is the one the hand held.
+
+The keys at the left of the piano roll send `note` with `heard`: they sound and are not remembered. A drag on them plays with a mouse and
+scrolls with a finger. **Sound**, over both keyboards, reads and writes the part's `.s(...)` (`src/shared/partSound.ts`): one
+plain sound for the whole part. A sound that is a pattern of several is shown and not replaced.
+
+**Which view a clip opens in.** Under a finger with the song stopped, the hand's view: Pads or Piano. While the song plays, and with a mouse,
+the sequencer: Steps or Notes. The editor of the Rack always opens the sequencer.
 
 **Pads by MIDI note.** A drum part's pads are played by the note in `// @pads bd=36 sd=38` above the part
 (`src/shared/padMap.ts`: `readPads`, `padsEdits`, one key plays one pad), else by General MIDI. `padNotes` of
@@ -5480,10 +5496,24 @@ gesture and `(pointer: coarse)` the sizes, so nothing changes for a mouse:
 
 | Where | Finger |
 |---|---|
-| Session | A tap launches a clip, also in a stopped song, which starts. A long press is the right click: edit, rename, a new clip, the part's devices. A tap on a part's title shows its devices |
+| Session | A tap launches a clip, also in a stopped song, which starts after 300 ms (`DOUBLE_MS`): two taps open the clip and must not start it. A long press is the right click: edit, rename, a new clip, the part's devices. A tap on a part's title shows its devices |
 | Timeline (`src/arrangement/touchPan.ts`) | One finger scrolls, two zoom, a tap is a click. Only the clip that is picked, or the lane of the point that is picked, moves with a finger |
 | Knob (`src/ui/knob.ts`) | Up and down anywhere on its cell, with the value above the finger (`knobBubble.ts`). Sideways scrolls the view, two taps give the default, and a finger more than 70 px to the side turns finely |
 | Filter curve, envelope, bars, sample handles | A touch on a handle holds it (`holdTouch`), one beside it scrolls. The handles reach twice as far |
+
+**Two taps.** A browser sends `dblclick` for a finger only sometimes, so `src/web/doubleTap.ts` counts the taps of the page itself and sends
+one. Every view that knows a double click then knows a double tap.
+
+**Back on a phone.** Back, or a swipe from the edge, closes what is on top, then goes to the view before, then leaves the page.
+`BackStack` (`src/shared/backStack.ts`) keeps the steps and an entry of the browser's history for each; `Back` (`src/web/back.ts`)
+joins it to `popstate`. There are two kinds of steps:
+
+- A layer: a dialog, a menu, the clip window. It calls `layerOpened(close)` (`src/ui/layer.ts`) when it opens and the function that
+  gives back when it goes. It sends a DOM event, so a view needs to know nothing of the page, and in VS Code nobody listens.
+- A view: `ViewHistory` (`src/web/viewHistory.ts`) adds one when the page stands at another place for 150 ms, 12 at most.
+
+A layer closed by its own button leaves an entry too many. `BackStack` takes it out 800 ms later, when no finger is down: the touch that
+starts a swipe may close a menu, and going back before the swipe ends would go back twice. A large page adds no steps.
 
 **A track without a keyboard.** On a coarse pointer the gestures that need a key or a right click have buttons too:
 

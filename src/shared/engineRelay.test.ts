@@ -9,6 +9,8 @@ test('what changes a playing song is read for the page', () => {
 	assert.deepEqual(readToPage({ type: 'limiter', on: true }), { type: 'limiter', on: true });
 	assert.deepEqual(readToPage({ type: 'loadPads', part: '$kick', sounds: ['bd', 'sd'], bank: 'RolandTR909' }), { type: 'loadPads', part: '$kick', sounds: ['bd', 'sd'], bank: 'RolandTR909' });
 	assert.equal(readToPage({ type: 'loadPads', part: '$kick', sounds: ['bd', 3] }), undefined);
+	assert.deepEqual(readToPage({ type: 'tap', part: '$lead', sound: 'sine', note: 60 }), { type: 'tap', part: '$lead', sound: 'sine', note: 60 });
+	assert.deepEqual(readToPage({ type: 'loadPads', part: '$lead', sounds: ['piano'], notes: [60, 62] }), { type: 'loadPads', part: '$lead', sounds: ['piano'], notes: [60, 62] });
 	assert.deepEqual(readToPage({ type: 'preview', name: 'bd', index: 3, level: 0.35 }), { type: 'preview', name: 'bd', index: 3, level: 0.35 });
 	assert.deepEqual(readToPage({ type: 'slider', id: 'slider_120', value: 0.4 }), { type: 'slider', id: 'slider_120', value: 0.4 });
 	assert.deepEqual(readToPage({ type: 'midiIn', port: 'K', bytes: [176, 7, 64], at: 5 }), { type: 'midiIn', port: 'K', bytes: [176, 7, 64], at: 5 });

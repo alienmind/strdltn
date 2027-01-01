@@ -112,9 +112,9 @@ export function readToPage(value: unknown): ToPage | undefined {
 		case 'preview':
 			return str(value.name) && Number.isInteger(value.index) ? { type: 'preview', name: value.name, index: value.index as number, level: previewLevel(value.level) } : undefined;
 		case 'tap':
-			return str(value.part) && str(value.sound) && (value.bank === undefined || str(value.bank)) ? { type: 'tap', part: value.part, sound: value.sound, ...(value.bank ? { bank: value.bank } : {}) } : undefined;
+			return str(value.part) && str(value.sound) && (value.bank === undefined || str(value.bank)) && optional(value.note, num) ? { type: 'tap', part: value.part, sound: value.sound, ...(value.bank ? { bank: value.bank } : {}), ...(num(value.note) ? { note: value.note } : {}) } : undefined;
 		case 'loadPads':
-			return str(value.part) && strings(value.sounds) && optional(value.bank, str) ? { type: 'loadPads', part: value.part, sounds: value.sounds, ...(value.bank ? { bank: value.bank as string } : {}) } : undefined;
+			return str(value.part) && strings(value.sounds) && optional(value.bank, str) && optional(value.notes, numbers) ? { type: 'loadPads', part: value.part, sounds: value.sounds, ...(value.bank ? { bank: value.bank as string } : {}), ...(numbers(value.notes) ? { notes: value.notes } : {}) } : undefined;
 		case 'slider':
 			return str(value.id) && num(value.value) ? { type: 'slider', id: value.id, value: value.value } : undefined;
 		case 'device': {

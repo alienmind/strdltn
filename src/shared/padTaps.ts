@@ -15,12 +15,18 @@ export interface PadView {
 	used: boolean;
 }
 
-export interface PadTap {
-	sound: string;
+/** A moment a hand played. */
+export interface Tap {
 	/** Milliseconds. */
 	at: number;
 	/** The song's cycle heard at that moment; none while the song is stopped. */
 	cycle?: number;
+	/** When a key was let go. */
+	off?: number;
+}
+
+export interface PadTap extends Tap {
+	sound: string;
 }
 
 /** A hit of the bar tapped: where it falls, in cycles. Its whole part only counts for a row with a length of its own. */
@@ -41,8 +47,8 @@ const OFF_BEAT = { half: 0.02, other: 0.04 };
 const EPS = 1e-9;
 
 /** The taps at the end that belong together: all with the song playing and moving on, or all without it and no long pause. */
-function lastRun(taps: readonly PadTap[]): PadTap[] {
-	const run: PadTap[] = [];
+export function lastRun<T extends Tap>(taps: readonly T[]): T[] {
+	const run: T[] = [];
 	for (let i = taps.length - 1; i >= 0; i--) {
 		const tap = taps[i]!;
 		const next = run[0];
@@ -50,7 +56,7 @@ function lastRun(taps: readonly PadTap[]): PadTap[] {
 			if ((tap.cycle === undefined) !== (next.cycle === undefined)) break;
 			// The song went back: a loop, a jump, another start.
 			if (tap.cycle !== undefined && next.cycle !== undefined && tap.cycle > next.cycle + EPS) break;
-			if (tap.cycle === undefined && next.at - tap.at > PAUSE_MS) break;
+			if (tap.cycle === undefined && next.at - (tap.off ?? tap.at) > PAUSE_MS) break;
 		}
 		run.unshift(tap);
 	}
@@ -66,7 +72,7 @@ function offBeat(step: number, steps: number): number {
  * How long the hand's bar is, in milliseconds. With no song to play to, a hand keeps a tempo near the song's and not the
  * same: of the lengths around the song's, the one that puts the taps nearest to the steps, those of the beats first.
  */
-function tappedBar(taps: readonly PadTap[], songBar: number, steps: number): number {
+export function tappedBar(taps: readonly Tap[], songBar: number, steps: number): number {
 	const first = taps[0]?.at ?? 0;
 	let best = songBar;
 	let least = Infinity;

@@ -21,7 +21,7 @@ import { pickAudio, readSamples, takeAudioDrops } from '../ui/audioFiles.ts';
 import { el } from '../ui/dom.ts';
 import { type MenuEntry, showMenu, showMenuUnder } from '../ui/menu.ts';
 import { nameBox } from '../ui/nameBox.ts';
-import { isTouch } from '../ui/touch.ts';
+import { DOUBLE_MS, isTouch } from '../ui/touch.ts';
 import { CellDrag } from './cellDrag.ts';
 import { type EditedGrid, GridEdits } from './gridEdit.ts';
 import { HandBar } from './handBar.ts';
@@ -57,6 +57,8 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 	/** After Copy or Cut under a finger: a tap on a cell puts the clip there. `scenes`: whole scenes were copied. */
 	private placing: { scenes: boolean } | undefined;
 	private waiting: [GridSong, GridTime] | undefined;
+	/** The tap that starts the song unless another one follows. */
+	private tapped: ReturnType<typeof setTimeout> | undefined;
 	private readonly grid = this.root.appendChild(el('div', 'grid'));
 	song: GridSong = { tracks: [], sections: [], lanes: [] };
 	private launches = new Map<number, ClipLaunchView>();
@@ -380,9 +382,13 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 		slot.addEventListener('click', (event) => {
 			// Safari gives a clicked button no focus.
 			slot.focus();
+			clearTimeout(this.tapped);
 			// The second click of a double click does not stop what the first one launched. It does launch a clip that the first one stopped.
-			if (event.detail > 1 && filled && pressCell(cell, row, this.columns[column]) === 'stop') return;
-			this.launchCell(row, column, cell);
+			if (event.detail > 1 && filled && (this.tapped || pressCell(cell, row, this.columns[column]) === 'stop')) return;
+			this.tapped = undefined;
+			// A double tap opens a clip without starting the song: the first tap waits for a second one.
+			if (isTouch() && filled && !this.columns.length) this.tapped = setTimeout(() => this.launchTapped(row, column, cell), DOUBLE_MS);
+			else this.launchCell(row, column, cell);
 		});
 		slot.addEventListener('dblclick', () => (filled ? this.openClip({ row, column }, cell) : this.addClip({ row, column })));
 		slot.addEventListener('contextmenu', (event) => {
@@ -475,6 +481,11 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 		// The cell clicked is where a clip that shows in several scenes lights.
 		this.launchRows.set(column, row);
 		this.post({ type: 'launchClip', chain: column, row, ...(typeof press === 'object' ? press : {}) });
+	}
+
+	private launchTapped(row: number, column: number, cell: SessionCell): void {
+		this.tapped = undefined;
+		this.launchCell(row, column, cell);
 	}
 
 	/**

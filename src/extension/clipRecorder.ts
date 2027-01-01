@@ -163,12 +163,16 @@ export class ClipRecorder {
 		const found = this.host.find(tab, tab.document.text);
 		if (!rec || !found || rec.start === undefined) return [];
 		const cycles = this.host.cyclesOf(tab, found.source);
-		const notes = quantizeTakes(rec.takes, { from: tab.from, cycles, snap: rec.snap, start: rec.start, end: Math.max(rec.start, end) });
-		if (found.source.call !== 'n') return notes;
+		return this.inRows(found.source, quantizeTakes(rec.takes, { from: tab.from, cycles, snap: rec.snap, start: rec.start, end: Math.max(rec.start, end) }));
+	}
+
+	/** Notes as the part writes them: degrees under a scale, else as they are. */
+	private inRows(source: ClipSource, notes: RollNote[]): RollNote[] | { error: string } {
+		if (source.call !== 'n') return notes;
 		// superdough 1.3.0 plays a synth from `note` or `freq` only, so `n` without a scale is a sample number.
-		if (!found.source.scale) return { error: '`n(...)` without `.scale(...)` holds no pitch, so a recording is not written: use `note(...)` or add a scale' };
-		const scale = readScale(found.source.scale);
-		if (!scale || found.source.scalePattern) return { error: `the scale "${found.source.scale}" is not one we can name, so the notes cannot be written as degrees` };
+		if (!source.scale) return { error: '`n(...)` without `.scale(...)` holds no pitch, so a recording is not written: use `note(...)` or add a scale' };
+		const scale = readScale(source.scale);
+		if (!scale || source.scalePattern) return { error: `the scale "${source.scale}" is not one we can name, so the notes cannot be written as degrees` };
 		return notes.map((n) => ({ ...n, pitch: midiToDegree(n.pitch, scale) }));
 	}
 
@@ -246,12 +250,7 @@ export class ClipRecorder {
 			tab.recording = undefined;
 			if (!Array.isArray(recorded)) result = recorded.error;
 			else if (recorded.length) {
-				const cycles = this.host.cyclesOf(tab, found.source);
-				const melody = readMelody(found.source, cycles, found.at);
-				const existing = 'error' in melody ? [] : melody.notes;
-				const notes = mergeNotes(existing, recorded, rec.overdub);
-				const velocity = !('error' in melody) && melody.velocityWritable && recordedVelocity(rec.overdub ? notes : recorded, found.source.velocity?.kind === 'string');
-				message = { type: 'notes', notes, velocity };
+				message = this.melodyWith(tab, found, recorded, rec.overdub);
 				result = `${recorded.length} note${recorded.length === 1 ? '' : 's'} written${rec.overdub ? ' (overdub)' : ''}`;
 			}
 		}
@@ -262,6 +261,24 @@ export class ClipRecorder {
 			if (tab.refused) tab.result = `not written: ${tab.refused}`;
 		}
 		this.sendRecord(tab);
+	}
+
+	/** The clip with notes that were played. */
+	private melodyWith(tab: ClipTab, { source, at }: { source: ClipSource; at: number }, played: RollNote[], overdub: boolean): Extract<FromClip, { type: 'notes' }> {
+		const melody = readMelody(source, this.host.cyclesOf(tab, source), at);
+		const notes = mergeNotes('error' in melody ? [] : melody.notes, played, overdub);
+		const velocity = !('error' in melody) && melody.velocityWritable && recordedVelocity(overdub ? notes : played, source.velocity?.kind === 'string');
+		return { type: 'notes', notes, velocity };
+	}
+
+	/** Notes played with no take armed go into the clip, beside what is there. Gives back why they did not. */
+	async addPlayed(tab: ClipTab, notes: RollNote[]): Promise<string | undefined> {
+		const found = this.host.find(tab, tab.document.text);
+		if (!found) return 'the part is gone from the code';
+		const played = this.inRows(found.source, notes);
+		if (!Array.isArray(played)) return played.error;
+		await this.host.write(tab, this.melodyWith(tab, found, played, true));
+		return tab.refused;
 	}
 
 	sendRecord(tab: ClipTab): void {

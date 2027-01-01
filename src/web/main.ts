@@ -9,6 +9,7 @@ import './phone.css';
 import { el } from '../ui/dom';
 import { showMenuUnder } from '../ui/menu';
 import { Actions } from './actions';
+import { Back } from './back';
 import { countVisit } from './countVisit';
 import { App } from './app/app';
 import type { DockView } from './dock';
@@ -16,6 +17,7 @@ import { FilesView } from './filesView';
 import { Frame } from './frame';
 import { Host } from './host';
 import { NEON_ICONS } from './neonIcons';
+import { doubleTaps } from './doubleTap';
 import { undoKey } from './keys';
 import { layoutMenu } from './layoutMenu';
 import { longPressMenus } from './longPress';
@@ -65,6 +67,7 @@ class WebEditor {
 	/** The tab in front. */
 	private front: number | undefined;
 	private phone: Phone | undefined;
+	private readonly back = new Back(() => this.frame.small);
 
 	start(): void {
 		showBarsNearPointer();
@@ -80,6 +83,7 @@ class WebEditor {
 		this.midi();
 		this.phone = this.drawPhone();
 		longPressMenus(part('shell'));
+		doubleTaps(part('shell'));
 		const { song, problem } = fromAddress();
 		const light = fromLightEditor();
 		void countVisit(song?.text);
@@ -181,6 +185,7 @@ class WebEditor {
 				show: (which) => this.fill(which),
 				entries: this.services().map(({ icon, label, run }) => ({ label: `$(${icon}) ${label}`, run })),
 				palette: () => void this.palette(),
+				back: this.back,
 			},
 			part('shell'),
 		);

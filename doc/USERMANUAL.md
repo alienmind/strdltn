@@ -567,15 +567,20 @@ edited here: the toolbar says why.
 ### The piano roll and the step sequencer
 
 The button beside a melody or drum part, left of its line, opens the part in the clip window over the song. So does a double
-click on its clip in the Arrangement or the Clips view, or **Edit the clip** in its menu. Escape closes it.
+click or a double tap on its clip in the Arrangement or the Clips view, or **Edit the clip** in its menu. Escape closes it, and on a phone
+Back or a swipe from the edge. With a finger and the song stopped it opens on the Pads or the Piano, to play; else on the steps or the notes.
 
-- **Piano roll:** draw, move and stretch notes, and set their velocity.
+- **Piano roll:** draw, move and stretch notes, and set their velocity. Press a key at its left to hear it.
 - **Step sequencer:** a row per drum. + under the part's name adds a row for another sound, - takes the selected row out. A click sets or clears a step; a step can have a chance, and a row can be a Euclid ring.
   Four small buttons are beside each name: how many steps the row has before it starts again (rows of different lengths make a polyrhythm), its
   direction (forward, backward, alternate, random), **M** and **S**, for this row alone. The Sequence of the Devices shows them too, **Expand** opens them.
 - **Pads**, beside Steps and Code of a drum part: the sounds of the drum machine to play with your fingers, the mouse or the pads of a controller. A tap sounds
   at once. While the part records, it is written. Else nothing is written, but the last bar you tapped is remembered: the **red arrow** adds it to
   the clip, on the grid. Play freely, and keep it only when it was good. It works with the song stopped too, then your first tap is step 1.
+- **Piano**, beside Notes and Code of a melody part: a keyboard to play with your fingers or the mouse, as Pads are for drums. Several fingers
+  play chords, **Lower** and **Higher** move it. While the part records, what you play is written. Else the **red arrow** writes the last bars you
+  played, as many as the clip shows. A key sounds for half a second; the length you held it is what is written.
+- **Sound**, over the piano roll and the Piano, picks what the part plays: a synth, a wavetable, the piano or a soundfont.
 - **Rec** records your MIDI keyboard, or the computer keyboard from A to K, into the part after a bar of count-in, on the
   grid. REC IN and OVR in Music Controls say from where, and whether it adds or replaces.
 - **Render part .mid** writes the part as a MIDI file.

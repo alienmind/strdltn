@@ -1,5 +1,5 @@
-// The piano roll under a finger: what the keyboard does for it on a computer, as buttons of the toolbar, and a drag on the
-// keys at the left that scrolls to other octaves.
+// The piano roll under a finger: what the keyboard does for it on a computer, as buttons of the toolbar. And the keys
+// at the left, which are heard.
 import { isTouch } from '../ui/touch.ts';
 import type { RollKeys } from './rollKeys.ts';
 import { toolButton } from './state.ts';
@@ -25,21 +25,35 @@ export function handTools(roll: HandledRoll): HTMLElement[] {
 	];
 }
 
-/** A drag that began on the keys: rows go with the pointer. */
+/**
+ * A press on the keys at the left: the key is heard. A mouse that moves on plays the other keys it comes to, a finger takes
+ * the rows with it, as there is no wheel to scroll them.
+ */
 export class KeysDrag {
 	private from: number | undefined;
+	/** The row of the key that is down. */
+	pressed: number | undefined;
 
-	constructor(private readonly roll: HandledRoll) {}
+	constructor(
+		private readonly roll: HandledRoll,
+		private readonly hear: (row: number, on: boolean) => void,
+	) {}
 
-	start(y: number): void {
+	start(y: number, row: number | undefined): void {
 		this.from = y;
+		this.press(row);
 	}
 
-	/** False when no drag goes on. */
-	move(y: number, rowHeight: number): boolean {
+	/** False when no drag goes on. `rowAt`: the row under the pointer. */
+	move(y: number, rowHeight: number, rowAt: () => number | undefined): boolean {
 		if (this.from === undefined) return false;
+		if (!isTouch()) {
+			this.press(rowAt());
+			return true;
+		}
 		const rows = Math.trunc((this.from - y) / rowHeight);
 		if (rows) {
+			this.press(undefined);
 			this.from -= rows * rowHeight;
 			this.roll.scrollRows(rows);
 		}
@@ -48,5 +62,14 @@ export class KeysDrag {
 
 	end(): void {
 		this.from = undefined;
+		this.press(undefined);
+	}
+
+	private press(row: number | undefined): void {
+		const before = this.pressed;
+		if (row === before) return;
+		this.pressed = row;
+		if (before !== undefined) this.hear(before, false);
+		if (row !== undefined) this.hear(row, true);
 	}
 }

@@ -11,8 +11,10 @@ import type { Prompts } from './prompts';
 import { RotateHint } from './rotateHint';
 import type { StatusBar } from './statusBar';
 import type { Tabs } from './tabs';
+import type { Back } from './back';
+import { type Place, ViewHistory } from './viewHistory';
 
-type SongView = 'session' | 'arrangement' | 'code';
+export type SongView = 'session' | 'arrangement' | 'code';
 /** What fills the page: the song, or one other thing over it. */
 export type PhonePart = 'song' | 'devices' | 'mixer' | 'visuals' | 'output' | 'browser' | 'files';
 type Item = { label: string; detail?: string; run: () => void };
@@ -34,6 +36,7 @@ export interface PhoneParts {
 	/** The entries of the page's own: Share, Manual, Settings... */
 	entries: Item[];
 	palette(): void;
+	back: Back;
 }
 
 export class Phone {
@@ -45,6 +48,7 @@ export class Phone {
 	private readonly choice = el('div', 'phone-parts');
 	private readonly shell: HTMLElement;
 	private part: PhonePart = 'song';
+	private readonly views: ViewHistory;
 	/** A view asked for while another kind of file was in front: it shows once the song is. */
 	private wanted: SongView | undefined;
 
@@ -53,6 +57,7 @@ export class Phone {
 		shell: HTMLElement,
 	) {
 		const { host } = parts;
+		this.views = new ViewHistory(parts.back, () => this.place, (place) => this.goTo(place));
 		const top = el('header', 'phone-top');
 		const more = el('button', 'phone-button phone-more');
 		more.innerHTML = iconHtml('more');
@@ -65,7 +70,7 @@ export class Phone {
 		this.save.addEventListener('click', () => host.run('strdltn.saveSong'));
 		// The strip of the song comes first in it (main.ts).
 		top.append(this.name, this.save, more);
-		shell.append(top, this.choice, this.views());
+		shell.append(top, this.choice, this.viewBar());
 		this.shell = shell;
 		this.hint = new RotateHint(shell);
 		// One part of the devices fits; the strips are narrow, so all of them can show.
@@ -86,7 +91,7 @@ export class Phone {
 		void this.drawChoice();
 	}
 
-	private views(): HTMLElement {
+	private viewBar(): HTMLElement {
 		const bar = el('nav', 'phone-views');
 		bar.setAttribute('aria-label', 'Views');
 		const add = (id: 'browser' | 'devices' | 'mixer' | SongView, label: string, run: () => void) => {
@@ -119,6 +124,26 @@ export class Phone {
 		if (this.parts.tabs.activeTab?.kind !== 'song') return undefined;
 		const mode = this.parts.actions.value('strdltn.viewMode');
 		return mode === 'session' || mode === 'arrangement' ? mode : mode ? 'code' : undefined;
+	}
+
+	/** What fills the page, for Back. Unknown while the song in front has not said how it shows. */
+	private get place(): Place | undefined {
+		const { part, mode } = this;
+		if (part !== 'song') return { part };
+		const { activeTab } = this.parts.tabs;
+		return activeTab?.kind === 'song' && !mode ? undefined : { part, tab: activeTab?.id, view: mode };
+	}
+
+	private goTo({ part, tab, view }: Place): boolean {
+		const { tabs, host, show } = this.parts;
+		if (part === 'song' && tab !== undefined && !tabs.all.some(({ id }) => id === tab)) return false;
+		show(part);
+		if (part !== 'song' || tab === undefined) return true;
+		if (tab !== tabs.activeTab?.id) {
+			this.wanted = view;
+			host.post({ type: 'tab', tab, action: 'show' });
+		} else if (view && view !== this.mode) host.run(`strdltn.view.${view}`);
+		return true;
 	}
 
 	private async drawChoice(): Promise<void> {
@@ -157,6 +182,7 @@ export class Phone {
 		const { tabs, host } = this.parts;
 		this.name.textContent = tabs.activeTab?.title ?? 'No file';
 		this.save.hidden = !tabs.activeTab?.unsaved;
+		this.views.changed();
 		const { mode } = this;
 		if (mode && this.wanted) {
 			host.run(`strdltn.view.${this.wanted}`);

@@ -7,7 +7,7 @@
 // Parsed with acorn, with the options of upstream's transpiler, as src/shared/chains.ts does.
 import { readChains, walk } from './chains.ts';
 import { type AstNode as Node, parseSong } from './ast.ts';
-import { type Literal, literalOf, spine } from './callSpine.ts';
+import { type Literal, literalOf, type SpineCall, spine } from './callSpine.ts';
 import { type DrumStrings, drumStringsOf } from './drumStrings.ts';
 import { type Followed, follow, type SharedCode, sharedAt } from './follow.ts';
 import { litCode, offSelectors, partForm, selectorClipTexts } from './partClips.ts';
@@ -132,6 +132,23 @@ export function clipKinds(song: string, model: ReturnType<typeof readChains> = r
 	});
 }
 
+/** The chain of calls of the part whose statement starts at `from`, with what it reads from a const or a helper in place. */
+function partExpression(program: Node, from: number): Node | undefined {
+	const statement = (program.body as Node[]).find((s) => s.start === from);
+	const written = statement && expressionOf(statement);
+	return written && follow(program, written);
+}
+
+/** The calls of part `chain` of the song. Undefined for a part that is no chain of calls. */
+export function partCalls(song: string, chain: number): SpineCall[] | undefined {
+	const code = litCode(song);
+	const model = readChains(code);
+	const from = 'error' in model ? undefined : model.chains[chain]?.from;
+	const program = parseCode(code);
+	const expression = from === undefined || !program ? undefined : partExpression(program, from);
+	return expression && spine(expression);
+}
+
 function parseCode(code: string): Node | undefined {
 	try {
 		return parseSong(code);
@@ -194,10 +211,8 @@ export function readClipSource(song: string, chain: number, clip?: string): Clip
 	const info = model.chains[chain];
 	const program = parseCode(code);
 	if (!info || !program) return undefined;
-	const statement = (program.body as Node[]).find((s) => s.start === info.from);
-	const written = statement && expressionOf(statement);
-	if (!written) return undefined;
-	const expression = follow(program, written);
+	const expression = partExpression(program, info.from);
+	if (!expression) return undefined;
 	const kind = kindOf(code, expression, program);
 	if (!kind) return undefined;
 	const base: ClipSource = { kind, chain, label: info.label, name: info.name, color: info.color, transforms: [] };

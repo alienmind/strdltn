@@ -1,6 +1,6 @@
 // The master plugins of the open songs: what a song's comments say (src/shared/masterChain.ts) goes to the engine that
 // plays it, a plugin's state goes back into the comments, and the messages of its page go both ways.
-import { actions, type Disposable, type Log, notices, type Song, songs } from '#host';
+import { type Disposable, type Log, notices, type Song, songs } from '#host';
 import { type ChainPlugin, nextSlot, readChain, removePluginEdits, setPluginEdits } from '../../shared/masterChain';
 import type { FromPlugins, InstalledPlugin, ToPlugins } from '../../shared/plugins';
 import type { TextEdit } from '../../shared/songHeader';
@@ -22,6 +22,8 @@ export interface MasterPluginsDeps {
 	library: PluginLibrary;
 	windows: PluginWindows;
 	output: Log;
+	/** A song has a plugin that is not installed here: the user is told, once for each song. */
+	missing(plugin: ChainPlugin): void;
 }
 
 const EMPTY: ToPlugins = { type: 'plugins', chain: [], open: [] };
@@ -173,15 +175,13 @@ export class MasterPlugins implements Disposable {
 	}
 
 	private tellMissing(document: Song): void {
-		for (const { id, name } of readChain(document.text)) {
+		for (const plugin of readChain(document.text)) {
+			const { id, name } = plugin;
 			const key = `${document.key} ${id}`;
 			if (this.deps.library.find(id) || this.told.has(key)) continue;
 			this.told.add(key);
 			this.deps.output.line(`plugins: ${name} (${id}) is on the master of ${document.name} and is not installed`);
-			const add = 'Add a Plugin...';
-			void notices.tell(`strdltn: this song has the master plugin "${name}" (${id}), which is not installed here. The song plays without it.`, add).then((choice) => {
-				if (choice === add) void actions.run('strdltn.plugins.add');
-			});
+			this.deps.missing(plugin);
 		}
 	}
 

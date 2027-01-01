@@ -1,7 +1,7 @@
 // The master plugins made and wired, and their commands: add one from a file, from the workspace's plugins/ folder or from
 // an address; put it on the song and open its window; take it off.
 import { actions, type Choice, desk, disk, type Disposable, notices, project, type Song, texts } from '#host';
-import { readChain } from '../../shared/masterChain';
+import { type ChainPlugin, readChain } from '../../shared/masterChain';
 import { accessOf, type InstalledPlugin } from '../../shared/plugins';
 import type { Parts } from '../parts';
 import { MasterPlugins } from './host';
@@ -15,8 +15,8 @@ const heading = (label: string): Entry => ({ label, heading: true });
 export function setupPlugins(p: Parts): Disposable[] {
 	const library = new PluginLibrary(p.output);
 	const windows = new PluginWindows(library, p.output);
-	p.plugins = new MasterPlugins({ sessions: p.sessions, library, windows, output: p.output });
 	const commands = new PluginCommands(p, library);
+	p.plugins = new MasterPlugins({ sessions: p.sessions, library, windows, output: p.output, missing: (plugin) => void commands.offer(plugin) });
 	p.pluginCommands = commands;
 	p.pluginLibrary = library;
 	p.pluginWindows = windows;
@@ -79,7 +79,22 @@ export class PluginCommands {
 		if (address && allowedAddress(address)) await this.install(() => this.library.addAddress(address));
 	}
 
-	/** Installs a plugin and offers to put it on the song in front. */
+	/** A song asks for a plugin that is not installed: one of the catalog is a click away, another needs its file or address. */
+	async offer({ id, name }: ChainPlugin): Promise<void> {
+		const known = await this.p.pluginMarket.find(id);
+		const without = `strdltn: this song has the master plugin "${name}", which is not installed here. The song plays without it.`;
+		if (!known) {
+			const add = 'Add a Plugin...';
+			if ((await notices.tell(`${without} It is not in our catalog (${id}).`, add)) === add) await this.add();
+			return;
+		}
+		const access = accessOf(known.features);
+		if (access.length && awayFromComputer()) return void notices.tell(`${without} It uses ${accessText(access)}, which works in VS Code on your own computer.`);
+		const install = 'Install';
+		if ((await notices.tell(without, install)) === install) await this.install(() => this.p.pluginMarket.install(id));
+	}
+
+	/** Installs a plugin and offers to put it on the song in front, or to open it when the song has it already. */
 	async install(get: () => Promise<InstalledPlugin>): Promise<void> {
 		let plugin: InstalledPlugin;
 		try {
@@ -88,8 +103,9 @@ export class PluginCommands {
 			void notices.fail(`strdltn: the plugin was not added: ${(error as Error).message}`);
 			return;
 		}
-		const use = 'Put on This Song';
-		const choice = await notices.tell(`strdltn: ${plugin.name} ${plugin.version} is installed.`, ...(this.song() ? [use] : []));
+		const document = this.song();
+		const use = document && readChain(document.text).some(({ id }) => id === plugin.id) ? 'Open Its Window' : 'Put on This Song';
+		const choice = await notices.tell(`strdltn: ${plugin.name} ${plugin.version} is installed.`, ...(document ? [use] : []));
 		if (choice === use) await this.use(plugin);
 	}
 
@@ -107,7 +123,7 @@ export class PluginCommands {
 	private async allowed(plugin: InstalledPlugin): Promise<boolean> {
 		const access = accessOf(plugin.features);
 		if (!access.length) return true;
-		if (desk.about.remote || desk.about.ui === 'Web') {
+		if (awayFromComputer()) {
 			void notices.warn(`strdltn: ${plugin.name} uses ${accessText(access)}. That works only in VS Code on your own computer, not in a remote or web window.`);
 			return false;
 		}
@@ -119,6 +135,9 @@ export class PluginCommands {
 		return true;
 	}
 }
+
+/** In a browser or a remote window there is no camera for a plugin. */
+const awayFromComputer = (): boolean => !!desk.about.remote || desk.about.ui === 'Web';
 
 const accessText = (access: string[]): string => access.map((name) => (name === 'camera' ? 'your camera' : 'a picture of your screen')).join(' and ');
 

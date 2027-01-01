@@ -72,7 +72,7 @@ function firmwareActions(p: Parts) {
 		emuWasmFile: () => p.market.emuWasmFile().catch(() => undefined),
 		wantFirmware: () => {
 			p.market.want();
-			p.pluginMarket.want();
+			void p.pluginMarket.want();
 		},
 		openGallery: (tab?: Parameters<NonNullable<BrowserActions['openGallery']>>[0]) => p.gallery.open(tab),
 	} satisfies Partial<BrowserActions>;

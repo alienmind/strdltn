@@ -14,7 +14,7 @@ export class PluginMarket implements Disposable {
 	private catalog: CatalogPlugin[] = [...PLUGINS];
 	private readonly file: Place;
 	private readonly subscription: Disposable;
-	private wanted = false;
+	private loading?: Promise<void>;
 
 	constructor(
 		private readonly parts: { output: Log; library: PluginLibrary; browser: BrowserView; previews: FirmwarePreviews },
@@ -25,15 +25,20 @@ export class PluginMarket implements Disposable {
 	}
 
 	/** Plugins came into sight: the catalog is read, and the pictures. Once a session. */
-	want(): void {
-		if (this.wanted) return;
-		this.wanted = true;
-		void this.load();
+	want(): Promise<void> {
+		return (this.loading ??= this.load());
+	}
+
+	/** The plugin with this id, if it is one we can install. */
+	async find(id: string): Promise<CatalogPlugin | undefined> {
+		await this.want();
+		return this.catalog.find((entry) => entry.id === id);
 	}
 
 	/** Downloads a plugin of the catalog; a file with another hash is refused. */
 	async install(id: string): Promise<InstalledPlugin> {
-		const plugin = this.catalog.find((entry) => entry.id === id);
+		// The address of our own catalog, which a web page may read: the one of a release on GitHub it may not.
+		const plugin = await this.find(id);
 		if (!plugin) throw new Error(`${id} is not in the catalog`);
 		return this.parts.library.addAddress(plugin.url, plugin.sha256);
 	}
@@ -49,7 +54,7 @@ export class PluginMarket implements Disposable {
 	private async load(): Promise<void> {
 		this.catalog = mergePlugins(PLUGINS, readPluginCatalog(await this.read()));
 		this.push();
-		await this.parts.previews.want(this.catalog.flatMap(({ id, image }) => (image ? [{ itemId: `plugin:${id}`, key: previewKey(`thumb:${image}`), imageUrl: image }] : [])));
+		void this.parts.previews.want(this.catalog.flatMap(({ id, image }) => (image ? [{ itemId: `plugin:${id}`, key: previewKey(`thumb:${image}`), imageUrl: image }] : [])));
 	}
 
 	/** The kept copy while it is a day old at most, or when there is no network. */

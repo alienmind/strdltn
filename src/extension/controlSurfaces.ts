@@ -1,7 +1,7 @@
 // Control surfaces on the song in front: pads launch and stop through the same calls as a click in the Clips view, faders
 // move the gains as a drag in the Faders view does. On unless `strdltn.experimental.controlSurfaces` is off. What a device's
 // messages mean and what its lights show is in src/shared/controlSurface/.
-import { desk, type Disposable, notices, settings, type Song } from '#host';
+import { actions, desk, type Disposable, notices, settings, type Song } from '#host';
 import type { SurfaceHost, SurfaceRack } from '../shared/controlSurface/controller';
 import type { Level } from '../shared/controlSurface/levels';
 import type { MenuHand } from '../shared/controlSurface/menuHand';
@@ -126,9 +126,9 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 
 	/** What the screen of a Push shows. */
 	private screenView(): ScreenView {
-		const session = this.session();
-		if (!session) return { kind: 'text', title: '[str]dltn Live[code]', line: 'Open a song' };
 		if (this.menu.open) return menuPage(this.menu.open);
+		const session = this.session();
+		if (!session) return { kind: 'text', title: '[str]dltn Live[code]', line: 'Press Sets to open a song' };
 		const ring = this.rings().find(({ name }) => isPush(name)) ?? { column: 0 };
 		const frame = { session, ring, selected: this.selectedPart(), fingers: this.fingers };
 		return this.p.surfaceDevices.screen(frame) ?? levelsPage(frame, (column) => this.level(column));
@@ -181,7 +181,8 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 		this.p.arrangement.receive({ type: 'launchClip', chain: column, row, ...(press === 'stop' ? {} : press) });
 	}
 
-	transport(action: 'play' | 'stop' | 'undo' | 'redo'): void {
+	transport(action: 'play' | 'stop' | 'undo' | 'redo' | 'save'): void {
+		if (action === 'save') return void actions.run('strdltn.surface.save', this.p.mixer.front()?.place);
 		this.p.mixer.control({ type: 'transport', action });
 	}
 

@@ -6,6 +6,7 @@ import './theme.css';
 import './page.css';
 import './neonKey.css';
 import './phone.css';
+import './pushOnly.css';
 import { closePages } from './dialog';
 import { el } from '../ui/dom';
 import { showMenuUnder } from '../ui/menu';
@@ -30,6 +31,8 @@ import { Rail, type RailKey } from './rail';
 import { redraw } from './redraw';
 import { openSettings } from './settingsDialog';
 import { openShare } from './shareDialog';
+import { PushOnly } from './pushOnly';
+import { isPushOnly } from './pushOnlyAddress';
 import { PushDisplay } from './pushDisplay';
 import { StatusBar } from './statusBar';
 import { Tabs } from './tabs';
@@ -38,6 +41,9 @@ import { fromAddress, fromLightEditor, sharedSong, taken } from './visit';
 import { VisualsPanel } from './visualsPanel';
 
 const BROWSER = 'strdltn.browser';
+const PUSH_COMMAND = 'strdltn.virtualSurface';
+/** The view that command opens. */
+const PUSH_VIEW = 'strdltn.virtualSurface';
 const CODE_KEYS = /^strdltn\.(editor\.|view\.(back|forward)$)/;
 const PANEL: readonly DockView[] = ['strdltn.devices', 'strdltn.mixer', 'strdltn.visuals', 'output'];
 /** The context keys that are true while a view is in a tab of its own. */
@@ -68,6 +74,8 @@ class WebEditor {
 	/** The tab in front. */
 	private front: number | undefined;
 	private phone: Phone | undefined;
+	/** The page is a Push and nothing else. */
+	private readonly pushOnly = isPushOnly(location) ? new PushOnly() : undefined;
 	private readonly back = new Back(() => this.frame.small, () => this.shownPart);
 
 	start(): void {
@@ -101,6 +109,7 @@ class WebEditor {
 			part('starting').remove();
 			// The host registers its views in the same turn, so they are there when this arrives.
 			this.arranged();
+			if (this.pushOnly) this.host.run(PUSH_COMMAND);
 			void this.app.keepFiles();
 		});
 		host.on('failed', ({ message }) => this.failed(message));
@@ -132,6 +141,11 @@ class WebEditor {
 	}
 
 	private place(mounted: Parameters<Tabs['place']>[0], root: HTMLElement): void {
+		if (this.pushOnly && mounted.view === PUSH_VIEW) {
+			this.pushOnly.show(root);
+			this.views.setShown(root, true);
+			return;
+		}
 		// The Devices or the Faders in a tab of their own come as a panel.
 		const view = mounted.place === 'view' ? dockViewOf(mounted.view) : undefined;
 		if (view) this.frame.pane(view).replaceChildren(root);
@@ -212,10 +226,13 @@ class WebEditor {
 		// The frame calls this while the page is made, before the parts it needs are.
 		if (!this.running) return;
 		const { frame, host, views } = this;
-		for (const view of ['browser', 'strdltn.devices', 'strdltn.mixer'] as const) {
+		// The Devices last: a control surface shows the view that came last.
+		for (const view of ['browser', 'strdltn.mixer', 'strdltn.devices'] as const) {
 			const shown = frame.shows(view);
 			views.setShown(frame.pane(view).querySelector<HTMLElement>('.view') ?? undefined, shown);
-			host.post({ type: 'sight', view: view === 'browser' ? BROWSER : view, visible: shown });
+			// The Push has them on its display, so what they read has to go on.
+			const read = shown || (!!this.pushOnly && view !== 'browser');
+			host.post({ type: 'sight', view: view === 'browser' ? BROWSER : view, visible: read });
 		}
 		this.visuals.setShown(frame.shows('strdltn.visuals'));
 		for (const name of ['browser', 'files'] as const) this.rail.light(name, frame.shows(name));

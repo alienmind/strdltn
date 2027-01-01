@@ -30,7 +30,7 @@ const VIEWS: Record<SurfaceView, number> = { devices: 110, faders: 112 };
  * The buttons of Push 3 that Ableton's manual for Push 2 does not have; the numbers are those of DrivenByMoss, expected and
  * not seen on the device. Push 2 has two buttons for the one with the plus.
  */
-const BUTTONS: Record<PlainButton, number> = { add: 32, swap: 33, undo: 119, notes: 50, session: 51, record: 86 };
+const BUTTONS: Record<PlainButton, number> = { add: 32, swap: 33, sets: 80, save: 82, undo: 119, notes: 50, session: 51, record: 86 };
 const ADD_ON_PUSH_2 = [52, 53];
 const JOG = { turn: 70, press: 94, left: 93, right: 95, middle: 91 };
 const STEPS: Record<MoveDirection, { columns: number; rows: number }> = {
@@ -99,6 +99,10 @@ function readPlain(controller: number): SurfaceAction | undefined {
 			return { type: 'move', ...STEPS.down, whole: true };
 		case BUTTONS.swap:
 			return { type: 'menu', which: 'swap' };
+		case BUTTONS.sets:
+			return { type: 'menu', which: 'sets' };
+		case BUTTONS.save:
+			return { type: 'save' };
 		case BUTTONS.notes:
 			return { type: 'pads', mode: 'notes' };
 		case BUTTONS.session:

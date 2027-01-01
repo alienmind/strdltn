@@ -60,7 +60,7 @@ export interface SurfaceHost {
 	launchScene(section: number): void;
 	/** A part loops a section or a clip from the next boundary, or stops there. `row`: the cell that was pressed. */
 	launchPart(column: number, press: Exclude<CellPress, 'code' | 'empty'>, row: number): void;
-	transport(action: 'play' | 'stop' | 'undo' | 'redo'): void;
+	transport(action: 'play' | 'stop' | 'undo' | 'redo' | 'save'): void;
 	level(column: number): Level;
 	setLevel(column: number, value: number): void;
 	/** Where a fader is that waits for its level, for the Faders view; undefined once it has it. */
@@ -138,7 +138,7 @@ export class SurfaceController {
 	refresh(): void {
 		const session = this.host.session();
 		if (session) this.keepRing(session);
-		const lights = session ? this.withMenu(this.withRack(session, this.withPads(session, surfaceLights(session, this.ringNow, beatOf(session, this.now()))))) : [];
+		const lights = session ? this.withMenu(this.withRack(session, this.withPads(session, surfaceLights(session, this.ringNow, beatOf(session, this.now()))))) : this.withMenu([]);
 		const messages = lights.flatMap((light) => this.changed(light));
 		messages.push(...this.screen(session));
 		if (messages.length) this.send(messages);
@@ -156,7 +156,7 @@ export class SurfaceController {
 		if (!menu || this.profile.levels !== 'encoders') return lights;
 		const on: Partial<Record<PlainButton, boolean>> = { notes: !!rack?.notes, session: !rack?.notes, record: !!rack?.recording };
 		if (menu.open) on[menu.open.which] = true;
-		const buttons = (['add', 'swap', 'undo', 'notes', 'session', 'record'] as const).map((name): Light => ({ target: { kind: 'button', name }, color: { hex: name === 'record' ? '#ff0000' : '#ffffff', dim: !on[name] } }));
+		const buttons = (['add', 'swap', 'sets', 'save', 'undo', 'notes', 'session', 'record'] as const).map((name): Light => ({ target: { kind: 'button', name }, color: { hex: name === 'record' ? '#ff0000' : '#ffffff', dim: !on[name] } }));
 		const own = menu.lights();
 		return [...(own.length ? lights.filter(({ target }) => target.kind !== 'device' && target.kind !== 'lower') : lights), ...own, ...buttons];
 	}
@@ -224,8 +224,9 @@ export class SurfaceController {
 		if (action.type === 'hold' && !action.on) return void this.held.delete(action.key);
 		if (action.type === 'shown') return this.repaint();
 		const session = this.host.session();
-		if (!session) return this.host.say('open a song first');
+		// Before the song is asked for: Sets opens one.
 		if (this.host.menu?.act(action)) return this.refresh();
+		if (!session) return this.host.say('open a song first');
 		switch (action.type) {
 			case 'pad':
 				if (this.host.rack && this.notes.press(this.host.rack, action.column, action.row)) return this.refresh();
@@ -250,6 +251,8 @@ export class SurfaceController {
 				return this.host.transport(action.action === 'toggle' ? (session.playing ? 'stop' : 'play') : action.action);
 			case 'undo':
 				return this.host.transport(this.shift ? 'redo' : 'undo');
+			case 'save':
+				return this.host.transport('save');
 			case 'fader':
 				return this.level(session, action);
 			case 'encoder':

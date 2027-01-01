@@ -5354,6 +5354,12 @@ on a canvas with the code that draws for the USB display, so both show the same 
 a function that mounts itself and gives back `lights` and `screen` (`src/surface/skin.ts`). A mouse has one pointer, so a right click keeps a button down
 until the next right click: Mute, Shift and Delete need a second hand.
 
+**A page that is a Push alone.** `src/web/pushOnly.ts`, at an address that starts with `push.` or with `?push` (`pushOnlyAddress.ts`): the same web page with
+the view of the virtual Push in a layer over it. The host runs `strdltn.virtualSurface` when it is ready, and the page puts that view in the layer, not in the tabs, so it stays in
+front whichever song opens. The Devices and the Faders are behind the layer: the page still tells the host that they are in sight, because the display reads what they show. The page starts with a cover: full
+screen, sound and the wake lock (`navigator.wakeLock`) each wait for a tap. The Sets button (CC 80) opens the menu of songs (`songTree`), Save (CC 82) is `strdltn.surface.save`; both
+numbers are those of DrivenByMoss, expected and not seen on the device.
+
 `pnpm surface:probe` tries a device with neither: it lights a test picture and prints each control as the profile reads it.
 
 ## Sliders on knobs

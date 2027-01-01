@@ -4,7 +4,7 @@
 
 const COUNTER = 'https://strdltn.goatcounter.com/count';
 /** Our own addresses only. A copy of the page on another server counts nothing, and neither does localhost. */
-const PAGES: Readonly<Record<string, string>> = { 'livecode.strdltn.com': '/livecode', 'play.strdltn.com': '/play' };
+const PAGES: Readonly<Record<string, string>> = { 'livecode.strdltn.com': '/livecode', 'play.strdltn.com': '/play', 'push.strdltn.com': '/push' };
 const CODE_LENGTH = 10;
 
 /** The first characters of the SHA-256 of a song, in hex. */

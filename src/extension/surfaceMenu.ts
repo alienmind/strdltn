@@ -5,7 +5,7 @@ import { addLine, addPart, swapSound } from '../shared/addPart';
 import type { PartEdit } from '../shared/partMove';
 import { type CatalogItem, soundCode } from '../shared/catalog';
 import { readClipSource } from '../shared/clip';
-import { type AddChoice, type AddEntry, addTree, swapTree } from '../shared/controlSurface/addTree';
+import { type AddChoice, type AddEntry, addTree, songTree, swapTree } from '../shared/controlSurface/addTree';
 import { type MenuDeps, MenuHand } from '../shared/controlSurface/menuHand';
 import { readChains } from '../shared/chains';
 import { songParts } from '../shared/songParts';
@@ -19,6 +19,7 @@ const STAR = 1;
 
 const nameOf = (choice: AddChoice, items: readonly CatalogItem[]): AddEntry => {
 	if (choice.type === 'effect') return { label: choice.kind, choice };
+	if (choice.type === 'newSong') return { label: 'New song', choice };
 	const item = items.find(({ id }) => id === choice.item);
 	return { label: choice.type === 'part' ? ((choice.part.kind === 'drums' ? choice.part.bank : choice.part.sound) ?? 'Strudel drums') : (item?.label ?? choice.item), choice };
 };
@@ -32,6 +33,7 @@ class SurfaceMenuHost implements MenuDeps {
 	) {}
 
 	tree: MenuDeps['tree'] = (which) => {
+		if (which === 'sets') return { title: 'Songs', entries: songTree(this.p.browser.all()) };
 		const song = this.p.mixer.front();
 		if (!song) return { refused: 'open a song first' };
 		const items = this.p.browser.all();
@@ -47,6 +49,8 @@ class SurfaceMenuHost implements MenuDeps {
 	};
 
 	apply: MenuDeps['apply'] = (choice, which) => {
+		if (choice.type === 'newSong') return void this.p.browser.newTrack(undefined, false);
+		if (choice.type === 'song') return void this.p.browser.handle({ type: 'open', id: choice.item });
 		const song = this.p.mixer.front();
 		if (!song) return;
 		if (which === 'swap') return this.swap(song, choice);

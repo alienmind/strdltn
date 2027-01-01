@@ -1,0 +1,75 @@
+// The page as a Push and nothing else, for a tablet: the virtual Push over the whole page, full screen, with the editor behind it.
+// Its buttons open and save songs, so nothing else is needed. At push.strdltn.com, or with ?push at the end of any address of the editor.
+import { el } from '../ui/dom';
+
+const STEPS: readonly [button: string, what: string][] = [
+	['Sets', 'the first button at the top left: a new song, yours, and the demos'],
+	['+', 'a drum kit, an instrument, or an effect for the part in front'],
+	['Note', 'the pads play the part, with the steps of a drum above them'],
+	['Play', 'at the bottom left'],
+];
+
+export class PushOnly {
+	private readonly root = el('div', 'push-only');
+	private readonly place = this.root.appendChild(el('div', 'push-only-place'));
+	private readonly corner = this.root.appendChild(el('div', 'push-only-corner'));
+	private readonly back = el('button', 'push-only-back', 'Push');
+	private awake: WakeLockSentinel | undefined;
+
+	constructor() {
+		const full = this.corner.appendChild(el('button', undefined, 'Full screen'));
+		full.hidden = !document.documentElement.requestFullscreen;
+		full.addEventListener('click', () => this.fill());
+		const editor = this.corner.appendChild(el('button', undefined, 'Editor'));
+		editor.title = 'The code and all the other views of the same song';
+		editor.addEventListener('click', () => this.set(false));
+		this.back.addEventListener('click', () => this.set(true));
+		document.addEventListener('fullscreenchange', () => this.root.classList.toggle('full', !!document.fullscreenElement));
+		// The browser lets the lock go when the page is out of sight.
+		document.addEventListener('visibilitychange', () => this.awake && !document.hidden && void this.stayAwake());
+		document.body.append(this.root, this.back);
+		this.set(true);
+		this.welcome();
+	}
+
+	/** The view of the Push, once the host has made it. */
+	show(root: HTMLElement): void {
+		this.place.replaceChildren(root);
+	}
+
+	private set(on: boolean): void {
+		this.root.hidden = !on;
+		this.back.hidden = on;
+		if (!on && document.fullscreenElement) void document.exitFullscreen();
+	}
+
+	/** Full screen and sound both wait for a tap, so the page starts with one. */
+	private welcome(): void {
+		const cover = this.root.appendChild(el('div', 'push-only-welcome'));
+		const box = cover.appendChild(el('div'));
+		box.append(el('h1', undefined, '[str]dltn Live[code]'), el('p', undefined, 'Make a track on a virtual Push. What you play is written as Strudel code.'));
+		const list = box.appendChild(el('dl'));
+		for (const [button, what] of STEPS) list.append(el('dt', undefined, button), el('dd', undefined, what));
+		const start = box.appendChild(el('button', 'push-only-start', 'Start'));
+		start.addEventListener('click', () => {
+			cover.remove();
+			this.fill();
+			void this.stayAwake();
+		});
+		box.append(el('p', 'push-only-note', 'Your songs stay in this browser. Push is a trademark of Ableton AG. This page is not made by Ableton.'));
+	}
+
+	private fill(): void {
+		// Without it the page still works, in the window of the browser.
+		document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch((error: unknown) => console.warn('no full screen:', error));
+	}
+
+	/** A screen that goes dark in the middle of a song stops the hand. */
+	private async stayAwake(): Promise<void> {
+		try {
+			this.awake = await navigator.wakeLock?.request('screen');
+		} catch (error) {
+			console.warn('the screen may go dark:', error);
+		}
+	}
+}

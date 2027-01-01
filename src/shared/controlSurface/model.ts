@@ -8,11 +8,11 @@ import type { SurfaceView } from './viewFront.ts';
 /** A button that changes what another control does while it is held. */
 export type HoldKey = 'mute' | 'delete' | 'stop';
 
-/** The buttons that open a menu: what to add, and what to play a part with in place of its sound. */
-export type MenuButton = 'add' | 'swap';
+/** The buttons that open a menu: what to add, what to play a part with in place of its sound, and which song to play. */
+export type MenuButton = 'add' | 'swap' | 'sets';
 
 /** A button with a light and no other meaning to the rules of the lights. */
-export type PlainButton = MenuButton | 'undo' | 'notes' | 'session' | 'record';
+export type PlainButton = MenuButton | 'save' | 'undo' | 'notes' | 'session' | 'record';
 
 /** What a hand did. Columns and rows count from the top left pad. */
 export type SurfaceAction =
@@ -57,6 +57,7 @@ export type SurfaceAction =
 	| { type: 'enter' }
 	| { type: 'back' }
 	| { type: 'undo'; redo?: boolean }
+	| { type: 'save' }
 	/** The pads show the Session again (after a drum or a custom mode of the device): the lights have to be sent again. */
 	| { type: 'shown' };
 

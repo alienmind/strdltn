@@ -1,0 +1,16 @@
+/* The page as a Push and nothing else: over the editor, under its notices and dialogs. */
+.push-only { position: fixed; inset: 0; z-index: 50; background: var(--vscode-editor-background); color: var(--vscode-foreground); font: var(--vscode-font-size) var(--strdltn-font); touch-action: none; overscroll-behavior: none; }
+.push-only[hidden], .push-only-back[hidden], .push-only-corner button[hidden] { display: none; }
+.push-only-place, .push-only-place > .view { position: absolute; inset: 0; }
+.push-only-corner { position: absolute; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); display: flex; flex-direction: column; gap: 8px; }
+.push-only.full .push-only-corner { display: none; }
+.push-only-corner button, .push-only-back { min-height: 36px; padding: 0 12px; border: 1px solid var(--vscode-panel-border); border-radius: 6px; background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); font: inherit; cursor: pointer; }
+.push-only-back { position: fixed; z-index: 50; right: 14px; bottom: 34px; font: var(--vscode-font-size) var(--strdltn-font); }
+.push-only-welcome { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; overflow: auto; background: color-mix(in srgb, var(--vscode-editor-background) 88%, transparent); touch-action: auto; }
+.push-only-welcome > div { max-width: 480px; font-size: 15px; line-height: 1.5; }
+.push-only-welcome h1 { margin: 0 0 8px; font-size: 26px; font-weight: 600; }
+.push-only-welcome dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 18px 0; }
+.push-only-welcome dt { font-weight: 600; }
+.push-only-welcome dd { margin: 0; }
+.push-only-start { width: 100%; min-height: 52px; border: 0; border-radius: 8px; background: var(--vscode-button-background); color: var(--vscode-button-foreground); font: inherit; font-size: 18px; font-weight: 600; cursor: pointer; }
+.push-only-note { opacity: .7; font-size: 12px; }

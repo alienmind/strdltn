@@ -714,6 +714,9 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
   one you played above them. **Octave** moves the notes up and down. **Session** brings the clips back. **Record** records into the part. **Undo** takes back the last change; with Shift it puts it back.
 - **No Push?** The command **strdltn: Virtual Push** opens one in a tab, with its screen. Click its buttons and pads, drag an encoder up or down or turn the mouse wheel over it.
   Right-click a button to keep it held, such as Mute, Shift or Delete, and again to let it go. The setting `strdltn.virtualSurface.skin` changes it to plain buttons with names.
+- **Push alone, on a tablet.** [push.strdltn.com](https://push.strdltn.com) is the web version as a Push and nothing else, in full screen after the first tap. **Sets** (the first button at the top left) makes a new song or
+  opens one of yours, a demo or an example; **Save** keeps a demo you changed as a song of yours. **Editor** shows the code and all other views, and **Push** there goes back. Its songs are kept in
+  that browser for that address, apart from those of livecode.strdltn.com; to move them use **Download all** in Files. Any address of the web version does the same with `?push` at its end.
 - **Push's screen** shows the menu, the picked device or the levels. In VS Code it needs nothing. On the web it works in Chrome and Edge: click
   "Push screen" in the status line once and pick the device.
 
@@ -1085,7 +1088,7 @@ this manual. From the project's source, `pnpm web` builds it and serves it at ht
 - **Sounds that are not in the link.** Your own samples, firmwares and MIDI parts stay with you. Share lists each with the parts and
   lines that use it (a click goes there) and asks what plays instead: a synth, a sound you type, or the part muted. Your song is not
   changed.
-- **What we count.** On livecode.strdltn.com and play.strdltn.com, that the page was opened, with
+- **What we count.** On livecode.strdltn.com, play.strdltn.com and push.strdltn.com, that the page was opened, with
   [GoatCounter](https://www.goatcounter.com/help/privacy) and without cookies. For a song from a link we also count a short code made
   from it, to see how often a track is opened. The song itself is not sent. A copy of the page on another server counts nothing.
 - **Only in VS Code:** the native editor and its stage, plugins on the master, Run Native and flashing for the FM-1, copies of

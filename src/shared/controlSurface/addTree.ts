@@ -9,7 +9,7 @@ import type { RackAddable } from '../rack/types.ts';
 import type { MenuEntry } from './menu.ts';
 
 /** `item`: what the preview plays, an item of the Browser. */
-export type AddChoice = { item?: string } & ({ type: 'part'; part: NewPart } | { type: 'line'; item: string } | { type: 'effect'; kind: string });
+export type AddChoice = { item?: string } & ({ type: 'part'; part: NewPart } | { type: 'line'; item: string } | { type: 'effect'; kind: string } | { type: 'song'; item: string } | { type: 'newSong' });
 export type AddEntry = MenuEntry<AddChoice>;
 
 export interface AddSource {
@@ -105,6 +105,15 @@ export function addTree({ items, favorites, recent, part }: AddSource): AddEntry
 		...(starred.length ? [{ label: 'Favorites', detail: 'What has the star in the Browser', entries: () => starred.map(line) }] : []),
 		...(recent.length ? [{ label: 'Recent', detail: 'What you added last', entries: () => [...recent] }] : []),
 	];
+}
+
+/** Behind Sets: a new song, and the songs of the Browser, the user's own first. */
+export function songTree(items: readonly CatalogItem[]): AddEntry[] {
+	const songs = items.filter((item) => item.kind === 'song');
+	const song = (item: CatalogItem): AddEntry => ({ label: item.label, detail: [item.label, item.detail].filter(Boolean).join(', '), choice: { type: 'song', item: item.id } });
+	const own = songs.filter(({ place }) => place === 'project');
+	const groups = grouped(songs.filter(({ place }) => place !== 'project'), ({ group }) => group, song);
+	return [{ label: 'New song', detail: 'A file of your own with a kick', choice: { type: 'newSong' } }, ...(own.length ? [{ label: 'Your songs', detail: `${own.length} to choose from`, entries: () => own.map(song) }] : []), ...groups];
 }
 
 /** Behind Swap: another kit for a drum part, another sound for a melody. */

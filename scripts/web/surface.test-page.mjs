@@ -4,10 +4,33 @@ import { until } from './chrome.mjs';
 const SONG = `setcpm(120/4)
 $bass: note("c2 eb2").s("sawtooth").lpf(600)
 `;
-/** The numbers of Push's buttons: +, the first one under the display. */
-const [ADD, FIRST] = [32, 20];
+/** The numbers of Push's buttons: +, Sets, the first one under the display. */
+const [ADD, SETS, FIRST] = [32, 80, 20];
 const SONG_TAB = '.tab .tab-name[title="test/first.strudel"]';
 const control = (number) => `document.querySelector('.push [data-cc="${number}"]')`;
+
+/** The buttons are in an SVG, which has no click of its own. */
+const pressed = (js, number) => js(`(() => { const node = ${control(number)}; const event = { bubbles: true, cancelable: true, pointerId: 5, button: 0 }; node.dispatchEvent(new PointerEvent('pointerdown', event)); window.dispatchEvent(new PointerEvent('pointerup', event)); })()`);
+
+/** The page with ?push: a Push over everything, which opens its songs by itself. Leaves that page open. */
+export async function testPushOnly({ js, click, shot }, base, { start, text, shows, check }) {
+	await start(`${base}?push`);
+	check('with ?push the page is a Push', await shows('the Push', `!!document.querySelector('.push-only .push .pad.lit')`, 15_000));
+	check('over all the rest', await js(`!!document.elementFromPoint(20, 20).closest('.push-only')`));
+	await shot('web-push-only-start');
+	await click('.push-only-start');
+	check('Start takes the cover away', await shows('no cover', `!document.querySelector('.push-only-welcome')`));
+	const songs = await js(`document.querySelectorAll('.tab').length`);
+	await pressed(js, SETS);
+	await shows('the songs', `${control(SETS)}.matches('.lit:not(.dim)')`);
+	await shot('web-push-only');
+	await pressed(js, FIRST);
+	check('Sets makes a new song', await shows('one more tab', `document.querySelectorAll('.tab').length === ${songs + 1}`), await js(`[...document.querySelectorAll('.tab')].map((one) => one.textContent).join()`));
+	check('and the Push stays in front', await js(`!!document.elementFromPoint(20, 20).closest('.push-only')`));
+	check('with the new song', await until('its text', async () => (await text()).includes('$kick')).then(() => true, () => false));
+	await click('.push-only-corner button:last-child');
+	check('Editor shows the code', await shows('the editor', `!document.elementFromPoint(20, 20).closest('.push-only')`));
+}
 
 /** Overwrites the song in front and puts it back. */
 export async function testSurface({ js, click, shot, type }, { text, replaceText, shows, check, press }) {
@@ -20,8 +43,7 @@ export async function testSurface({ js, click, shot, type }, { text, replaceText
 	await press('Enter', 'Enter');
 	check('the virtual Push opens with its pads lit', await shows('the Push', `!!document.querySelector('.push .pad.lit')`, 10_000));
 	check('with its display', await js(`(() => { const canvas = document.querySelector('.push canvas'); return canvas.width > 0 && canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some((value, i) => i % 4 < 3 && value > 100); })()`));
-	// The buttons are in an SVG, which has no click of its own.
-	const hit = (number) => js(`(() => { const node = ${control(number)}; const event = { bubbles: true, cancelable: true, pointerId: 5, button: 0 }; node.dispatchEvent(new PointerEvent('pointerdown', event)); window.dispatchEvent(new PointerEvent('pointerup', event)); })()`);
+	const hit = (number) => pressed(js, number);
 	await hit(ADD);
 	check('the plus lights up with its menu', await shows('the menu', `${control(ADD)}.matches('.lit:not(.dim)')`));
 	await shot('web-virtual-push');

@@ -135,7 +135,7 @@ export class MenuHand {
 			return true;
 		}
 		// Swap stays, to hear the next one in its place.
-		if (this.which === 'add') this.close();
+		if (this.which !== 'swap') this.close();
 		this.deps.apply(choice, this.which);
 		return true;
 	}

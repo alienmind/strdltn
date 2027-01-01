@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { soundItems } from '../catalog.ts';
-import { type AddChoice, addTree, swapTree } from './addTree.ts';
+import { type CatalogItem, soundItems } from '../catalog.ts';
+import { type AddChoice, addTree, songTree, swapTree } from './addTree.ts';
 import { SurfaceController, type SurfaceHost } from './controller.ts';
 import { type MenuEntry, SurfaceMenu } from './menu.ts';
 import { MenuHand } from './menuHand.ts';
@@ -70,7 +70,7 @@ function onPush(entries: MenuEntry<AddChoice>[]) {
 	const calls: string[] = [];
 	const menu = new MenuHand({
 		tree: (which) => (which === 'add' ? { title: 'Add', entries } : { title: 'Swap', entries }),
-		apply: (choice, which) => void calls.push(`${which} ${choice.type === 'effect' ? choice.kind : choice.item}`),
+		apply: (choice, which) => void calls.push(`${which} ${choice.type === 'effect' ? choice.kind : choice.type === 'newSong' ? 'new' : choice.item}`),
 		preview: (item) => void calls.push(`hear ${item}`),
 		say: (text) => void calls.push(text),
 	});
@@ -141,6 +141,15 @@ test('Push: Swap stays open, Preview is heard, and the rest of the surface plays
 	assert.deepEqual(calls.splice(0), ['scene', 'undo', 'redo']);
 	hand(device.button(102));
 	assert.equal(menu.open, undefined);
+});
+
+test('Sets has a new song, the own ones and the demos, and works with no song open', () => {
+	const song = (label: string, place: CatalogItem['place'], group: string): CatalogItem => ({ ...ITEMS[0]!, id: `song:${label}`, kind: 'song', category: 'songs', label, place, group });
+	const tree = songTree([...ITEMS, song('mine', 'project', '.'), song('Acid techno', 'builtin', 'Examples')]);
+	assert.deepEqual(labels(tree), ['New song', 'Your songs', 'Examples']);
+	const { device, calls, hand } = onPush(tree);
+	hand([...device.button(80), ...device.button(JOG_PRESS), ...device.button(82)]);
+	assert.deepEqual(calls, ['sets new', 'save']);
 });
 
 test('the screen shows the path, the entries over their buttons and the marked one', () => {

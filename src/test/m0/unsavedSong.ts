@@ -28,8 +28,17 @@ async function editorsOf(t: Ctx): Promise<void> {
 	await vscode.commands.executeCommand('strdltn.toggleMode');
 	expectTrue('US1', 'the text editor opens', await kind('text'));
 	expectTrue('US2', 'with the edit', !!documentAt(drafts()[0]!)?.getText().startsWith('// changed'));
+	const frontTab = () => {
+		const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
+		const uri = tab?.input instanceof vscode.TabInputCustom || tab?.input instanceof vscode.TabInputText ? tab.input.uri : undefined;
+		return { label: tab?.label, kind: tab?.input?.constructor.name, uri: uri?.toString(), language: uri && documentAt(uri)?.languageId };
+	};
+	const before = frontTab();
 	await vscode.commands.executeCommand('strdltn.toggleMode');
+	const began = Date.now();
 	expectTrue('US3', 'back in the Strudel editor', await kind('custom'));
+	// It fails at times on a slow machine: whether the tab came late, came twice or did not come.
+	t.steps.unsavedSongBack = { ms: Date.now() - began, before, after: frontTab(), drafts: drafts().map((uri) => [uri.toString(), ...tabs(uri)]) };
 	expectTrue('US4', 'the edit is still there', !!documentAt(drafts()[0]!)?.getText().startsWith('// changed'));
 }
 

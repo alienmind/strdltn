@@ -30,7 +30,16 @@ export class ViewHistory {
 		private readonly now: () => Place | undefined,
 		/** Goes to a place. False: its file is closed. */
 		private readonly go: (place: Place) => boolean,
-	) {}
+	) {
+		back.opening = () => this.flush();
+	}
+
+	/** What opens now lies over the place in front, so that comes first. */
+	private flush(): void {
+		if (this.timer === undefined || this.returning) return;
+		clearTimeout(this.timer);
+		this.settle();
+	}
 
 	/** Something of it changed, or may have. */
 	changed(after = STILL_MS): void {
@@ -39,6 +48,7 @@ export class ViewHistory {
 	}
 
 	private settle(): void {
+		this.timer = undefined;
 		const now = this.now();
 		if (!now) return;
 		const before = this.place;

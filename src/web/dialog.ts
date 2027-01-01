@@ -15,13 +15,19 @@ export interface Dialog {
 const shell = () => document.querySelector<HTMLElement>('.shell');
 const pages = () => [...document.querySelectorAll<HTMLDialogElement>('dialog.page')];
 
+/** The browser sends `close` a moment later. What follows a close (the next page, a view that takes keys again) is not to wait. */
+function shut(node: HTMLDialogElement): void {
+	node.close();
+	node.dispatchEvent(new Event('close'));
+}
+
 /** `left` runs once, however the dialog closes. */
 export function openDialog(title: string, className: string, left: () => void = () => undefined, page = false): Dialog {
 	const node = el('dialog', `box ${className}`);
 	const head = el('div', 'box-head');
 	const body = el('div', 'box-body');
 	node.append(head, body);
-	const close = () => node.close();
+	const close = () => shut(node);
 	const into = shell();
 	const fills = !!into && (page || into.classList.contains('small'));
 	const name = el('h2', undefined, title);
@@ -33,7 +39,7 @@ export function openDialog(title: string, className: string, left: () => void = 
 		node.remove();
 		shown();
 		left();
-	});
+	}, { once: true });
 	return { node, body, close };
 }
 
@@ -58,7 +64,7 @@ function showPage(node: HTMLDialogElement, into: HTMLElement): () => void {
 		if (event.key !== 'Escape' || pages().at(-1) !== node || document.querySelector('dialog:modal, .menu')) return;
 		event.preventDefault();
 		event.stopPropagation();
-		node.close();
+		shut(node);
 	};
 	window.addEventListener('keydown', onKey, true);
 	return () => {
@@ -71,5 +77,5 @@ function showPage(node: HTMLDialogElement, into: HTMLElement): () => void {
 
 /** The user goes somewhere else: what is open in the place of the views goes, the last one first. */
 export function closePages(): void {
-	for (const page of pages().reverse()) page.close();
+	for (const page of pages().reverse()) shut(page);
 }

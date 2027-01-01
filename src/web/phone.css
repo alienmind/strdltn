@@ -41,9 +41,10 @@
 	border-bottom: var(--line);
 	background: var(--vscode-sideBar-background);
 }
-.small .strip-place { align-self: stretch; height: auto; }
+.small .strip-place { grid-area: 1 / 1; align-self: stretch; height: auto; }
 .phone-button { display: grid; flex: none; place-content: center; width: 44px; height: 44px; border-radius: var(--strdltn-radius-md); }
 .phone-button svg { width: 20px; height: 20px; }
+.phone-more { grid-area: 1 / 2; }
 .phone-save { height: 36px; }
 .phone-button:active { opacity: 0.75; }
 /* A new version waits: its line is in the list behind the dots. */

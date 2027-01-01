@@ -189,6 +189,9 @@ async function pushDrumRack(t: Ctx, device: SimulatedSurface): Promise<void> {
 		const { screen } = api.surfaceState();
 		return screen.kind === 'page' ? screen : undefined;
 	};
+	// The click on its title picked it: a press would open it at once.
+	api.surfaceHand(device.button(FIRST_DEVICE + 1));
+	await until(() => !!page()?.names[1]?.on, 3000);
 	api.surfaceHand(device.button(FIRST_DEVICE));
 	expectTrue('CS16', 'the Drum Rack is picked and the pads are its sounds', await until(() => !!page()?.names[0]?.on && !!api.surfaceState().pads?.includes('hh'), 3000));
 	api.surfaceHand(device.button(FIRST_DEVICE));

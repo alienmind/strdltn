@@ -30,6 +30,8 @@ export class Back {
 	private readonly stack: BackStack;
 	private layers: { layer: Layer; over: string }[] = [];
 	private readonly listeners = new Set<() => void>();
+	/** Runs before something opens: a change of view that still waits is a step before it. */
+	opening: () => void = () => undefined;
 
 	/** `small`: one part fills the page, as on a phone. There Back closes a menu too. */
 	constructor(
@@ -97,6 +99,7 @@ export class Back {
 
 	private opened(layer: Layer): void {
 		if (!this.small() && !layer.title) return;
+		this.opening();
 		const entry = { layer, over: layer.over ?? this.part() };
 		const gone = this.stack.add(() => layer.close());
 		layer.gone = () => {

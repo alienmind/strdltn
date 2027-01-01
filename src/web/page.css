@@ -325,6 +325,12 @@ body {
 	.file-row > .action, .tab-close { opacity: 1; }
 	.tab { height: 40px; }
 	.tab-close { width: 30px; height: 30px; }
+	/* A line between two views: a finger takes it beside the line too, and the grip says where. */
+	.dock-line::after { inset: 0 -12px; }
+	.dock-line[data-dir='column']::after { inset: -14px 0 -10px; }
+	.dock-line:hover::after { background: none; }
+	.dock-line::before { content: ''; position: absolute; top: calc(50% - 22px); left: -2px; width: 5px; height: 44px; border-radius: 3px; background: var(--strdltn-neutral-heavy); }
+	.dock-line[data-dir='column']::before { top: -2px; left: calc(50% - 22px); width: 44px; height: 5px; }
 }
 
 }

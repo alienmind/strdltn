@@ -139,6 +139,13 @@ export async function testPhone(tab, base, check) {
 	await shot('web-phone-sideways');
 	await size(1400, 900);
 	check('a large window has all parts again', await shows('all', `document.querySelector('.pane[data-view="browser"]').offsetWidth > 200 && document.querySelector('.pane[data-view="strdltn.devices"]').offsetHeight > 80 && document.querySelector('.pane[data-view="song"]').offsetWidth > 300`), await parts());
+	// A tablet: the views are beside each other, and a finger moves the line between them.
+	const line = `[...document.querySelectorAll('.dock-line[data-dir="column"]')].find((one) => !one.hidden)`;
+	const tall = () => js(`document.querySelector('.pane[data-view="strdltn.devices"]').offsetHeight`);
+	const before = await tall();
+	const [lineX, lineY] = await middle(line);
+	await slide([lineX, lineY - 8], [0, -100]);
+	check('a finger beside the line makes the Devices taller', await until('the height', async () => (await tall()) > before + 60).then(() => true, () => false), [before, await tall()]);
 	check('no error in the page', !tab.problems.length, tab.problems.slice(0, 3));
 }
 

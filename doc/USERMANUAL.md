@@ -1047,6 +1047,8 @@ not to the Strudel project.
 The same tool runs as a web page, without VS Code: the Browser, the song tabs, Faders, Devices and Visuals are the ones of
 this manual. From the project's source, `pnpm web` builds it and serves it at http://localhost:4190.
 
+- **The bar at the left** is hidden, so the song has the whole width. The [str]dltn key at the edge brings it: Browser, Files, the panel below, Layout, Share, Manual
+  and Settings. It goes when you leave it. **Keep this bar open** in the Layout list leaves it there.
 - **Your files** stay in the browser, on this computer. The **Files** view lists them; take them out one by one or all as a
   `.zip`, and drop files in. Clearing the browser's data for the page deletes them, so keep a copy.
 - **An unsaved song** is still there after a reload. **Ctrl+S** gives it a name and puts it in Files.

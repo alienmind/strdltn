@@ -21,13 +21,15 @@ body {
 
 .shell {
 	--line: 1px solid var(--vscode-panel-border);
-	--rail: 44px;
-	--key: 36px;
+	--rail: 54px;
+	--key: 45px;
 	display: grid;
-	grid-template: auto minmax(0, 1fr) 22px / var(--rail) minmax(0, 1fr);
-	grid-template-areas: 'strip strip' 'rail dock' 'status status';
+	grid-template: auto minmax(0, 1fr) 22px / minmax(0, 1fr);
+	grid-template-areas: 'strip' 'dock' 'status';
+	position: relative;
 	height: 100%;
 }
+.shell.rail-kept:not(.small) { grid-template-columns: var(--rail) minmax(0, 1fr); grid-template-areas: 'strip strip' 'rail dock' 'status status'; }
 
 .shell [hidden], .box [hidden] { display: none !important; }
 
@@ -45,10 +47,17 @@ body {
 .strip-place { grid-area: strip; position: relative; height: 37px; background: var(--vscode-sideBar-background); }
 @media (pointer: coarse) { .strip-place { height: 48px; } }
 
-/* ---- the rail: small keys, a bit larger while the Browser or the Files are open beside it */
-.shell.side-open { --rail: 54px; --key: 45px; }
+/* ---- the rail (rail.ts): over the views while the hand is on it, or in a column of its own (`rail-kept`) */
 .rail {
-	grid-area: rail;
+	grid-area: dock;
+	z-index: 6;
+	width: var(--rail);
+	box-sizing: border-box;
+	overflow: hidden auto;
+	scrollbar-width: none;
+	visibility: hidden;
+	transform: translateX(-100%);
+	transition: transform 140ms ease-out, visibility 0s 140ms;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -57,6 +66,28 @@ body {
 	border-right: var(--line);
 	background: linear-gradient(180deg, var(--strdltn-panel), var(--strdltn-well));
 }
+/* Hidden it takes no key of the keyboard either (`visibility`). */
+.rail-open > .rail { visibility: visible; transform: none; transition: transform 140ms ease-out; box-shadow: 6px 0 18px var(--strdltn-drop); }
+.rail-kept > .rail { grid-area: rail; visibility: visible; transform: none; transition: none; }
+/* The key that brings it: half in the edge, in the middle of the height, where a page has the least under it. */
+.rail-handle {
+	grid-area: dock;
+	z-index: 5;
+	align-self: center;
+	justify-self: start;
+	display: grid;
+	place-content: center;
+	width: 34px;
+	height: 44px;
+	margin-left: -6px;
+	padding-left: 6px;
+	opacity: .8;
+	cursor: pointer;
+}
+.rail-handle .logo { width: 24px; height: 17px; }
+.rail-handle:hover { opacity: 1; }
+.rail-open > .rail-handle, .rail-kept > .rail-handle { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .rail { transition: none; } }
 .rail-button {
 	display: grid;
 	place-content: center;

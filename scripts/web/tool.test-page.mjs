@@ -58,6 +58,7 @@ export async function testTool(tab, base, check) {
 	await load(`${base}LICENSE.txt`);
 	await js(`localStorage.setItem('strdltn.song', ${JSON.stringify(LIGHT)})`);
 	await start(base);
+	await testRail(tab, { shows, check });
 	check('the song of the small editor is kept as a file and opens', (await until('its tab', async () => (await front()) === 'Kept from before.strudel').catch(() => false)) && (await until('its text', async () => (await text()) === LIGHT).catch(() => false)), [await front(), (await text()).slice(0, 80)]);
 	check('its own copy stays', (await js(`localStorage.getItem('strdltn.song')`)) === LIGHT);
 	check('the demo is open too', (await js(`[...document.querySelectorAll('.tab')].map((one) => one.textContent).join()`)).includes('On My Way to Hell'));
@@ -244,4 +245,22 @@ export async function testTool(tab, base, check) {
 	check('no error in the page', !tab.problems.length, tab.problems.slice(0, 3));
 	const noise = await js(`document.querySelector('.output').textContent.split('\\n').filter((line) => /\\berror\\b/i.test(line) && !line.includes('midi: refused')).slice(0, 5)`);
 	check('no error in the output', !noise.length, noise);
+}
+
+/** The bar at the left comes for the hand and goes again. Leaves it kept open: the other steps press its keys. */
+async function testRail({ js, click, mouse, shot }, { shows, check }) {
+	const OUT = `getComputedStyle(document.querySelector('.rail')).visibility === 'hidden'`;
+	const width = () => js(`document.querySelector('.dock').offsetWidth === innerWidth`);
+	check('the bar at the left is out of sight, and the views have the whole width', (await js(OUT)) && (await width()) && (await js(`document.querySelector('.rail-handle').offsetWidth > 0`)));
+	await shot('web-tool-rail-out');
+	await click('.rail-handle');
+	check('its key brings it over them', (await shows('the bar', `!(${OUT})`)) && (await width()));
+	await shot('web-tool-rail');
+	await mouse(700, 400, ['mouseMoved']);
+	check('it goes when the mouse leaves', await shows('no bar', OUT));
+	await click('.rail-handle');
+	await shows('the bar', `!(${OUT}) && document.querySelector('.rail').getBoundingClientRect().left === 0`);
+	await click('.rail-button[title^="Layout"]');
+	await js(`[...document.querySelectorAll('.menu-item')].find((item) => item.textContent === 'Keep this bar open').click()`);
+	check('the layout list keeps it beside the views', (await shows('the bar', `!(${OUT})`)) && !(await width()));
 }

@@ -12,7 +12,7 @@
 	grid-template: 37px 49px minmax(0, 1fr) var(--page-bottom) / minmax(0, 1fr);
 	grid-template-areas: 'path' 'top' 'middle' 'views';
 }
-.small > .rail, .small .tabs, .small .crumbs { display: none; }
+.small > :is(.rail, .rail-handle), .small .tabs, .small .crumbs { display: none; }
 .small .dock { grid-area: middle; }
 
 .phone-button, .phone-view, .rotate-hint {

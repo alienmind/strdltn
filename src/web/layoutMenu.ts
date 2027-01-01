@@ -3,8 +3,9 @@ import type { MenuEntry } from '../ui/menu';
 import { DOCK_VIEWS } from './dock';
 import { type Frame, VIEW_NAMES } from './frame';
 import type { Prompts } from './prompts';
+import type { Rail } from './rail';
 
-export function layoutMenu(frame: Frame, prompts: Prompts): MenuEntry[] {
+export function layoutMenu(frame: Frame, prompts: Prompts, rail: Rail): MenuEntry[] {
 	const { ready, own } = frame.layoutNames;
 	const use = (name: string): MenuEntry => ({ label: name, run: () => frame.use(name) });
 	const save = async () => {
@@ -26,6 +27,7 @@ export function layoutMenu(frame: Frame, prompts: Prompts): MenuEntry[] {
 		'separator',
 		{ label: 'Save this layout...', run: () => void save() },
 		...(own.length ? [{ label: 'Delete a layout...', run: () => void forget() }] : []),
+		{ label: 'Keep this bar open', checked: rail.kept, run: () => rail.keep(!rail.kept) },
 		{ label: 'Reset to the default', run: () => frame.use('Default') },
 	];
 }

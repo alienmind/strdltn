@@ -17,7 +17,6 @@ import type { DockView } from './dock';
 import { FilesView } from './filesView';
 import { Frame } from './frame';
 import { Host } from './host';
-import { NEON_ICONS } from './neonIcons';
 import { doubleTaps } from './doubleTap';
 import { undoKey } from './keys';
 import { layoutMenu } from './layoutMenu';
@@ -27,6 +26,7 @@ import { outputView } from './output';
 import { Phone, type PhonePart } from './phone';
 import { showBarsNearPointer } from './scrollBars';
 import { Prompts } from './prompts';
+import { Rail, type RailKey } from './rail';
 import { redraw } from './redraw';
 import { openSettings } from './settingsDialog';
 import { openShare } from './shareDialog';
@@ -63,7 +63,7 @@ class WebEditor {
 	/** The strip on top of the song: over the views, or in the bar of a phone. The song's page draws in it. */
 	private readonly strip = el('div', 'strip-place');
 	private stripShown: string | undefined;
-	private readonly rail = new Map<string, HTMLButtonElement>();
+	private readonly rail = new Rail(part('rail'), part('shell'));
 	private running = false;
 	/** The tab in front. */
 	private front: number | undefined;
@@ -147,27 +147,18 @@ class WebEditor {
 	// ---- the parts of the page
 
 	private drawRail(): void {
-		const rail = part('rail');
-		rail.addEventListener('click', closePages, true);
-		const add = (name: keyof typeof NEON_ICONS, title: string, run: () => void) => {
-			const button = rail.appendChild(el('button', 'rail-button neon-key'));
-			button.innerHTML = NEON_ICONS[name];
-			button.dataset.opens = name;
-			button.title = title;
-			button.setAttribute('aria-label', title);
-			button.addEventListener('click', run);
-			this.rail.set(name, button);
-		};
-		add('browser', 'Browser', () => this.frame.toggle('browser'));
-		add('files', 'Files', () => this.frame.toggle('files'));
-		add('panel', 'Devices, Faders and Visuals', () => this.frame.toggleAll(PANEL));
-		add('layout', 'Layout: views side by side, saved layouts, reset', () => showMenuUnder(this.rail.get('layout')!.getBoundingClientRect(), layoutMenu(this.frame, this.prompts)));
-		rail.append(el('div', 'rail-space'));
-		for (const { key, label, run } of this.services()) add(key, label, run);
+		const { rail } = this;
+		part('rail').addEventListener('click', closePages, true);
+		rail.add('browser', 'Browser', () => this.frame.toggle('browser'));
+		rail.add('files', 'Files', () => this.frame.toggle('files'));
+		rail.add('panel', 'Devices, Faders and Visuals', () => this.frame.toggleAll(PANEL));
+		rail.add('layout', 'Layout: views side by side, saved layouts, reset', () => showMenuUnder(rail.place('layout')!, layoutMenu(this.frame, this.prompts, rail)));
+		rail.space();
+		for (const { key, label, run } of this.services()) rail.add(key, label, run);
 	}
 
 	/** What the page does beside its views: at the foot of the rail, and in a phone's list. */
-	private services(): { key: keyof typeof NEON_ICONS; icon: string; label: string; run: () => void }[] {
+	private services(): { key: RailKey; icon: string; label: string; run: () => void }[] {
 		// A server that asks for a sign-in says where the way out is.
 		const out = document.querySelector<HTMLMetaElement>('meta[name=sign-out]')?.content;
 		return [
@@ -227,9 +218,8 @@ class WebEditor {
 			host.post({ type: 'sight', view: view === 'browser' ? BROWSER : view, visible: shown });
 		}
 		this.visuals.setShown(frame.shows('strdltn.visuals'));
-		for (const name of ['browser', 'files'] as const) this.rail.get(name)?.classList.toggle('active', frame.shows(name));
-		part('shell').classList.toggle('side-open', frame.shows('browser') || frame.shows('files'));
-		this.rail.get('panel')?.classList.toggle('active', PANEL.some((view) => frame.shows(view)));
+		for (const name of ['browser', 'files'] as const) this.rail.light(name, frame.shows(name));
+		this.rail.light('panel', PANEL.some((view) => frame.shows(view)));
 		redraw(this.tabs.tools, frame.small ? [] : frame.tools('song'));
 		this.showBeside();
 		this.showStrip();

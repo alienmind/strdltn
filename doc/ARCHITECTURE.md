@@ -5544,7 +5544,8 @@ first is open (a Web Lock).
 **The layout** is a tree of rows and columns with groups of tabs at its ends (`src/web/dock.ts`, pure, tests in `dock.test.ts`):
 `place` gives each visible group a box, `moveView`, `moveLine`, `showView` and `hideView` change it, `LAYOUTS` are the ready ones and
 `readDock` checks one that was kept. `Frame` (`src/web/frame.ts`) draws it. A view's element is made once and only its position
-changes: an element that moves in the document loses its scroll position and its focus. A hidden view keeps its place in the tree. The
+changes: an element that moves in the document loses its scroll position and its focus. A hidden view keeps its place in the tree.
+When the names in a panel's head do not fit beside its buttons, the buttons fold into one menu (`src/web/headFold.ts`). The
 Arrangement and the Session can have places of their own beside the code: the page hands their elements to the song's page
 (`places {panes}`), which draws one more `ArrangementPanel` in each (`src/webview/songPanes.ts`), and that page tells the host, so the song's
 parts are sent also while the viewport shows the code. In VS Code nobody sends `places`. `src/web/layouts.ts` keeps the layout in

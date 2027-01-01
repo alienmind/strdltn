@@ -4,6 +4,7 @@
 import { el } from '../ui/dom';
 import { isTouch } from '../ui/touch';
 import { type Box, BROWSER_LEAST, type Dock, DOCK_VIEWS, type DockView, type Group, groupsOf, hideView, LAYOUTS, type Line, moveLine, moveView, place, type Placed, type Side, showView } from './dock';
+import { type HeadFold, headFold } from './headFold';
 import { iconHtml } from './icons';
 import { keptLayouts } from './layouts';
 import { redraw } from './redraw';
@@ -39,6 +40,7 @@ interface Head {
 	names: HTMLElement;
 	actions: HTMLElement;
 	tools: HTMLElement;
+	fold: HeadFold;
 	front?: DockView;
 }
 
@@ -191,7 +193,11 @@ export class Frame {
 
 	/** Draws the names and buttons of the heads again: a view's buttons follow what the host says. */
 	drawHeads(): void {
-		for (const head of this.heads) if (head.front && !head.root.hidden) this.options.fill(head.actions, head.front);
+		for (const head of this.heads) {
+			if (!head.front || head.root.hidden) continue;
+			this.options.fill(head.actions, head.front);
+			head.fold();
+		}
 	}
 
 	private draw(): void {
@@ -225,6 +231,7 @@ export class Frame {
 		redraw(head.names, views.map((view) => this.name(view, view === front)));
 		this.options.fill(head.actions, front);
 		redraw(head.tools, this.small ? [] : this.tools(front));
+		head.fold();
 	}
 
 	private name(view: DockView, active: boolean): HTMLElement {
@@ -259,7 +266,12 @@ export class Frame {
 		const known = this.heads[index];
 		if (known) return known;
 		const root = el('div', 'panel-head');
-		const head: Head = { root, names: root.appendChild(el('div', 'panel-names')), actions: root.appendChild(el('div', 'actions')), tools: root.appendChild(el('div', 'actions')) };
+		const names = el('div', 'panel-names');
+		const actions = el('div', 'actions');
+		const tools = el('div', 'actions');
+		const { button, fold } = headFold(names, actions);
+		root.append(names, actions, button, tools);
+		const head: Head = { root, names, actions, tools, fold };
 		root.addEventListener('click', (event) => {
 			const view = nameUnder(event);
 			if (view) this.open(view);

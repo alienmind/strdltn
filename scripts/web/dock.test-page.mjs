@@ -57,6 +57,17 @@ export async function testDock({ js, click, shot, press, mouse }, { replaceText,
 	await sleep(100);
 	check('the layout is kept', await js(`localStorage.getItem('strdltn.dock').includes('strdltn.mixer')`));
 	await layout('Reset to the default');
+	// The side panel made too narrow for its names and its buttons together.
+	const side = `document.querySelector('.panel-head[data-view="files"], .panel-head[data-view="browser"]')`;
+	const [lineX, lineY] = await middle('.dock-line[data-dir="row"]');
+	const drag = async (from, to) => {
+		await mouse(from, lineY, ['mousePressed']);
+		await mouse(to, lineY, ['mouseMoved', 'mouseReleased']);
+	};
+	const cut = `(names => names.scrollWidth > names.clientWidth)(${side}.querySelector('.panel-names'))`;
+	await drag(lineX, lineX - (await js(`${side}.offsetWidth`)) + 230);
+	check('a narrow panel folds its buttons, not its names', await js(`!${side}.querySelector('[title="More"]').hidden && !(${cut})`), await js(`${side}.innerHTML.slice(0, 400)`));
+	await layout('Reset to the default');
 	check('and the default comes back', (await kept()) === first, [first, await kept()]);
 	await testDeskPlace({ js, click, shot, press }, { shows, check });
 }

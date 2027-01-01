@@ -24,9 +24,17 @@ export async function testPads({ js, click, shot, heard }, { touch, middle, show
 	const waits = (place) => shows('taps that wait', `!!document.querySelector('${place}.tapped .capture-button')`);
 
 	await js(`${VIEW}.dispatch({ changes: { from: 0, to: ${VIEW}.state.doc.length, insert: ${JSON.stringify(SONG)} } })`);
+	// A slow network: the notice would be gone before it is seen.
+	await js(`{ const real = window.fetch; window.fetch = async (...asked) => { if (/tr909-/i.test(String(asked[0]?.url ?? asked[0]))) await new Promise((done) => setTimeout(done, 1500)); return real(...asked); }; window.fastFetch = () => { window.fetch = real; }; }`);
 	await go('devices');
 	const rack = '.view-devices .rack';
 	check('the Devices show the pads', await shows('the pads', `!!${pad(rack, 'sd')}`, 20_000));
+	const notice = (text) => shows('the notice', `[...document.querySelectorAll('.notice')].some((one) => one.textContent.includes(${JSON.stringify(text)}))`);
+	check('a notice says that they load', await notice('loading RolandTR909'));
+	await shot('web-pads-loading');
+	check('and that they are ready', await notice('ready'));
+	check('and goes', await shows('no notice', `!document.querySelector('.notice.working')`));
+	await js('fastFetch()');
 	check('the samples of all pads come before a tap', await shows('the samples', `['rd', 'cr', 'sd', 'cp'].every((sound) => performance.getEntriesByType('resource').some(({ name }) => name.toLowerCase().includes('tr909-' + sound)))`), await js(`performance.getEntriesByType('resource').map(({ name }) => name).filter((name) => /909/.test(name)).join(' ')`));
 	await js(`${pad(rack, 'sd')}.scrollIntoView({ block: 'center' })`);
 	check('they fill their card', await js(`(() => { const grid = document.querySelector('${rack} .pads'); const card = grid.closest('.rack-card').getBoundingClientRect(); return card.right - grid.getBoundingClientRect().right < 20; })()`));

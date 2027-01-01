@@ -39,7 +39,7 @@ import { askWithOwn, installOwnNames } from './ownNames';
 import { explained, SongProblems } from './songProblems';
 import { caretReport } from './caretReport';
 import { isLaunchMessage, Launches } from './launches';
-import { loadPads, playTap } from './padTap';
+import { PadPlayer } from './padTap';
 import { playPreview } from './songPreview';
 import { PartHaps } from './partHaps';
 import { labelNotes, tagParts } from './partTags';
@@ -202,10 +202,10 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			void preview(message.name, message.index, message.level);
 			break;
 		case 'tap':
-			if (sound.here) void withAudio(() => playTap(message, mirror?.repl?.scheduler, (line) => log('info', line)));
+			if (sound.here) void withAudio(() => pads.tap(message));
 			break;
 		case 'loadPads':
-			if (sound.here) void loadPads(message, mirror?.repl?.scheduler, (line) => log('info', line));
+			if (sound.here) void pads.load(message);
 			break;
 		case 'insert':
 			insert(message);
@@ -592,6 +592,8 @@ function insert(what: Inserted): void {
  * a webview does not start its AudioContext without one (measured in VS Code 1.130). So
  * we try to resume, and fall back to an overlay that asks for one click.
  */
+const pads = new PadPlayer({ scheduler: () => mirror?.repl?.scheduler, log: (line) => log('info', line), loading: (load) => post({ type: 'padLoad', load }) });
+
 async function withAudio(action: () => unknown): Promise<void> {
 	const context: AudioContext = strudelWebaudio.getAudioContext();
 	await idleAudio.wake();

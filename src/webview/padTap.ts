@@ -2,6 +2,7 @@
 // copy of one that the part plays in this bar (its filter, its room, its gain), with the sound of the pad. The same code
 // runs where the song sounds: the song's webview, or the engine page (src/engine/).
 import * as strudelWebaudio from '@strudel/webaudio';
+import { type PadLoad, trackPadLoad } from '../shared/padLoading';
 import { type PadsAsked, type TapAsked, tapValue } from '../shared/padSound';
 import { samplesWanted } from '../shared/samplePrefetch';
 import { CHAIN_KEY } from './partTags';
@@ -39,32 +40,52 @@ async function decoded(value: Record<string, unknown>): Promise<boolean> {
 	return known;
 }
 
-/** The pads whose samples this page has: a Rack asks again each time it is drawn. */
-const padsLoaded = new Set<string>();
-
-/** All at once: a hand may go to any of them first. A tap in between waits for the same download, not for a second one. */
-export async function loadPads({ part, sounds, bank }: PadsAsked, scheduler: TapScheduler | undefined, log: (message: string) => void): Promise<void> {
-	const key = JSON.stringify([part, bank, sounds]);
-	if (padsLoaded.has(key)) return;
-	padsLoaded.add(key);
-	const notes = partNotes(scheduler, part);
-	const loads = await Promise.all(sounds.map((sound) => decoded(tapValue({ part, sound, bank }, notes)).catch((error: unknown) => {
-		log(`pad: ${sound}: ${(error as Error).message}`);
-		return false;
-	})));
-	// What is missing is asked for again with the next drawing.
-	if (loads.includes(false)) padsLoaded.delete(key);
+export interface PadPlayerDeps {
+	scheduler(): TapScheduler | undefined;
+	log(message: string): void;
+	/** Samples are on their way, or did not come. */
+	loading(load: PadLoad): void;
 }
 
-export async function playTap(asked: TapAsked, scheduler: TapScheduler | undefined, log: (message: string) => void): Promise<void> {
-	const context: AudioContext = strudelWebaudio.getAudioContext();
-	const from = performance.now();
-	try {
-		const value = tapValue(asked, partNotes(scheduler, asked.part));
-		await decoded(value);
-		if (performance.now() - from > LATE_MS) return log(`pad: ${asked.sound} was still loading`);
-		await strudelWebaudio.superdough(value, context.currentTime + context.baseLatency + AHEAD, SECONDS, scheduler?.cps);
-	} catch (error) {
-		log(`pad: ${asked.sound}: ${(error as Error).message}`);
+export class PadPlayer {
+	/** The pads whose samples this page has: a Rack asks again each time it is drawn. */
+	private readonly loaded = new Set<string>();
+	/** The pads that load now. Their notice says so: a tap in between brings no second one. */
+	private loads = 0;
+
+	constructor(private readonly deps: PadPlayerDeps) {}
+
+	/** All at once: a hand may go to any of them first. A tap in between waits for the same download, not for a second one. */
+	async load({ part, sounds, bank }: PadsAsked): Promise<void> {
+		const key = JSON.stringify([part, bank, sounds]);
+		if (this.loaded.has(key)) return;
+		this.loaded.add(key);
+		const notes = partNotes(this.deps.scheduler(), part);
+		this.loads++;
+		const known = await this.track(bank ?? 'the drum sounds', sounds, sounds.map((sound) => decoded(tapValue({ part, sound, bank }, notes))));
+		this.loads--;
+		// A sound the engine did not know yet is asked for again with the next drawing. One that failed is tried again by its tap.
+		if (known.includes(false)) this.loaded.delete(key);
+	}
+
+	async tap(asked: TapAsked): Promise<void> {
+		const context: AudioContext = strudelWebaudio.getAudioContext();
+		const scheduler = this.deps.scheduler();
+		const from = performance.now();
+		try {
+			const value = tapValue(asked, partNotes(scheduler, asked.part));
+			const sample = decoded(value);
+			if (this.loads) await sample;
+			else if ((await this.track(asked.sound, [asked.sound], [sample]))[0] === undefined) return;
+			if (performance.now() - from > LATE_MS) return this.deps.log(`pad: ${asked.sound} was still loading`);
+			await strudelWebaudio.superdough(value, context.currentTime + context.baseLatency + AHEAD, SECONDS, scheduler?.cps);
+		} catch (error) {
+			this.deps.log(`pad: ${asked.sound}: ${(error as Error).message}`);
+		}
+	}
+
+	private track(what: string, sounds: string[], loads: Promise<boolean>[]): Promise<(boolean | undefined)[]> {
+		loads.forEach((load, i) => load.catch((error: unknown) => this.deps.log(`pad: ${sounds[i]}: ${(error as Error).message}`)));
+		return trackPadLoad({ id: crypto.randomUUID(), what, sounds }, loads, (load) => this.deps.loading(load));
 	}
 }

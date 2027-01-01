@@ -4,6 +4,7 @@ import { desk, notices, project, tabs } from '#host';
 import { findFunction } from '../shared/functionHelp';
 import { removeMapping } from './mappings';
 import { metersWanted } from './meterFollow';
+import { PadLoads } from './padLoads';
 import type { Parts } from './parts';
 import { saveAudio } from './render';
 import type { Session, SessionHost } from './session';
@@ -151,13 +152,14 @@ function tutorialReports(p: Parts): Partial<SessionHost> {
 
 /** The firmwares an engine runs, their stored files and screens, and the spectrum for the Rack. */
 function deviceReports(p: Parts): Partial<SessionHost> {
+	const padLoads = new PadLoads();
 	return {
 		onWantEmuWasm: () => p.market.emuWasmFile().catch(() => undefined),
 		onFirmwareStoreRead: (session, firmware) => p.firmwareStore.read(session.document.place, firmware),
 		onFirmwareStore: (session, firmware, name, data) => void p.firmwareStore.write(session.document.place, firmware, name, data),
 		onDevices: (session, list) => p.devices.setDevices(session, list),
 		onFrame: (session, key, px, values) => p.devices.frame(session, key, px, values),
-		onPartLive: (session, message) => p.rack.partLive(session.document, message),
+		onPartLive: (session, message) => (message.type === 'padLoad' ? padLoads.heard(message.load) : p.rack.partLive(session.document, message)),
 	};
 }
 

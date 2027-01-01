@@ -254,6 +254,8 @@ body {
 	background: var(--vscode-editorWidget-background);
 	box-shadow: 0 6px 24px var(--vscode-widget-shadow);
 }
+/* News, nothing to click: what is under it stays in reach. */
+.notice.working:not(:has(.buttons)) { pointer-events: none; }
 .notice.warning { border-left-color: var(--strdltn-yellow); }
 .notice.error { border-left-color: var(--strdltn-red); }
 .notice p { margin: 0; overflow-wrap: anywhere; }

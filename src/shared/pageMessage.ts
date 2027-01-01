@@ -3,6 +3,7 @@
 // file or edit the song, where a wrong shape would throw half way through the work or write something meant for nobody.
 
 import { type Checks, isBytes, isFields, isSamples, isIndex as isOffset, isText, messageProblem, optional } from './messageCheck.ts';
+import { isPadLoad } from './padLoading.ts';
 
 const isUpdate = (value: unknown): boolean => isFields(value) && isText(value.client) && Array.isArray(value.changes);
 
@@ -16,6 +17,7 @@ const CHECKS: Checks = {
 	dropSamples: { offset: isOffset, samples: isSamples },
 	toggleChain: { chain: isOffset, button: (value) => value === 'mute' || value === 'solo' },
 	mappingRemove: { cc: isOffset, line: isOffset },
+	padLoad: { load: isPadLoad },
 	inserted: { part: optional(isText) },
 	strip: { ask: (value) => isFields(value) && isText(value.type) },
 	knobLearnAt: { from: optional(isOffset), toggle: optional((value) => typeof value === 'boolean') },

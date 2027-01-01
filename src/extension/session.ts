@@ -533,6 +533,7 @@ export class Session {
 				return true;
 			case 'spectrum':
 			case 'hits':
+			case 'padLoad':
 				this.host.onPartLive?.(this, message);
 				return true;
 			case 'caret':

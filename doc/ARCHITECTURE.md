@@ -2585,7 +2585,9 @@ so two fingers play two pads. The Rack sends `rackTap`, the clip window `tap`, a
    `PadTaps.capture`. `RackView.tapped` and the clip model's `tapped` light the arrow.
 
 Pads that come on screen load their samples first, so the first tap of a pad does not wait for a download: the Rack sends `rackLoadPads` with
-its card, the clip window `loadPads` when Pads is picked, and `loadPads` of `padTap.ts` decodes them through superdough's own cache. The step
+its card, the clip window `loadPads` when Pads is picked, and `loadPads` of `padTap.ts` decodes them through superdough's own cache. While they come, `trackPadLoad`
+(`src/shared/padLoading.ts`) reports `padLoad {load}` after 250 ms and `PadLoads` (`src/extension/padLoads.ts`) shows a notice that counts up, says ready and goes; the
+sounds that failed are named in a warning. A tap on a pad with no sample yet does the same for its one sound. The step
 sequencer loads none: a clip opened on a phone costs no data for sounds it does not play.
 
 `tappedHits` (`src/shared/padTaps.ts`) turns the taps into steps. It takes the last bar tapped; a pause over 2.5 s starts again. With the song

@@ -12,6 +12,7 @@ import type { DeviceInfo, DeviceRequest } from './devices';
 import type { MidiOut, MidiPorts } from './midi';
 import type { FromWebview, ScopeFrame, ToWebview } from './protocol';
 import { type FromPlugins, readFromPlugins, readToPlugins, type ToPlugins } from './plugins.ts';
+import { isPadLoad } from './padLoading.ts';
 import { isPartHit } from './rack/hits.ts';
 
 /** Down, host to page. `slider` is the live value of a slider by its id (`slider_<offset>` of the evaluated code). */
@@ -25,7 +26,7 @@ export type ToPage =
  * `showCode` is the key on the stage that hides or shows the code (`strdltn.stage.showCode`).
  */
 export type FromPage =
-	| Extract<FromWebview, { type: 'jump' | 'clipLaunches' | 'midiOut' | 'midiPing' | 'midiListen' | 'midiPanic' | 'log' | 'devices' | 'scopes' | 'spectrum' | 'hits' | 'firmwareStore' | 'frame' }>
+	| Extract<FromWebview, { type: 'jump' | 'clipLaunches' | 'midiOut' | 'midiPing' | 'midiListen' | 'midiPanic' | 'log' | 'devices' | 'scopes' | 'spectrum' | 'hits' | 'padLoad' | 'firmwareStore' | 'frame' }>
 	| { type: 'showCode'; on: boolean }
 	| FromPlugins;
 
@@ -159,6 +160,8 @@ function readAudioFromPage(value: Record<string, unknown>): FromPage | undefined
 			return str(value.chain) && numbers(value.bins) && optional(value.wave, numbers) ? { type: 'spectrum', chain: value.chain, bins: value.bins, ...(numbers(value.wave) ? { wave: value.wave } : {}) } : undefined;
 		case 'hits':
 			return str(value.chain) && Array.isArray(value.hits) && value.hits.every(isPartHit) ? { type: 'hits', chain: value.chain, hits: value.hits } : undefined;
+		case 'padLoad':
+			return isPadLoad(value.load) ? { type: 'padLoad', load: value.load } : undefined;
 		case 'firmwareStore': {
 			const data = value.data === null ? null : readBytes(value.data);
 			return str(value.firmware) && str(value.name) && data !== undefined ? { type: 'firmwareStore', firmware: value.firmware, name: value.name, data } : undefined;

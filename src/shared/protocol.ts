@@ -9,6 +9,7 @@ import type { LatencyHint } from './latency';
 import type { MidiOut, MidiPorts } from './midi';
 import type { RenderHap } from './midiRender';
 import type { PackInfo } from './packs';
+import type { PadLoad } from './padLoading';
 import type { PadsAsked, TapAsked } from './padSound';
 import type { FromPlugins, ToPlugins } from './plugins';
 import type { PartHit } from './rack/hits';
@@ -383,6 +384,8 @@ export type FromWebview =
 	| { type: 'spectrum'; chain: string; bins: number[]; wave?: number[] }
 	/** Notes of a part a Rack in sight shows, each sent a little before it is heard. */
 	| { type: 'hits'; chain: string; hits: PartHit[] }
+	/** The samples of drum pads are on their way (src/webview/padTap.ts). */
+	| { type: 'padLoad'; load: PadLoad }
 	/** The cursor of the Strudel editor moved (sent 200 ms after it stops): the Rack follows the part under it. */
 	| { type: 'caret'; offset: number; anchor?: number };
 

@@ -11,7 +11,7 @@ import { initMidi, midiMessage, midiStopped } from '../webview/midi';
 import { Launches, type LaunchesScheduler } from '../webview/launches';
 import { labelNotes, type TaggedPattern, tagParts } from '../webview/partTags';
 import { previewFirmwares } from '../webview/songFirmware';
-import { loadPads, playTap } from '../webview/padTap';
+import { PadPlayer } from '../webview/padTap';
 import { playPreview, type PreviewScheduler } from '../webview/songPreview';
 import type { Sliders } from './stage';
 
@@ -38,11 +38,13 @@ const MIDI_UP = new Set(['midiOut', 'midiPing', 'midiListen', 'midiPanic', 'log'
 export class SongControls {
 	private readonly launches: Launches;
 	private readonly deps: SongControlsDeps;
+	private readonly pads: PadPlayer;
 	/** The last message of each kind and what it did here, for the state the page reports (the integration test reads it). */
 	readonly seen: Record<string, unknown> = {};
 
 	constructor(deps: SongControlsDeps) {
 		this.deps = deps;
+		this.pads = new PadPlayer({ scheduler: deps.scheduler, log: (line) => console.info(line), loading: (load) => deps.post({ type: 'padLoad', load }) });
 		const post = (message: FromWebview) => {
 			if (message.type !== 'clipLaunches' && message.type !== 'jump') return;
 			this.seen[message.type] = message;
@@ -112,9 +114,9 @@ export class SongControls {
 			case 'preview':
 				return playPreview(message.name, message.index, message.level, { scheduler: this.deps.scheduler, log: (line) => console.info(line), firmware: previewFirmwares });
 			case 'tap':
-				return playTap(message, this.deps.scheduler(), (line) => console.info(line));
+				return this.pads.tap(message);
 			case 'loadPads':
-				return loadPads(message, this.deps.scheduler(), (line) => console.info(line));
+				return this.pads.load(message);
 			case 'device':
 			case 'meters':
 			case 'spectrum':

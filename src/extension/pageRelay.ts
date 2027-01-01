@@ -70,6 +70,7 @@ export class PageRelay {
 			case 'scopes':
 			case 'spectrum':
 			case 'hits':
+			case 'padLoad':
 			case 'firmwareStore':
 			case 'pluginMessages':
 			case 'pluginState':

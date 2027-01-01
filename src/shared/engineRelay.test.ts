@@ -65,6 +65,9 @@ test("the page's firmwares, meters, spectrum and stored files are read for the h
 	const hits = [{ sound: 'bd', cycle: 2.5, wait: 80 }];
 	assert.deepEqual(readFromPage({ type: 'hits', chain: '$a', hits }), { type: 'hits', chain: '$a', hits });
 	assert.equal(readFromPage({ type: 'hits', chain: '$a', hits: [{ sound: 'bd' }] }), undefined);
+	const load = { id: '1', what: 'RolandTR909', done: 1, total: 2, failed: [] };
+	assert.deepEqual(readFromPage({ type: 'padLoad', load }), { type: 'padLoad', load });
+	assert.equal(readFromPage({ type: 'padLoad', load: { ...load, failed: 1 } }), undefined);
 	const stored = readFromPage({ type: 'firmwareStore', firmware: 'f', name: 'n', data: { $bytes: 'AQI=' } });
 	assert.deepEqual(stored, { type: 'firmwareStore', firmware: 'f', name: 'n', data: new Uint8Array([1, 2]) });
 	assert.deepEqual(readFromPage({ type: 'firmwareStore', firmware: 'f', name: 'n', data: null }), { type: 'firmwareStore', firmware: 'f', name: 'n', data: null });

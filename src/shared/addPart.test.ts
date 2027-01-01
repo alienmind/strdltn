@@ -17,6 +17,12 @@ test('a plain song gets one line, an empty song too', () => {
 	assert.equal(added('', { kind: 'melody', sound: 'sawtooth' }), '$melody: note("~").s("sawtooth")\n');
 });
 
+test('the sounds Strudel starts with make a drum part too, with no hit yet and no machine to tell it by', () => {
+	const code = added('', { kind: 'drums' });
+	assert.equal(code, '$drums: s("~")\n');
+	assert.ok(must(readDrumPart(code, must(readRack(code, 0), 'the rack')), 'drums').sequence.editable);
+});
+
 test('a second part of a kind gets a name of its own', () => {
 	assert.match(added('$drums: s("bd")\n', { kind: 'drums' }), /\$drums2: s\("~"\)\n$/);
 });

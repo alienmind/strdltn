@@ -169,8 +169,8 @@ function kindOf(code: string, expression: Node, program: Node): ClipKind | undef
 		// A part of clips is a drum part when one clip is: a sample of the user in another clip does not change that.
 		const drumSound = names.has('bank') || (clipTexts ? clipTexts.some(drumWords) : soundText !== undefined && drumWords(soundText));
 		const head = calls[0]?.name ?? '';
-		// With no sound in any clip yet it is a drum part too: the steps are the editor that can put the first one in.
-		const silent = clipTexts?.every((text) => !/[A-Za-z]/.test(text));
+		// With no sound in it yet, or in any of its clips, it is a drum part too: the steps are the editor that can put the first one in.
+		const silent = (clipTexts ?? (soundText === undefined ? undefined : [soundText]))?.every((text) => !/[A-Za-z]/.test(text));
 		if ((head === 's' || head === 'sound') && (drumSound || silent)) return 'drums';
 		if (names.has('note') || names.has('chord') || (names.has('n') && names.has('scale'))) return 'melody';
 		if (names.has('n') && !drumSound && sound) return 'melody';

@@ -41,6 +41,13 @@ export function genericCard(card: RackCard, host: GenericHost): HTMLElement {
 		const power = head.appendChild(el('button', `power${card.bypassed ? '' : ' on'}`));
 		power.title = card.bypassed ? 'Bypassed: its calls are in a /* comment */. Click to bring them back' : 'On. Click to bypass: its calls go into a /* comment */';
 		power.addEventListener('click', () => host.post({ type: 'rackBypass', card: card.id }));
+		head.addEventListener('contextmenu', (event) => {
+			event.preventDefault();
+			showMenu(event.clientX, event.clientY, [
+				{ label: card.bypassed ? 'Switch on' : 'Switch off', run: () => host.post({ type: 'rackBypass', card: card.id }) },
+				{ label: 'Take out of the part', run: () => host.post({ type: 'rackBypass', card: card.id, remove: true }) },
+			]);
+		});
 	}
 	head.appendChild(el('span', 'title', card.title));
 	// A control the code names is in the line of calls already.

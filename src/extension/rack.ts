@@ -2,7 +2,7 @@ import { type Disposable, notices, project, type Song, songs, tabs, texts } from
 import { type Edits, type MixerModel, readChains } from '../shared/chains';
 import type { FromDevices, RackPageState, RackView, ToDevices } from '../shared/devices';
 import { curveReport } from '../shared/filterCurve';
-import { clampRackValue, engineLabel, formatRackValue, labelEdits, rackAddEdits, rackBypassEdits, rackCurveEdits, rackLfoEdits, rackMapEdits, rackOrderEdits, rackPinEdits, rackSlopeEdits, rackTextEdits, rackValueEdits } from '../shared/rack/edits';
+import { clampRackValue, engineLabel, formatRackValue, labelEdits, rackAddEdits, rackBypassEdits, rackCurveEdits, rackLfoEdits, rackMapEdits, rackOrderEdits, rackPinEdits, rackRemoveEdits, rackSlopeEdits, rackTextEdits, rackValueEdits } from '../shared/rack/edits';
 import { distortTypeEdits } from '../shared/rack/distortion';
 import type { FunctionDoc } from '../shared/catalog';
 import { type DrumPart, readDrumPart, sequenceEdits, withDrumHelp } from '../shared/rack/drums';
@@ -450,7 +450,7 @@ export class RackHost {
 			case 'rackLfo':
 				return this.write(document, text, `lfo ${message.card}.${message.param}`, rackLfoEdits(text, chain, message, this.actions.signatures()));
 			case 'rackBypass':
-				return this.write(document, text, `bypass ${message.card}`, rackBypassEdits(text, chain, message.card, this.actions.signatures()));
+				return this.write(document, text, `${message.remove ? 'remove' : 'bypass'} ${message.card}`, (message.remove ? rackRemoveEdits : rackBypassEdits)(text, chain, message.card, this.actions.signatures()));
 			case 'rackOrder':
 				return this.write(document, text, `order ${message.order.join(',')}`, rackOrderEdits(text, chain, message.order, this.actions.signatures()));
 			case 'rackAdd':

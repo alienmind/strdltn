@@ -701,7 +701,7 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
   right show its next controls. A knob of the Launchkey that a song uses with `.knob(21)` to `.knob(28)` stays with the song.
 - **Devices on a Push** work as in Live. The buttons under the display choose a part, those over it a device. Press the same device again
   to open it: the buttons under the display are then its pages, and the first one over it goes back. Hold **Mute** and press a device to switch it
-  off or on. Hold **Shift** to turn finely. Hold **Delete** and touch an encoder to set its control back. Hold **Stop Clip** and press a button under
+  off or on. Hold **Shift** to turn finely. Hold **Delete** and touch an encoder to set its control back, or press a device to take it out of the part. Hold **Stop Clip** and press a button under
   the display to stop that part; Shift and Stop Clip stops them all.
 - **Drum pads.** Click the title Drum Rack in the Devices: the pads play its sounds. The red arrow of the card keeps what you played. A click elsewhere gives them back to the clips.
 - **Drum Rack on a Push.** Its button gives the pads to the drums; once more opens it. The buttons under the display are then its sounds, and the encoders set the row of the
@@ -740,6 +740,7 @@ order of the sound:
 | Right-click a knob, **Modulate (LFO)** | A wave moves the knob: pick its shape, its rate in cycles and its range. Right-click again to change it or to take it out |
 | Click `<>` under a knob, or right-click a knob, **Draw a curve...** | A window with one bar per bar of the song, or per step of a bar. Draw the values with the mouse, with Shift held one level over many bars: a list such as `"<0.12@4 0.18@4>"` is written for you. `<>` shows under every knob that follows such a list |
 | Click the power light of a card | The effect is off: its calls go into a `/* comment */`. Again: back on |
+| Right-click the title of a card, **Take out of the part** | The effect is gone, its calls too |
 | **+ Add effect** | Adds an effect with its default values |
 | Drag a node on the filter curve | Left and right is the frequency, up and down the resonance. The curve shows all filters of the part over its live sound |
 

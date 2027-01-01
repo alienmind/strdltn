@@ -27,6 +27,8 @@ export interface SurfaceRack {
 	open(on: boolean): void;
 	/** Switches a device on or off. */
 	bypass(id: string): void;
+	/** Takes a device out of the part. */
+	remove?(id: string): void;
 	bank(page: number): void;
 	page(by: 1 | -1): void;
 	setControl(control: DeviceControl, value: number): void;
@@ -274,7 +276,7 @@ export class SurfaceController {
 		if (!this.control(action)) this.level(session, action);
 	}
 
-	/** A device: picks it, opens the one that is picked, or switches it with Mute. Over an open one the first is the way back. */
+	/** A device: picks it, opens the one that is picked, switches it with Mute, or takes it out with Delete. Over an open one the first is the way back. */
 	private upper(index: number): void {
 		const { rack } = this.host;
 		const view = rack?.devices();
@@ -284,6 +286,7 @@ export class SurfaceController {
 		const device = view.devices[at];
 		if (!device) return;
 		if (this.held.has('mute')) return device.switches ? rack.bypass(device.id) : this.host.say(`${device.title} cannot be switched off`);
+		if (this.held.has('delete')) return device.switches ? rack.remove?.(device.id) : this.host.say(`${device.title} cannot be taken out of the part`);
 		if (at === view.picked) return rack.open(true);
 		rack.pick(device.id);
 	}

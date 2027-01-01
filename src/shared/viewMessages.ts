@@ -20,7 +20,7 @@ const RACK: Checks = {
 	rackKnob: { changes: listOf(shape({ card: isText, param: isText, value: isNumber })), phase: oneOf('move', 'end'), ...chain },
 	rackPin: { card: isText, param: isText, ...chain },
 	rackLfo: { card: isText, param: isText, lfo: optional(lfo), ...chain },
-	rackBypass: { card: isText, ...chain },
+	rackBypass: { card: isText, remove: optional(isFlag), ...chain },
 	rackOrder: { order: listOf(isText), ...chain },
 	rackAdd: { kind: isText, values: optional((value) => isFields(value) && Object.values(value).every(isNumber)), ...chain },
 	rackSlope: { slope: oneOf('12db', '24db', 'ladder'), ...chain },

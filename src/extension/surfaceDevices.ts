@@ -201,11 +201,19 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		if (view.drum) this.setPads(view.part);
 	}
 
+	remove(id: string): void {
+		this.change({ card: id, remove: true });
+	}
+
 	bypass(id: string): void {
+		this.change({ card: id });
+	}
+
+	private change(card: { card: string; remove?: boolean }): void {
 		const { rack } = this;
 		// A turn that waits would be written over the edit.
 		this.write();
-		if (rack) void this.p.rack.handle({ type: 'rackBypass', card: id, chain: rack.chain });
+		if (rack) void this.p.rack.handle({ type: 'rackBypass', ...card, chain: rack.chain });
 	}
 
 	bank(page: number): void {

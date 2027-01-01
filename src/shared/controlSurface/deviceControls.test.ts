@@ -50,6 +50,7 @@ class FakeRack implements SurfaceRack {
 	pick = (id: string) => this.picker.pick(this.view().key, id);
 	open = (on: boolean) => (on ? this.picker.open(this.view()) : this.picker.close());
 	bypass = (id: string) => void this.calls.push(`bypass ${id}`);
+	remove = (id: string) => void this.calls.push(`remove ${id}`);
 	bank = (page: number) => this.picker.pick(this.view().key, this.view().devices[this.view().picked]!.id, page);
 	page = (by: 1 | -1) => void this.picker.turn(this.view(), by);
 	setControl = (control: DeviceControl, value: number) => {
@@ -331,6 +332,9 @@ test('Push: Mute and a device switches it, and a device that cannot says so', ()
 	assert.deepEqual(rack.taken(), [`bypass ${rack.view().devices[card]!.id}`]);
 	held(MUTE, device.button(102));
 	assert.deepEqual(rack.taken(), ['say Drum Rack cannot be switched off']);
+	held(DELETE, device.button(102 + card));
+	held(DELETE, device.button(102));
+	assert.deepEqual(rack.taken(), [`remove ${rack.view().devices[card]!.id}`, 'say Drum Rack cannot be taken out of the part'], 'Delete takes it out');
 });
 
 test('Push: Shift turns a tenth as far, on a control and on a level', () => {

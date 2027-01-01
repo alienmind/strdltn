@@ -23,7 +23,7 @@ export async function testSurface({ js, click, shot, type }, { text, replaceText
 	// The buttons are in an SVG, which has no click of its own.
 	const hit = (number) => js(`(() => { const node = ${control(number)}; const event = { bubbles: true, cancelable: true, pointerId: 5, button: 0 }; node.dispatchEvent(new PointerEvent('pointerdown', event)); window.dispatchEvent(new PointerEvent('pointerup', event)); })()`);
 	await hit(ADD);
-	check('the plus lights up with its menu', await shows('the menu', `${control(ADD)}.classList.contains('lit')`));
+	check('the plus lights up with its menu', await shows('the menu', `${control(ADD)}.matches('.lit:not(.dim)')`));
 	await shot('web-virtual-push');
 	await hit(FIRST);
 	await hit(FIRST);

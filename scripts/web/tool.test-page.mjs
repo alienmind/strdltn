@@ -181,13 +181,14 @@ export async function testTool(tab, base, check) {
 	await tab.type('session');
 	await shot('web-tool-commands');
 	await press('Escape', 'Escape');
-	await testSurface(tab, { text, replaceText, shows, check, press });
 	await click('.rail-button[title="Settings"]');
 	check('the settings are there', await shows('settings', `document.querySelectorAll('dialog .setting').length > 15`));
 	await press('Escape', 'Escape');
 	await click('.panel-name[data-view="strdltn.visuals"]');
 	await click('.visuals-note .plain');
 	check('the visuals can be turned on', await shows('on', `!document.querySelector('.visuals').classList.contains('off')`));
+
+	await testSurface(tab, { text, replaceText, shows, check, press });
 
 	// ---- the next visit
 	await sleep(600);

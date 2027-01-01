@@ -2399,6 +2399,9 @@ and read back as bypassed cards (`distort~0`), so the state lives in the code an
 a bypassed card's LED puts its calls back where the comment was. One edit each way, so one undo. Refused: a card whose
 code holds `*/`, the Source, Duck and Orbit. An LFO's `/*lfo VOL*/` is not calls, so it is not a card.
 
+**Take out.** The menu of a card's title, and Delete with the button of a device on a Push, take its calls out of the code (`rackRemoveEdits`, the message
+`rackBypass` with `remove`), each with the line it had for itself. What cannot be bypassed cannot be taken out.
+
 **Add effect.** `+ Add effect` lists the component cards and placed controls the part does not have, in superdough's order,
 then the common pattern FX (`PATTERN_ADD`), then, under Other, the documented controls of one number whose range the
 reference says in words (`saysRange`: `wt`, `begin`, `leslie`, `progNum`...). It appends the card's defaults at the end of

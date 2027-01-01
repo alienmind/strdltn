@@ -186,7 +186,8 @@ export type FromDevices =
 	| { type: 'rackPin'; card: string; param: string; chain?: number }
 	/** A wave of the LFO drawer on a knob; without `lfo`, what it replaced comes back. */
 	| { type: 'rackLfo'; card: string; param: string; lfo?: Lfo; chain?: number }
-	| { type: 'rackBypass'; card: string; chain?: number }
+	/** `remove`: takes the card out of the part. */
+	| { type: 'rackBypass'; card: string; remove?: boolean; chain?: number }
 	/** The pattern FX cards in their new order, by id. */
 	| { type: 'rackOrder'; order: string[]; chain?: number }
 	/** `+ Add effect`, or a double click on the filter curve (with the frequency clicked). */

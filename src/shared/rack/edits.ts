@@ -215,6 +215,28 @@ export function rackBypassEdits(code: string, chain: number, cardId: string, sig
 	return { edits: [{ from: comment.from, to: comment.to, insert: rest ? `/* ${rest} */${own}` : own }] };
 }
 
+/** A card taken out of the part: its calls go, each with the line it had for itself. One that is off goes out of its comment. */
+export function rackRemoveEdits(code: string, chain: number, cardId: string, signatures: Signatures = []): Edits {
+	const rack = rackOrRefuse(code, chain, signatures);
+	if ('refused' in rack) return rack;
+	const card = rack.cards.find((c) => c.id === cardId);
+	if (!card) return { refused: `No card ${cardId}` };
+	if (!card.bypassable) return { refused: `${card.title} cannot be taken out of the part` };
+	const { comment } = card;
+	if (comment) {
+		const others = rack.cards.filter((c) => c.comment?.from === comment.from && c !== card).flatMap((c) => c.calls);
+		const rest = others.sort((a, b) => a.from - b.from).map((c) => code.slice(c.from, c.to)).join('');
+		return { edits: [{ ...lineOf(code, comment, !rest), insert: rest ? `/* ${rest} */` : '' }] };
+	}
+	return { edits: [...card.calls].sort((a, b) => b.from - a.from).map((call) => ({ ...lineOf(code, call, true), insert: '' })) };
+}
+
+/** `span`, with the line break and indent before it when nothing else is on its line. */
+function lineOf(code: string, { from, to }: { from: number; to: number }, whole: boolean): { from: number; to: number } {
+	const before = /\r?\n[ \t]*$/.exec(code.slice(0, from));
+	return { from: whole && before && /^[ \t]*(\r?\n|$)/.test(code.slice(to)) ? before.index : from, to };
+}
+
 /** The pattern FX, or the functions of the song, dragged into a new order: the calls swap places, everything else stays where it is. */
 export function rackOrderEdits(code: string, chain: number, order: string[], signatures: Signatures = []): Edits {
 	const rack = rackOrRefuse(code, chain, signatures);

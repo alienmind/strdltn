@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Edits } from '../chains.ts';
 import { readChains } from '../chains.ts';
-import { engineLabel, formatRackValue, rackAddEdits, rackBypassEdits, rackCurveEdits, rackOrderEdits, rackPinEdits, rackSlopeEdits, rackValueEdits } from './edits.ts';
+import { engineLabel, formatRackValue, rackAddEdits, rackBypassEdits, rackCurveEdits, rackOrderEdits, rackPinEdits, rackRemoveEdits, rackSlopeEdits, rackValueEdits } from './edits.ts';
 import { readRack } from './read.ts';
 import { must } from '../must.ts';
 
@@ -124,6 +124,17 @@ test('Pin as slider turns a literal into a slider, a missing knob into a call wi
 	const pinned = apply(lead, rackPinEdits(lead, 0, 'lpf', 'lpq'));
 	const rack = readRack(pinned, 0)!;
 	assert.equal(must(rack.cards.find((c) => c.kind === 'lpf')!.params[1], 'params[1]').kind, 'slider');
+});
+
+test('a card is taken out with all its calls, and with the line it had for itself', () => {
+	const song = '$a: s("bd").dist(2).room(.3).distvol(.3)\n';
+	assert.equal(apply(song, rackRemoveEdits(song, 0, 'distort')), '$a: s("bd").room(.3)\n');
+	const lines = '$a: s("bd") // four\n  .lpf(800)\n  .room(.3).dist(2)\n';
+	assert.equal(apply(lines, rackRemoveEdits(lines, 0, 'lpf')), '$a: s("bd") // four\n  .room(.3).dist(2)\n');
+	assert.equal(apply(lines, rackRemoveEdits(lines, 0, 'room')), '$a: s("bd") // four\n  .lpf(800)\n  .dist(2)\n', 'the line stays for the call after it');
+	const off = apply(song, rackBypassEdits(song, 0, 'distort'));
+	assert.equal(apply(off, rackRemoveEdits(off, 0, 'distort~0')), '$a: s("bd").room(.3)\n', 'one that is off goes too');
+	assert.ok('refused' in rackRemoveEdits(song, 0, 'source'));
 });
 
 test('bypass wraps the card in a block comment and back, and the comment reads as a bypassed card', () => {

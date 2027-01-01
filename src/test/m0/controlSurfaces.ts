@@ -28,6 +28,7 @@ const MUTE = 60;
 const DELETE = 118;
 /** The plus, the wheel's press, Undo, Note and Session of a Push 3. */
 const [ADD, JOG_PRESS, UNDO, NOTE, SESSION] = [32, 94, 119, 50, 51];
+const [NEW_CLIP, DUPLICATE, SCALE] = [87, 88, 58];
 
 export async function runControlSurfaces(t: Ctx): Promise<void> {
 	const { api, steps, demo, save } = t;
@@ -43,6 +44,7 @@ export async function runControlSurfaces(t: Ctx): Promise<void> {
 		results.push = await pushGrid(t);
 		results.devices = await pushDevices(t);
 		results.added = await pushAdds(t);
+		await pushClips(t);
 		await virtualPush(t);
 	} catch (error) {
 		results.error = String(error);
@@ -219,6 +221,31 @@ async function pushAdds(t: Ctx): Promise<unknown> {
 	hand(device.button(UNDO));
 	expectTrue('CS21', 'Undo takes the last edit back', await until(async () => (await t.text(t.demo)) !== played, 5000));
 	return { lines: played.split('\n').slice(-6) };
+}
+
+/** A new clip on a Push that plays at once, steps in it, the same clip once more, and the scale of the song. */
+async function pushClips(t: Ctx): Promise<void> {
+	const { api, until, expectTrue, demo } = t;
+	const device = must(api.surfaceSimulate('push'), 'the simulated Push');
+	const hand = (messages: number[][]) => api.surfaceHand(messages);
+	await until(() => device.taken, 3000);
+	const has = (pattern: RegExp) => until(async () => pattern.test(await t.textLf(demo)), 5000);
+	const launched = (clip: string) => until(() => api.arrangement().launches.some((launch) => launch.chain === '$kick' && launch.clip === clip), 5000);
+	hand([...device.button(DEVICE_VIEW), ...device.button(FIRST_PART)]);
+	await until(() => api.surfaceState().device?.part === 'kick', 3000);
+	hand(device.button(NEW_CLIP));
+	expectTrue('CS24', 'New puts an empty clip in the part', await has(/Main: "bd\*4",\s+B: "~"/));
+	expectTrue('CS24', 'and it plays from the next bar', await launched('B'));
+	await until(() => api.surfaceState().device?.part === 'kick', 3000);
+	hand(device.button(NOTE));
+	await until(() => !!api.surfaceState().pads?.includes('bd'), 3000);
+	hand([...device.press(0, 7), ...device.press(0, 0)]);
+	expectTrue('CS24', 'the steps go into the new clip, the other stays', await has(/Main: "bd\*4",\s+B: "[^"~]*bd/));
+	hand(device.button(DUPLICATE));
+	expectTrue('CS25', 'Duplicate makes the same clip once more', await has(/B: ("[^"]*bd[^"]*"),\s+C: \1/));
+	expectTrue('CS25', 'and plays it', await launched('C'));
+	hand([...device.button(SESSION), ...device.button(SCALE), ...device.button(JOG_PRESS), ...device.level(0, 10), ...device.button(JOG_PRESS)]);
+	expectTrue('CS26', 'Scale writes the key of the song', await has(/^const SCALE = "c#:major"/m));
 }
 
 /** The tab with a Push drawn on it is a device of its own, as long as it is open. */

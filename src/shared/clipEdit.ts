@@ -30,7 +30,7 @@ export type ClipGesture =
 	/** Ctrl+V: the clip the host keeps at bar `to`, for `bars` bars (as long as it was, without); without `to`, with no run yet. */
 	| { op: 'paste'; to?: number; bars?: number }
 	/** A new clip with no run yet, empty or with `text`. */
-	| { op: 'add'; text?: string }
+	| { op: 'add'; text?: string; /** `text` is code, as of `CopiedClip`. */ code?: true }
 	/** `start`: a bar the clip plays, for a part whose clips have no names of their own yet. */
 	/** With `start` and `bars`, the name is for these bars only: the clip that plays elsewhere too keeps its name there. */
 	| { op: 'rename'; key: string; to: string; start?: number; bars?: number }
@@ -146,7 +146,7 @@ export function clipGesture(code: string, chain: number, gesture: ClipGesture, t
 	// The first conversion of a song with no length may write a run longer than the bars shown: none of it is cut off.
 	if (converted.code !== code) total = Math.max(total, form.clips.total);
 	if (gesture.op === 'rename') return renameAt(converted.code, form.clips, { ...gesture, key: converted.key ?? gesture.key }, total);
-	if (gesture.op === 'add') return addClip(converted.code, form.clips, gesture.text ?? '~');
+	if (gesture.op === 'add') return addClip(converted.code, form.clips, gesture.text ?? '~', undefined, gesture.code);
 	if (gesture.op === 'draw') {
 		const added = addClip(converted.code, form.clips, '~');
 		if ('refused' in added || !added.key) return added;
@@ -182,7 +182,7 @@ function withRuns(code: string, chain: number, total: number, change: (runs: Run
 
 /** Clip `key` once more under another name, played at these bars in its place: an edit of it leaves the other places as they are. */
 function ownClip(code: string, clips: PartClips, { start, bars }: Extract<ClipGesture, { op: 'own' }>, key: string, total: number): ClipEditResult {
-	const value = valueOf(code, clips.clips.find((clip) => clip.key === key));
+	const value = clipText(code, clips.clips.find((clip) => clip.key === key));
 	if (!value) return { refused: `clip ${key} is not one plain string: copy it in the code` };
 	if (!playsElsewhere(clips, key, { start, bars }, total)) return { refused: `clip ${key} plays only here: edit it, nothing else changes` };
 	let number = 2;
@@ -192,7 +192,7 @@ function ownClip(code: string, clips: PartClips, { start, bars }: Extract<ClipGe
 }
 
 /** What clip `entry` holds: the text of its string, or its code when it is strings with calls after them. */
-function valueOf(code: string, entry: ClipEntry | undefined): Pick<CopiedClip, 'text' | 'code'> | undefined {
+export function clipText(code: string, entry: ClipEntry | undefined): Pick<CopiedClip, 'text' | 'code'> | undefined {
 	if (entry?.literal) return { text: entry.literal.text };
 	return entry?.strings && { text: code.slice(entry.strings.from, entry.strings.to), code: true };
 }
@@ -205,8 +205,8 @@ function renameAt(code: string, clips: PartClips, { key: shown, to, start, bars 
 	if (!CLIP_KEY.test(to)) return { refused: 'a clip name is a letter, then letters and digits (no spaces)' };
 	if (start === undefined || bars === undefined) return rename(code, clips, key, to);
 	const entryOf = (name: string) => clips.clips.find((clip) => clip.key === name);
-	const value = valueOf(code, entryOf(key));
-	const named = valueOf(code, entryOf(to));
+	const value = clipText(code, entryOf(key));
+	const named = clipText(code, entryOf(to));
 	// The next of several cells that get the same name: the clip the first one made is theirs too.
 	const same = !!value && !!named && named.text === value.text && !named.code === !value.code;
 	if (entryOf(to) && !same) return { refused: `the part has another clip ${to} already` };
@@ -299,7 +299,7 @@ export function copyClip(code: string, chain: number, start: number, bars: numbe
 	const base = { chain, bars, ...(kind ? { kind } : {}) };
 	if (form.form === 'plain') return { ...base, text: form.literal.text };
 	const key = wanted ?? runAt(form.clips.runs, start % Math.max(1, form.clips.total))?.key;
-	const value = valueOf(code, form.clips.clips.find((clip) => clip.key === key));
+	const value = clipText(code, form.clips.clips.find((clip) => clip.key === key));
 	return key && value ? { ...base, key, ...value } : { refused: 'there is no clip of one plain string at that bar' };
 }
 
@@ -356,7 +356,7 @@ function join(code: string, clips: PartClips, { start, bars }: Extract<ClipGestu
 function paste(code: string, clips: PartClips, { to, bars = 0 }: Extract<ClipGesture, { op: 'paste' }>, clip: CopiedClip, total: number): ClipEditResult {
 	const put = (into: string, key: string) => (to === undefined ? { code: into, key } : withRuns(into, clips.chain, total, (runs) => overwrite(runs, to, bars || clip.bars, key, total), key));
 	const holds = (entry: ClipEntry) => {
-		const value = valueOf(code, entry);
+		const value = clipText(code, entry);
 		return value?.text === clip.text && !value.code === !clip.code;
 	};
 	const own = to !== undefined && clip.chain === clips.chain ? clips.clips.find((entry) => entry.key === clip.key && holds(entry)) : undefined;

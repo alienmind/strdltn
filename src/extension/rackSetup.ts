@@ -52,7 +52,8 @@ export function setupRack(p: Parts): Disposable[] {
 		session: (document) => sessions.ready(document),
 		signatures: () => shared.signatures(),
 		addFunction: (text, chain, kind) => shared.callEdits(text, chain, kind),
-		playingClip: (document, chain) => p.clips.playingClip(document, chain),
+		// A clip launched by hand is the one that plays.
+		playingClip: (document, chain) => p.surfaceDevices?.clips.launched(document, chain)?.clip ?? p.clips.playingClip(document, chain),
 		animations: animations.on,
 		shown: (document, count) => p.partsShown.of('devices', document, count),
 		visible: () => p.devices.visible || !!p.controlSurfaces?.showsDevices,

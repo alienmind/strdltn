@@ -3,7 +3,7 @@
 // the bottom left corner (drumPads.ts) and, on a surface with eight rows, the steps of the picked sound above it.
 import { degreeToMidi, readScale } from '../pianoroll.ts';
 import type { LightColor } from './model.ts';
-import { loopLight, loopPadAt, PAGE_STEPS } from './loopPads.ts';
+import { loopLight, loopPadAt, NEW_STEPS, PAGE_STEPS } from './loopPads.ts';
 import type { Light } from './sessionPads.ts';
 
 interface Grid {
@@ -16,6 +16,8 @@ export interface SurfaceKeys {
 	part: string;
 	color?: string;
 	scale: { root: number; steps: number[] };
+	/** Every note, each row a fourth above the one below; else the notes of the scale alone. */
+	chromatic?: boolean;
 }
 
 /** The steps of one sound of a drum part. */
@@ -25,16 +27,18 @@ export interface SurfaceSteps {
 	hits: readonly number[];
 	/** Steps of a cycle. */
 	rate: number;
+	/** The song's cycle they start from: of a clip launched by hand, the one it landed on. */
+	from?: number;
 }
 
 const ROW_STEP = 3;
+/** Semitones. */
+const FOURTH = 5;
 const OCTAVE = 12;
 /** The bottom left pad is the root an octave under the one the scale is named with (C2 for C). */
 const LOWEST = -OCTAVE;
 /** The rows over the Drum Rack. */
 const STEP_ROWS = 4;
-/** With no row yet: a cycle of sixteenths to put the first hit in. */
-const NEW_STEPS = 16;
 
 const WHITE = '#ffffff';
 const GREEN = '#00ff00';
@@ -45,18 +49,21 @@ export const DEFAULT_SCALE = 'C:major';
 export const surfaceScale = (name: string | undefined): SurfaceKeys['scale'] => readScale(name) ?? readScale(DEFAULT_SCALE) ?? { root: 60, steps: [0, 2, 4, 5, 7, 9, 11] };
 
 /** The MIDI note of a pad, counted from the top left; undefined outside of MIDI. */
-export function padNote({ scale }: Pick<SurfaceKeys, 'scale'>, octave: number, column: number, row: number, { rows }: Grid): number | undefined {
-	const degree = (rows - 1 - row) * ROW_STEP + column;
-	const note = degreeToMidi(degree, scale) + LOWEST + octave * OCTAVE;
+export function padNote({ scale, chromatic }: Pick<SurfaceKeys, 'scale' | 'chromatic'>, octave: number, column: number, row: number, { rows }: Grid): number | undefined {
+	const up = rows - 1 - row;
+	const note = (chromatic ? scale.root + up * FOURTH + column : degreeToMidi(up * ROW_STEP + column, scale)) + LOWEST + octave * OCTAVE;
 	return note >= 0 && note <= 127 ? note : undefined;
 }
 
-/** The roots in the color of the part, the other notes white and low, green under a finger. */
+const inScale = (note: number, { root, steps }: SurfaceKeys['scale']) => steps.some((step) => (note - root - step) % OCTAVE === 0);
+
+/** The roots in the color of the part, the other notes white and low, green under a finger, notes outside the scale dark. */
 export function keyLights(keys: SurfaceKeys, octave: number, grid: Grid, held: ReadonlySet<number>): Light[] {
 	return everyPad(grid, (column, row) => {
 		const note = padNote(keys, octave, column, row, grid);
 		if (note === undefined) return undefined;
 		if (held.has(note)) return { hex: GREEN };
+		if (!inScale(note, keys.scale)) return undefined;
 		return (note - keys.scale.root) % OCTAVE === 0 ? { hex: keys.color ?? WHITE } : { hex: WHITE, dim: true };
 	});
 }
@@ -75,7 +82,7 @@ export function stepAt({ hits }: SurfaceSteps, column: number, row: number, { co
 }
 
 /** The step that plays at cycle `position` of the song; -1: none. */
-const playing = ({ hits, rate }: SurfaceSteps, position: number | undefined) => (position === undefined || !hits.length ? -1 : Math.floor(position * rate) % hits.length);
+const playing = ({ hits, rate, from = 0 }: SurfaceSteps, position: number | undefined) => (position === undefined || !hits.length || position < from ? -1 : Math.floor((position - from) * rate) % hits.length);
 
 /** `position`: the cycle of the song, while it plays. */
 export function stepLights(steps: SurfaceSteps, color: string | undefined, grid: Grid, position: number | undefined, page = 0): Light[] {

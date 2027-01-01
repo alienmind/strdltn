@@ -7,9 +7,9 @@ import type { SurfacePads } from './drumPads.ts';
 import { type Level, LevelControls, type LevelMove } from './levels.ts';
 import { padsOn } from './drumRows.ts';
 import { NoteHand } from './noteHand.ts';
-import type { SurfaceKeys } from './notePads.ts';
+import type { SurfaceKeys, SurfaceSteps } from './notePads.ts';
 import type { MenuHand } from './menuHand.ts';
-import type { HoldKey, PlainButton, SurfaceAction, SurfaceProfile } from './model.ts';
+import type { ClipButton, HoldKey, PlainButton, SurfaceAction, SurfaceProfile } from './model.ts';
 import { clampRing, moveRing, newRing, type Ring } from './ring.ts';
 import { beatOf, columnNow, type Light, surfaceLights, type SurfaceSession } from './sessionPads.ts';
 import type { SurfaceView } from './viewFront.ts';
@@ -47,6 +47,12 @@ export interface SurfaceRack {
 	step?(step: number): void;
 	/** How many steps the row of that sound has. */
 	setLength?(length: number): void;
+	/** The steps of a note of `keys()` in the clip the hand is on, and one of them on or off. */
+	keySteps?(note: number): SurfaceSteps | undefined;
+	keyStep?(note: number, step: number): void;
+	clip?(what: ClipButton): void;
+	/** The buttons of the clips and the scale that are lit. */
+	lit?(): Partial<Record<PlainButton, boolean>>;
 	/** Arms the part, or ends its take. */
 	record?(): void;
 	readonly recording?: boolean;
@@ -156,9 +162,9 @@ export class SurfaceController {
 	private withMenu(lights: Light[]): Light[] {
 		const { menu, rack } = this.host;
 		if (!menu || this.profile.levels !== 'encoders') return lights;
-		const on: Partial<Record<PlainButton, boolean>> = { notes: !!rack?.notes, session: !rack?.notes, record: !!rack?.recording, layout: this.notes.changed };
+		const on: Partial<Record<PlainButton, boolean>> = { notes: !!rack?.notes, session: !rack?.notes, record: !!rack?.recording, layout: this.notes.changed, ...rack?.lit?.() };
 		if (menu.open) on[menu.open.which] = true;
-		const buttons = (['add', 'swap', 'sets', 'save', 'undo', 'notes', 'session', 'record', 'layout'] as const).map((name): Light => ({ target: { kind: 'button', name }, color: { hex: name === 'record' ? '#ff0000' : '#ffffff', dim: !on[name] } }));
+		const buttons = (['add', 'swap', 'sets', 'save', 'undo', 'notes', 'session', 'record', 'layout', 'scale', 'length', 'new', 'duplicate', 'capture'] as const).map((name): Light => ({ target: { kind: 'button', name }, color: { hex: name === 'record' ? '#ff0000' : '#ffffff', dim: !on[name] } }));
 		const own = menu.lights();
 		return [...(own.length ? lights.filter(({ target }) => target.kind !== 'device' && target.kind !== 'lower') : lights), ...own, ...buttons];
 	}
@@ -231,16 +237,12 @@ export class SurfaceController {
 		if (!session) return this.host.say('open a song first');
 		switch (action.type) {
 			case 'pad':
-				if (this.host.rack && this.notes.press(this.host.rack, action.column, action.row, this.held.has('delete'))) return this.refresh();
-				return this.pad(session, this.ringNow.column + action.column, this.ringNow.row + action.row);
 			case 'release':
-				return this.notes.release(this.host.rack, action.column, action.row);
 			case 'pads':
-				return this.host.rack?.setNotes?.(action.mode === 'notes');
 			case 'record':
-				return this.host.rack?.record?.();
+			case 'clip':
 			case 'layout':
-				return this.notes.changeLayout(this.host.rack) ? this.refresh() : this.host.say('Layout is for the drums of Note mode');
+				return this.part(session, action);
 			case 'scene':
 				return this.scene(session, this.ringNow.row + action.row);
 			case 'stopColumn':
@@ -277,6 +279,26 @@ export class SurfaceController {
 				return this.move(session, { type: 'move', columns: action.by, rows: 0, whole: true });
 			case 'view':
 				return this.host.rack?.show(action.view);
+		}
+	}
+
+	/** What a hand does with the part in front: its pads, its clips and its take. */
+	private part(session: SurfaceSession, action: Extract<SurfaceAction, { type: 'pad' | 'release' | 'pads' | 'record' | 'clip' | 'layout' }>): void {
+		const { rack } = this.host;
+		switch (action.type) {
+			case 'pad':
+				if (rack && this.notes.press(rack, action.column, action.row, this.held.has('delete'))) return this.refresh();
+				return this.pad(session, this.ringNow.column + action.column, this.ringNow.row + action.row);
+			case 'release':
+				return this.notes.release(rack, action.column, action.row);
+			case 'pads':
+				return rack?.setNotes?.(action.mode === 'notes');
+			case 'record':
+				return rack?.record?.();
+			case 'clip':
+				return rack?.clip?.(action.what);
+			case 'layout':
+				return this.notes.changeLayout(rack) ? this.refresh() : this.host.say('press Note first: Layout is for its pads');
 		}
 	}
 

@@ -10,6 +10,7 @@ import type { ClipModel, FromClip } from '../shared/clipView';
 import { type KeyTap, playedNotes, released } from '../shared/keyTaps';
 import { KEY_VELOCITY } from '../shared/midiRecord';
 import { isPlainSound, melodySounds, partSoundEdits, readPartSound } from '../shared/partSound';
+import type { RollNote } from '../shared/pianoroll';
 import { rackCps } from '../shared/rack/songFacts';
 import type { ClipRecorder } from './clipRecorder';
 import type { ClipTab } from './clipTab';
@@ -40,6 +41,7 @@ export interface ClipHandHost {
 
 export class ClipHand {
 	private readonly played = new WeakMap<Song, Map<string, KeyTap[]>>();
+	private changing: Promise<unknown> = Promise.resolve();
 
 	constructor(private readonly host: ClipHandHost) {}
 
@@ -69,6 +71,24 @@ export class ClipHand {
 	facts(tab: ClipTab, source: ClipSource, text: string): Pick<ClipModel, 'sound' | 'tapped'> {
 		const { name, reason } = readPartSound(text, source);
 		return { sound: { ...(name ? { name } : {}), ...(reason ? { fixed: reason } : {}) }, tapped: this.tapsOf(tab).length > 0 };
+	}
+
+	/** The notes of the clip, for the steps of one of them on a control surface. */
+	notesAt(tab: ClipTab, pitch: number): { notes: RollNote[]; pitch: number; cycles: number } | undefined {
+		const now = this.host.recorder.notesOf(tab, pitch);
+		return 'error' in now ? undefined : now;
+	}
+
+	/** One after the other: each is worked out from the code the one before left. */
+	changeNotes(tab: ClipTab, pitch: number, change: (notes: RollNote[], row: number) => RollNote[]): Promise<string | undefined> {
+		const done = this.changing.then(() => this.host.recorder.changeNotes(tab, pitch, change));
+		this.changing = done;
+		return done;
+	}
+
+	/** Keys of the part were played that are not written. */
+	waiting(document: Song, chain: number): boolean {
+		return !!this.played.get(document)?.get(laneKey(this.label(document, chain)))?.length;
 	}
 
 	private label(document: Song, chain: number): string {

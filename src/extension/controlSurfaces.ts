@@ -204,10 +204,12 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 	}
 
 	launchScene(section: number): void {
+		this.p.surfaceDevices.clips.release();
 		this.p.arrangement.receive({ type: 'launch', section });
 	}
 
 	launchPart(column: number, press: Exclude<CellPress, 'code' | 'empty'>, row: number): void {
+		this.p.surfaceDevices.clips.release(this.part(column)?.part.name);
 		this.p.arrangement.receive({ type: 'launchClip', chain: column, row, ...(press === 'stop' ? {} : press) });
 	}
 

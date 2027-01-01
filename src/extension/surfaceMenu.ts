@@ -6,6 +6,9 @@ import type { PartEdit } from '../shared/partMove';
 import { type CatalogItem, soundCode } from '../shared/catalog';
 import { readClipSource } from '../shared/clip';
 import { type AddChoice, type AddEntry, addTree, songTree, swapTree } from '../shared/controlSurface/addTree';
+import { lengthTree, scaleTree } from '../shared/controlSurface/setupTree';
+import { DEFAULT_SCALE } from '../shared/controlSurface/notePads';
+import { readSongScale, songScaleEdits } from '../shared/songScale';
 import { type MenuDeps, MenuHand } from '../shared/controlSurface/menuHand';
 import { readChains } from '../shared/chains';
 import { songParts } from '../shared/songParts';
@@ -17,9 +20,10 @@ const KEPT = 16;
 /** The color of the star in the Browser. */
 const STAR = 1;
 
-const nameOf = (choice: AddChoice, items: readonly CatalogItem[]): AddEntry => {
+type Added = Extract<AddChoice, { type: 'part' | 'line' | 'effect' }>;
+
+const nameOf = (choice: Added, items: readonly CatalogItem[]): AddEntry => {
 	if (choice.type === 'effect') return { label: choice.kind, choice };
-	if (choice.type === 'newSong') return { label: 'New song', choice };
 	const item = items.find(({ id }) => id === choice.item);
 	return { label: choice.type === 'part' ? ((choice.part.kind === 'drums' ? choice.part.bank : choice.part.sound) ?? 'Strudel drums') : (item?.label ?? choice.item), choice };
 };
@@ -36,6 +40,8 @@ class SurfaceMenuHost implements MenuDeps {
 		if (which === 'sets') return { title: 'Songs', entries: songTree(this.p.browser.all()) };
 		const song = this.p.mixer.front();
 		if (!song) return { refused: 'open a song first' };
+		if (which === 'length') return { title: 'Length of a new clip', entries: lengthTree(this.p.surfaceDevices.clips.bars) };
+		if (which === 'scale') return { title: 'Scale', entries: scaleTree(readSongScale(song.text)?.value ?? DEFAULT_SCALE, this.p.surfaceDevices.chromatic) };
 		const items = this.p.browser.all();
 		const part = this.p.surfaceDevices.addable;
 		if (which === 'add') {
@@ -51,8 +57,11 @@ class SurfaceMenuHost implements MenuDeps {
 	apply: MenuDeps['apply'] = (choice, which) => {
 		if (choice.type === 'newSong') return void this.p.browser.newTrack(undefined, false);
 		if (choice.type === 'song') return void this.p.browser.handle({ type: 'open', id: choice.item });
+		if (choice.type === 'bars') return void (this.p.surfaceDevices.clips.bars = choice.bars);
+		if (choice.type === 'chromatic') return void (this.p.surfaceDevices.chromatic = choice.on);
 		const song = this.p.mixer.front();
 		if (!song) return;
+		if (choice.type === 'scale') return this.scale(song, choice.value);
 		if (which === 'swap') return this.swap(song, choice);
 		const entry = nameOf(choice, this.p.browser.all());
 		this.recent = [entry, ...this.recent.filter(({ label }) => label !== entry.label)].slice(0, KEPT);
@@ -69,6 +78,13 @@ class SurfaceMenuHost implements MenuDeps {
 		const sound = soundCode(item);
 		const text = sound?.code ?? item.insert;
 		return text === undefined ? undefined : (song) => addLine(song, { text, ...(sound ? { bare: sound.short ?? sound.name } : {}), ...(sound?.bank ? { bank: sound.bank } : {}) });
+	}
+
+	private scale(song: Song, value: string): void {
+		void this.p.arrangement.writer.edit(song, 'scale', (text) => {
+			const [edit] = songScaleEdits(text, value).edits;
+			return edit ? { code: text.slice(0, edit.from) + edit.insert + text.slice(edit.to), order: songParts(text).map((_, column) => column) } : { refused: 'the scale is not written' };
+		});
 	}
 
 	/** The part that came is the one the hand goes on with. */

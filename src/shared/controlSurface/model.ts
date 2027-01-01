@@ -8,11 +8,14 @@ import type { SurfaceView } from './viewFront.ts';
 /** A button that changes what another control does while it is held. */
 export type HoldKey = 'mute' | 'delete' | 'stop';
 
-/** The buttons that open a menu: what to add, what to play a part with in place of its sound, and which song to play. */
-export type MenuButton = 'add' | 'swap' | 'sets';
+/** The buttons that open a menu: what to add, what to play a part with in place of its sound, which song to play, its scale, and how long a new clip is. */
+export type MenuButton = 'add' | 'swap' | 'sets' | 'scale' | 'length';
+
+/** A clip of the part in front: an empty one, the same once more, or what was just played written into it. */
+export type ClipButton = 'new' | 'duplicate' | 'capture';
 
 /** A button with a light and no other meaning to the rules of the lights. */
-export type PlainButton = MenuButton | 'save' | 'undo' | 'notes' | 'session' | 'record' | 'layout';
+export type PlainButton = MenuButton | ClipButton | 'save' | 'undo' | 'notes' | 'session' | 'record' | 'layout';
 
 /** What a hand did. Columns and rows count from the top left pad. */
 export type SurfaceAction =
@@ -23,6 +26,7 @@ export type SurfaceAction =
 	| { type: 'pads'; mode: 'notes' | 'session' }
 	/** The pads of Note mode laid out another way, and back. */
 	| { type: 'layout' }
+	| { type: 'clip'; what: ClipButton }
 	/** Arms the part in front, or ends its take. */
 	| { type: 'record' }
 	/** The launch button of a row of pads. */

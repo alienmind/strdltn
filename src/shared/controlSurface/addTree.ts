@@ -9,7 +9,7 @@ import type { RackAddable } from '../rack/types.ts';
 import type { MenuEntry } from './menu.ts';
 
 /** `item`: what the preview plays, an item of the Browser. */
-export type AddChoice = { item?: string } & ({ type: 'part'; part: NewPart } | { type: 'line'; item: string } | { type: 'effect'; kind: string } | { type: 'song'; item: string } | { type: 'newSong' });
+export type AddChoice = { item?: string } & ({ type: 'part'; part: NewPart } | { type: 'line'; item: string } | { type: 'effect'; kind: string } | { type: 'song'; item: string } | { type: 'newSong' } | { type: 'scale'; value: string } | { type: 'chromatic'; on: boolean } | { type: 'bars'; bars: number });
 export type AddEntry = MenuEntry<AddChoice>;
 
 export interface AddSource {

@@ -8,6 +8,8 @@ import type { LightColor } from './model.ts';
 const SIDE = 4;
 /** The steps of one pad. */
 export const LOOP_STEPS = MAX_LENGTH / (SIDE * SIDE);
+/** With no row yet: a cycle of sixteenths to put the first hit in. */
+export const NEW_STEPS = 16;
 /** The steps the four rows over the Drum Rack show at a time. */
 export const PAGE_STEPS = 32;
 
@@ -41,7 +43,7 @@ const GREEN = '#00ff00';
 /** The steps in sight bright, the rest of the loop low, green where it plays. `now`: the step that plays. */
 export function loopLight({ hits }: Pick<SurfaceSteps, 'hits'>, pad: number, page: number, now: number, color: string = WHITE): LightColor {
 	const start = pad * LOOP_STEPS;
-	if (start >= hits.length) return undefined;
+	if (start >= (hits.length || NEW_STEPS)) return undefined;
 	if (now >= start && now < start + LOOP_STEPS) return { hex: GREEN };
 	return { hex: color, ...(Math.floor(start / PAGE_STEPS) === page ? {} : { dim: true }) };
 }

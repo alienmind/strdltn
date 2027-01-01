@@ -107,3 +107,37 @@ test('Push: Layout gives every pad to the drums, four for each sound, and back',
 	hand([...device.button(31), ...device.press(7, 0)]);
 	assert.equal(hits.length, 4);
 });
+
+test('Chromatic: a row is a fourth above the one below, and the notes outside the scale are dark', () => {
+	const keys = { part: 'bass', chromatic: true, ...MINOR };
+	const root = MINOR.scale.root - 12;
+	assert.deepEqual([padNote(keys, 0, 0, 7, GRID), padNote(keys, 0, 1, 7, GRID), padNote(keys, 0, 0, 6, GRID)], [root, root + 1, root + 5]);
+	const row = keyLights(keys, 0, GRID, new Set()).slice(56).map(({ color }) => !!color);
+	assert.deepEqual(row, [true, false, true, true, false, true, false, true]);
+});
+
+test('Push: Layout puts the steps of the last note over a melody', () => {
+	const calls: string[] = [];
+	const { device, hand } = onPush({
+		notes: true, keys: () => ({ part: 'bass', ...MINOR }), key: (note, on) => void (on && calls.push(`${note}`)),
+		keySteps: (note) => ({ sound: `${note}`, hits: [1, ...Array<number>(15).fill(0)], rate: 16 }), keyStep: (note, step) => void calls.push(`${note} at ${step}`),
+	});
+	const root = MINOR.scale.root - 12;
+	hand([...device.button(31), ...device.press(2, 0), ...device.press(1, 7), ...device.press(0, 1), ...device.press(0, 3)]);
+	assert.deepEqual(calls, [`${root} at 2`, `${root + 2}`, `${root + 2} at 8`], 'a pad after the end of the clip does nothing');
+	hand([...device.button(31), ...device.press(0, 0)]);
+	assert.equal(calls.length, 4, 'and the whole of the pads are notes again');
+});
+
+test('Push: New, Duplicate and Capture are of the part in front', () => {
+	const calls: string[] = [];
+	const { device, hand } = onPush({ clip: (what) => void calls.push(what) });
+	hand([...device.button(87), ...device.button(88), ...device.button(65)]);
+	assert.deepEqual(calls, ['new', 'duplicate', 'capture']);
+});
+
+test('the step that plays counts from the launch of the clip', () => {
+	const steps: SurfaceSteps = { sound: 'bd', hits: Array<number>(32).fill(0), rate: 16, from: 3 };
+	const green = (position: number) => stepLights(steps, undefined, GRID, position).findIndex(({ color }) => color?.hex === '#00ff00');
+	assert.deepEqual([green(2.5), green(3.01), green(4.01)], [-1, 0, 16]);
+});

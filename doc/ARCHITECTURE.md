@@ -5309,6 +5309,18 @@ song has sections or clips, so a step or a take has a place. The devices are tho
 until its button is pressed, as in Live, and plays what the play button of the Browser plays. Every choice goes through the writer of the Clips view
 or of the Rack, so it is one undo step. The FM-1 firmwares are not in the lists.
 
+**The clip of the hand.** `src/extension/surfaceClips.ts` knows which clip of a part the pads edit, the keys play into and Record records: the one New or
+Duplicate made, else the one launched by hand, else the one that plays in the song. New adds an empty clip to the part's clips and Duplicate the text of the clip of
+the hand (`clipButtons.ts`), as the Session's own gesture does, so a part of one line gets its clips that way; with the song playing the clip is launched at once.
+Fixed Length is the number of bars of a new clip: `<~!4>` for a melody, and for drums the length of each row as its first hit is put in, up to 64 steps.
+The keys are kept by the part's clip editor, and with none open by a tab of it that draws nothing (`handTab.ts`), so Capture and a take work without
+an editor. A launched clip starts at its first bar where it landed, so the tab has that bar as its first (`ClipSpot`).
+
+A launched clip that the song does not play by itself sounds from code of its own (`soloClipCode`). After each evaluation of the song the host sends that
+code again with `refresh` (`launchedClips.ts`), and each engine puts the new pattern in the place of the old one without a launch, so a step is heard at once.
+
+Scale writes `const SCALE`, as Music Controls do. Chromatic is a layout of the pads only: each row a fourth above the one below, the notes outside the scale dark.
+
 **Note mode.** The Note button gives the pads to the part in front until Session takes them back; a click on the screen of the computer does
 not end it, unlike the pads of a Drum Rack taken by their title. A melody part has its notes on the pads in the song's `SCALE`, or in C major without one,
 each row three notes of the scale higher. A drum part has its Drum Rack at the bottom left and, in the four rows above, 32 steps of the
@@ -5316,7 +5328,8 @@ sound played last. At the bottom right is its loop, 16 pads of 4 steps, so they 
 inside the loop shows its steps above, one after its end makes the row that long, and while another pad is held the loop ends with the pressed one.
 With Delete it ends before it. The length is that of the sound alone, as the Sequence card writes it, so a sound with no hit yet has none to set.
 The left and right arrows turn the pages of steps when there are two. Layout gives all 64 pads to the 16 sounds, four pads each. Live's third layout,
-16 velocities, is not built: a tap has no velocity in the code. A note is a key of the part's clip editor (`ClipHand`), so a take hears it; Record arms the take as the A button of the part does.
+16 velocities, is not built: a tap has no velocity in the code. For a melody Layout puts the steps of the note played last in the upper four rows
+(`noteSteps.ts`), sixteenths of the clip, and leaves 32 notes below. A note is a key of the part's clip editor (`ClipHand`), so a take hears it; Record arms the take as the A button of the part does.
 
 The numbers of +, Swap, Record, the wheel and the D-pad are those DrivenByMoss uses for Push 3; they are not in Ableton's manual and were not
 tried on the device. On a Push 2 Add Device and Add Track both open the menu.

@@ -281,6 +281,27 @@ export class ClipRecorder {
 		return tab.refused;
 	}
 
+	/** The notes of the clip and the row `pitch` has in them, or why they cannot be read. */
+	notesOf(tab: ClipTab, pitch: number): { notes: RollNote[]; pitch: number; cycles: number; source: ClipSource; writable: boolean } | { error: string } {
+		const found = this.host.find(tab, tab.document.text);
+		if (!found) return { error: 'the part is gone from the code' };
+		const cycles = this.host.cyclesOf(tab, found.source);
+		const melody = readMelody(found.source, cycles, found.at);
+		if ('error' in melody) return melody;
+		const row = this.inRows(found.source, [{ start: 0, length: 1, pitch, velocity: 1, chance: 1 }]);
+		if (!Array.isArray(row)) return row;
+		return { notes: melody.notes, pitch: row[0]?.pitch ?? pitch, cycles, source: found.source, writable: melody.velocityWritable };
+	}
+
+	/** The notes of the clip after `change`, as the piano roll would write them. Gives back why they were not. */
+	async changeNotes(tab: ClipTab, pitch: number, change: (notes: RollNote[], row: number) => RollNote[]): Promise<string | undefined> {
+		const now = this.notesOf(tab, pitch);
+		if ('error' in now) return now.error;
+		const notes = change(now.notes, now.pitch);
+		await this.host.write(tab, { type: 'notes', notes, velocity: now.writable && recordedVelocity(notes, now.source.velocity?.kind === 'string') });
+		return tab.refused;
+	}
+
 	sendRecord(tab: ClipTab): void {
 		this.host.post(tab, { type: 'record', view: this.recordView(tab) });
 		this.showArmed();

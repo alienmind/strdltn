@@ -6,6 +6,7 @@ import { removeMapping } from './mappings';
 import { metersWanted } from './meterFollow';
 import { PadLoads } from './padLoads';
 import type { Parts } from './parts';
+import { refreshLaunched } from './launchedClips';
 import { saveAudio } from './render';
 import type { Session, SessionHost } from './session';
 import { tourPages } from './tourPages';
@@ -87,6 +88,7 @@ function playbackReports(p: Parts): Partial<SessionHost> {
 			p.clips.evaluated(session.document);
 			p.controlSurfaces.evaluated(session.document);
 			if (ok) p.rack.songEvaluated(session.document);
+			if (ok) refreshLaunched(p, session.document);
 			p.stageCode.follow();
 		},
 		onClipHaps: (_session, id, haps) => p.clipAnswers.answer(id, haps),

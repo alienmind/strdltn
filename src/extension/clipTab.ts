@@ -4,6 +4,7 @@ import type { FromClip, RecordView, ToClip } from '../shared/clipView';
 import type { ClockSnapshot } from '../shared/controls';
 import type { Take } from '../shared/midiRecord';
 import type { PlayedNote } from '../shared/pianoroll';
+import type { ClipSpot } from './handTab';
 
 /** Where a clip editor is drawn and how it talks to its page. */
 export interface ClipSurface {
@@ -55,6 +56,8 @@ export interface ClipTab {
 	/** Drums: the song bar whose scene the step sequencer shows (src/shared/drumScene.ts). */
 	scene?: number;
 	from: number;
+	/** The clip a hand at a control surface chose or launched, and where it is (handTab.ts). */
+	spot?: ClipSpot;
 	cycles?: number;
 	played?: PlayedNote[];
 	/** Rows the step sequencer showed, kept while the tab is open: a row whose last hit was clicked off stays. */

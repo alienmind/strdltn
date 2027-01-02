@@ -1,5 +1,6 @@
 // The clips under the pads and the scenes beside them, launched in the mode of the settings: Trigger, Gate, Toggle or Repeat.
 import { pressCell } from '../sessionGrid.ts';
+import { isTaking, recordsInto } from './audioPads.ts';
 import type { SurfaceHost } from './controller.ts';
 import { columnNow, type SurfaceSession } from './sessionPads.ts';
 
@@ -28,6 +29,8 @@ export class PadLaunches {
 
 	press(session: SurfaceSession, pad: Place, place: Place): void {
 		const { column, row } = place;
+		const section = session.rows[row]?.section;
+		if (this.host.recordPart && section !== undefined && (isTaking(session, column, row) || recordsInto(session, column, row))) return this.host.recordPart(column, section);
 		const press = pressCell(session.cells[column]?.[row], row, session.playing ? columnNow(session, column) : undefined, this.mode);
 		if (press === 'code') return this.host.say(`${session.parts[column]?.name ?? 'this part'} is made by code: its clips cannot be launched`);
 		// As in Live, an empty slot stops its part.

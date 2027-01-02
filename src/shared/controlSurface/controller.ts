@@ -91,6 +91,8 @@ export interface SurfaceHost {
 	launchScene(section: number): void;
 	/** A part loops a section or a clip from the next boundary, or stops there. `row`: the cell that was pressed. */
 	launchPart(column: number, press: Exclude<CellPress, 'code' | 'empty'>, row: number): void;
+	/** A microphone into an empty cell of an audio part, or the end of that take. */
+	recordPart?(column: number, section: number): void;
 	transport(action: 'play' | 'stop' | 'undo' | 'redo' | 'save'): void;
 	level(column: number): Level;
 	setLevel(column: number, value: number): void;

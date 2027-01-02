@@ -24,8 +24,10 @@ type Added = Extract<AddChoice, { type: 'part' | 'line' | 'effect' }>;
 
 const nameOf = (choice: Added, items: readonly CatalogItem[]): AddEntry => {
 	if (choice.type === 'effect') return { label: choice.kind, choice };
-	const item = items.find(({ id }) => id === choice.item);
-	return { label: choice.type === 'part' ? ((choice.part.kind === 'drums' ? choice.part.bank : choice.part.sound) ?? 'Strudel drums') : (item?.label ?? choice.item), choice };
+	if (choice.type === 'line') return { label: items.find(({ id }) => id === choice.item)?.label ?? choice.item, choice };
+	const { part } = choice;
+	if (part.kind === 'audio') return { label: 'Audio', choice };
+	return { label: (part.kind === 'drums' ? part.bank : part.sound) ?? 'Strudel drums', choice };
 };
 
 class SurfaceMenuHost implements MenuDeps {
@@ -40,7 +42,7 @@ class SurfaceMenuHost implements MenuDeps {
 		if (which === 'sets') return { title: 'Songs', entries: songTree(this.p.browser.all()) };
 		const song = this.p.mixer.front();
 		if (!song) return { refused: 'open a song first' };
-		if (which === 'length') return { title: 'Length of a new clip', entries: lengthTree(this.p.surfaceDevices.clips.bars) };
+		if (which === 'length') return { title: 'Length of a new clip', entries: lengthTree(this.p.surfaceDevices.newBars) };
 		if (which === 'scale') return { title: 'Scale', entries: scaleTree(readSongScale(song.text)?.value ?? DEFAULT_SCALE, this.p.surfaceDevices.chromatic) };
 		const items = this.p.browser.all();
 		const part = this.p.surfaceDevices.addable;
@@ -63,7 +65,7 @@ class SurfaceMenuHost implements MenuDeps {
 	apply: MenuDeps['apply'] = (choice, which) => {
 		if (choice.type === 'newSong') return void this.p.browser.newTrack(undefined, false);
 		if (choice.type === 'song') return void this.p.browser.handle({ type: 'open', id: choice.item });
-		if (choice.type === 'bars') return void (this.p.surfaceDevices.clips.bars = choice.bars);
+		if (choice.type === 'bars') return void (this.p.surfaceDevices.newBars = choice.bars);
 		if (choice.type === 'chromatic') return void (this.p.surfaceDevices.chromatic = choice.on);
 		const song = this.p.mixer.front();
 		if (!song) return;

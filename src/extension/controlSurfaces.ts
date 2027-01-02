@@ -204,6 +204,8 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 	}
 
 	private pageView(): ScreenView {
+		const { screen } = this.p.surfaceDevices.audio;
+		if (screen) return screen;
 		if (this.menu.open) return menuPage(this.menu.open);
 		const session = this.session();
 		if (!session) return { kind: 'text', title: '[str]dltn Live[code]', line: 'Press Sets to open a song' };
@@ -279,6 +281,11 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 		this.p.arrangement.receive({ type: 'launchClip', chain: column, row, ...(press === 'stop' ? {} : press) });
 	}
 
+	recordPart(column: number, section: number): void {
+		this.selectPart(column);
+		this.p.surfaceDevices.audio.press(column, section);
+	}
+
 	/** From the fourth tap on. */
 	tapTempo(): void {
 		const now = Date.now();
@@ -296,6 +303,7 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 	}
 
 	transport(action: 'play' | 'stop' | 'undo' | 'redo' | 'save'): void {
+		if (action === 'undo' && this.p.surfaceDevices.audio.cancel()) return;
 		if (action === 'save') return void actions.run('strdltn.surface.save', this.p.mixer.front()?.place);
 		this.p.mixer.control({ type: 'transport', action });
 	}

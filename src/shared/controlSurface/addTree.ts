@@ -109,6 +109,7 @@ export function addTree({ items, favorites, recent, part }: AddSource): AddEntry
 	return [
 		{ label: 'Drums', detail: 'A drum part with a kit', entries: () => drums(items) },
 		{ label: 'Instruments', detail: 'A melody part with a sound', entries: () => instruments(items) },
+		{ label: 'Audio', detail: 'A part to record a microphone into', choice: { type: 'part', part: { kind: 'audio' } } },
 		...(part ? [{ label: 'On this part', detail: `Effects and devices of ${part.name}`, entries: () => devices(part.addable) }] : []),
 		{ label: 'Samples', detail: 'A sample as a part of its own', entries: () => grouped(samples, ({ group }) => group, line) },
 		{ label: 'Snippets', detail: 'A piece of a song', entries: () => grouped(snippets, ({ group }) => group, line) },

@@ -17,7 +17,7 @@ export function surfaceSession(key: string, tracks: ArrangementTrack[], lanes: L
 	return {
 		key,
 		playing: false,
-		parts: tracks.map(({ name, color, muted }) => ({ name: name || 'song', muted, ...(color ? { color } : {}) })),
+		parts: tracks.map(({ name, color, muted }, column) => ({ name: name || 'song', muted, ...(color ? { color } : {}), ...(lanes[column]?.audio ? { audio: true } : {}) })),
 		rows,
 		cells: tracks.map((_, column) => columnCells(lanes[column], sections, rows)),
 		scene: -1,
@@ -38,6 +38,8 @@ export interface SessionTime {
 	launchRows: ReadonlyMap<number, number>;
 	/** The scene that waits, and the cycle it lands on. */
 	queued?: { section: number; at: number };
+	/** The take of a microphone: its column and its scene. */
+	taking?: { chain: number; section: number };
 }
 
 /** The Session of a song at `now` (milliseconds): the clock comes a few times a second and is carried on from there. */
@@ -56,6 +58,7 @@ export function withTime(song: SongSession, time: SessionTime, now = Date.now())
 		scene: position === undefined ? -1 : sectionAt(song.sections, position),
 		...(time.playing && queued ? { queuedScene: queued.section } : {}),
 		launches,
+		...(time.taking ? { taking: { column: time.taking.chain, section: time.taking.section } } : {}),
 		launchRows: time.launchRows,
 	};
 }

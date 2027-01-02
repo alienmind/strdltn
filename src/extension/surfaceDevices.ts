@@ -19,6 +19,7 @@ import { readSongScale } from '../shared/songScale';
 import type { RackChange, RackParam } from '../shared/rack/types';
 import { viewMessageProblem } from '../shared/viewMessages';
 import { onStrudelSelection } from './editorSelection';
+import { SurfaceAudio } from './surfaceAudio';
 import { SurfaceClips } from './surfaceClips';
 import { SurfaceDrums } from './surfaceDrums';
 import { SurfaceMessages } from './surfaceMessages';
@@ -54,6 +55,7 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	private noteMode = false;
 	private readonly drums: SurfaceDrums;
 	readonly take: SurfaceTake;
+	readonly audio: SurfaceAudio;
 	private readonly pages: SurfaceSettingsPages;
 	private readonly held = new SurfaceHeldStep(SETTLE_MS);
 	/** The steps of a cycle the pads show. Undefined: those the row or the clip has. */
@@ -74,10 +76,11 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	private knobs?: { document: Song; version: number; ccs: ReadonlySet<number> };
 	private readonly ends: Disposable[];
 
-	constructor(private readonly p: Pick<Parts, 'arrangement' | 'clips' | 'controlSurfaces' | 'devices' | 'fadersSight' | 'machine' | 'midi' | 'mixer' | 'mixerPlace' | 'padTaps' | 'partsShown' | 'rack'>) {
+	constructor(private readonly p: Pick<Parts, 'arrangement' | 'audioTakes' | 'clips' | 'controlSurfaces' | 'devices' | 'fadersSight' | 'machine' | 'midi' | 'mixer' | 'mixerPlace' | 'padTaps' | 'partsShown' | 'rack'>) {
 		this.clips = new SurfaceClips(p, this.messages);
 		this.drums = new SurfaceDrums(p, this.clips, this.messages);
 		this.pages = new SurfaceSettingsPages(p);
+		this.audio = new SurfaceAudio(p);
 		this.take = new SurfaceTake(p, this.clips, this.drums, () => this.pages.recordGrid);
 		this.view.sight('faders', p.mixerPlace.visible);
 		this.view.sight('devices', p.devices.visible);
@@ -147,6 +150,8 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	added(chain: number, name: string): void {
 		this.show('devices');
 		this.select(chain);
+		// The pads of an audio part are its clips: an empty one records.
+		if (this.audio.isAudio(chain)) this.setNotes(false);
 		this.awaited = name;
 		this.arrive();
 	}
@@ -222,6 +227,16 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	/** Another view was asked for. Quantize has its page for as long as it is held. */
 	private leaveSetup(): void {
 		if (this.pages.page === 'launch') this.pages.show(undefined);
+	}
+
+	/** The bars of the next clip New makes, or of the next take of an audio part. */
+	get newBars(): number {
+		return (this.audio.isAudio(this.chain) ? this.audio.bars : undefined) ?? this.clips.bars;
+	}
+
+	set newBars(bars: number) {
+		if (this.audio.isAudio(this.chain)) this.audio.setBars(bars);
+		else this.clips.bars = bars;
 	}
 
 	quantize(only?: string | number): void {
@@ -446,7 +461,7 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	/** The notes of a part that is no drum part. */
 	keys(): SurfaceKeys | undefined {
 		const { rack } = this;
-		if (!this.noteMode || !rack || rack.drums) return undefined;
+		if (!this.noteMode || !rack || rack.drums || this.audio.isAudio(rack.chain)) return undefined;
 		const scale = surfaceScale(readSongScale(this.p.mixer.front()?.text ?? '')?.value);
 		return { part: rack.name, ...(rack.color ? { color: rack.color } : {}), scale, ...(this.chromatic ? { chromatic: true } : {}) };
 	}
@@ -500,13 +515,14 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	record(): void {
 		const document = this.p.mixer.front();
 		if (!document || !this.rack) return;
+		if (this.audio.on || this.audio.isAudio(this.rack.chain)) return this.audio.toggle(this.rack.chain);
 		if (this.noteMode && !this.p.clips.tabOf(document, this.rack.chain)?.recording) this.take.toggle(document, this.rack);
 		else this.clips.record(document, this.rack);
 	}
 
 	get recording(): boolean {
 		const document = this.p.mixer.front();
-		return this.take.on || !!document && !!this.rack && !!this.p.clips.tabOf(document, this.rack.chain)?.recording;
+		return this.take.on || this.audio.on || !!document && !!this.rack && !!this.p.clips.tabOf(document, this.rack.chain)?.recording;
 	}
 
 	hit(sound: string, velocity: number): void {

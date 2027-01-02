@@ -213,7 +213,8 @@ export class ArrangementView {
 		}
 		const playing = this.actions.isPlaying(document);
 		const clock = playing ? this.clocks.get(document.key) : undefined;
-		return withTime(this.songSession!.session, { playing, ...(clock ? { clock } : {}), launches: this.launches, launchRows: this.launchRows, ...(this.queued ? { queued: this.queued } : {}) });
+		const taking = this.actions.takes.view(document).now;
+		return withTime(this.songSession!.session, { playing, ...(taking ? { taking } : {}), ...(clock ? { clock } : {}), launches: this.launches, launchRows: this.launchRows, ...(this.queued ? { queued: this.queued } : {}) });
 	}
 
 	/** The engine reported the parts launched by hand. */

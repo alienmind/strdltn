@@ -16,7 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / 'src/shared/controlSurface/screen'
 WIDTH, HEIGHT = 960, 160
 CHARS = ''.join(chr(c) for c in range(32, 127))
-SIZES = {'small': (14, 'SemiBold'), 'label': (16, 'Regular'), 'value': (20, 'SemiBold')}
+SIZES = {'small': (14, 'SemiBold'), 'label': (16, 'Regular'), 'value': (20, 'SemiBold'), 'large': (26, 'Regular')}
 TRACKS = ['#f76b15', '#ffb224', '#e5484d', '#d6409f', '#46a758', '#12a594', '#0091ff', '#6e56cf']
 
 
@@ -63,7 +63,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 lines = ['// Made by scripts/push-screen-data.py from the font Inter (src/ui/fonts). Not to be changed by hand.', '',
 	'/** Plain ASCII from the space on: the width of each letter, and its pixels by row, 4 bits each, packed with zlib. */',
 	'export interface Letters {', '\theight: number;', '\t/** The middle of a capital, from the top. */', '\tmiddle: number;', '\twidths: readonly number[];', '\tpacked: string;', '}', '',
-	"export type LetterSize = 'small' | 'label' | 'value';", '', 'export const LETTERS: Record<LetterSize, Letters> = {']
+	"export type LetterSize = 'small' | 'label' | 'value' | 'large';", '', 'export const LETTERS: Record<LetterSize, Letters> = {']
 for name, (size, weight) in SIZES.items():
 	height, middle, widths, packed = letters(size, weight)
 	lines += [f'\t{name}: {{', f'\t\theight: {height},', f'\t\tmiddle: {middle},', f'\t\twidths: {widths},', f"\t\tpacked: '{packed}',", '\t},']

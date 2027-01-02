@@ -7,6 +7,7 @@ test('the messages the views send pass', () => {
 		['rack', { type: 'rackKnob', changes: [{ card: 'lpf', param: 'cutoff', value: 800 }], phase: 'end', chain: 0 }],
 		['rack', { type: 'rackStep', change: { row: 0, step: 3 }, clip: 'A' }],
 		['rack', { type: 'rackStep', change: { row: 0, euclid: { k: 3, n: 8, r: -1 } } }],
+		['rack', { type: 'rackStep', change: { empty: true }, chain: 1 }],
 		['rack', { type: 'rackSpectrum', on: true }],
 		['mixer', { type: 'slider', index: 2, value: '-0.25' }],
 		['mixer', { type: 'lfo', slider: 0, lfo: { shape: 'sine', period: 0.25, min: 0, max: 1 } }],

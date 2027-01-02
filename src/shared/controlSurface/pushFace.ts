@@ -1,7 +1,7 @@
 // The front of a Push 3 as data: where each control is, in units of half a millimetre or so on a plate of 1020 x 850, and the
 // controller it sends. Measured from the drawing in Ableton's manual; the picture made from it is our own.
 import { PUSH_PALETTE } from './push.ts';
-import { STEP_RATES } from './stepPages.ts';
+import { STEP_RATES, stepName } from './stepPages.ts';
 
 export const PLATE = { width: 1020, height: 850 };
 export const SCREEN = { x: 196, y: 164, width: 622, height: 103.7 };
@@ -46,9 +46,6 @@ function row(x: number, y: number, width: number, height: number, cells: [contro
 
 const column = (x: number, y: number, width: number, height: number, cells: [controller: number, name: string, icon?: FaceIcon][]): FaceButton[] =>
 	cells.map(([controller, name, icon], i) => ({ controller, name, x, y: y + (i * height) / cells.length, width, height: height / cells.length, ...(icon ? { icon } : {}) }));
-
-/** The length of a step as it is printed beside the pads: `1/16`, or `1/16t` for its triplet. */
-const stepName = (rate: number): string => (rate % 3 ? `1/${rate}` : `1/${(rate * 2) / 3}t`);
 
 const eight = Array.from({ length: 8 }, (_, i) => i);
 

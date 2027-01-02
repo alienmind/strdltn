@@ -25,6 +25,10 @@ export interface ScreenCell {
 	color: string;
 	/** The lit piece of the arc, 0 to 1. Undefined: nothing to turn, the text alone. */
 	arc?: [from: number, to: number];
+	/** A choice has no arc: the names that come next, under the chosen one. */
+	next?: string[];
+	/** It is on or off. */
+	on?: boolean;
 	/** A finger is on its encoder. */
 	held?: boolean;
 }
@@ -35,11 +39,15 @@ export interface ScreenPage {
 	title?: string;
 	/** Under the controls, over the buttons below the screen: the parts. */
 	lower: (ScreenName | undefined)[];
+	/** How loud each part under the controls is now, 0 to 1. */
+	levels?: number[];
 	cells: (ScreenCell | undefined)[];
 	/** The curve of the device, 0 to 1 from the left, right of the controls when they leave room. */
 	curve?: { heights: number[]; color: string };
 	/** In place of the controls, when there are none to turn yet. */
 	hint?: string;
+	/** Over the controls, for a moment. */
+	message?: string;
 	/** In place of the controls: the marked entry of a menu. */
 	big?: { title: string; line: string };
 	/** More controls or devices to the left and to the right, by the Page buttons. */
@@ -75,9 +83,17 @@ const partNames = ({ session, ring, selected }: ScreenFrame): (ScreenName | unde
 
 const marked = (cells: (ScreenCell | undefined)[], { fingers }: ScreenFrame) => cells.map((cell, i) => (cell && fingers.has(i) ? { ...cell, held: true } : cell));
 
+/** The names in sight under the chosen one. */
+const NEXT = 2;
+const isSwitch = (options: readonly string[]) => options.length === 2 && options[0] === 'Off' && options[1] === 'On';
+
 function cellOf(control: DeviceControl, color: string): ScreenCell {
+	const cell = { name: control.label, value: control.text, color };
+	if (control.fixed) return cell;
+	const { options, value } = control;
+	if (options) return isSwitch(options) ? { ...cell, on: value === 1 } : { ...cell, next: options.slice(value + 1, value + 1 + NEXT) };
 	const [from, to] = arcOf(control);
-	return { name: control.label, value: control.text, color, ...(control.fixed ? {} : { arc: from <= to ? [from, to] : [to, from] }) };
+	return { ...cell, arc: from <= to ? [from, to] : [to, from] };
 }
 
 /** The envelope of an Amp Envelope card, by the times its picture gives to each stage. */

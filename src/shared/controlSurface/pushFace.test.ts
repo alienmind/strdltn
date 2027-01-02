@@ -4,7 +4,7 @@ import { virtualSurfaceProblem } from '../virtualSurface.ts';
 import type { LightTarget } from './model.ts';
 import { push } from './push.ts';
 import { buttonLight, BUTTONS, KNOBS, lightHex, PADS, PLATE, SCREEN, STRIP } from './pushFace.ts';
-import { screenImage } from './screen/draw.ts';
+import { ScreenPainter } from './screen/draw.ts';
 
 const boxes = [...BUTTONS.map(({ name, x, y, width, height }) => ({ name, x, y, width, height })), { name: 'screen', ...SCREEN }, { name: 'strip', ...STRIP }, { name: 'pads', x: PADS.x, y: PADS.y, width: PADS.pitchX * 7 + PADS.width, height: PADS.pitchY * 7 + PADS.height }, ...KNOBS.map(({ name, x, y, radius }) => ({ name, x: x - radius, y: y - radius, width: 2 * radius, height: 2 * radius }))];
 
@@ -45,7 +45,7 @@ test('a light has the color the device was told', () => {
 });
 
 test('the picture for a page is opaque and as large as the display', () => {
-	const image = screenImage({ kind: 'text', title: 'Devices', line: '' });
+	const image = new ScreenPainter().image({ kind: 'text', title: 'Devices', line: '' });
 	assert.equal(image.length, 960 * 160 * 4);
 	assert.ok(image.every((value, i) => i % 4 !== 3 || value === 255));
 	assert.ok(image.some((value, i) => i % 4 === 0 && value > 200), 'white letters');

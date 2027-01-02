@@ -702,7 +702,8 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
 - **Devices on a Push** work as in Live. The buttons under the display always choose a part, those over it a device. Press the same device again
   to open it: **Page** left and right then shows its other controls, and a press on the same button goes back. The wheel does the same: turn it to pick a device, press it to open, push it left to go back. With **Shift** the wheel moves a pattern effect before or after its neighbor; the other devices have their place in the sound. Hold **Mute** and press a device to switch it
   off or on. Hold **Shift** to turn finely. Hold **Delete** and touch an encoder to set its control back, or press a device to take it out of the part. Hold **Stop Clip** and press a button under
-  the display to stop that part; Shift and Stop Clip stops them all.
+  the display to stop that part; Shift and Stop Clip stops them all. **Mute** and **Solo** are for the part in front, and for another one while you hold them
+  and press its button; **Lock** keeps them down. **Delete** by itself empties the clip in front. Hold **Session** or **Note** for a look at the other pads.
 - **Drum pads.** Click the title Drum Rack in the Devices: the pads play its sounds. The red arrow of the card keeps what you played. A click elsewhere gives them back to the clips.
 - **Drum Rack on a Push.** With the Drum Rack picked the encoders set the row of the sound you played last: how long it is, its rate, direction and swing, and how many hits it spreads over
   how many steps. Opened with the wheel, the wheel and the arrows go from sound to sound.
@@ -744,7 +745,8 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
 - **Start with a Push.** [push.strdltn.com](https://push.strdltn.com) is the same page and starts with a Push. **Start** also asks for your MIDI devices, so a real Push is found. Any address of the web version does it
   with `?initView=push` at its end; `clips`, `arrangement`, `code`, `devices`, `faders`, `browser` and `files` work too. On a Push, **Sets** (the first button at the top left) makes a new song or opens one of yours, a demo or an
   example, and **Save** keeps a demo you changed as a song of yours. A browser keeps the songs by address: those of push.strdltn.com are not those of livecode.strdltn.com. To move them use **Download all** in Files.
-- **Push's screen** shows the menu, the picked device or the levels. In VS Code it needs nothing. On the web it works in Chrome and Edge: click
+- **Push's screen** shows the menu, the picked device or the levels. The line under the name of a part is how loud it is now. What a button just
+  set, or why it did nothing, stands there in large letters for a moment. In VS Code it needs nothing. On the web it works in Chrome and Edge: click
   "Push screen" in the status line once and pick the device.
 
 ## 8. The Devices panel

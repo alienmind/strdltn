@@ -3457,14 +3457,14 @@ Each row of a drum grid can play its own way, as Live's per-lane Steps, Rate, Di
 |---|---|---|
 | Length (a drag across the row's cells to its last step) and rate (8, 16, 32 steps a cycle, or the grid's) | A polymeter: `{bd ~ bd ~ ~}%16` loops 5 steps at 16 a cycle, so rows of different lengths make polyrhythms | In the part's one string, also in a part in clip form |
 | Reverse | The row's steps turned around in place | In the string |
-| Backward, alternate, random, swing, muted | `.rev()`, `.palindrome()`, `.shuffle(rate)`, `.swingBy(by, rate / 2)`, `.hush()` after the row's own string | The sound becomes `s(stack("bd*4, ~ sd", "hh*8".palindrome()))`, and a clip `{ Beat: stack(...) }` |
+| Backward, alternate, random, swing, muted, velocity | `.rev()`, `.palindrome()`, `.shuffle(rate)`, `.swingBy(by, rate / 2)`, `.hush()`, `.velocity("1 .5")` after the row's own string | The sound becomes `s(stack("bd*4, ~ sd", "hh*8".palindrome()))`, and a clip `{ Beat: stack(...) }` |
 
 A call cannot reach one row inside a string, so a row with a direction or swing, or a muted one, is split out as its own string, with
 its calls, in a `stack(...)` that replaces the argument of `s`. The rows keep their order: the rows between two split
 rows share one string (`stack("bd*4", "~ sd ~ sd".swingBy(0.2, 8), "hh*8")`), and when every row plays forward again
 the part goes back to one string. `readClipSource` reads such an argument as `drumStrings` (each string and the calls
 after it); `readDrums` reads all strings onto one grid and gives each string's rows its calls. Only `.rev()`, `.hush()`, `.palindrome()`,
-`.shuffle(n)` with n the row's steps a cycle, and `.swingBy(x, n)` are read; any other call after a string makes the
+`.shuffle(n)` with n the row's steps a cycle, `.swingBy(x, n)` and `.velocity("...")` with a value for each step are read; any other call after a string makes the
 part read-only with the reason. A clip can hold such a `stack(...)` too: `ClipEntry.strings` (`src/shared/drumStrings.ts`), and
 copy, paste, rename and a clip of its own carry its code; a cut inside the clip or a join is refused. A plain part whose notes are off
 cannot split a row out, as its string waits in a comment. A row of the grid's length at the grid's rate is a plain row again (`normalRow`).
@@ -5264,7 +5264,7 @@ devices can blink by themselves, but only to a MIDI clock, so we do it.
 | Gains | Faders 1 to 8, with pickup | The 8 encoders, while Faders is in front |
 | Controls of a device | The 8 pots, while Devices is in front | The 8 encoders, while Devices is in front |
 | Pick a device, more controls | Click its card | The buttons over the display; Page left and right |
-| Open a device, its pages, back | | The button of the picked device again; the buttons under the display; the first one over it |
+| Open a device, its pages, back | | The button of the picked device again; Page left and right; the same button |
 | A device on or off | | Mute and its button |
 | Turn finely; set back | | Shift and an encoder; Delete and a touch on it |
 | Change the view | | Device, Mix |
@@ -5273,6 +5273,8 @@ devices can blink by themselves, but only to a MIDI clock, so we do it.
 | Undo, redo | | Undo; Shift and Undo |
 | What the pads are | | Note, Session; Octave changes the octave of the notes |
 | Record into the part | | Record |
+| Velocity; the grid of a clip | | Accent, and a layout of 16 velocities; Quantize |
+| How clips are launched; the tempo | | Setup; Tap Tempo |
 | Left to the song | The 8 pots, CC 21 to 28 on channel 16, unless a device has them | Nothing |
 | Screen | The parts and scenes of the frame; a level while it moves | The picked device with its curve, or the levels |
 
@@ -5282,9 +5284,8 @@ of its card. A slider moves the sound at once; a plain number is written 300 ms 
 edit. A control that follows a pattern does not turn, and the status bar says why. The pots of a Launchkey do the same,
 with pickup, but a pot the song has a `.knob(cc)` for stays with the song, and so do all while MIDI learn or MIDI map waits.
 
-**The devices of a Push** follow Live's Device view. A part is chosen under the display (`SurfaceHost.selectPart`), a device over it, and a
-second press opens that device: then its pages of 8 controls are under the display, each by the name of its first control, and
-the first button over it goes back. `DevicePicker` holds which device is picked, its page and whether it is open. All of it is
+**The devices of a Push** follow Live's Device view. A part is always chosen under the display (`SurfaceHost.selectPart`), a device over it, and a
+second press opens that device: Page and the wheel then go through its pages of 8 controls, and the same button goes back. `DevicePicker` holds which device is picked, its page and whether it is open. All of it is
 view state: the code is only written by a turn, by Mute and a device (`rackBypass`, the power light of the card) and by Delete and a touch
 (the control's own default). Shift makes a turn count a tenth. The arrows move the frame also here, unlike in Live, because the pads stay on the clips.
 `deviceLights.ts` works out the lights of these buttons. Mute, Delete, Stop Clip and the touch of the encoders have the numbers of Ableton's manual for Push 2;
@@ -5293,11 +5294,11 @@ that a Push 3 sends the same is expected, not tried.
 The cards are read only while the Devices view is in sight, or while a surface shows them (`ControlSurfaces.showsDevices`): with the
 view hidden its screen and its encoders would have the values from before the last edit.
 
-**The Drum Rack opened.** Its first press picks it and gives it the pads, the second opens it. Then the buttons under the display are its pads, 8 at a time
-(Page for the others), and the encoders are how the row of the picked pad plays: length, rate, direction, swing, and the Euclid ring as Hits, Over and Rotate
+**The Drum Rack on the display.** The picked pad shows in the name of the card and changes with the pad that is played, as on the device: nothing on the display takes the pads or the track buttons away.
+The encoders are how the row of the picked pad plays: length, rate, direction, swing, and the Euclid ring as Hits, Over and Rotate
 (`rowControls`). The pad that was played last is picked. A turn is a `SequenceChange` as the Sequence card sends it (`rackStep`), written 300 ms after the hand rests.
 Hits comes first for a row without a hit, which is not in the string yet, and for steps set by hand that make no ring: the encoders that need one say so.
-A pad without a row gets one by a second press of its button; Delete takes a row out and Mute switches it (`.hush()`). Another device or part gives the pads back to the clips.
+A pad without a row gets one with its first step or its first recorded hit.
 
 **The menu of a Push.** `+` opens a list on the screen (`MenuHand`): Drums by maker, Instruments by family, the devices the part in
 front can take, samples, snippets, the favorites of the Browser and what was added last. The wheel or an encoder moves the mark,
@@ -5326,11 +5327,10 @@ Scale writes `const SCALE`, as Music Controls do. Chromatic is a layout of the p
 **Note mode.** The Note button gives the pads to the part in front until Session takes them back; a click on the screen of the computer does
 not end it, unlike the pads of a Drum Rack taken by their title. A melody part has its notes on the pads in the song's `SCALE`, or in C major without one,
 each row three notes of the scale higher. A drum part has its Drum Rack at the bottom left and, in the four rows above, 32 steps of the
-sound played last. At the bottom right is its loop, 16 pads of 4 steps, so they are the longest row the Sequence takes (`MAX_LENGTH`, 64): a pad
-inside the loop shows its steps above, one after its end makes the row that long, and while another pad is held the loop ends with the pressed one.
-With Delete it ends before it. The length is that of the sound alone, as the Sequence card writes it, so a sound with no hit yet has none to set.
-Page and the left and right arrows turn the pages of steps when there are two; until a hand picks one the page follows the song (`StepPages`). Layout gives all 64 pads to the 16 sounds, four pads each. Live's third layout,
-16 velocities, is not built: a drum has no velocity in the string. Repeat and Accent are not built for the same reason, and because a tap is not exact to the clock. For a melody Layout goes to the clip as a grid of
+sound played last. At the bottom right is its loop (`loopPads.ts`): a pad is two rows of steps, so one bar at sixteenths and two at eighths, and only the pads within the longest row the Sequence takes (`MAX_LENGTH`, 64) do something. A pad
+inside the loop shows its steps above, one after its end makes the row that long, and a double tap or a tap while another pad is held ends the loop with the pressed one.
+With Delete it ends before it. A row of Strudel starts at its first step, so a loop does too; on the device it can start at any page. The length is that of the sound alone, as the Sequence card writes it, so a sound with no hit yet has none to set.
+Page and the left and right arrows turn the pages of steps when there are two; until a hand picks one the page follows the song (`StepPages`). Layout puts 16 velocities of the picked sound in the place of the loop, then gives all 64 pads to the 16 sounds, four pads each. Repeat is not built, because a tap is not exact to the clock. For a melody Layout goes to the clip as a grid of
 8 notes and 8 steps, then to the steps of the note played last in the upper four rows (`noteSteps.ts`) with 32 notes below.
 
 **Steps of another length.** The buttons beside the pads set how many steps of a cycle the pads show (`STEP_RATES`, 48 to 4; triplets leave two columns dark). It is view state. `gridRows.ts` shows a row on that grid (`cellsOf`) and a
@@ -5342,12 +5342,26 @@ written when the hand rests, and the screen shows them after 200 ms, so a tap do
 
 **Held buttons.** `drumPads.ts` has the colors of the pads. Mute, Solo, Delete, Select and Duplicate with a pad of the Drum Rack are in `NoteHand`, with a pad of the Session in `ClipPads` and `surfaceSession.ts`, which writes the gestures of the
 Session's own keys. Duplicate is the clip in front once more only when it is let go with no pad pressed. Double writes the steps of drums twice. A melody of two equal halves is the same string as one half, so there it only shows twice the bars, and the string
-gets longer with the first change in the new half. A note is a key of the part's clip editor (`ClipHand`), so a take hears it; Record arms the take as the A button of the part does.
+gets longer with the first change in the new half. A note is a key of the part's clip editor (`ClipHand`), so a take hears it. On a surface without Note mode Record arms the take as the A button of the part does.
+
+**Record on a Push** (`surfaceTake.ts`) adds to the clip of the hand while the clip goes round, as Live's Session Record does over an existing clip: press it once more and the clip plays on, again and it records on. A hit has the cycle it was
+heard at, counted from the start of the clip, and goes to the nearest step of the record grid (`onGrid`, `playedHits.ts`). It is written once that step has passed, in lots of 250 ms: written sooner it would sound twice, and every
+edit evaluates the song. The take ends with the song, but only after the song was heard, because a stopped song takes a moment to start.
+
+**Velocity of a drum** (`stepVelocity.ts`) is a string of its own after the row's string, a number for each step: `"hh*4".velocity("1 .5 1 .25")`, in steps of 0.05. A row at full velocity has none, so the code of a song that never uses it does not change. A row with one is split out into
+the `stack(...)` like a row with a swing. `PadForce` decides the velocity of a pad: full while Accent is on, which it is at the start, else that of the hit or of the last of the 16 velocity pads. Steps under one half have a low light.
+
+**Quantize** (`quantizedRows.ts`, `quantizedNotes` in `noteSteps.ts`): a press under half a second with nothing else done moves the clip; with a pad held down in the meantime it is that sound or note alone. Hits on the grid stay as they are written. Live's Quantize Amount
+has no counterpart for drums: a step of the string is on its step or on another one.
+
+**The settings of a surface** are a page in the form of a device (`settingsPage.ts`), so the encoders and the display need nothing of their own. Setup shows how clips are launched, Quantize its grids while it is held (after 200 ms, so a press does not blink). Launch quantization
+is written into the song, the others are settings of the user (`strdltn.launch.*`, `strdltn.quantize.*`, `launchSettings.ts`). `pressCell` has the launch mode, for the Clips view and for `PadLaunches`, which keeps the pads that are down for Gate and Repeat. A click in the
+Clips view has no release, so Gate plays on there. A scene button of a surface always launches, also in Toggle.
 
 The numbers of +, Swap, Record, the wheel and the D-pad are those DrivenByMoss uses for Push 3; they are not in Ableton's manual and were not
 tried on the device. On a Push 2 Add Device and Add Track both open the menu.
 
-**The pads of a Drum Rack.** A click on the title of the Drum Rack gives the pads to its sounds: the 4 x 4 pads at the bottom left of
+**The pads of a Drum Rack**, for a surface whose pads are clips otherwise. A click on the title of the Drum Rack gives the pads to its sounds: the 4 x 4 pads at the bottom left of
 a Push, both halves of a Launchkey. A hit is a tap as on the screen ("Pads played by hand"): heard at once, recorded while the part
 records, else kept for the red arrow. A click elsewhere, Escape or the caret in
 the editor gives the pads back to the Session.

@@ -699,15 +699,15 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
 - **Encoders** (Push) and **knobs** (Launchkey) follow the view you used last: the levels of the parts with the Faders, the knobs of the
   picked device with the Devices. On Push, Mix and Device change the view, the buttons over the display pick a device, and Page left and
   right show its next controls. A knob of the Launchkey that a song uses with `.knob(21)` to `.knob(28)` stays with the song.
-- **Devices on a Push** work as in Live. The buttons under the display choose a part, those over it a device. Press the same device again
-  to open it: the buttons under the display are then its pages, and the first one over it goes back. The wheel does the same: turn it to pick a device, press it to open, push it left to go back. With **Shift** the wheel moves a pattern effect before or after its neighbor; the other devices have their place in the sound. Hold **Mute** and press a device to switch it
+- **Devices on a Push** work as in Live. The buttons under the display always choose a part, those over it a device. Press the same device again
+  to open it: **Page** left and right then shows its other controls, and a press on the same button goes back. The wheel does the same: turn it to pick a device, press it to open, push it left to go back. With **Shift** the wheel moves a pattern effect before or after its neighbor; the other devices have their place in the sound. Hold **Mute** and press a device to switch it
   off or on. Hold **Shift** to turn finely. Hold **Delete** and touch an encoder to set its control back, or press a device to take it out of the part. Hold **Stop Clip** and press a button under
   the display to stop that part; Shift and Stop Clip stops them all.
 - **Drum pads.** Click the title Drum Rack in the Devices: the pads play its sounds. The red arrow of the card keeps what you played. A click elsewhere gives them back to the clips.
-- **Drum Rack on a Push.** Its button gives the pads to the drums; once more opens it. The buttons under the display are then its sounds, and the encoders set the row of the
-  chosen one: how long it is, its rate, direction and swing, and how many hits it spreads over how many steps. Press a grey sound twice to add it. Hold **Delete** and press a sound to
-  take it out, **Mute** to silence it, **Solo** to hear it alone. The wheel and the arrows go from sound to sound.
-- **Pads of the drums.** The 16 pads at the bottom left are the sounds, the first one at the bottom left. A pad has the color of the part when its sound has steps, a low one when it has none. It is green when it plays, white when its steps are
+- **Drum Rack on a Push.** With the Drum Rack picked the encoders set the row of the sound you played last: how long it is, its rate, direction and swing, and how many hits it spreads over
+  how many steps. Opened with the wheel, the wheel and the arrows go from sound to sound.
+- **Pads of the drums.** The pads of a Push are the instrument of the part in front until you press **Session**. A new track has a kit of 16 drums on them and only `bd` in its code: another drum is written once you use it.
+  The 16 pads at the bottom left are the sounds, the first one at the bottom left. A pad has the color of the part when its sound has steps, a low one when it has none. It is green when it plays, white when its steps are
   above, blue when it is alone and a low white when it is silent. Hold **Mute** or **Solo** and press a pad for that sound, **Delete** to take its steps out, **Select** to see its steps without playing it. Hold **Duplicate**, press a pad
   and then another: the second gets the steps of the first.
 - **Add with a Push.** **+** opens a menu on its screen: a drum kit, an instrument, an effect or device for the part in front, a sample or a snippet. Turn the
@@ -715,12 +715,23 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
   an instrument becomes a new part. **Preview** lets you hear a sound before you take it. **Swap** gives the part in front another kit or sound, and stays open so you can try several. With an effect picked it puts another device in its place, and in an open Drum Rack another sample of the sound you picked.
   The FM-1 firmwares you installed are under Instruments, FM-1.
 - **Play notes on a Push.** **Note** turns the pads into the notes of the part in front, in the scale of the song, or into its drums with the steps of the last
-  one you played above them. The 16 pads at the bottom right are the loop of that sound, 4 steps each: press one after the end to make it longer, hold one and press another to end it there,
-  or hold **Delete** and press one to end it before that pad. A longer loop than 32 steps shows the part you press; the left and right arrows do the same. **Layout** gives all pads to the drums, and back.
+  one you played above them. The 16 pads at the bottom right are the loop of that sound, two rows of steps each, which is a bar of sixteenths: press one after the end to make it longer, tap one twice or hold one and press another to end it there,
+  or hold **Delete** and press one to end it before that pad. A longer loop than 32 steps shows the part you press; the left and right arrows do the same. **Layout** changes those 16 pads to 16 velocities of the sound,
+  then gives all pads to the drums, and then goes back.
   On a melody **Layout** goes from the 64 notes to a grid of the clip, a row for each note and a column for each step, and then to 32 notes with the steps of the last one you played above them. Press a step to put the note there or take it out.
   While pads are steps, the buttons right of them set how long a step is, from 1/32 triplets at the top to quarters; the lit one again goes back. The steps follow the song until you pick a page with **Page** or the loop pads.
-  Keep a finger on a step and turn an encoder: **Chance** for a drum, **Length**, **Velocity** and **Chance** for a note.
-  **Octave** moves the notes up and down. **Session** brings the clips back. **Record** records into the part. **Undo** takes back the last change; with Shift it puts it back.
+  Keep a finger on a step and turn an encoder: **Velocity** and **Chance** for a drum, **Length**, **Velocity** and **Chance** for a note. The first step you put in a song that stands starts it.
+  **Octave** moves the notes up and down. **Session** brings the clips back. **Undo** takes back the last change; with Shift it puts it back.
+- **Record on a Push.** **Record** starts the song if it stands, and while it is lit what you play goes into the clip, on top of what is there. Press it again and the clip plays on without recording; press it
+  once more to add more. Each hit goes to the nearest sixteenth. The step that plays is red while it records.
+- **Accent and velocity.** **Accent** is on at the start: every drum is at full velocity, and the code stays as short as `s("bd*4")`. With Accent off the pads play as hard as you hit them, and a softer hit is written in the code:
+  `"hh*4".velocity("1 .5 1 .5")`. A short press switches it, held it is on for that long.
+- **Quantize on a Push.** A short press moves the clip in front to the nearest steps. Hold it and press a pad to do that for one sound or note. While it is held the encoders set the grid, the swing of drums, and the grid
+  for Record, which can be off.
+- **How clips are launched.** **Setup** shows the settings with an encoder for each: **Launch Mode** (Trigger starts the clip again, Gate plays it while the pad is down, Toggle stops the one that plays, Repeat starts it
+  again and again while the pad is down), the launch quantization, whether a launched clip puts its part in front, whether the next scene is selected, whether a scene starts Record, and whether **Tap Tempo** starts the song.
+  The same settings are under "Launching and recording" in the settings; the quantization is in the song (`// @quantize 1bar`).
+- **Tap Tempo.** Tap it in time to set the tempo. Four taps start a song that stands.
 - **Clips from a Push.** **New** makes an empty clip in the part in front and, while the song plays, starts it at the next bar: what you play and put in goes there. **Fixed Length** sets how many bars a new clip has.
   **Duplicate** makes the same clip once more and goes on with it. **Double** makes it twice as long, its drum steps once more.
   With the clips on the pads, hold **Delete** and press one to take it out, **Duplicate** and press one and then another to copy it, or **Select** to work on one without playing it. **Capture** lights when you played something that is not written: press it to keep the last bars. **Scale** sets the key and scale of the song, or puts
@@ -1009,6 +1020,9 @@ In a browser tab F5 mutes part 5 only while the focus is in one of these views. 
 | `strdltn.faders.scopes` | The scopes of the Faders view. Default off |
 | `strdltn.browser.previewLevel` | How loud a preview of the Browser is, 0 to 1. Default 0.5 |
 | `strdltn.devices.animations` | What moves by itself in the devices. Off saves CPU. Default on |
+| `strdltn.launch.mode` | What a press on a clip does: `trigger`, `gate`, `toggle` or `repeat`. Default `toggle` |
+| `strdltn.launch.selectOnLaunch`, `.selectNextScene`, `.recordOnSceneLaunch`, `.startWithTapTempo` | What else happens with a launch and with four taps on Tap Tempo (section 7, "Launchkey and Push") |
+| `strdltn.quantize.to`, `.swing`, `.recording` | The grid and the swing of the Quantize button of a Push, and the grid of Record |
 | `strdltn.samplesFolder` | The folder of your samples. Default `samples` |
 | `strdltn.libFolder` | The folder of your snippets. Default `lib` |
 | `strdltn.firmwareFolder` | The folder of your firmwares. Default `firmware` |

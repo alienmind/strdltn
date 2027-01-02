@@ -214,14 +214,14 @@ class WebEditor {
 	private showPush(root: HTMLElement): void {
 		this.push.show(root);
 		this.views.setShown(root, true);
-		this.tabs.putAway(root);
+		this.tabs.putAway(PUSH_VIEW);
 		this.wavesShown = undefined;
 		this.arranged();
 	}
 
 	private pushChanged(on: boolean): void {
 		// It would go on to draw where nobody looks.
-		if (!on) this.tabs.closeView(this.views.named(PUSH_VIEW));
+		if (!on) this.tabs.closeView(PUSH_VIEW);
 		this.frame.setSplit(on);
 	}
 

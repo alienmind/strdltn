@@ -541,7 +541,7 @@ export class BrowserView {
 	/**
 	 * `+` of Songs (`strdltn.newTrack`): `New Track.strudel` (or `New Track 2.strudel`...) with a starter beat, in the
 	 * folder of `group` (the one picked in the Songs tree), else the workspace root. It opens in the Strudel editor, and
-	 * the Browser shows it in Songs with its name ready to be typed over. Without a folder to write in it has no file yet.
+	 * the Browser shows it in Songs with its name ready to be typed over, unless `rename` is off. Without a folder to write in it has no file yet.
 	 */
 	async newTrack(group?: string, rename = true): Promise<{ uri: Place; path?: string; id?: string } | undefined> {
 		const picked = group ?? (this.filter.category === 'songs' ? this.filter.group : undefined);
@@ -559,10 +559,10 @@ export class BrowserView {
 		const path = this.songs.pathOf(uri);
 		const id = path && `song:${path}`;
 		await tabs.show(uri, 'song');
-		if (path) {
+		if (path && rename) {
 			const cut = path.lastIndexOf('/');
 			this.show({ category: 'songs', group: cut >= 0 ? path.slice(0, cut) : '.', query: '', chips: [] });
-			if (rename && id) {
+			if (id) {
 				await views.reveal('strdltn.browser').then(undefined, () => undefined);
 				// After the items reach the page (they go 150 ms after a rebuild), or the row is not there yet.
 				setTimeout(() => this.post({ type: 'rename', id }), 400);

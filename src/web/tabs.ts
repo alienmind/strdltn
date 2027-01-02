@@ -16,7 +16,7 @@ export class Tabs {
 	/** The open files, without the view that has a place of its own. */
 	private tabs: TabInfo[] = [];
 	private every: TabInfo[] = [];
-	private away: HTMLElement | undefined;
+	private away: string | undefined;
 	private active: number | undefined;
 	/** The files that are only shown, by tab. */
 	private readonly files = new Map<number, HTMLElement>();
@@ -89,15 +89,16 @@ export class Tabs {
 		if (song && song.id !== this.active) this.host.post({ type: 'tab', tab: song.id, action: 'show' });
 	}
 
-	/** Closes the tab of a view of the extension. */
-	closeView(root: HTMLElement | undefined): void {
-		const tab = root && this.every.find(({ webview }) => this.views.rootOf(webview) === root);
+	/** Closes the tab of a view of the extension, by its id. */
+	closeView(view: string): void {
+		this.away = undefined;
+		const tab = this.every.find(({ viewType }) => viewType === view);
 		if (tab) this.host.post({ type: 'tab', tab: tab.id, action: 'close' });
 	}
 
 	/** A view of the extension that the page shows beside the tabs: it is none of them, and a song stays in front. */
-	putAway(root: HTMLElement): void {
-		this.away = root;
+	putAway(view: string): void {
+		this.away = view;
 		this.show(this.every, this.active);
 	}
 
@@ -113,7 +114,7 @@ export class Tabs {
 
 	private show(tabs: TabInfo[], active: number | undefined): void {
 		const before = this.active;
-		const away = this.away && tabs.find(({ webview }) => this.views.rootOf(webview) === this.away);
+		const away = this.away && tabs.find(({ viewType }) => viewType === this.away);
 		this.every = tabs;
 		this.tabs = tabs.filter((tab) => tab !== away);
 		this.active = active;
@@ -124,7 +125,7 @@ export class Tabs {
 			page.remove();
 			this.files.delete(id);
 		}
-		redraw(this.list, tabs.map((tab) => this.tab(tab)));
+		redraw(this.list, this.tabs.map((tab) => this.tab(tab)));
 		this.list.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 		this.actions.fill(this.buttons);
 		this.front();

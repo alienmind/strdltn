@@ -2055,6 +2055,48 @@ Measured on 2026-11-22 in a development host on Windows: `07-vibefm1-obervave.st
 (32.5 s), rendered in 5.4 s, WAV 6.2 MB and MP3 1.3 MB; a 9 s Record of the demo gave 8.4 s of audio. Both showed under
 Render in the Library.
 
+## Takes of a microphone
+
+A take is a sound the user records into an empty cell of an audio part of the Session. An audio part plays whole files, one note as
+long as the clip (`isAudioPart` in `src/shared/takeClip.ts`, made by `addEmptyPart(song, 'audio')`):
+
+```
+$audio: s("<~@2 Take1@4 ~@2>".pickRestart({ Take1: "<audio_take_1@4>" })).clip(1)
+```
+
+`.clip(1)` ends the file where its clip ends. The file is `samples/audio_take_1.wav` beside the song (the browser's storage on the web),
+16-bit stereo, listed in `strudel.json` as a dropped file is (`SampleDrops.onTake`). strudel.cc plays the other parts of such a song and says
+that it does not find this sound, until the samples folder is on GitHub.
+
+| File | What it does |
+|---|---|
+| `src/shared/audioTake.ts` | The messages between the views, the host and the page with the input, their checks, and the bars of a take |
+| `src/shared/takeCut.ts` | Cuts the recording to whole bars of the song's clock, with the delay taken off and 3 ms fades at the ends |
+| `src/shared/soundDelay.ts` | The test sound, and where it is in what the input heard |
+| `src/shared/inputTake.ts`, `src/webview/soundInput.ts` | An input as blocks of samples with their frames. The recorder's worklet runs in the context that plays the song, so both are on one clock |
+| `src/webview/audioTakes.ts`, `takeSounds.ts`, `micSign.ts` | A take from the tap to the file: the input, the count-in, the take's bars, the take once more until the song plays its clip, and the sign that the microphone is open |
+| `src/extension/audioTakes.ts` | Who asked, which page records, then the file and the clip |
+| `src/arrangement/takeBar.ts`, `takeCells.ts` | The row under the Session and its red cells |
+| `src/extension/surfaceAudio.ts`, `src/shared/controlSurface/audioPads.ts` | The same from a control surface: Record, and the red pads |
+| `src/engine/pageMicrophone.ts`, `src/shared/takeParts.ts` | The same in the engine page. The file comes back in parts of 1 MB, one after the other, because a report holds 4 MB |
+
+**The place of a take.** The cell's scene is launched on the next bar line (`SectionLaunch.launchForTake`), whatever `// @quantize` says, and the
+take begins with it. So the take starts where its clip starts. The scene then stays, as after any launch. A song that stands starts at that scene, and
+its first bar counts in with clicks. A take is as long as chosen, at most its scene and at most 180 seconds. Stop ends it at the next bar
+line; Cancel, and Undo on a Push, keep nothing. A song that stops keeps the whole bars.
+
+**The delay.** What is played with the song arrives late by the output and the input. The take is moved back by what the browser reports
+(`baseLatency`, `outputLatency`, the track's `latency`), or by what "Measure its delay..." found: it plays a chirp of its own, and a
+cross-correlation finds it in the input. The measured value is kept for each input. Checked in the browser test with the page's own output
+as the input: the note of a take is within 15 ms of its place. Expected, not measured: how well the browser's own report fits a real microphone.
+
+**The microphone.** It opens with the press that asks for a take and closes with the take. While it is open a red sign stands over the page, and
+a click on it closes it. Echo cancellation, noise suppression and automatic gain are asked to be off. Its sound goes to no speaker and nowhere
+outside the computer. A webview of VS Code gets no microphone: the main process allows its webviews the pointer lock, notifications and the
+clipboard only (read in the code of 1.151.1). Its integrated browser asks the user for it per site (same version), so in VS Code a take needs
+`strdltn.experimental.engineHost` = `browser`: the song plays in the engine page first, and a notification with Cancel stands as long as the
+microphone is on, because that page can be behind another tab. Expected from that reading, not tried.
+
 ## Master plugins
 
 A song can have plugins on its master: CLAP plugins compiled to WebAssembly, one `.wasm` file with its page inside. The song names
@@ -2984,10 +3026,19 @@ clips of one bar.
 | view | host | `launch {section}` | A scene or a filled cell of the Session grid. Stopped: the host plays the song and seeks to the section once it runs |
 | host | engine | `launch {section}` | Jump to the section's start at the next bar line |
 | engine | host -> view | `jump {state, section, at, to}` | `queued` until bar `at`, `landed` there (the song now at cycle `to`), or `dropped` by a newer launch or a stop |
+| view | host | `take {ask}` | A take of a microphone: record into a cell, stop, cancel, its length, its input, measure the delay. The view gets `take {take}` back (see "Takes of a microphone") |
+| host | engine | `take {ask}` | Start, stop, cancel or measure; the engine answers with `take {take}`: the progress, the file, the end |
 | view | host | `toggle {chain, button}` | M or S: the same label edit as the gutter and the Faders view (`labelEdit`), then evaluated if playing |
 | view | host | `openClip {chain, bar}` | A double click on a clip: the part's clip editor from that bar (see "Clip editors") |
 | host | view | `model`, `clock`, `playing`, `mode` | The song's parts, sections and lanes; the scheduler clock (every 400 ms, the page moves the playhead between them by `cps`); play state; mode |
 | view | host | `state` | What the page drew, on `report`. For the integration test (`api.arrangement()`, `api.arrangementShow(mode)`) |
+
+### A tick that ends a hair behind a boundary
+
+The Cyclist's ticks are sums of floats, and at 120 BPM every 40th one is meant to end on a bar line. One that ended at 2.0000000000000004 was split at
+bar 2 by a scene launch or a waiting evaluation into the old pattern up to 2 and the new one from 2 to that end. Upstream rounds both to fractions, so the query of
+length 0 had the notes on the bar line, and the next tick had them again: they played twice, twice as loud (seen in the browser test of the takes, where one
+sample fills the bar, then repeated in Node with upstream's patterns). `switchSpans` counts two cycles closer than 1e-9 as one and leaves the boundary to the next tick.
 
 ### Checks of what a view sends
 

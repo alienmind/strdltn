@@ -1,7 +1,7 @@
 // The clip under the hand at a control surface: the one it made, the one it launched, or the one that plays. New, Duplicate and
 // Capture of a Push write it, the keys play into it and a take records it. What they write is in
 // src/shared/controlSurface/clipButtons.ts.
-import { notices, settings, type Song } from '#host';
+import { settings, type Song } from '#host';
 import type { ArrangementStyle } from '../shared/arrangeCut';
 import { addedClip, clipOfPart, emptyClip, launchedCycle } from '../shared/controlSurface/clipButtons';
 import type { ClipButton, PlainButton } from '../shared/controlSurface/model';
@@ -14,6 +14,7 @@ import { songParts } from '../shared/songParts';
 import { MAX_LENGTH } from '../shared/stepRows';
 import type { ClipSpot } from './handTab';
 import type { Parts } from './parts';
+import type { SurfaceMessages } from './surfaceMessages';
 import type { HeldPart } from './surfaceHeldStep';
 
 type HandPart = Pick<RackView, 'chain' | 'name' | 'drums'>;
@@ -35,7 +36,10 @@ export class SurfaceClips {
 	/** The steps of each note: a grid of them asks for eight at a time. */
 	private read?: { song: Song; place: string; steps: Map<number, SurfaceSteps | undefined> };
 
-	constructor(private readonly p: Pick<Parts, 'arrangement' | 'clips' | 'mixer' | 'padTaps' | 'rack'>) {}
+	constructor(
+		private readonly p: Pick<Parts, 'arrangement' | 'clips' | 'mixer' | 'padTaps' | 'rack'>,
+		private readonly messages: SurfaceMessages,
+	) {}
 
 	private columnOf(song: Song, chain: number): number {
 		return songParts(song.text).findIndex((part) => part.chain === chain);
@@ -72,6 +76,7 @@ export class SurfaceClips {
 	press(what: ClipButton, song: Song, part: HandPart): void {
 		if (what === 'capture') return void this.capture(song, part);
 		if (what === 'double') return this.double(song, part);
+		if (what === 'empty') return this.changeNotes(song, part, MIDDLE, () => []);
 		void this.add(what, song, part);
 	}
 
@@ -207,6 +212,6 @@ export class SurfaceClips {
 	}
 
 	private say(text: string): void {
-		void notices.hint(`strdltn: ${text}`, 5000);
+		this.messages.say(text);
 	}
 }

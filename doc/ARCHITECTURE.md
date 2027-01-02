@@ -5297,6 +5297,9 @@ devices can blink by themselves, but only to a MIDI clock, so we do it.
 | Stop a part | The buttons under the faders | Stop Clip and a button under the display |
 | Choose the part whose devices show | Click it | The buttons under the display |
 | Stop every part | Shift and Arm/Select | Shift and Stop Clip |
+| Mute or solo a part | | Mute or Solo: the part in front; held, or kept down by Lock, with a button under the display (`quickHolds.ts`) |
+| Empty the clip in front | | Delete by itself |
+| A look at the other pads | | Note or Session held for half a second or longer |
 | Gains | Faders 1 to 8, with pickup | The 8 encoders, while Faders is in front |
 | Controls of a device | The 8 pots, while Devices is in front | The 8 encoders, while Devices is in front |
 | Pick a device, more controls | Click its card | The buttons over the display; Page left and right |
@@ -5411,6 +5414,17 @@ on "Push screen" in the status line, once. Live has the display while it runs. O
 (`src/desktop/display-worker.ts`) with node-usb, whose binary for each system is in `dist/native/` (`USB_PREBUILDS` in
 `src/shared/nativeBinaries.ts`; its npm package brings them). The same `PushScreen` sends the pictures, because node-usb has the calls of WebUSB.
 While another program has the display, the worker asks again every 5 seconds.
+
+The look is that of a Push 3: tabs over three rows of a cell (its name, its value in large digits, an arc), and the parts below, each in its
+own color. A choice is no knob: its next two names stand under the chosen one (`next` of a `ScreenCell`), and on and off is a word with a
+sign (`on`). `SurfaceMessages` (`src/extension/surfaceMessages.ts`) holds the one short message: `say` shows it on the display and in the
+editor, `flash` on the display alone, for what the hand just set (the octave, the layout, the length of a step, the tempo). It covers the
+controls for 1.5 to 5 seconds, by its length.
+
+The line under a part's name is its level. The engine meters the parts in the frame of a Push while one is there (`metered` of
+`ControlSurfaces`), besides those of the Faders in sight, and `PartMeters` lets them fall as the Faders do. That changes the picture 20
+times a second, and a whole one takes 7 ms to draw (measured in Node on a desktop PC), so `ScreenPainter` keeps the last one and does only the 3 lines of the
+levels again: 0.03 ms.
 
 **Ports.** `MidiBridge.openSurface` opens both ports in the MIDI worker and answers when they are open. What the device
 sends goes to its controller alone, so its pads are never recorded as notes nor learned as a knob. A control the surface

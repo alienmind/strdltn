@@ -39,6 +39,7 @@ test('the steps of a sound are over its Drum Rack, with the one that plays', () 
 
 function onPush(part: Partial<SurfaceRack>, clipEdits?: ClipEdits) {
 	const calls: string[] = [];
+	const flashes: string[] = [];
 	const rack: SurfaceRack = {
 		front: 'devices', show: () => {}, devices: () => undefined, pick: () => {}, open: () => {}, bypass: () => {}, bank: () => {}, page: () => {}, setControl: () => {}, songHas: () => false,
 		pads: () => undefined, hit: (sound) => void calls.push(`hit ${sound}`), pickPad: () => {}, changePad: () => {},
@@ -49,12 +50,12 @@ function onPush(part: Partial<SurfaceRack>, clipEdits?: ClipEdits) {
 		rack,
 		...(clipEdits ? { clipEdits } : {}),
 		session: () => ({ key: 'song', playing: false, parts: [{ name: 'bass', muted: false }], rows: [{ label: 'A', section: 0 }, { label: 'B', section: 1 }], cells: [[]], scene: -1, launches: new Map(), launchRows: new Map() }),
-		launchScene: () => {}, launchPart: () => void calls.push('launch'), transport: () => {}, level: () => ({ kind: 'slider', value: 0.5, min: 0, max: 1 }), setLevel: () => {}, waiting: () => {}, say: () => {}, ringMoved: () => void calls.push('ring'),
+		launchScene: () => {}, launchPart: () => void calls.push('launch'), transport: () => {}, level: () => ({ kind: 'slider', value: 0.5, min: 0, max: 1 }), setLevel: () => {}, waiting: () => {}, say: () => {}, flash: (text) => void flashes.push(text), ringMoved: () => void calls.push('ring'),
 	};
 	const device = new SimulatedPush();
 	const controller = new SurfaceController(push('Push 3'), (messages) => messages.forEach((m) => device.receive(m)), host, () => 0);
 	controller.start();
-	return { device, calls, hand: (messages: number[][]) => messages.forEach((m) => controller.receive(m)) };
+	return { device, calls, flashes, hand: (messages: number[][]) => messages.forEach((m) => controller.receive(m)) };
 }
 
 test('Push: Note and Session change what the pads are, Record arms the part', () => {
@@ -71,6 +72,16 @@ test('Push: a pad plays its note until it is let go, also when the octave change
 	assert.equal(device.pads()[7]![0], 11, 'green under the finger');
 	hand([...device.button(55), up, down, up]);
 	assert.deepEqual(calls, [`${root} on`, `${root} off`, `${root + 12} on`, `${root + 12} off`], 'and the frame of the Session stays');
+});
+
+test('Push: the display says what a button just set', () => {
+	const melody = onPush({ notes: true, keys: () => ({ part: 'bass', ...MINOR }) });
+	melody.hand([...melody.device.button(55), ...melody.device.button(31)]);
+	assert.match(melody.flashes[0] ?? '', /^Play [A-G]#?\d to [A-G]#?\d$/);
+	assert.equal(melody.flashes[1], 'Melodic Sequencer');
+	const drums = onPush({ ...drumsOf(16), setGrid: () => {} });
+	drums.hand([...drums.device.button(31), ...drums.device.button(42)]);
+	assert.deepEqual(drums.flashes, ['16 Velocities', 'Steps: 1/32']);
 });
 
 test('Push: the pads over a Drum Rack are steps, the others are its sounds', () => {

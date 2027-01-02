@@ -7,6 +7,7 @@ import type { SurfaceRack } from './controller.ts';
 import { DOUBLE_TAP, loopPadAt, loopSteps, loopTap } from './loopPads.ts';
 import type { HoldKey } from './model.ts';
 import { everyPad, gridLights, keyLights, loopLights, padNote, pageSize, rowNote, stepAt, stepLights, type SurfaceKeys, type SurfaceSteps } from './notePads.ts';
+import { noteName } from '../pianoroll.ts';
 import type { Light } from './sessionPads.ts';
 import { type HeldStep, StepHold } from './stepHold.ts';
 import { PadForce } from './padForce.ts';
@@ -16,8 +17,9 @@ import { inRow, STEP_RATES, StepPages } from './stepPages.ts';
 const HIT = 0.12;
 const OCTAVES = 3;
 
-const DRUM_LAYOUTS = ['steps', 'velocities', 'pads'] as const;
-const KEY_LAYOUTS = ['notes', 'grid', 'steps'] as const;
+/** The layouts in their order, as the display names them. */
+const DRUM_LAYOUTS = { steps: 'Loop Selector', velocities: '16 Velocities', pads: '64 Pads' } as const;
+const KEY_LAYOUTS = { notes: '64 Notes', grid: 'Melodic Sequencer', steps: 'Sequencer and 32 Notes' } as const;
 
 interface Grid {
 	columns: number;
@@ -61,8 +63,8 @@ export class NoteHand {
 	readonly force: PadForce;
 	/** The Accent of the other layouts, while the velocities are out. */
 	private accentBefore = true;
-	private drumLayout: (typeof DRUM_LAYOUTS)[number] = 'steps';
-	private keyLayout: (typeof KEY_LAYOUTS)[number] = 'notes';
+	private drumLayout: keyof typeof DRUM_LAYOUTS = 'steps';
+	private keyLayout: keyof typeof KEY_LAYOUTS = 'notes';
 	private of: 'drums' | 'keys' = 'drums';
 	/** The cycle of the song when the lights were asked for last. */
 	private position?: number | undefined;
@@ -272,6 +274,19 @@ export class NoteHand {
 		this.force.accent = false;
 	}
 
+	get layoutName(): string {
+		return this.of === 'keys' ? KEY_LAYOUTS[this.keyLayout] : DRUM_LAYOUTS[this.drumLayout];
+	}
+
+	/** The notes on the pads, from the lowest to the highest. */
+	range(rack: SurfaceRack): string | undefined {
+		const keys = rack.keys?.();
+		if (!keys) return undefined;
+		const top = this.keySteps(rack, keys) ? this.grid.rows / 2 : 0;
+		const [low, high] = this.keyLayout === 'grid' ? [this.grid.rows - 1, 0].map((row) => rowNote(keys, this.octave, row, this.grid)) : [padNote(keys, this.octave, 0, this.grid.rows - 1, this.grid), padNote(keys, this.octave, this.grid.columns - 1, top, this.grid)];
+		return low === undefined || high === undefined ? undefined : `Play ${noteName(low).toUpperCase()} to ${noteName(high).toUpperCase()}`;
+	}
+
 	/** The pads in front are in another layout than their first. */
 	get changed(): boolean {
 		return this.of === 'keys' ? this.keyLayout !== 'notes' : this.drumLayout !== 'steps';
@@ -318,4 +333,7 @@ export class NoteHand {
 /** A pad at the bottom right counted from its bottom row, as the velocities go: the loop counts from the top. */
 const upwards = (pad: number): number => (3 - Math.floor(pad / 4)) * 4 + (pad % 4);
 
-const after = <Layout>(all: readonly Layout[], now: Layout): Layout => all[(all.indexOf(now) + 1) % all.length] ?? now;
+function after<Layout extends string>(layouts: Record<Layout, string>, now: Layout): Layout {
+	const all = Object.keys(layouts) as Layout[];
+	return all[(all.indexOf(now) + 1) % all.length] ?? now;
+}

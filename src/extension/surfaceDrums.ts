@@ -1,7 +1,6 @@
 // The Drum Rack of a part under the pads of a control surface: the steps of the sound in hand, its loop, and what the pads do
 // with Mute, Solo, Delete and Duplicate. Everything is one change of the Sequence (src/shared/rack/drums.ts), made on the code
 // as it is when its turn comes, so fast hands lose nothing to a card that is a moment behind.
-import { notices } from '#host';
 import { padInUse, type RowEdit, type SequenceChange } from '../shared/rack/drums';
 import type { RackView } from '../shared/devices';
 import type { PlayedHit } from '../shared/rack/playedHits';
@@ -13,6 +12,7 @@ import type { Turned } from '../shared/controlSurface/stepControls';
 import { MAX_LENGTH } from '../shared/stepRows';
 import type { Parts } from './parts';
 import type { SurfaceClips } from './surfaceClips';
+import type { SurfaceMessages } from './surfaceMessages';
 
 const rowOf = ({ drums }: RackView, sound: string) => drums?.sequence.rows.find((one) => padInUse([one.sound], sound));
 
@@ -24,6 +24,7 @@ export class SurfaceDrums {
 	constructor(
 		private readonly p: Pick<Parts, 'mixer' | 'rack'>,
 		private readonly clips: SurfaceClips,
+		private readonly messages: SurfaceMessages,
 	) {}
 
 	choose({ name }: RackView, sound: string): void {
@@ -69,7 +70,7 @@ export class SurfaceDrums {
 	}
 
 	setLength(rack: RackView, { sound, hits, rate }: SurfaceSteps, length: number): void {
-		if (!hits.some((hit) => hit > 0)) return void notices.hint(`strdltn: put a step for ${sound} first, then set how long its loop is`, 4000);
+		if (!hits.some((hit) => hit > 0)) return this.messages.say(`put a step for ${sound} first, then set how long its loop is`, 4000);
 		this.edit(rack, sound, { length, ...this.grid(rack, sound, rate) });
 	}
 
@@ -80,12 +81,12 @@ export class SurfaceDrums {
 	}
 
 	copyPad(rack: RackView, from: string, to: string): void {
-		if (!rowOf(rack, from)) return void notices.hint(`strdltn: ${from} has no steps to copy`, 3000);
+		if (!rowOf(rack, from)) return this.messages.say(`${from} has no steps to copy`, 3000);
 		this.edit(rack, from, { copyTo: to });
 	}
 
 	vary(rack: RackView, sound: string, variation: number): void {
-		if (!rowOf(rack, sound)) return void notices.hint(`strdltn: put a step for ${sound} first, then choose another sample of it`, 4000);
+		if (!rowOf(rack, sound)) return this.messages.say(`put a step for ${sound} first, then choose another sample of it`, 4000);
 		this.edit(rack, sound, { variation });
 	}
 
@@ -93,9 +94,14 @@ export class SurfaceDrums {
 	double(rack: RackView): void {
 		const rows = rack.drums?.sequence.rows.filter(({ hits }) => hits.some((hit) => hit > 0)) ?? [];
 		const [first] = rows;
-		if (!first) return void notices.hint('strdltn: the clip has no steps yet to double', 3000);
-		if (rows.some(({ hits }) => hits.length * 2 > MAX_LENGTH)) return void notices.hint(`strdltn: not doubled: a row has at most ${MAX_LENGTH} steps`, 4000);
+		if (!first) return this.messages.say('the clip has no steps yet to double', 3000);
+		if (rows.some(({ hits }) => hits.length * 2 > MAX_LENGTH)) return this.messages.say(`not doubled: a row has at most ${MAX_LENGTH} steps`, 4000);
 		this.edit(rack, first.sound, { double: true });
+	}
+
+	/** The sounds stay on their pads. */
+	empty(rack: RackView): void {
+		this.change(rack, { empty: true });
 	}
 
 	/** What a hand played over the clip. */

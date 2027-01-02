@@ -15,7 +15,7 @@ export type MenuButton = 'add' | 'swap' | 'sets' | 'scale' | 'length';
 export type ClipButton = 'new' | 'duplicate' | 'capture' | 'double' | 'empty';
 
 /** A button with a light and no other meaning to the rules of the lights. */
-export type PlainButton = MenuButton | Exclude<ClipButton, 'duplicate' | 'empty'> | 'lock' | 'save' | 'undo' | 'notes' | 'session' | 'record' | 'layout' | 'accent' | 'setup' | 'tempo';
+export type PlainButton = MenuButton | Exclude<ClipButton, 'duplicate' | 'empty'> | 'lock' | 'save' | 'undo' | 'notes' | 'session' | 'record' | 'layout' | 'accent' | 'repeat' | 'setup' | 'tempo';
 
 /** What a hand did. Columns and rows count from the top left pad. */
 export type SurfaceAction =
@@ -31,6 +31,8 @@ export type SurfaceAction =
 	| { type: 'layout' }
 	/** Everything at full velocity. */
 	| { type: 'accent'; on: boolean }
+	/** A pad that is held plays again and again. */
+	| { type: 'repeat'; on: boolean }
 	/** The settings on the display, and away again. */
 	| { type: 'setup' }
 	/** One tap of the tempo. */

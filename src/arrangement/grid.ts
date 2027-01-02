@@ -18,6 +18,7 @@ import { clipProgress, columnsOn, type ColumnState, columnState, runProgress } f
 import { blockOf, type CellBlock, type CellPlace, inBlock, sameCell } from '../shared/sessionBlock.ts';
 import { clipLabel, columnCells, isFilled, pressCell, type SessionCell, type SessionRow, sessionRows } from '../shared/sessionGrid.ts';
 import type { SamplePlace } from '../shared/sampleClip.ts';
+import { SCENE_NAMES } from '../shared/scenes.ts';
 import { pickAudio, readSamples, takeAudioDrops } from '../ui/audioFiles.ts';
 import { el } from '../ui/dom.ts';
 import { type MenuEntry, showMenu, showMenuUnder } from '../ui/menu.ts';
@@ -32,7 +33,6 @@ import { RingFrames } from './rings.ts';
 import { TakeCells } from './takeCells.ts';
 
 /** The usual parts of a track, to name a scene without typing. */
-const SCENE_NAMES = ['INTRO', 'VERSE', 'BUILD', 'DROP', 'BREAK', 'DOWN', 'PEAK', 'CHORUS', 'OUTRO'];
 
 export interface GridSong {
 	tracks: ArrangementTrack[];

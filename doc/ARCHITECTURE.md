@@ -5471,6 +5471,9 @@ written when the hand rests, and the screen shows them after 200 ms, so a tap do
 Session's own keys. Duplicate is the clip in front once more only when it is let go with no pad pressed. Double writes the steps of drums twice. A melody of two equal halves is the same string as one half, so there it only shows twice the bars, and the string
 gets longer with the first change in the new half. A note is a key of the part's clip editor (`ClipHand`), so a take hears it. On a surface without Note mode Record arms the take as the A button of the part does.
 
+**Names, colors and places.** Shift with a scene, a part or a clip is `SurfaceHost.name`: `nameTree.ts` makes the list, `MenuHand.show` opens it as a menu that came from no button (`which` is `name`, without Preview), and
+`surfaceNames.ts` writes the choice with the messages of the Clips view and the Faders. A taken name gets a number. A Push 3 moves a scene with the wheel while its button is held; our buttons play at the press, so moving is in the list.
+
 **Scenes.** New, Delete and Duplicate with the button of a scene are `ClipEdits.scene`. The setting `strdltn.launch.workflow` says whether New and Duplicate by themselves are for the clip in front or for a scene. `sceneCapture.ts` has the gestures that put what plays into a
 new scene, for this and for the key of the Session. A part of one plain string plays in every scene, so one that is silent in the new scene is put into clip form. The new scene is launched once it is written, so the music goes on.
 

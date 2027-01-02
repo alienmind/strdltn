@@ -21,12 +21,17 @@ export interface MenuDeps {
 	say(text: string): void;
 }
 
+/** The button the menu came from, or `name`: Shift with what it is about. */
+export type OpenMenu = MenuButton | 'name';
+
 const ACCENT = '#ff7a1a';
 const WHITE = '#ffffff';
 
 export class MenuHand {
 	private menu?: SurfaceMenu<AddChoice>;
-	private which: MenuButton = 'add';
+	private which: OpenMenu = 'add';
+	/** Takes the choice of a menu that came from no button. */
+	private chose?: ((choice: AddChoice) => void) | undefined;
 	private turned = 0;
 	/** Off when it starts, as on a Push: a hand that looks for a sound while the song plays should not be heard by all. */
 	private previews = false;
@@ -37,7 +42,7 @@ export class MenuHand {
 	}
 
 	/** What the screen shows. */
-	get open(): { menu: SurfaceMenu<AddChoice>; which: MenuButton; previews: boolean } | undefined {
+	get open(): { menu: SurfaceMenu<AddChoice>; which: OpenMenu; previews: boolean } | undefined {
 		return this.menu && { menu: this.menu, which: this.which, previews: this.previews };
 	}
 
@@ -84,12 +89,20 @@ export class MenuHand {
 		if (again) return true;
 		const tree = this.deps.tree(which);
 		if ('refused' in tree) this.deps.say(tree.refused);
-		else {
-			this.menu = new SurfaceMenu(tree.title, tree.entries);
-			this.which = which;
-			this.turned = 0;
-		}
+		else this.begin(which, tree);
 		return true;
+	}
+
+	/** A list that comes from no button of its own. */
+	show(tree: { title: string; entries: AddEntry[] }, chose: (choice: AddChoice) => void): void {
+		this.begin('name', tree);
+		this.chose = chose;
+	}
+
+	private begin(which: OpenMenu, { title, entries }: { title: string; entries: AddEntry[] }): void {
+		this.menu = new SurfaceMenu(title, entries);
+		this.which = which;
+		this.turned = 0;
 	}
 
 	private turn(menu: SurfaceMenu<AddChoice>, turn: number): true {
@@ -122,7 +135,7 @@ export class MenuHand {
 
 	private upper(menu: SurfaceMenu<AddChoice>, index: number): true {
 		if (index === CLOSE) this.close();
-		else if (index === PREVIEW) {
+		else if (index === PREVIEW && this.which !== 'name') {
 			this.previews = !this.previews;
 			this.hear(menu);
 		} else if (index === LOAD) return this.press(menu);
@@ -136,7 +149,8 @@ export class MenuHand {
 		}
 		// Swap stays, to hear the next one in its place.
 		if (this.which !== 'swap') this.close();
-		this.deps.apply(choice, this.which);
+		if (this.which === 'name') this.chose?.(choice);
+		else this.deps.apply(choice, this.which);
 		return true;
 	}
 
@@ -150,10 +164,10 @@ export class MenuHand {
 		if (!menu) return [];
 		return Array.from({ length: IN_SIGHT }, (_, index) => index).flatMap((index): Light[] => {
 			const at = menu.first + index;
-			const upper = index === CLOSE || index === LOAD ? { hex: WHITE } : index === PREVIEW ? { hex: ACCENT, dim: !this.previews } : undefined;
+			const upper = index === CLOSE || index === LOAD ? { hex: WHITE } : index === PREVIEW && this.which !== 'name' ? { hex: ACCENT, dim: !this.previews } : undefined;
 			return [
 				{ target: { kind: 'device', index }, color: upper },
-				{ target: { kind: 'lower', index }, color: menu.entries[at] && { hex: ACCENT, dim: at !== menu.at } },
+				{ target: { kind: 'lower', index }, color: menu.entries[at] && { hex: menu.entries[at].color ?? ACCENT, dim: at !== menu.at } },
 			];
 		});
 	}

@@ -8,6 +8,8 @@ export interface MenuEntry<Choice> {
 	label: string;
 	/** More words on it, shown while it is marked. */
 	detail?: string;
+	/** In place of the color of the menu. */
+	color?: string;
 	/** A list behind it; without one it is a choice. */
 	entries?: () => MenuEntry<Choice>[];
 	choice?: Choice;

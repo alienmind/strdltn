@@ -7,9 +7,10 @@ import { ADD_CATEGORIES, addGroups } from '../rack/addPlaces.ts';
 import { machineName } from '../rack/machines.ts';
 import type { RackAddable } from '../rack/types.ts';
 import type { MenuEntry } from './menu.ts';
+import type { NameChoice } from './nameTree.ts';
 
 /** `item`: what the preview plays, an item of the Browser. */
-export type AddChoice = { item?: string } & ({ type: 'part'; part: NewPart } | { type: 'line'; item: string } | { type: 'effect'; kind: string } | { type: 'variation'; of: string; index: number } | { type: 'song'; item: string } | { type: 'newSong' } | { type: 'scale'; value: string } | { type: 'chromatic'; on: boolean } | { type: 'bars'; bars: number });
+export type AddChoice = { item?: string } & ({ type: 'part'; part: NewPart } | { type: 'line'; item: string } | { type: 'effect'; kind: string } | { type: 'variation'; of: string; index: number } | { type: 'song'; item: string } | { type: 'newSong' } | { type: 'scale'; value: string } | { type: 'chromatic'; on: boolean } | { type: 'bars'; bars: number } | NameChoice);
 export type AddEntry = MenuEntry<AddChoice>;
 
 export interface AddSource {

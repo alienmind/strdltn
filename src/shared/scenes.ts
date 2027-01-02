@@ -27,6 +27,9 @@ function listOf(code: string, total?: number): { from: number; to: number; secti
 	return { from: match.index, to: match.index + match[0].length, sections };
 }
 
+/** Names to pick from where nothing can be typed well. */
+export const SCENE_NAMES = ['INTRO', 'VERSE', 'BUILD', 'DROP', 'BREAK', 'DOWN', 'PEAK', 'CHORUS', 'OUTRO'];
+
 /** The scenes a comment of the song lists, when they are `total` bars long together; without a total, any. */
 export const listedScenes = (code: string, total?: number): ArrangementSection[] | undefined => listOf(code, total)?.sections;
 

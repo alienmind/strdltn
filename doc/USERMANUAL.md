@@ -743,6 +743,7 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
   **Duplicate** makes the same clip once more and goes on with it. **Double** makes it twice as long, its drum steps once more.
   **Setup** has **Workflow**: with **Scene**, **Duplicate** puts all that plays into a new scene below and goes on with it, and **New** does the same with an empty clip in the part in front. That way a loop grows into a song, a scene at a time.
   Hold **Delete**, **Duplicate** or **New** and press the button of a scene, at the right of the pads, to take it out, make it once more or put an empty scene below it.
+  Hold **Shift** and press the button of a scene, the button of a part under the display, or the pad of a clip: the display shows what you can change. **Name** has lists to pick from, a part has **Color** too, and scenes and parts move one place on or back. **Select** and the button of a scene says its name.
   With the clips on the pads, hold **Delete** and press one to take it out, **Duplicate** and press one and then another to copy it, or **Select** to work on one without playing it. **Capture** lights when you played something that is not written: press it to keep the last bars. **Scale** sets the key and scale of the song, or puts
   every note on the pads (Chromatic).
 - **No Push?** The command **strdltn: Virtual Push** opens one in a tab, with its screen. Click its buttons and pads, drag an encoder up or down or turn the mouse wheel over it.

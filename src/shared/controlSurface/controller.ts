@@ -55,6 +55,8 @@ export interface SurfaceHost {
 	/** How clips are launched; undefined: as a click in the Clips view does by default. */
 	readonly launch?: LaunchSettings;
 	tapTempo?(): void;
+	/** Shift with the button of a scene (`row`), of a part (`column`) or the pad of a clip (both): its name, its color and its place. */
+	name?(place: { column?: number; row?: number }): void;
 	/** A finger is on an encoder: the screen marks its control. */
 	finger?(index: number, on: boolean): void;
 }
@@ -170,7 +172,7 @@ export class SurfaceController {
 		const { menu, rack } = this.host;
 		if (!menu || this.profile.levels !== 'encoders') return lights;
 		const on: Partial<Record<PlainButton, boolean>> = { notes: !!rack?.notes, session: !rack?.notes, record: !!rack?.recording, layout: this.notes.changed, accent: this.notes.force.accent, repeat: this.notes.repeat.on, setup: rack?.settings === 'launch', lock: this.holds.isLocked, ...rack?.lit?.() };
-		if (menu.open) on[menu.open.which] = true;
+		if (menu.open && menu.open.which !== 'name') on[menu.open.which] = true;
 		const buttons = (['add', 'swap', 'sets', 'save', 'undo', 'notes', 'session', 'record', 'layout', 'accent', 'repeat', 'setup', 'tempo', 'scale', 'length', 'double', 'capture', 'lock'] as const).map((name): Light => ({ target: { kind: 'button', name }, color: { hex: name === 'record' ? '#ff0000' : '#ffffff', dim: !on[name] } }));
 		const own = menu.lights();
 		return [...(own.length ? lights.filter(({ target }) => target.kind !== 'device' && target.kind !== 'lower') : lights), ...own, ...buttons];
@@ -388,6 +390,7 @@ export class SurfaceController {
 		const column = this.ringNow.column + index;
 		if (this.held.has('stop') || !this.host.selectPart) return this.stopPart(session, column);
 		if (!session.parts[column]) return;
+		if (this.shift && this.host.name) return this.host.name({ column });
 		const button = this.held.has('mute') ? 'mute' : this.held.has('solo') ? 'solo' : undefined;
 		if (button) this.host.switchPart?.(column, button);
 		else this.host.selectPart(column);
@@ -449,6 +452,9 @@ export class SurfaceController {
 			return this.refresh();
 		}
 		const scene = this.ringNow.row + row;
+		const label = session.rows[scene]?.label;
+		if (label !== undefined && this.shift && this.host.name) return this.host.name({ row: scene });
+		if (label !== undefined && this.held.has('select')) return this.flash(`Scene ${label}`);
 		if (this.host.clipEdits && scene < session.rows.length && this.clips.scene(this.host.clipEdits, this.held, scene)) return;
 		this.launches.scene(session, scene);
 	}
@@ -483,6 +489,7 @@ export class SurfaceController {
 	private pad(session: SurfaceSession, pad: { column: number; row: number }): void {
 		const [column, row] = [this.ringNow.column + pad.column, this.ringNow.row + pad.row];
 		if (!session.parts[column] || row >= session.rows.length) return;
+		if (this.shift && this.host.name) return this.host.name({ column, row });
 		if (this.host.clipEdits && this.clips.press(this.host.clipEdits, this.held, { column, row })) return;
 		this.launches.press(session, pad, { column, row });
 	}

@@ -28,6 +28,7 @@ import { followMeters } from './meterFollow';
 import type { Parts } from './parts';
 import { BridgeSurfaceMidi } from './surfaceMidi';
 import { surfaceMenu } from './surfaceMenu';
+import { type NamePlace, SurfaceNames } from './surfaceNames';
 import { VirtualSurface } from './virtualSurface';
 import { SurfaceSessionEdits } from './surfaceSession';
 import { SurfaceScreen } from './surfaceScreen';
@@ -97,10 +98,12 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 	/** The menu of the + and the Swap button: one for all surfaces, as the devices are. */
 	readonly menu: MenuHand;
 	readonly clipEdits: SurfaceSessionEdits;
+	private readonly naming: SurfaceNames;
 
 	constructor(private readonly p: Pick<Parts, 'arrangement' | 'browser' | 'mixer' | 'midi' | 'output' | 'rack' | 'sessions' | 'surfaceDevices'>) {
 		this.menu = surfaceMenu(p, (text) => this.say(text));
 		this.clipEdits = new SurfaceSessionEdits(p, { select: (column, clip) => this.selectClip(column, clip), say: (text) => this.say(text), launchScene: (section) => this.launchScene(section) });
+		this.naming = new SurfaceNames(p, this.menu, (text) => this.say(text));
 		this.screen = new SurfaceScreen(() => this.screenView(), p.output);
 		this.virtual = new VirtualSurface({
 			plug: (on) => this.draw(on),
@@ -233,6 +236,10 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 		this.selectPart(column);
 		const [song, part] = [this.p.mixer.front(), this.part(column)?.part];
 		if (song && part && clip !== undefined) this.p.surfaceDevices.clips.choose(song, { chain: part.chain, name: part.name }, clip);
+	}
+
+	name(place: NamePlace): void {
+		this.naming.open(place);
 	}
 
 	selectedPart(): number | undefined {

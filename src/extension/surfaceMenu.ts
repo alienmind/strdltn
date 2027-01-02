@@ -71,7 +71,7 @@ class SurfaceMenuHost implements MenuDeps {
 		if (!song) return;
 		if (choice.type === 'scale') return this.scale(song, choice.value);
 		if (which === 'swap') return this.swap(song, choice);
-		if (choice.type === 'variation') return;
+		if (choice.type !== 'part' && choice.type !== 'line' && choice.type !== 'effect') return;
 		const entry = nameOf(choice, this.p.browser.all());
 		this.recent = [entry, ...this.recent.filter(({ label }) => label !== entry.label)].slice(0, KEPT);
 		if (choice.type === 'effect') return this.effect(choice.kind);

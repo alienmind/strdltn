@@ -40,6 +40,8 @@ export async function testPushTakes({ js, shot }, { text, replaceText, shows, ch
 	await js(PREPARE);
 	await replaceText(SONG);
 	await hit(ADD);
+	// The first press marks it, the second takes it.
+	await hit(THIRD);
 	await hit(THIRD);
 	check('the + of a Push makes an audio part', await until('the part', async () => (await text()).includes('$audio')).then(() => true, () => false), await text());
 	const red = (row) => `(() => { const pad = document.querySelector('.push [aria-label="Pad 2, ${row}"]'); return pad.classList.contains('lit'); })()`;

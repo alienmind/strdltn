@@ -727,7 +727,7 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
   **Octave** moves the notes up and down. **Session** brings the clips back. **Undo** takes back the last change; with Shift it puts it back.
 - **Record on a Push.** **Record** starts the song if it stands, and while it is lit what you play goes into the clip, on top of what is there. Press it again and the clip plays on without recording; press it
   once more to add more. Each hit goes to the nearest sixteenth. The step that plays is red while it records.
-- **Record a microphone from a Push.** Press **+** and pick **Audio**. The empty pads of that part are red: press one to record into its scene, or press **Record**, which takes the scene that plays if
+- **Record a microphone from a Push.** Press **+**, then the button under **Audio** twice. The empty pads of that part are red: press one to record into its scene, or press **Record**, which takes the scene that plays if
   it is empty, else the first empty one. The pad blinks while it records. Press it or Record again to end the take at the next bar line, or let it end by itself. **Fixed Length** sets how many bars. **Undo** during a take drops it.
 - **Accent and velocity.** **Accent** is on at the start: every drum is at full velocity, and the code stays as short as `s("bd*4")`. With Accent off the pads play as hard as you hit them, and a softer hit is written in the code:
   `"hh*4".velocity("1 .5 1 .5")`. A short press switches it, held it is on for that long.

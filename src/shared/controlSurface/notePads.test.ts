@@ -275,10 +275,14 @@ test('a turn on a held step changes that note alone', () => {
 test('Push: a button held with pads of the Session edits their clips and starts none', () => {
 	const calls: string[] = [];
 	const at = ({ column, row }: ClipPlace) => `${column}/${row}`;
-	const { device, calls: launched, hand } = onPush({ clip: (what) => void calls.push(what) }, { remove: (place) => void calls.push(`remove ${at(place)}`), copy: (from, to) => void calls.push(`${at(from)} to ${at(to)}`), select: (place) => void calls.push(`select ${at(place)}`) });
+	const { device, calls: launched, hand } = onPush({ clip: (what) => void calls.push(what) }, { remove: (place) => void calls.push(`remove ${at(place)}`), copy: (from, to) => void calls.push(`${at(from)} to ${at(to)}`), select: (place) => void calls.push(`select ${at(place)}`), scene: (edit, row) => void calls.push(`${edit} scene ${row}`) });
 	hand([...device.hold(118, true), ...device.press(0, 0), ...device.hold(118, false), ...device.hold(48, true), ...device.press(0, 1), ...device.hold(48, false)]);
 	hand([...device.hold(88, true), ...device.press(0, 0), ...device.press(0, 1), ...device.hold(88, false)]);
-	assert.deepEqual([calls, launched], [['remove 0/0', 'select 0/1', '0/0 to 0/1'], []]);
+	assert.deepEqual([calls.splice(0), launched], [['remove 0/0', 'select 0/1', '0/0 to 0/1'], []]);
+	for (const held of [118, 88, 87]) hand([...device.hold(held, true), ...device.button(43 - 1), ...device.hold(held, false)]);
+	assert.deepEqual(calls.splice(0), ['delete scene 1', 'duplicate scene 1', 'new scene 1'], 'and the clip in front is not made once more, nor a new one');
+	hand(device.button(87));
+	assert.deepEqual(calls, ['new'], 'New by itself is a clip');
 });
 
 test('Push: with Repeat lit the buttons beside the pads are its rate, and a pad plays as before', () => {

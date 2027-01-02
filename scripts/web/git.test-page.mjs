@@ -1,7 +1,7 @@
 // Git in the web editor: sign in, clone, commit without a network, push, and the same file changed on both sides. GitHub is
 // one in memory (gitServer.mjs); the relay is the real one.
 import { readFileSync } from 'node:fs';
-import { until } from './chrome.mjs';
+import { sleep, until } from './chrome.mjs';
 import { serveRelay } from './gitServer.mjs';
 
 const STARTED = `!document.querySelector('.starting') && document.querySelectorAll('.tab').length > 0`;
@@ -22,10 +22,16 @@ export async function testGit(tab, base, check) {
 		await until('the editor', () => js(STARTED).catch(() => false), 30_000);
 	};
 	const openFiles = async () => {
-		if (!(await js(`!!document.querySelector('.files')?.getClientRects().length`))) await click('.rail-button[title="Files"]');
+		if (!(await js(`!!document.querySelector('.files')?.getClientRects().length`)))
+			// The bar at the left is hidden until the mouse is there.
+			await js(`document.querySelector('.rail-button[title="Files"]').click()`);
 		await until('the files', () => js(`!!document.querySelector('.files')?.getClientRects().length`));
 	};
-	const write = (text) => js(`${EDITOR}.dispatch({ changes: { from: 0, to: ${EDITOR}.state.doc.length, insert: ${JSON.stringify(text)} } })`);
+	/** The song goes from its page to the file a moment after the last letter. */
+	const write = async (text) => {
+		await js(`${EDITOR}.dispatch({ changes: { from: 0, to: ${EDITOR}.state.doc.length, insert: ${JSON.stringify(text)} } })`);
+		await sleep(1200);
+	};
 	const dialog = (text) => shows(text, `[...document.querySelectorAll('dialog.git')].some((one) => one.innerText.includes(${JSON.stringify(text)}))`);
 	const message = (text) => js(`(() => { const field = [...document.querySelectorAll('.git textarea')].at(-1); field.value = ${JSON.stringify(text)}; })()`);
 
@@ -96,8 +102,8 @@ export async function testGit(tab, base, check) {
 
 		// ---- the network is back
 		await start(base);
-		server.state.down = false;
 		check('after a restart without a network the commit is still here', await shows('the sign', `!!document.querySelector('.place-unpushed')`, 20_000));
+		server.state.down = false;
 		await click('.place-unpushed');
 		await press('Push now');
 		check('a push brings it to GitHub', await until('the commit', () => mine.log('main')[0] === 'faster kick').then(() => true, () => false), mine.log('main'));

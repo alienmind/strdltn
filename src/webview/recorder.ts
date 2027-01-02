@@ -1,10 +1,8 @@
 // The recorder of Record, Render and the test hook. It taps superdough's output, so it hears the whole mix.
 import * as strudelWebaudio from '@strudel/webaudio';
-import type { RecorderBlock } from './recorderWorklet';
 import { masterTap } from './masterTap';
+import { recorderNode, recorderWorklet } from './recorderNode';
 import { joinFrames, type PcmPart, pcmParts, peakOf, scaleFrames, wavOf } from '../shared/wav';
-
-const WORKLET_URL = new URL('recorder-worklet.js', import.meta.url).href;
 
 /** Bytes of a WAV handed to a runner at a time. */
 const CHUNK = 1 << 20;
@@ -20,37 +18,6 @@ function finishedTake(left: Float32Array[], right: Float32Array[], from: number,
 	const total = left.reduce((n, b) => n + b.length, 0);
 	const frames = Math.max(0, Math.min(count, total - from));
 	return { rate: strudelWebaudio.getAudioContext().sampleRate, frames, parts: (partFrames) => pcmParts(left, right, from, count, partFrames) };
-}
-
-/** The recorder's worklet, loaded once into each AudioContext the page has. */
-function recorderWorklet() {
-	let loaded: BaseAudioContext | undefined;
-	let loading: Promise<void> | undefined;
-	const load = async (): Promise<void> => {
-		const ac: AudioContext = strudelWebaudio.getAudioContext();
-		await ac.audioWorklet.addModule(WORKLET_URL);
-		loaded = ac;
-	};
-	return {
-		isIn: (ac: BaseAudioContext): boolean => loaded === ac,
-		ready(): Promise<void> {
-			if (loaded === strudelWebaudio.getAudioContext()) return Promise.resolve();
-			loading ??= load().finally(() => {
-				loading = undefined;
-			});
-			return loading;
-		},
-	};
-}
-
-/** A node that hears `tap` and hands on its sound a block at a time. */
-function recorderNode(ac: AudioContext, tap: AudioNode, take: (block: RecorderBlock) => void): AudioWorkletNode {
-	const node = new AudioWorkletNode(ac, 'strdltn-recorder', { outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit' });
-	node.port.onmessage = ({ data }: MessageEvent<RecorderBlock>) => take(data);
-	tap.connect(node);
-	// Connected onward so the graph runs it. Its output is silent.
-	node.connect(ac.destination);
-	return node;
 }
 
 function base64Of(bytes: Uint8Array): string {
@@ -76,7 +43,7 @@ export function recorder() {
 	let right: Float32Array[] = [];
 	let node: AudioWorkletNode | undefined;
 	let wav: Uint8Array | undefined;
-	const worklet = recorderWorklet();
+	const worklet = recorderWorklet(() => strudelWebaudio.getAudioContext());
 	const end = (): void => {
 		node?.port.postMessage('end');
 		node?.disconnect();

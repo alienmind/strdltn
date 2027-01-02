@@ -17,6 +17,11 @@ export async function testGit(tab, base, check) {
 		await until(`the button ${text}`, () => js(`!!${named(selector, text)} && !${named(selector, text)}.disabled`).catch(() => false));
 		await click(named(selector, text));
 	};
+	/** What the host has done shows a moment later. */
+	const tap = async (target) => {
+		await until(target, () => js(target.startsWith('(') ? `!!${target}` : `!!document.querySelector(${JSON.stringify(target)})?.getClientRects().length`).catch(() => false));
+		await click(target);
+	};
 	const start = async (address) => {
 		await load(address);
 		await until('the editor', () => js(STARTED).catch(() => false), 30_000);
@@ -76,18 +81,18 @@ export async function testGit(tab, base, check) {
 		check('a clone opens with no changes', await dialog('No changes since the newest commit'));
 		await js(`[...document.querySelectorAll('dialog.git')].reverse().forEach((one) => one.close())`);
 		await openFiles();
-		await click(named('.file-row .file-name', 'songs'));
+		await tap(named('.file-row .file-name', 'songs'));
 		check('its files are in Files', await shows('the files', `!!${named('.file-row .file-name', 'one.strudel')} && !!${named('.file-row .file-name', 'samples')}`));
-		await click(named('.file-row .file-name', 'one.strudel'));
+		await tap(named('.file-row .file-name', 'one.strudel'));
 		await shows('the song', `${EDITOR}.state.doc.toString().includes('bd*4')`);
 
 		// ---- a commit without a network
 		server.state.down = true;
 		await write(SONG.replace('bd*4', 'bd*8'));
 		await openFiles();
-		await click('.file-clone');
+		await tap('.file-clone');
 		check('the change is listed', await dialog('one.strudel'));
-		await click(named('.git-changes .git-name', 'one.strudel'));
+		await tap(named('.git-changes .git-name', 'one.strudel'));
 		check('with its lines', await shows('the lines', `document.querySelector('.git-line.added')?.textContent.includes('bd*8') && document.querySelector('.git-line.removed')?.textContent.includes('bd*4')`));
 		await shot('web-git-diff');
 		await js(`[...document.querySelectorAll('dialog.git')].at(-1).close()`);
@@ -104,7 +109,7 @@ export async function testGit(tab, base, check) {
 		await start(base);
 		check('after a restart without a network the commit is still here', await shows('the sign', `!!document.querySelector('.place-unpushed')`, 20_000));
 		server.state.down = false;
-		await click('.place-unpushed');
+		await tap('.place-unpushed');
 		await press('Push now');
 		check('a push brings it to GitHub', await until('the commit', () => mine.log('main')[0] === 'faster kick').then(() => true, () => false), mine.log('main'));
 		check('and the sign goes', await shows('no sign', `!document.querySelector('.place-unpushed')`));
@@ -115,7 +120,7 @@ export async function testGit(tab, base, check) {
 		await mine.commit('main', { 'one.strudel': '$: s("cp")\n' }, 'theirs');
 		await write(SONG.replace('bd*4', 'bd*2'));
 		await openFiles();
-		await click('.file-clone');
+		await tap('.file-clone');
 		await dialog('one.strudel');
 		await message('slower kick');
 		await press('Commit');

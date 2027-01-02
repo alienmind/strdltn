@@ -298,8 +298,11 @@ export class ImportSheet {
 	private drawDone({ pack, plan }: ImportRun): void {
 		const code = el('pre', '', examples(pack, plan).join('\n'));
 		const hint = el('p', 'pack-hint', 'They are files of this project. On strudel.cc a song finds them when the samples folder is on GitHub: see "Sharing a song with its samples" in the manual.');
-		const listed = this.found(pack) ? [] : [el('p', 'pack-hint', 'The Browser lists them as soon as a song is open.')];
-		this.show([el('p', '', `${count(plan.writes.length, 'sound is', 'sounds are')} in ${pack} now.`), code, ...listed, hint], [textButton('Close', () => this.close()), textButton('Show them', () => this.showPack(pack), 'primary')]);
+		const show = textButton('Show them', () => this.showPack(pack), 'primary');
+		// The songs read the folder again, and then the Browser has them: `itemsCame` draws this once more.
+		show.disabled = !this.found(pack);
+		const listed = show.disabled ? [el('p', 'pack-hint', 'The Browser lists them in a moment, or as soon as a song is open.')] : [];
+		this.show([el('p', '', `${count(plan.writes.length, 'sound is', 'sounds are')} in ${pack} now.`), code, ...listed, hint], [textButton('Close', () => this.close()), show]);
 	}
 
 	private found(pack: string) {

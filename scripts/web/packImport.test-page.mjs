@@ -36,7 +36,7 @@ function makeFolder(files) {
 }
 
 /** What each part of the test does with the sheet. */
-function sheetOf({ js, click, send }, shows) {
+function sheetOf({ js, click, send, type }, shows) {
 	const groups = () => js(`Object.fromEntries([...document.querySelectorAll('${SHEET} .pack-group')].map((one) => [one.dataset.category, Number(one.querySelector('.count').textContent)]))`);
 	const notes = () => js(`document.querySelector('${SHEET} .pack-notes').innerText`);
 	const phase = (name) => shows(`the phase ${name}`, `document.querySelector('${SHEET}').dataset.phase === '${name}'`);
@@ -52,7 +52,9 @@ function sheetOf({ js, click, send }, shows) {
 		await send('DOM.setFileInputFiles', { files: paths, objectId: field });
 	};
 	const rename = async (name) => {
-		await js(`(() => { const field = document.querySelector('${SHEET} input[aria-label="Name of the pack"]'); field.value = ${JSON.stringify(name)}; field.dispatchEvent(new Event('input')); })()`);
+		await click(`${SHEET} input[aria-label="Name of the pack"]`);
+		await js(`document.activeElement.select()`);
+		await type(name);
 	};
 	const button = (label) => named(`${SHEET} .pack-foot button`, label);
 	return { groups, notes, phase, open, give, rename, button };
@@ -79,6 +81,7 @@ async function importsFolder({ js, click, shot }, { groups, notes, phase, open, 
 	const files = await js(STORED('mykit'));
 	check('the sounds are in the samples folder, each once', files.join() === 'mykit_bd/0000_Kick_Deep.wav,mykit_bd/0001_Kick_Hard.wav,mykit_cp/0000_Mystery.wav,mykit_hh/0000_Closed_Hat.wav,mykit_loop/0000_Groove_120bpm.wav,mykit_sd/0000_Snare_01.wav', files);
 	await shot('web-pack-done');
+	check('they are listed a moment later', await shows('the button', `!${button('Show them')}.disabled`));
 	await click(button('Show them'));
 	check('the Browser shows them as a kit', (await shows('the kit', `document.querySelectorAll('.view-browser .results .row').length >= 4`)) && /mykit/i.test(await js(`document.querySelector('.view-browser .path').innerText`)), await js(`document.querySelector('.view-browser').innerText.slice(0, 500)`));
 	await shot('web-pack-kit');
@@ -129,6 +132,6 @@ export async function testPackImport(tab, { replaceText, shows, check, play, sto
 		rmSync(folder, { recursive: true, force: true });
 	}
 	// The steps after this one search the whole Browser.
-	await tab.js(`document.querySelector('.view-browser .path .step')?.click()`);
+	await tab.js(`(() => { const field = document.querySelector('.view-browser .search input'); field.value = ''; field.dispatchEvent(new Event('input')); document.querySelector('.view-browser .path .step')?.click(); })()`);
 	await tab.click('.rail-button[title="Files"]');
 }

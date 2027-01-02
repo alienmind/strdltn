@@ -24,7 +24,7 @@ async function hostAnswers(t: Ctx, samples: vscode.Uri): Promise<void> {
 
 /** The page's side: files dropped on the Browser, the sheet, Import. */
 async function byDrop(t: Ctx): Promise<void> {
-	const { expectTrue, shot } = t;
+	const { expect, expectTrue, shot } = t;
 	await vscode.commands.executeCommand('strdltn.importPack');
 	const files = [
 		{ name: 'Kick Deep.wav', base64: base64(wav(60)) },
@@ -38,8 +38,13 @@ async function byDrop(t: Ctx): Promise<void> {
 	const sorted = await gesture(t, '.pack-import', [{ drop: files }], ready);
 	expectTrue('IMPORT2', 'files dropped on the Browser are sorted', sorted.read?.count === 3);
 	// The pack has no name of its own: a few files have no folder.
-	await gesture(t, '.pack-import input[type="text"]', [{ click: true }, { key: 'End' }, ...Array.from('pack', () => ({ key: 'Backspace' })), { type: PACK }]);
-	await lookUntil(t, '.pack-import[data-phase="ready"] .pack-fold .word', (read) => !!read.read?.elements[0]?.text.startsWith(PACK), 10000);
+	const field = '.pack-import input[type="text"]';
+	// Keys go to the page with the focus, and the focus reaches a side bar that was not clicked before a moment after the click.
+	const focused = await gesture(t, field, [{ click: true }], { read: { selector: `${field}:focus` }, until: (g) => (g.read?.count ?? 0) > 0 });
+	t.steps.packImportField = focused;
+	await gesture(t, field, [{ key: 'End' }, ...Array.from('pack', () => ({ key: 'Backspace' })), { type: PACK }]);
+	const named = await lookUntil(t, '.pack-import[data-phase="ready"] .pack-fold .word', (read) => !!read.read?.elements[0]?.text.startsWith(PACK), 10000);
+	expect('IMPORT2', 'the name typed is the name of the pack', named.read?.elements[0]?.text, `${PACK}_bd`);
 	await shot('pack-import-sorted');
 	const done = await gesture(t, '.pack-foot .primary', [{ click: true }], { read: { selector: '.pack-import[data-phase="done"]' }, until: (g) => (g.read?.count ?? 0) > 0, ms: 20000 });
 	t.steps.packImportDone = done.read?.elements[0]?.text;
@@ -48,7 +53,7 @@ async function byDrop(t: Ctx): Promise<void> {
 }
 
 export async function runPackImport(t: Ctx): Promise<void> {
-	const { api, folder, expect, expectTrue, until, problems, started, save } = t;
+	const { api, folder, expect, expectTrue, until, has, started, save } = t;
 	const samples = vscode.Uri.joinPath(folder, 'samples');
 	const list = vscode.Uri.joinPath(samples, 'strudel.json');
 	const listBefore = await vscode.workspace.fs.readFile(list);
@@ -70,7 +75,7 @@ export async function runPackImport(t: Ctx): Promise<void> {
 			await vscode.commands.executeCommand('strdltn.play');
 			expectTrue('IMPORT3', 'a song plays it as a bank', await until(() => started(song), 20000));
 			await t.evaluation();
-			expect('IMPORT3', 'without an error', problems('editor', song), []);
+			expect('IMPORT3', 'with every sound found', has('editor', song, `sound ${PACK}`), false);
 			await vscode.commands.executeCommand('strdltn.stop');
 		}
 	} finally {

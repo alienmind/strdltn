@@ -112,7 +112,7 @@ export class NoteHand {
 	private edits(rack: SurfaceRack, velocity = 1) {
 		return {
 			toggle: ({ step, note }: HeldStep) => (note === undefined ? rack.step?.(step, velocity) : rack.keyStep?.(note, step, velocity)),
-			hold: (held: HeldStep | undefined) => rack.holdStep?.(held) ?? false,
+			hold: (held: readonly HeldStep[]) => rack.holdStep?.(held) ?? false,
 		};
 	}
 

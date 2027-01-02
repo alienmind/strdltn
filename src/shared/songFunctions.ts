@@ -4,7 +4,8 @@
 // between, `// @param seed 0..99 step 1 = 45: which random gate`, so the range travels with the song.
 import { type AstNode as Node, parseSong, parseSongWithComments } from './ast.ts';
 import type { FunctionDoc } from './catalog.ts';
-import { walk } from './chainWalk.ts';
+import { isReference, numberOf, walk } from './chainWalk.ts';
+import { type FunctionBody, functionBody, isFunction } from './functionBody.ts';
 import { chainStatements, type Edits, expressionOf, readChains } from './chains.ts';
 import { snippetPlace } from './knob.ts';
 
@@ -20,6 +21,8 @@ export interface DeclaredFunction {
 	to: number;
 	/** Who calls it: parts by their name, and other functions and constants of the song. */
 	users: string[];
+	/** Its chain, for the Rack. Undefined when it is more than one expression: then only its arguments and its code are shown. */
+	body?: FunctionBody;
 }
 
 /** A function of the library, ready to be written into a song. */
@@ -45,6 +48,18 @@ export const SONG_FUNCTIONS = 'song';
 export const READY_FUNCTIONS = 'ready';
 /** What + sends for a function, `acid()`, so it is never taken for a control of the same name. */
 export const functionKind = (name: string): string => `${name}()`;
+
+/**
+ * Where a chain is written, as the Rack counts: a part by its index from 0, the body of the function at `index` of
+ * `declaredFunctions` below 0. One number, so everything that reads and writes the devices of a part does it in a body too.
+ */
+export const bodyChain = (index: number): number => -1 - index;
+export const isBodyChain = (chain: number): boolean => chain < 0;
+/** The function whose body `chain` is, when it has one. */
+export function bodyAt(code: string, chain: number): (DeclaredFunction & { body: FunctionBody }) | undefined {
+	const found = isBodyChain(chain) ? declaredFunctions(code)[-1 - chain] : undefined;
+	return found?.body && { ...found, body: found.body };
+}
 
 /** Lines strdltn writes for MIDI: no device, they do nothing to the sound. */
 const OURS = new Set(['knob', 'midiin']);
@@ -134,7 +149,7 @@ function usersOf(code: string, statements: Node[]): { statement: Node; who: stri
 		const names = usedNames(statement);
 		const end = statements[i + 1]?.start ?? code.length;
 		// A device switched off is a call in a comment of its part: switched on again, it needs the function.
-		const off = parts.has(statement) ? comments.filter((comment) => comment.start >= statement.start && comment.end <= end).map((comment) => comment.value).join('\n') : '';
+		const off = parts.has(statement) || call ? comments.filter((comment) => comment.start >= statement.start && comment.end <= end).map((comment) => comment.value).join('\n') : '';
 		const who = part || (call ? functionKind(namesOf(call)[0] ?? '') : declaredNames(statement)[0]) || 'the song';
 		return { statement, who, uses: (name) => names.has(name) || new RegExp(String.raw`\.${name}\(`).test(off) };
 	});
@@ -152,7 +167,8 @@ export function declaredFunctions(code: string): DeclaredFunction[] {
 		if (!call || !name || OURS.has(name)) return [];
 		const { from, params } = paramLines(code, statement.start);
 		const who = users.filter((one) => one.statement !== statement && names.some((each) => one.uses(each))).map((one) => one.who);
-		return [{ name, args: argsOf(call, params), from, to: statement.end, users: [...new Set(who)] }];
+		const body = functionBody(call);
+		return [{ name, args: argsOf(call, params), from, to: statement.end, users: [...new Set(who)], ...(body ? { body } : {}) }];
 	});
 }
 
@@ -201,11 +217,22 @@ export function functionSignatures(functions: readonly { name: string; args: Doc
 	return functions.map(({ name, args, title = functionKind(name) }) => ({ name, title, description: title, params: args, file }));
 }
 
+/** The start of the lines right over a part that are about it, `// @color` or `// @pads`: nothing comes between. */
+function marksOver(code: string, at: number): number {
+	let from = lineStart(code, at);
+	while (from > 0) {
+		const before = lineStart(code, from - 1);
+		if (!/^\s*\/\/\s*@(color|pads)\b/.test(code.slice(before, from - 1))) break;
+		from = before;
+	}
+	return from;
+}
+
 /** Where a definition goes: after those the song starts with, so it is known before a part calls it. */
 function definitionPlace(code: string): number {
 	const first = chainStatements(code)[0]?.start ?? code.length;
 	const last = statementsOf(code).filter((statement) => statement.end <= first && registerOf(statement)).at(-1);
-	if (!last) return snippetPlace(code);
+	if (!last) return Math.min(snippetPlace(code), marksOver(code, first));
 	const end = code.indexOf('\n', last.end);
 	return end < 0 ? last.end : end + 1;
 }
@@ -223,17 +250,59 @@ export function declareEdits(code: string, { name, text, needs }: ReadyFunction)
 	return { edits: [{ from: at, to: at, insert: `${onNewLine ? '\n' : ''}${text}` }] };
 }
 
+/** The chain at `chain`: of a part, or of the body of a function. */
+export function chainExpression(code: string, chain: number): Node | undefined {
+	if (isBodyChain(chain)) return bodyAt(code, chain)?.body.expression;
+	const statement = chainStatements(code)[chain];
+	return statement && expressionOf(statement);
+}
+
+/** Whether the function `name` is `target`, or calls it itself or through others. */
+function reaches(code: string, name: string, target: string, seen = new Set<string>()): boolean {
+	if (name === target) return true;
+	seen.add(name);
+	return declaredFunctions(code).some((one) => !seen.has(one.name) && one.users.includes(functionKind(name)) && reaches(code, one.name, target, seen));
+}
+
+/**
+ * Whether upstream runs the function `name` once per evaluation of the song: every call of it gives plain numbers. With a
+ * pattern or a slider for an argument it runs the function again at each query, and a `slider(...)` written inside then
+ * starts again at the number in the code each time, so a hand on it is not heard.
+ */
+export function runsOnce(code: string, name: string, seen: ReadonlySet<string> = new Set()): boolean {
+	if (seen.has(name)) return false;
+	return statementsOf(code).every((statement) => {
+		const own = registerOf(statement);
+		const names = own ? namesOf(own) : [];
+		let once = true;
+		let calls = false;
+		walk(names.includes(name) ? { type: 'Nothing' } : statement, [], (node, parents) => {
+			if (node.type !== 'Identifier' || node.name !== name) return;
+			const member = parents.at(-1);
+			const call = parents.at(-2);
+			calls = true;
+			const called = member?.type === 'MemberExpression' && member.property === node && call?.type === 'CallExpression' && call.callee === member;
+			// In a function given to another (`.sometimes(x => x.acid(4))`) it runs when that one does.
+			const given = parents.some((parent) => isFunction(parent) && parent !== own?.arguments[1]);
+			if (!called ? isReference(node, member) : given || !(call.arguments as Node[]).every((arg) => numberOf(arg) !== undefined)) once = false;
+		});
+		return once && (!calls || !names[0] || runsOnce(code, names[0], new Set([...seen, name])));
+	});
+}
+
 /** `.acid(4)` at the end of a part, with the definition when the song has none: one undo. */
 export function callEdits(code: string, chain: number, name: string, ready: readonly ReadyFunction[]): Edits {
 	const own = declaredFunctions(code).find((one) => one.name === name);
 	const library = ready.find((one) => one.name === name);
-	const statement = 'error' in readChains(code) ? undefined : chainStatements(code)[chain];
-	if (!statement) return { refused: 'No such part' };
+	const expression = 'error' in readChains(code) ? undefined : chainExpression(code, chain);
+	if (!expression) return { refused: 'No such part' };
+	const inside = bodyAt(code, chain);
+	if (inside && reaches(code, name, inside.name)) return { refused: `${name}() uses ${inside.name}(): it would call itself` };
 	const from = own ?? library;
 	if (!from) return { refused: `${name}() is not in the song or the library` };
 	const declared: Edits = own || !library ? { edits: [] } : declareEdits(code, library);
 	if ('refused' in declared) return declared;
-	const at = expressionOf(statement).end;
+	const at = expression.end;
 	// 1 where nothing says a range: an argument cannot be left out.
 	const values = from.args.map((arg) => String(arg.range?.def ?? 1).replace(/^(-?)0\./, '$1.'));
 	return { edits: [...declared.edits, { from: at, to: at, insert: `.${name}(${values.join(', ')})` }] };

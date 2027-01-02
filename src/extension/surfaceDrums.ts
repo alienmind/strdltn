@@ -57,10 +57,10 @@ export class SurfaceDrums {
 		this.edit(rack, sound, { step, ...soft, ...this.grid(rack, sound, rate) }, (song && this.clips.rowLength(song, rack)) ?? steps);
 	}
 
-	turnStep(rack: RackView, { sound, rate }: SurfaceSteps, step: number, turned: Turned): void {
+	turnSteps(rack: RackView, { sound, rate }: SurfaceSteps, [step, ...also]: number[], turned: Turned): void {
 		const [chance, velocity] = [turned.get('chance'), turned.get('velocity')];
-		if (chance === undefined && velocity === undefined) return;
-		this.edit(rack, sound, { step, ...(chance === undefined ? {} : { chance }), ...(velocity === undefined ? {} : { velocity }), ...this.grid(rack, sound, rate) });
+		if (step === undefined || (chance === undefined && velocity === undefined)) return;
+		this.edit(rack, sound, { step, ...(also.length ? { also } : {}), ...(chance === undefined ? {} : { chance }), ...(velocity === undefined ? {} : { velocity }), ...this.grid(rack, sound, rate) });
 	}
 
 	/** The steps are counted in `rate` when that is not the row's own. */

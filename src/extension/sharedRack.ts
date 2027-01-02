@@ -48,7 +48,7 @@ export class SharedRack {
 		const own = declaredFunctions(song.text);
 		if (mode === 'all' && !own.length) return undefined;
 		return {
-			functions: own.map(({ name, args, users }) => ({ name, users, args: args.map((arg) => ({ name: arg.name, about: arg.description })) })),
+			functions: own.map(({ name, args, users, body }) => ({ name, users, inside: !!body, open: this.p.rack.bodies.isOpen(song, name), args: args.map((arg) => ({ name: arg.name, about: arg.description })) })),
 			ready: this.missing(own).map(({ name, title }) => ({ name, title })),
 		};
 	}

@@ -132,7 +132,8 @@ export type RowEdit = WithoutRow<SequenceChange>;
  */
 export type SequenceChange =
 	/** `grid`: the steps of a cycle the step is counted in, when that is not the row's own; `chance`: 0 to 1, in place of on or off; `velocity`: 0 to 1, of this hit. */
-	| { row: number; step: number; grid?: number; chance?: number; velocity?: number }
+	/** `also`: more steps that get the same chance or velocity. */
+	| { row: number; step: number; also?: number[]; grid?: number; chance?: number; velocity?: number }
 	| { row: number; euclid: { k: number; n: number; r: number } }
 	| { row: number; length: number; grid?: number }
 	| { row: number; solo: true }
@@ -203,7 +204,9 @@ function cellAfter(now: Cell, { chance, velocity }: { chance?: number; velocity?
 function changed(drums: Drums, change: RowChange): Drums | undefined {
 	const { row } = change;
 	const whole = (x: unknown): x is number => Number.isInteger(x) && (x as number) > 0;
-	if ('step' in change && (change.grid !== undefined || change.chance !== undefined || change.velocity !== undefined)) return editCell(drums, row, change.step, change.grid, (now) => cellAfter(now, change));
+	if ('step' in change && (change.grid !== undefined || change.chance !== undefined || change.velocity !== undefined)) {
+		return [change.step, ...(change.also ?? [])].reduce<Drums | undefined>((next, step) => next && editCell(next, row, step, change.grid, (now) => cellAfter(now, change)), drums);
+	}
 	if ('solo' in change) return toggleRowSolo(drums, row);
 	if ('double' in change) return doubled(drums);
 	if ('variation' in change) return Number.isInteger(change.variation) && change.variation >= 0 ? { ...drums, rows: drums.rows.map((one, i) => (i === row ? { ...one, sound: `${one.sound.split(':')[0]}${change.variation ? `:${change.variation}` : ''}` } : one)) } : undefined;

@@ -424,23 +424,24 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		this.stepRate = this.stepRate === rate ? undefined : rate;
 	}
 
-	holdStep(held: HeldStep | undefined): boolean {
-		return this.held.set(held, held && (held.note === undefined ? this.drumStep() : this.noteStep(held.note)));
+	holdStep(held: readonly HeldStep[]): boolean {
+		const last = held.at(-1);
+		return this.held.set(held, last && (last.note === undefined ? this.drumSteps(held, last) : this.noteSteps(held)));
 	}
 
-	private drumStep(): HeldPart | undefined {
+	private drumSteps(held: readonly HeldStep[], { step }: HeldStep): HeldPart | undefined {
 		const [rack, steps] = [this.padRack, this.pads()?.steps];
 		if (!rack || !steps) return undefined;
 		return {
 			title: steps.sound,
-			controls: (card, step, turned) => drumStepControls(card, { hit: this.pads()?.steps?.hits[step], velocity: this.pads()?.steps?.velocity?.[step] }, turned),
-			write: (step, turned) => this.drums.turnStep(rack, steps, step, turned),
+			controls: (card, turned) => drumStepControls(card, { hit: this.pads()?.steps?.hits[step], velocity: this.pads()?.steps?.velocity?.[step] }, turned),
+			write: (turned) => this.drums.turnSteps(rack, steps, held.map((one) => one.step), turned),
 		};
 	}
 
-	private noteStep(note: number): HeldPart | undefined {
+	private noteSteps(held: readonly HeldStep[]): HeldPart | undefined {
 		const [song, rack] = [this.p.mixer.front(), this.rack];
-		return song && rack && this.clips.heldNote(song, rack, note, this.stepRate);
+		return song && rack && this.clips.heldNotes(song, rack, held, this.stepRate);
 	}
 
 	/** The notes of a part that is no drum part. */

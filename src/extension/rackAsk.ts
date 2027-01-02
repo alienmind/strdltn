@@ -6,7 +6,8 @@ import { drumMachinesWith, bankEdits } from '../shared/generator';
 import { padsEdits } from '../shared/padMap';
 import type { DrumPart } from '../shared/rack/drums';
 import { rackMapEdits } from '../shared/rackMap';
-import type { RackActions, RackWrite } from './rack';
+import type { RackWrite } from './rack';
+import type { RackActions } from './rackActions';
 
 /** How long map mode waits for a knob or a pad on the MIDI controller. */
 const LEARN_MS = 10_000;

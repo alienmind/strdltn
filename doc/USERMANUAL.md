@@ -718,7 +718,9 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
 - **Play notes on a Push.** **Note** turns the pads into the notes of the part in front, in the scale of the song, or into its drums with the steps of the last
   one you played above them. The 16 pads at the bottom right are the loop of that sound, two rows of steps each, which is a bar of sixteenths: press one after the end to make it longer, tap one twice or hold one and press another to end it there,
   or hold **Delete** and press one to end it before that pad. A longer loop than 32 steps shows the part you press; the left and right arrows do the same. **Layout** changes those 16 pads to 16 velocities of the sound,
-  then gives all pads to the drums, and then goes back.
+  then to a **Rhythm Generator**, then gives all pads to the drums, and then goes back.
+  The Rhythm Generator has four columns for the sound you played last: **Length** in sixteenths, **Density**, how many hits, **Variation**, how they are spread, and **Offset**, how much later it starts. The bottom pad has the low values;
+  press a pad again for the next value in it. Evenly spread it is written as an Euclid rhythm, `bd(5,16)`, else as steps you can change.
   On a melody **Layout** goes from the 64 notes to a grid of the clip, a row for each note and a column for each step, and then to 32 notes with the steps of the last one you played above them. Press a step to put the note there or take it out.
   While pads are steps, the buttons right of them set how long a step is, from 1/32 triplets at the top to quarters; the lit one again goes back. The steps follow the song until you pick a page with **Page** or the loop pads.
   Keep a finger on a step and turn an encoder: **Velocity** and **Chance** for a drum, **Length**, **Velocity** and **Chance** for a note. With fingers on several steps all of them get it. The first step you put in a song that stands starts it.

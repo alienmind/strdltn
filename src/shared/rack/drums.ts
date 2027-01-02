@@ -14,7 +14,7 @@ import type { PadView } from '../padTaps.ts';
 import { findTagComment, tagCommentEdit } from '../tagComment.ts';
 import { drumEdits, type DrumRow, type Drums, inDrumOrder, readDrums, ringOf, setEuclid, toggleStep } from '../steps.ts';
 import { isRowSoloed, reverseRow, type RowDir, setDir, setLength, setMuted, setRate, setSwing, toggleRowSolo } from '../stepRows.ts';
-import { type Cell, copiedRow, doubled, editCell, lengthOnGrid } from './gridRows.ts';
+import { type Cell, copiedRow, doubled, editCell, lengthOnGrid, withRhythm } from './gridRows.ts';
 import { type PlayedHit, withPlayed } from './playedHits.ts';
 import { quantizedRows } from './quantizedRows.ts';
 import { callsHelp } from './help.ts';
@@ -121,6 +121,12 @@ export function withNotes(shown: string[], sounds: readonly string[], pads: PadM
 	return shown.map((sound, i) => ({ sound, used: padInUse(sounds, sound), ...(notes[i] === undefined ? {} : { note: notes[i] }) }));
 }
 
+/** The steps of a made rhythm, in sixteenths, with its ring when it is an Euclid one. */
+export interface RowRhythm {
+	hits: number[];
+	ring?: { k: number; n: number; r: number };
+}
+
 type WithoutRow<Change> = Change extends { row: number } ? Omit<Change, 'row'> : never;
 type RowChange = Extract<SequenceChange, { row: number }>;
 /** A change of the row of a sound, for a hand that knows the sound and not its row. */
@@ -137,6 +143,7 @@ export type SequenceChange =
 	| { row: number; euclid: { k: number; n: number; r: number } }
 	| { row: number; length: number; grid?: number }
 	| { row: number; solo: true }
+	| { row: number; rhythm: RowRhythm }
 	/** Every row twice as long. */
 	| { row: number; double: true }
 	/** The steps of the row for another sound too. */
@@ -207,6 +214,7 @@ function changed(drums: Drums, change: RowChange): Drums | undefined {
 	if ('step' in change && (change.grid !== undefined || change.chance !== undefined || change.velocity !== undefined)) {
 		return [change.step, ...(change.also ?? [])].reduce<Drums | undefined>((next, step) => next && editCell(next, row, step, change.grid, (now) => cellAfter(now, change)), drums);
 	}
+	if ('rhythm' in change) return withRhythm(drums, row, change.rhythm);
 	if ('solo' in change) return toggleRowSolo(drums, row);
 	if ('double' in change) return doubled(drums);
 	if ('variation' in change) return Number.isInteger(change.variation) && change.variation >= 0 ? { ...drums, rows: drums.rows.map((one, i) => (i === row ? { ...one, sound: `${one.sound.split(':')[0]}${change.variation ? `:${change.variation}` : ''}` } : one)) } : undefined;

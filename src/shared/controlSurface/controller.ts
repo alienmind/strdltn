@@ -16,6 +16,7 @@ import type { MenuHand } from './menuHand.ts';
 import type { HeldStep } from './stepHold.ts';
 import { STEP_RATES, stepName } from './stepPages.ts';
 import type { ClipButton, HoldKey, PlainButton, SurfaceAction, SurfaceProfile } from './model.ts';
+import type { RowRhythm } from '../rack/drums.ts';
 import { PadRepeat, type RepeatClock } from './padRepeat.ts';
 import { PadLook, QuickHolds } from './quickHolds.ts';
 import { clampRing, moveRing, newRing, type Ring } from './ring.ts';
@@ -58,6 +59,8 @@ export interface SurfaceRack {
 	step?(step: number, velocity: number): void;
 	/** How many steps the row of that sound has. */
 	setLength?(length: number): void;
+	/** That row with the steps of a rhythm; `text` is what was set. */
+	setRhythm?(rhythm: RowRhythm, text: string): void;
 	/** The steps of a note of `keys()` in the clip the hand is on, and one of them on or off. */
 	keySteps?(note: number): SurfaceSteps | undefined;
 	keyStep?(note: number, step: number, velocity: number): void;

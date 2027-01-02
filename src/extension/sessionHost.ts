@@ -132,6 +132,7 @@ function pageReports(p: Parts): Partial<SessionHost> {
 			if (session.mode === 'editor') p.tutorial.pageReady(session.document);
 			if (session.mode === 'editor') tourPages.attach('editor', session.panel.page, session.document.place);
 			p.clipSlot.pageReady(session);
+			p.surfaceDevices?.loadPads();
 		},
 		onDrop: (document, offset, info) => p.edits.dropOntoDocument(document, offset, info),
 		onInserted: (document, part) => p.edits.sayInserted(document, part),

@@ -49,6 +49,8 @@ export interface SurfaceApi {
 		session?: { playing: boolean; scene: number; launched: number[] };
 		/** The device and the controls the encoders have, while they are not the levels'. */
 		device?: { part: string; title?: string; controls: { label: string; value: number }[] };
+		/** The pads are the part's, not the clips. */
+		notes: boolean;
 		/** The sounds of the pads while they are a Drum Rack's. */
 		pads?: string[];
 		screen: ScreenView;
@@ -78,6 +80,7 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 	private readonly fingers = new Set<number>();
 	/** The column selected last: two can be members of one part. */
 	private column?: number;
+	private hasPush = false;
 
 	/** The menu of the + and the Swap button: one for all surfaces, as the devices are. */
 	readonly menu: MenuHand;
@@ -116,7 +119,19 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 	}
 
 	private connect(midi: SurfaceMidi, changed?: (names: string[]) => void): Surfaces {
-		return new Surfaces({ midi, host: this, ...(changed ? { changed } : {}), log: (message) => this.p.output.line(`control surface: ${message}`) });
+		const told = (names: string[]) => {
+			changed?.(names);
+			this.followPush();
+		};
+		return new Surfaces({ midi, host: this, changed: told, log: (message) => this.p.output.line(`control surface: ${message}`) });
+	}
+
+	/** As on the device by itself, the pads of a Push are the instrument of the part until Session is pressed. */
+	private followPush(): void {
+		const push = this.names.some(isPush);
+		if (push === this.hasPush) return;
+		this.hasPush = push;
+		this.p.surfaceDevices?.setNotes(push);
 	}
 
 	get rack(): SurfaceRack {
@@ -194,7 +209,7 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 
 	/** The devices show on a surface, so they have to be up to date also while their view is hidden. */
 	get showsDevices(): boolean {
-		return this.connected && this.rack.front === 'devices';
+		return this.connected && (this.rack.front === 'devices' || !!this.rack.notes);
 	}
 
 	touched(): void {
@@ -217,6 +232,11 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 	launchPart(column: number, press: Exclude<CellPress, 'code' | 'empty'>, row: number): void {
 		this.p.surfaceDevices.clips.release(this.part(column)?.part.name);
 		this.p.arrangement.receive({ type: 'launchClip', chain: column, row, ...(press === 'stop' ? {} : press) });
+	}
+
+	/** As on a Push, the first step put in while the song stands starts it. */
+	start(): void {
+		if (!this.session()?.playing) this.transport('play');
 	}
 
 	transport(action: 'play' | 'stop' | 'undo' | 'redo' | 'save'): void {
@@ -311,6 +331,7 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 	private simulate(kind: 'launchkey' | 'push' | undefined): SimulatedSurface | undefined {
 		this.simulated?.surfaces.dispose();
 		this.simulated = undefined;
+		this.followPush();
 		this.ringMoved();
 		if (!kind) return undefined;
 		this.simulated = this.plug(kind === 'push' ? new SimulatedPush() : new SimulatedLaunchkey());
@@ -327,6 +348,8 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 	/** The device of the virtual Push comes or goes. */
 	private draw(on: boolean): SimulatedPush | undefined {
 		this.drawn?.surfaces.dispose();
+		this.drawn = undefined;
+		this.followPush();
 		this.drawn = on ? this.plug(new SimulatedPush()) : undefined;
 		this.fingers.clear();
 		this.ringMoved();
@@ -356,6 +379,7 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 					rings: this.rings(),
 					levels: (session?.parts ?? []).map((_, column) => this.part(column)?.level),
 					...this.rackState(),
+					notes: !!this.rack.notes,
 					screen: this.screenView(),
 					...(session ? { session: { playing: session.playing, scene: session.scene, launched: [...session.launches.keys()] } } : {}),
 				};

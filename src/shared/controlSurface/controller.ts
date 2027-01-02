@@ -8,7 +8,7 @@ import { deviceLights } from './deviceLights.ts';
 import type { SurfacePads } from './drumPads.ts';
 import { type Level, LevelControls, type LevelMove } from './levels.ts';
 import { NoteHand } from './noteHand.ts';
-import type { SurfaceKeys, SurfaceSteps } from './notePads.ts';
+import { everyPad, type SurfaceKeys, type SurfaceSteps } from './notePads.ts';
 import type { MenuHand } from './menuHand.ts';
 import type { HeldStep } from './stepHold.ts';
 import { STEP_RATES } from './stepPages.ts';
@@ -26,7 +26,7 @@ export interface SurfaceRack {
 	/** The devices of the part while the encoders are theirs, undefined while they are the levels'. */
 	devices(): DeviceView | undefined;
 	pick(id: string): void;
-	/** The picked device gets the display to itself, or gives it back. */
+	/** The wheel and Page go through the picked device, or from device to device again. */
 	open(on: boolean): void;
 	/** Switches a device on or off. */
 	bypass(id: string): void;
@@ -65,7 +65,7 @@ export interface SurfaceRack {
 	/** Arms the part, or ends its take. */
 	record?(): void;
 	readonly recording?: boolean;
-	/** The encoders of the open Drum Rack turn the row of this pad. */
+	/** The encoders on the Drum Rack turn the row of this pad. */
 	pickPad(sound: string): void;
 	/** Gives a pad a row in the Sequence or takes it out, switches its row off and on, or the others. */
 	changePad(sound: string, what: 'row' | 'mute' | 'solo'): void;
@@ -143,6 +143,11 @@ export class SurfaceController {
 		this.devices = new DeviceHand(host, this.held);
 	}
 
+	/** Note mode is of the surfaces that have a button for it: on another one the clips would be out of reach. */
+	private get hasNotes(): boolean {
+		return this.profile.levels === 'encoders' || !this.host.rack?.notes;
+	}
+
 	get ring(): Ring {
 		return this.ringNow;
 	}
@@ -173,9 +178,10 @@ export class SurfaceController {
 	/** While the pads are a part's, its lights in place of the Session's. */
 	private withPads({ position }: SurfaceSession, lights: Light[]): Light[] {
 		const { rack } = this.host;
-		const pads = rack && this.notes.lights(rack, position);
-		if (!pads) return lights;
-		const rate = rack.setGrid && this.notes.rate(rack);
+		const pads = this.hasNotes && rack ? this.notes.lights(rack, position) : undefined;
+		// A part with nothing to play: a pad that launches a clip there would surprise the hand.
+		if (!pads) return this.hasNotes && rack?.notes ? [...lights.filter(({ target }) => target.kind !== 'pad'), ...everyPad(this.profile, () => undefined)] : lights;
+		const rate = rack?.setGrid && this.notes.rate(rack);
 		const beside = rate === undefined ? undefined : STEP_RATES.map((one, row): Light => ({ target: { kind: 'scene', row }, color: { hex: '#ffffff', ...(one === rate ? {} : { dim: true }) } }));
 		return [...lights.filter(({ target }) => target.kind !== 'pad' && (!beside || target.kind !== 'scene')), ...(beside ?? []), ...pads];
 	}
@@ -317,10 +323,11 @@ export class SurfaceController {
 		const { rack } = this.host;
 		switch (action.type) {
 			case 'pad':
-				if (rack && this.notes.press(rack, action.column, action.row, this.held)) {
+				if (rack && this.hasNotes && this.notes.press(rack, action.column, action.row, this.held)) {
 					this.clips.use();
 					return this.refresh();
 				}
+				if (this.hasNotes && rack?.notes) return this.host.say('this part has no notes or drums for the pads. Press Session for the clips');
 				return this.pad(session, this.ringNow.column + action.column, this.ringNow.row + action.row);
 			case 'release':
 				return this.notes.release(rack, action.column, action.row);
@@ -339,11 +346,10 @@ export class SurfaceController {
 		if (!this.control(action)) this.level(session, action);
 	}
 
-	/** A part, its stop with Stop Clip, a page of the open device, or a pad of the open Drum Rack. */
+	/** A part, or its stop with Stop Clip. */
 	private lower(session: SurfaceSession, index: number): void {
 		const column = this.ringNow.column + index;
 		if (this.held.has('stop') || !this.host.selectPart) return this.stopPart(session, column);
-		if (this.devices.lower(index)) return;
 		if (session.parts[column]) this.host.selectPart(column);
 	}
 

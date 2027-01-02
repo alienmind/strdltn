@@ -130,6 +130,11 @@ export class SurfaceClips {
 		if (tab) void this.p.clips.hand.handle(tab, { type: 'note', pitch, on });
 	}
 
+	loadKeys(song: Song, part: HandPart, pitches: number[]): void {
+		const tab = this.p.clips.handTab(song, part.chain, this.spot(song, part));
+		if (tab) void this.p.clips.hand.handle(tab, { type: 'loadKeys', pitches });
+	}
+
 	record(song: Song, part: HandPart): void {
 		this.p.clips.armPart(song, part.chain, this.spot(song, part));
 	}

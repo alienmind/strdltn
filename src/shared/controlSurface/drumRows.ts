@@ -1,10 +1,9 @@
-// The Drum Rack under the encoders of a control surface: the buttons under the display are its pads, 8 at a time, and
-// the encoders set how the row of the picked pad plays. The rows and their changes are those of the Sequence card
+// The Drum Rack under the encoders of a control surface: they set how the row of the pad that was played last plays. The rows and their changes are those of the Sequence card
 // (rack/drums.ts), so a turn writes what a hand on the card writes.
 import { findEuclid } from '../euclid.ts';
 import { type DrumPart, padInUse, padSounds, type SequenceChange, type SequenceRow } from '../rack/drums.ts';
 import { MAX_LENGTH, RATES, ROW_DIRS, rowDir, rowRate, SWINGS } from '../stepRows.ts';
-import { type DeviceControl, DRUM_RACK, type LiveValue, PAGE } from './deviceControls.ts';
+import { type DeviceControl, DRUM_RACK, type LiveValue } from './deviceControls.ts';
 
 export interface DrumPad {
 	sound: string;
@@ -30,10 +29,6 @@ export function drumView(drums: DrumPart, sound: string | undefined): DrumView {
 	const asked = pads.findIndex((pad) => pad.sound === sound);
 	return { pads, picked: asked >= 0 ? asked : Math.max(0, pads.findIndex((pad) => pad.used)) };
 }
-
-/** The pads over the buttons under the display on one page. */
-export const padsOn = ({ pads }: DrumView, page: number): DrumPad[] => pads.slice(page * PAGE, (page + 1) * PAGE);
-export const padPage = ({ picked }: DrumView): number => Math.floor(picked / PAGE);
 
 /** The card name of a pad's controls: two pads never share the place of an encoder. */
 const cardOf = (sound: string) => `${DRUM_RACK}/${sound}`;

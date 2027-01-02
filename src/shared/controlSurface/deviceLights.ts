@@ -1,7 +1,6 @@
 // The lights of an encoder surface beside its pads: the buttons over and under the display, the ones that are held with
 // another, and those that page and change the view. What the buttons do is in controller.ts.
 import { deviceRow, type DeviceView, PAGE } from './deviceControls.ts';
-import { padsOn } from './drumRows.ts';
 import type { HoldKey, LightColor } from './model.ts';
 import type { Light, SurfaceSession } from './sessionPads.ts';
 import type { SurfaceView } from './viewFront.ts';
@@ -20,25 +19,16 @@ export interface DeviceLights {
 	held: ReadonlySet<HoldKey>;
 }
 
-/** Over the display: the devices, or the way back out of the open one. A device that is off is white. */
+/** Over the display: the devices. One that is off is white. */
 function upperLight({ view }: DeviceLights, index: number): LightColor {
 	if (!view) return undefined;
-	if (view.open) return index ? undefined : { hex: WHITE };
 	const at = deviceRow(view) + index;
 	const device = view.devices[at];
 	return device && { hex: device.off ? WHITE : (view.color ?? WHITE), ...(at === view.picked ? {} : { dim: true }) };
 }
 
-/** A pad of the open Drum Rack: in the part's color with a row, white without one. */
-function padLight(view: DeviceView, drum: NonNullable<DeviceView['drum']>, index: number): LightColor {
-	const pad = padsOn(drum, view.page)[index];
-	return pad && { hex: pad.used && !pad.muted ? (view.color ?? WHITE) : WHITE, ...(view.page * PAGE + index === drum.picked ? {} : { dim: true }) };
-}
-
-/** Under the display: the parts in the frame, or the pages of the open device. */
-function lowerLight({ view, session, column, selected }: DeviceLights, index: number): LightColor {
-	if (view?.open && view.drum) return padLight(view, view.drum, index);
-	if (view?.open) return index < view.pages ? { hex: view.color ?? WHITE, ...(index === view.page ? {} : { dim: true }) } : undefined;
+/** Under the display: the parts in the frame. */
+function lowerLight({ session, column, selected }: DeviceLights, index: number): LightColor {
 	const part = session.parts[column + index];
 	return part && { hex: part.color ?? WHITE, ...(column + index === selected ? {} : { dim: true }) };
 }

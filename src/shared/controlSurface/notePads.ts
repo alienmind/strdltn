@@ -3,7 +3,7 @@
 // note and a column for each step. A drum part has its Drum Rack in the bottom left corner (drumPads.ts) and, on a surface
 // with eight rows, the steps of the picked sound above it.
 import { degreeToMidi, readScale } from '../pianoroll.ts';
-import { loopLight, loopPadAt, NEW_STEPS } from './loopPads.ts';
+import { loopLight, loopPadAt, loopSteps, NEW_STEPS } from './loopPads.ts';
 import type { LightColor } from './model.ts';
 import type { Light } from './sessionPads.ts';
 import { inRow, playing } from './stepPages.ts';
@@ -56,6 +56,13 @@ const inMidi = (note: number) => (note >= 0 && note <= 127 ? note : undefined);
 export function padNote({ scale, chromatic }: Pick<SurfaceKeys, 'scale' | 'chromatic'>, octave: number, column: number, row: number, { rows }: Grid): number | undefined {
 	const up = rows - 1 - row;
 	return inMidi((chromatic ? scale.root + up * FOURTH + column : degreeToMidi(up * ROW_STEP + column, scale)) + LOWEST + octave * OCTAVE);
+}
+
+/** Every note on 8 by 8 pads before a hand shifts the octave. */
+export function keysInSight(keys: Pick<SurfaceKeys, 'scale' | 'chromatic'>): number[] {
+	const grid = { columns: 8, rows: 8 };
+	const notes = Array.from({ length: grid.columns * grid.rows }, (_, i) => padNote(keys, 0, i % grid.columns, Math.floor(i / grid.columns), grid));
+	return [...new Set(notes.filter((note) => note !== undefined))].sort((a, b) => a - b);
 }
 
 /** The note of a row of the grid of a clip: one note of the scale, or one semitone, over the row below. */
@@ -126,7 +133,7 @@ export function stepLights(steps: SurfaceSteps, color: string | undefined, grid:
 /** The pads of the loop, at the bottom right. */
 export function loopLights(steps: SurfaceSteps, color: string | undefined, grid: Grid, position: number | undefined, page: number): Light[] {
 	const now = playing(steps, position);
-	const shown = { page, size: pageSize(steps, grid) };
+	const shown = { page, size: pageSize(steps, grid), each: loopSteps(steps, grid.columns) };
 	return everyPad(grid, (column, row) => {
 		const pad = loopPadAt(column, row, grid);
 		return pad === undefined ? undefined : loopLight(steps, pad, shown, now, color);

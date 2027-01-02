@@ -3,7 +3,7 @@
 // notes, its clip as a grid of notes and steps, or 32 notes with the steps of one over them.
 import { drumLights, drumPadAt, type SurfacePads } from './drumPads.ts';
 import type { SurfaceRack } from './controller.ts';
-import { loopPadAt, loopTap } from './loopPads.ts';
+import { DOUBLE_TAP, loopPadAt, loopSteps, loopTap } from './loopPads.ts';
 import type { HoldKey } from './model.ts';
 import { gridLights, keyLights, loopLights, padNote, pageSize, rowNote, stepAt, stepLights, type SurfaceKeys, type SurfaceSteps } from './notePads.ts';
 import type { Light } from './sessionPads.ts';
@@ -44,6 +44,7 @@ export class NoteHand {
 	private note?: number;
 	/** The pads of the loop that are down. */
 	private readonly loop = new Set<number>();
+	private lastTap?: { pad: number; at: number };
 	/** The sound that Duplicate takes to the next pad. */
 	private copied?: string;
 	private readonly pages = new StepPages();
@@ -138,8 +139,12 @@ export class NoteHand {
 	}
 
 	private pressLoop(rack: SurfaceRack, { steps, of, size }: Seen, pad: number, cut: boolean): void {
-		const tap = loopTap(steps, pad, size, { other: this.loop.size > 0, cut });
+		const now = this.now();
+		const again = this.lastTap?.pad === pad && now - this.lastTap.at < DOUBLE_TAP;
+		const tap = loopTap(steps, pad, { size, each: loopSteps(steps, this.grid.columns) }, { end: again || this.loop.size > 0, cut });
 		this.loop.add(pad);
+		this.lastTap = { pad, at: now };
+		if (!tap) return;
 		if ('length' in tap) rack.setLength?.(tap.length);
 		else this.pages.pick(of, tap.page);
 	}
@@ -159,7 +164,7 @@ export class NoteHand {
 			this.hits.set(at, this.now());
 		}
 		// As in Live, the pad that was played is the one to edit.
-		if (rack.devices()?.open) rack.pickPad(pad.sound);
+		rack.pickPad(pad.sound);
 	}
 
 	/** The first pad gives its steps, the next ones get them, as long as Duplicate is held. */

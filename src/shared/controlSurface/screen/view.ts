@@ -6,7 +6,6 @@ import { responseDb, unitToFreq, type FilterSpec } from '../../filterCurve.ts';
 import type { RackCard } from '../../rack/types.ts';
 import { arcOf, type DeviceControl, deviceRow, type DeviceView, PAGE } from '../deviceControls.ts';
 import { hasMore } from '../deviceLights.ts';
-import { padsOn } from '../drumRows.ts';
 import type { Level } from '../levels.ts';
 import { rangeOf } from '../levels.ts';
 import type { Ring } from '../ring.ts';
@@ -32,9 +31,9 @@ export interface ScreenCell {
 
 export interface ScreenPage {
 	names: (ScreenName | undefined)[];
-	/** The open device, beside the way back. */
+	/** In place of the names: whose controls these are. */
 	title?: string;
-	/** Under the controls, over the buttons below the screen: the parts, the pages of the open device, or its pads. */
+	/** Under the controls, over the buttons below the screen: the parts. */
 	lower: (ScreenName | undefined)[];
 	cells: (ScreenCell | undefined)[];
 	/** The curve of the device, 0 to 1 from the left, right of the controls when they leave room. */
@@ -116,45 +115,34 @@ function handled(card: RackCard, controls: readonly DeviceControl[]): RackCard {
 	};
 }
 
-/** What is under the controls of an open device: its pages, or the pads of a Drum Rack. */
-function openLower(view: DeviceView, color: string): (ScreenName | undefined)[] {
-	const { drum } = view;
-	if (!drum) return COLUMNS.map((i) => (i < view.pages ? { text: view.banks[i] || `${i + 1}`, color, ...(i === view.page ? { on: true } : {}) } : undefined));
-	const pads = padsOn(drum, view.page);
-	return COLUMNS.map((i) => pads[i] && { text: pads[i].sound, color, ...(pads[i] === drum.pads[drum.picked] ? { on: true } : {}), ...(pads[i].used && !pads[i].muted ? {} : { off: true }) });
+/** The Drum Rack is named with the pad whose row the encoders turn. */
+function pickedName({ devices, picked, drum }: DeviceView): string {
+	const title = devices[picked]?.title ?? '';
+	const pad = drum?.pads[drum.picked];
+	return pad ? `${title}: ${pad.sound}` : title;
 }
 
-/** The name over the controls of an open device, with the pad of a Drum Rack. */
-function openTitle({ part, devices, picked, drum, step }: DeviceView): string {
-	if (step) return `${part}: ${step}`;
-	const device = devices[picked];
+/** Why a pad has nothing to turn. */
+function padHint({ drum, step, controls }: DeviceView): string | undefined {
 	const pad = drum?.pads[drum.picked];
-	return `${part}: ${device?.title ?? ''}${pad ? `: ${pad.sound}` : ''}${device?.off || pad?.muted ? ' (off)' : ''}`;
-}
-
-/** What to do with a Drum Rack that is not open, and why an open one has nothing to turn. */
-function openHint({ open, drum, controls }: DeviceView): string | undefined {
-	const pad = drum?.pads[drum.picked];
-	if (drum && !open) return 'Play the pads. Press Drum Rack again for the row of each sound';
-	return open && pad && !controls.length ? `${pad.sound} does not play in this part. Press its button again to add it` : undefined;
+	return pad && !step && !controls.length ? `${pad.sound} does not play in this part yet. Put a step for it, or record it` : undefined;
 }
 
 export function devicePage(view: DeviceView, rack: { cards: readonly RackCard[]; filter?: FilterSpec }, frame: ScreenFrame): ScreenView {
 	const color = view.color ?? PLAIN;
 	const first = deviceRow(view);
-	const names = COLUMNS.map((i): ScreenName | undefined => {
-		if (view.open) return i ? undefined : { text: '< Back', color: PLAIN };
+	const names = view.step ? [] : COLUMNS.map((i): ScreenName | undefined => {
 		const device = view.devices[first + i];
-		return device && { text: device.title, color, ...(first + i === view.picked ? { on: true } : {}), ...(device.off ? { off: true } : {}) };
+		return device && { text: first + i === view.picked ? pickedName(view) : device.title, color, ...(first + i === view.picked ? { on: true } : {}), ...(device.off ? { off: true } : {}) };
 	});
 	const curve = view.card && view.controls.length <= CURVE_CELLS ? curveOf(handled(view.card, view.controls), rack) : undefined;
-	const hint = openHint(view);
+	const hint = padHint(view);
 	return {
 		kind: 'page',
 		names,
-		...(view.open ? { title: openTitle(view) } : {}),
+		...(view.step ? { title: `${view.part}: ${view.step}` } : {}),
 		...(hint ? { hint } : {}),
-		lower: view.open ? openLower(view, color) : partNames(frame),
+		lower: partNames(frame),
 		cells: marked(COLUMNS.map((i) => view.controls[i] && cellOf(view.controls[i], color)), frame),
 		...(curve ? { curve: { heights: curve.map((h) => Math.round(h * 1000) / 1000), color } } : {}),
 		more: { left: hasMore(view, -1), right: hasMore(view, 1) },

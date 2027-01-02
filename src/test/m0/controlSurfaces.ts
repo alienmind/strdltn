@@ -146,6 +146,9 @@ async function pushGrid(t: Ctx): Promise<unknown> {
 	const { api, until, expect, expectTrue } = t;
 	const device = must(api.surfaceSimulate('push'), 'the simulated Push');
 	expectTrue('CS8', 'a Push connects in User mode', await until(() => device.taken && api.surfaceState().names.length === 1, 3000));
+	expectTrue('CS8', 'its pads are an instrument, not the clips', api.surfaceState().notes);
+	api.surfaceHand(device.button(SESSION));
+	expectTrue('CS8', 'until Session is pressed', !api.surfaceState().notes);
 	api.surfaceHand(device.button(PAGE_DOWN));
 	expect('CS8', 'its frame holds the whole song', api.surfaceState().rings.map((r) => [r.column, r.row, r.columns, r.rows]), [[0, 0, 8, 8]]);
 	const level = () => {
@@ -161,16 +164,16 @@ async function pushGrid(t: Ctx): Promise<unknown> {
 
 /** A device opened and left, switched off and on, and another part chosen, all from the buttons around the display. */
 async function pushOpens(t: Ctx, device: SimulatedSurface): Promise<void> {
-	const { api, until, expectTrue, demo } = t;
+	const { api, until, expect, expectTrue, demo } = t;
 	const state = () => api.surfaceState();
-	const title = () => {
+	const parts = () => {
 		const { screen } = state();
-		return screen.kind === 'page' ? screen.title : undefined;
+		return screen.kind === 'page' ? screen.lower.map((name) => name?.text).join() : undefined;
 	};
+	const named = parts();
 	api.surfaceHand(device.button(FIRST_DEVICE + 1));
-	expectTrue('CS13', 'a second press opens the device', await until(() => !!title()?.startsWith('growl: '), 2000));
-	api.surfaceHand(device.button(FIRST_DEVICE));
-	expectTrue('CS13', 'the first button goes back to the devices', await until(() => !title(), 2000));
+	expect('CS13', 'an open device leaves the parts over their buttons', [!!named, parts()], [true, named]);
+	api.surfaceHand(device.button(FIRST_DEVICE + 1));
 
 	const before = await t.textLf(demo);
 	const { screen } = state();
@@ -288,23 +291,19 @@ async function pushDrumRack(t: Ctx, device: SimulatedSurface): Promise<void> {
 		const { screen } = api.surfaceState();
 		return screen.kind === 'page' ? screen : undefined;
 	};
-	// The click on its title picked it: a press would open it at once.
 	api.surfaceHand(device.button(FIRST_DEVICE + 1));
 	await until(() => !!page()?.names[1]?.on, 3000);
 	api.surfaceHand(device.button(FIRST_DEVICE));
 	expectTrue('CS16', 'the Drum Rack is picked and the pads are its sounds', await until(() => !!page()?.names[0]?.on && !!api.surfaceState().pads?.includes('hh'), 3000));
-	api.surfaceHand(device.button(FIRST_DEVICE));
-	expectTrue('CS16', 'a second press opens it, with the row of a sound on the encoders', await until(() => !!page()?.title?.includes('Drum Rack: ') && page()?.cells[0]?.name === 'Length', 3000));
+	expectTrue('CS16', 'the row of a sound is on the encoders', await until(() => !!page()?.names[0]?.text.startsWith('Drum Rack: ') && page()?.cells[0]?.name === 'Length', 3000));
 	await t.shot('surface-drum-rack');
 	const before = await t.textLf(demo);
 	api.surfaceHand(device.level(3, 21));
 	expectTrue('CS16', 'an encoder gives the row a swing in the code', await until(async () => (await t.textLf(demo)) !== before && (await t.textLf(demo)).includes('.swingBy('), 4000));
-	expectTrue('CS16', 'the page stays open and the pads stay its sounds', !!page()?.title && !!api.surfaceState().pads);
+	expectTrue('CS16', 'the pads stay its sounds', !!api.surfaceState().pads);
 	// Turned all the way back: the row plays straight again.
 	api.surfaceHand(device.level(3, 64));
 	expectTrue('CS16', 'turned back the swing is gone', await until(async () => !(await t.textLf(demo)).includes('.swingBy('), 4000));
-	api.surfaceHand(device.button(FIRST_DEVICE));
-	expectTrue('CS16', 'the first button goes back to the devices', await until(() => !page()?.title, 2000));
 }
 
 /** The encoders on the devices of a part, and the pads on a Drum Rack. */
@@ -315,7 +314,8 @@ async function pushDevices(t: Ctx): Promise<unknown> {
 	const state = () => api.surfaceState();
 	await vscode.commands.executeCommand('strdltn.devices.focus');
 	expectTrue('CS10', 'the Rack of the growl is there', await t.rackShow(demo, '$growl'));
-	api.surfaceHand(device.button(DEVICE_VIEW));
+	// With the clips on the pads, the title of a Drum Rack lends them to its sounds.
+	api.surfaceHand([...device.button(SESSION), ...device.button(DEVICE_VIEW)]);
 	expectTrue('CS10', 'the encoders are on its first device', await until(() => state().device?.part === 'growl' && (state().device?.controls.length ?? 0) > 0, 4000));
 	const before = state().device;
 	api.surfaceHand(device.button(FIRST_DEVICE + 1));

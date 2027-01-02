@@ -18,6 +18,9 @@ export interface TapScheduler {
 const AHEAD = 0.01;
 /** A sample that took longer to load is heard too late to belong to the tap. */
 const LATE_MS = 1000;
+/** How often, and how many times, the pads of a page that has just started ask for sounds it does not know yet. */
+const RETRY_MS = 1000;
+const TRIES = 15;
 /** A pad has no length: a sample plays to its end, a synth this long. */
 const SECONDS = 0.25;
 /** superdough wants the length when a note starts, so how long a key is held cannot be heard. */
@@ -61,6 +64,8 @@ async function decoded(value: Record<string, unknown>): Promise<boolean> {
 	return known;
 }
 
+const isKnown = (value: Record<string, unknown>): boolean => samplesWanted([value]).every(({ sound }) => !!strudelWebaudio.getSound(sound));
+
 export interface PadPlayerDeps {
 	scheduler(): TapScheduler | undefined;
 	log(message: string): void;
@@ -79,17 +84,23 @@ export class PadPlayer {
 	constructor(private readonly deps: PadPlayerDeps) {}
 
 	/** All at once: a hand may go to any of them first. A tap in between waits for the same download, not for a second one. */
-	async load({ part, sounds, bank, notes: keys }: PadsAsked): Promise<void> {
+	async load(asked: PadsAsked, tries = TRIES): Promise<void> {
+		const { part, sounds, bank, notes: keys } = asked;
 		const key = JSON.stringify([part, bank, sounds, keys]);
 		if (this.loaded.has(key)) return;
 		this.loaded.add(key);
 		const [sound = ''] = sounds;
 		const notes = keys ? this.keyNotes(part) : partNotes(this.deps.scheduler(), part);
 		const values = keys ? keys.map((note) => keyValue({ sound, note }, notes)) : sounds.map((pad) => tapValue({ part, sound: pad, bank }, notes));
+		// The list of the sounds is on the way while the page starts.
+		if (tries && values.some((value) => !isKnown(value))) {
+			this.loaded.delete(key);
+			return void setTimeout(() => void this.load(asked, tries - 1), RETRY_MS);
+		}
 		this.loads++;
 		const known = await this.track(keys ? sound : (bank ?? 'the drum sounds'), keys ? keys.map(() => sound) : sounds, values.map(decoded));
 		this.loads--;
-		// A sound the engine did not know yet is asked for again with the next drawing. One that failed is tried again by its tap.
+		// A sound the engine does not know is asked for again with the next drawing. One that failed is tried again by its tap.
 		if (known.includes(false)) this.loaded.delete(key);
 	}
 

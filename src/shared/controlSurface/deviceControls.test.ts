@@ -112,7 +112,7 @@ test('a part has a row of devices, and the first with a control is picked', () =
 	const drums = picker.view(DRUMS);
 	assert.equal(drums.devices[0]?.id, DRUM_RACK);
 	assert.ok(!drums.devices.some((d) => DRUMS.drums!.claims.includes(d.id)), 'its sound and bank are the Drum Rack');
-	assert.notEqual(drums.picked, 0);
+	assert.equal(drums.picked, 0);
 });
 
 test('pages go through the controls of a device and on to the next one, and back', () => {
@@ -238,7 +238,7 @@ function onPush(rack: FakeRack) {
 	return { ...song, device, at, held };
 }
 
-test('Push: a second press opens a device, its pages are under the screen, and the first button goes back', () => {
+test('Push: a second press opens a device and keeps Page in it, a third goes back, and the buttons under the screen stay the parts', () => {
 	const rack = new FakeRack(WIDE);
 	const { device, hand, at, selected } = onPush(rack);
 	rack.pick(BASS.cards.find((card) => card.kind !== 'lpf')!.id);
@@ -246,15 +246,13 @@ test('Push: a second press opens a device, its pages are under the screen, and t
 	assert.equal(rack.view().open, false);
 	hand(device.button(at(FILTER.id)));
 	assert.deepEqual([rack.view().open, rack.view().banks], [true, ['P0', 'P8']]);
-	hand(device.button(21));
+	hand(device.button(63));
 	assert.deepEqual([rack.view().page, rack.view().controls.map((c) => c.label)], [1, ['P8', 'P9', 'P10']]);
 	hand(device.button(63));
 	assert.deepEqual([rack.view().page, rack.view().open], [1, true], 'Page does not leave an open device');
-	hand(device.button(25));
-	hand(device.button(103));
-	assert.equal(rack.view().page, 1, 'the other buttons do nothing');
-	assert.deepEqual(selected, []);
-	hand(device.button(102));
+	hand(device.button(20));
+	assert.deepEqual([selected, rack.view().page], [[0], 1]);
+	hand(device.button(at(FILTER.id)));
 	assert.deepEqual([rack.view().open, rack.view().devices[rack.view().picked]?.id], [false, FILTER.id]);
 });
 
@@ -275,30 +273,23 @@ test('Push: the wheel goes from device to device, its press opens one and left g
 const KIT = ['bd', 'sd', 'rim', 'cp', 'lt', 'mt', 'ht', 'hh', 'oh', 'cr'];
 const MACHINE: RackView = { ...DRUMS, drums: { ...DRUMS.drums!, drumRack: { ...DRUMS.drums!.drumRack, kit: KIT } } };
 
-test('Push: an open Drum Rack has its pads under the screen and the row of one on the encoders', () => {
+test('Push: the Drum Rack has the row of the pad played last on the encoders', () => {
 	const rack = new FakeRack(MACHINE);
-	const { device, hand, held } = onPush(rack);
-	hand([...device.button(102), ...device.button(102)]);
-	assert.deepEqual([rack.view().open, rack.view().pages], [true, 2]);
+	const { device, hand } = onPush(rack);
+	hand([]);
 	assert.deepEqual(rack.view().controls.map((c) => c.label), ['Length', 'Rate', 'Direction', 'Swing', 'Hits', 'Over', 'Rotate']);
 	assert.deepEqual(rack.view().controls.slice(0, 5).map((c) => c.text), ['16', '16', 'Forward', 'Off', '1']);
-	hand(device.button(21));
-	assert.equal(rack.view().drum!.pads[rack.view().drum!.picked]!.sound, 'sd');
-	hand(device.level(0, 21));
-	assert.match(rack.taken()[0]!, /^length \d+$/);
-	hand(device.button(22));
-	assert.deepEqual([rack.view().controls.length, rack.taken()], [0, []], 'rim has no row');
-	hand(device.button(22));
-	held(DELETE, device.button(20));
-	held(MUTE, [...device.button(21), ...device.button(22)]);
-	assert.deepEqual(rack.taken(), ['row rim', 'row bd', 'mute sd', 'say rim does not play in this part']);
-	hand(device.button(63));
-	assert.deepEqual([rack.view().page, rack.view().drum!.picked], [1, 2], 'Page shows the other pads and keeps the picked one');
 	rack.playPads = true;
-	hand(device.press(1, 7));
-	assert.deepEqual([rack.taken(), rack.view().drum!.picked, rack.view().page], [['hit sd'], 1, 0], 'the pad that was played is picked');
-	hand(device.button(102));
-	assert.deepEqual([rack.view().open, rack.view().picked], [false, 0]);
+	hand([...device.press(1, 7), ...device.level(0, 21)]);
+	assert.equal(rack.view().drum!.pads[rack.view().drum!.picked]!.sound, 'sd');
+	assert.deepEqual(rack.taken().map((call) => call.split(' ')[0]), ['hit', 'length']);
+	hand(device.press(2, 7));
+	assert.deepEqual([rack.view().controls.length, rack.taken()], [0, ['hit rim']], 'rim has no row');
+	rack.pick(DRUMS.cards.at(-1)!.id);
+	hand(device.press(0, 7));
+	assert.notEqual(rack.view().picked, 0, 'a tap leaves the encoders on the device they are on');
+	rack.pick(DRUM_RACK);
+	assert.equal(rack.view().drum!.picked, 0);
 });
 
 test('the turned controls of a row are changes of the Sequence', () => {
@@ -311,17 +302,15 @@ test('the turned controls of a row are changes of the Sequence', () => {
 	assert.deepEqual([padChange(drums, 'sd', 'mute'), padChange(drums, 'rim', 'mute'), padChange(drums, 'rim', 'row')], [{ row: 1, muted: true }, undefined, { pad: 'rim' }]);
 });
 
-test('the screen of an open Drum Rack names the pads and says how to add one', () => {
+test('the screen names the Drum Rack with its pad, and says how a silent one gets a row', () => {
 	const rack = new FakeRack(MACHINE);
 	const frame = { session: { parts: [{ name: 'drums', muted: false }] }, ring: { column: 0 }, selected: 0, fingers: new Set<number>() };
 	rack.pick(DRUM_RACK);
-	rack.open(true);
 	rack.pickPad('rim');
 	const page = devicePage(rack.view(), MACHINE, frame);
 	assert.ok(page.kind === 'page');
-	assert.deepEqual(page.lower.slice(0, 3).map((name) => name && [name.text, !!name.on, !!name.off]), [['bd', false, false], ['sd', false, false], ['rim', true, true]]);
+	assert.deepEqual([page.lower[0]?.text, page.names[0]?.text, page.title], ['drums', 'Drum Rack: rim', undefined]);
 	assert.match(page.hint ?? '', /^rim does not play/);
-	assert.match(page.title ?? '', /: Drum Rack: rim$/);
 	assert.equal(screenFrame(page).length, 160 * 2048);
 });
 
@@ -381,7 +370,7 @@ test('Push: a finger marks a control, and Delete with a touch sets it back', () 
 	assert.deepEqual(rack.taken(), [], 'Delete was let go');
 });
 
-test('the screen names the parts under the devices, and the pages of an open one', () => {
+test('the screen names the parts under the devices, also under an open one', () => {
 	const rack = new FakeRack(WIDE);
 	const frame = { session: { parts: [{ name: 'bass', muted: false }, { name: 'hats', muted: true }] }, ring: { column: 0 }, selected: 0, fingers: new Set([1]) };
 	rack.pick(FILTER.id);
@@ -394,9 +383,8 @@ test('the screen names the parts under the devices, and the pages of an open one
 	assert.deepEqual(page().cells.slice(0, 3).map((cell) => !!cell?.held), [false, true, false]);
 	assert.equal(page().title, undefined);
 	rack.open(true);
-	assert.deepEqual(page().lower.slice(0, 3).map((name) => name?.text), ['P0', 'P8', undefined]);
-	assert.equal(page().names[0]?.text, '< Back');
-	assert.match(page().title ?? '', /^bass: /);
+	assert.deepEqual(page().lower.slice(0, 3).map((name) => name?.text), ['bass', 'hats', undefined]);
+	assert.ok(page().names.length > 1);
 	assert.equal(screenFrame(page()).length, 160 * 2048);
 });
 
@@ -425,7 +413,7 @@ test('Push: the wheel and the arrows go from pad to pad of an open Drum Rack', (
 	const rack = new FakeRack(MACHINE);
 	const { device, hand } = onPush(rack);
 	const picked = () => rack.view().drum!.picked;
-	hand([...device.button(102), ...device.button(102), [0xb0, 70, 2]]);
+	hand([...device.button(102), [0xb0, 70, 2]]);
 	assert.equal(picked(), 2);
 	hand(device.button(46));
 	assert.equal(picked(), 6, 'up is the row of four above');

@@ -76,19 +76,21 @@ export function bankEdits(code: string, chain: number, bank: string): Edits {
 	return { edits: [{ from: argument.start, to: argument.end, insert: quoted }] };
 }
 
+/** The drums Strudel plays with no `.bank()`: 16, the pads of a Drum Rack. By name, as its sound list may not be here yet. */
+const STRUDEL_KIT = ['bd', 'brk', 'cb', 'cp', 'cr', 'hh', 'ht', 'lt', 'misc', 'mt', 'oh', 'rd', 'rim', 'sd', 'sh', 'tb'];
+
 /**
- * Every sound of drum machine `bank` in the sound list, or with no bank the plain drum sounds (`bd`, `sd`, `hh`): the
- * pads of the Drum Rack. In General MIDI order, kick first; a sound with no GM note after them, by name.
+ * Every sound of drum machine `bank` in the sound list, or with no bank Strudel's own drums: the pads of the Drum Rack. In
+ * General MIDI order, kick first; a sound with no GM note after them, by name.
  */
 export function drumKit(items: readonly CatalogItem[], bank: string | undefined): string[] {
-	const kit = new Set<string>();
+	const kit = new Set<string>(bank === undefined ? STRUDEL_KIT : []);
 	// The sound list names a bank in lower case (`rolandtr909_bd`); Strudel finds it in any case.
 	// A short name (`tr909`) is the same machine, which is listed by its full one.
-	const names = bank === undefined ? undefined : [bank, machineOf(bank)?.bank ?? bank].map((name) => name.toLowerCase());
+	const names = bank === undefined ? [] : [bank, machineOf(bank)?.bank ?? bank].map((name) => name.toLowerCase());
 	for (const item of items) {
 		if (item.kind !== 'sound') continue;
-		const label = item.label.toLowerCase();
-		if (names ? names.includes(item.bank?.toLowerCase() ?? '') : !item.bank && label in GM_DRUMS) kit.add(label);
+		if (names.includes(item.bank?.toLowerCase() ?? '')) kit.add(item.label.toLowerCase());
 	}
 	const note = (sound: string) => GM_DRUMS[sound] ?? GM_DRUM_DEFAULT;
 	return [...kit].sort((a, b) => note(a) - note(b) || a.localeCompare(b));

@@ -11,7 +11,8 @@ import { padOf, rowChanges } from '../shared/controlSurface/drumRows';
 import { devicePage, type ScreenFrame, type ScreenView } from '../shared/controlSurface/screen/view';
 import { ViewFront, type SurfaceView } from '../shared/controlSurface/viewFront';
 import { findKnobs } from '../shared/knob';
-import { type SurfaceKeys, type SurfaceSteps, surfaceScale } from '../shared/controlSurface/notePads';
+import { padSounds } from '../shared/rack/drums';
+import { keysInSight, type SurfaceKeys, type SurfaceSteps, surfaceScale } from '../shared/controlSurface/notePads';
 import { drumStepControls } from '../shared/controlSurface/stepControls';
 import type { HeldStep } from '../shared/controlSurface/stepHold';
 import { readSongScale } from '../shared/songScale';
@@ -146,6 +147,7 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 			if (rack.drums) this.pick(DRUM_RACK);
 		}
 		if (this.noteMode) this.leavePads();
+		this.loadPads();
 	}
 
 	/** What the part under the encoders can still take. */
@@ -359,7 +361,9 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 
 	step(step: number): void {
 		const [rack, steps] = [this.padRack, this.pads()?.steps];
-		if (rack && steps) this.drums.step(rack, steps, step);
+		if (!rack || !steps) return;
+		this.drums.step(rack, steps, step);
+		if (!steps.hits[step]) this.p.controlSurfaces.start();
 	}
 
 	setLength(length: number): void {
@@ -410,7 +414,10 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 
 	keyStep(note: number, step: number): void {
 		const document = this.p.mixer.front();
-		if (document && this.rack) this.clips.keyStep(document, this.rack, note, step, this.stepRate);
+		if (!document || !this.rack) return;
+		const there = this.keySteps(note)?.hits[step];
+		this.clips.keyStep(document, this.rack, note, step, this.stepRate);
+		if (!there) this.p.controlSurfaces.start();
 	}
 
 	clip(what: ClipButton): void {
@@ -432,6 +439,7 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	setNotes(on: boolean): void {
 		this.noteMode = on;
 		this.leavePads();
+		this.loadPads();
 	}
 
 	record(): void {
@@ -459,7 +467,6 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	/** The pad under the encoders is the one whose steps show. */
 	pickPad(sound: string): void {
 		const view = this.shown();
-		if (this.rack) this.drums.choose(this.rack, sound);
 		if (view) this.picker.pickPad(view, sound);
 	}
 
@@ -490,6 +497,16 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		if (part === this.padsOf) return;
 		this.padsOf = part;
 		this.sendPads();
+		this.loadPads();
+	}
+
+	/** The samples of the pads, before the first tap: the page of the Rack asks for them only while it is in sight. */
+	loadPads(): void {
+		const song = this.p.mixer.front();
+		if (!song || !this.p.controlSurfaces?.connected) return;
+		const [rack, keys] = [this.padRack, this.keys()];
+		if (rack?.drums) this.p.padTaps.load(song, rack.chain, padSounds(rack.drums));
+		else if (keys && this.rack) this.clips.loadKeys(song, this.rack, keysInSight(keys));
 	}
 
 	/** The card shows that the surface plays it. Also for a page that comes. */

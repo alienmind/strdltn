@@ -148,6 +148,14 @@ export async function testPhone(tab, base, check) {
 	const line = `[...document.querySelectorAll('.dock-line[data-dir="column"]')].find((one) => !one.hidden)`;
 	const tall = () => js(`document.querySelector('.pane[data-view="strdltn.devices"]').offsetHeight`);
 	const low = await tall();
+	// The window has just grown: the views take their places over some frames.
+	let last = '';
+	await until('the line to stand still', async () => {
+		const now = (await middle(line)).join();
+		const still = now === last;
+		last = now;
+		return still;
+	});
 	const [lineX, lineY] = await middle(line);
 	await slide([lineX, lineY - 8], [0, -100]);
 	check('a finger beside the line makes the Devices taller', await until('the height', async () => (await tall()) > low + 60).then(() => true, () => false), [low, await tall()]);

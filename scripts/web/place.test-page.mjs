@@ -73,9 +73,6 @@ export async function testPhonePlace({ js, click, shot }, { shows, go, check }) 
 	check('back closes them and nothing else', (await shows('no controls', `!document.querySelector('.strip-menu')?.offsetWidth`)) && (await at('Code', 'Code')));
 
 	await go('browser');
-	// The new track of an earlier check has taken it to the songs.
-	await shows('its place', `!!document.querySelector('.view-browser .path .step')`, 30_000);
-	await click('.view-browser .path .step');
 	await shows('the library', `/Sounds\\s*\\d+/.test(document.querySelector('.view-browser').innerText)`, 30_000);
 	const place = `document.querySelector('.view-browser .path .here')?.textContent`;
 	const top = await js(place);
@@ -85,9 +82,7 @@ export async function testPhonePlace({ js, click, shot }, { shows, go, check }) 
 	await back();
 	check('back in the Browser is one place up', (await shows('the top', `${place} === ${JSON.stringify(top)}`)) && (await js(`document.querySelector('.shell').dataset.part`)) === 'browser');
 	await back();
-	check('and one more the place it was at', (await shows('the songs', `${place} !== ${JSON.stringify(top)}`)) && (await js(`document.querySelector('.shell').dataset.part`)) === 'browser');
-	await back();
-	check('and then the view before: the app took it to the songs, which is no step', await part('song'));
+	check('and then the view before: a new track leaves the Browser where it is', await part('song'));
 }
 
 /** On a large page, with a song with clips in front. */

@@ -28,6 +28,8 @@ const placeOf = (song: Song, part: string) => `${song.key}#${part}`;
 export class SurfaceClips {
 	/** Of a new clip, in bars. */
 	bars = 1;
+	/** Steps of a cycle that what is recorded goes to. */
+	recordGrid = NOTE_STEPS;
 	/** The clip a button made, by song and part, until another one is launched. */
 	private readonly chosen = new Map<string, string>();
 	/** How long the rows of a new drum clip are, in bars. */
@@ -137,6 +139,18 @@ export class SurfaceClips {
 
 	record(song: Song, part: HandPart): void {
 		this.p.clips.armPart(song, part.chain, this.spot(song, part));
+	}
+
+	/** The notes of a take that were let go, into the clip. */
+	keep(song: Song, part: HandPart): void {
+		const tab = this.p.clips.handTab(song, part.chain, this.spot(song, part));
+		if (tab) void this.p.clips.hand.keepPlayed(tab, this.recordGrid).then((problem) => problem && this.say(`not written: ${problem}`));
+	}
+
+	/** What was played before a take is not part of it. */
+	forget(song: Song, part: HandPart): void {
+		const tab = this.p.clips.handTab(song, part.chain, this.spot(song, part));
+		if (tab) this.p.clips.hand.forget(tab);
 	}
 
 	private async capture(song: Song, part: HandPart): Promise<void> {

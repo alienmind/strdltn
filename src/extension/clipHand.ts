@@ -130,6 +130,24 @@ export class ClipHand {
 		else if (taps.length) this.keep(tab, released(taps, pitch, at, cycle));
 	}
 
+	forget(tab: ClipTab): void {
+		this.keep(tab, []);
+	}
+
+	/** The notes that were let go go into the clip, one lot after the other. Those still held wait. Gives back why they did not. */
+	keepPlayed(tab: ClipTab, snap: number): Promise<string | undefined> {
+		const done = this.changing.then(async () => {
+			const found = this.host.find(tab, tab.document.text);
+			const cps = this.host.heard(tab.document, Date.now())?.cps;
+			const taps = this.tapsOf(tab).filter(({ off, cycle }) => off !== undefined && cycle !== undefined);
+			if (!found || cps === undefined || !taps.length) return undefined;
+			this.keep(tab, this.tapsOf(tab).filter((tap) => !taps.includes(tap)));
+			return this.host.recorder.addPlayed(tab, playedNotes(taps, { from: tab.from, cycles: this.host.cyclesOf(tab, found.source), snap, cps }));
+		});
+		this.changing = done;
+		return done;
+	}
+
 	/** The last bars played go into the clip, as one edit. */
 	private async capture(tab: ClipTab, source: ClipSource, snap: number): Promise<void> {
 		const { document } = tab;

@@ -15,6 +15,7 @@ import { findTagComment, tagCommentEdit } from '../tagComment.ts';
 import { drumEdits, type DrumRow, type Drums, inDrumOrder, readDrums, ringOf, setEuclid, toggleStep } from '../steps.ts';
 import { isRowSoloed, reverseRow, type RowDir, setDir, setLength, setMuted, setRate, setSwing, toggleRowSolo } from '../stepRows.ts';
 import { copiedRow, doubled, editCell, lengthOnGrid } from './gridRows.ts';
+import { type PlayedHit, withPlayed } from './playedHits.ts';
 import { callsHelp } from './help.ts';
 import type { FunctionDoc } from '../catalog.ts';
 import type { CardHelp, Rack } from './types.ts';
@@ -146,6 +147,8 @@ export type SequenceChange =
 	| { row: number; muted: boolean }
 	/** `fresh`: a sound with no row gets one of this length with the change, in one edit. Without it there has to be one. */
 	| { sound: string; fresh?: number; edit: RowEdit }
+	/** What a hand played over the clip, on a grid of so many steps a cycle. */
+	| { hits: PlayedHit[]; grid: number; fresh?: number }
 	| { pad: string };
 
 /**
@@ -160,6 +163,7 @@ export function sequenceEdits(code: string, chain: number, clip: string | undefi
 	const drums = readPartDrums(code, source);
 	if ('error' in drums) return { refused: drums.error };
 	if ('pad' in change) return padEdits(code, chain, source, drums, change.pad);
+	if ('hits' in change) return change.hits.every(({ sound }) => SOUND_WORD.test(sound)) ? drumPartEdits(code, source, withPlayed(drums, change.hits, change.grid, change.fresh)) : { refused: 'Not a sound name' };
 	if ('sound' in change) {
 		const next = ofSound(drums, change);
 		return next ? drumPartEdits(code, source, next) : { refused: `Not a change of ${change.sound}` };

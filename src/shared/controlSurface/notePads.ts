@@ -31,6 +31,8 @@ export interface SurfaceSteps {
 	rate: number;
 	/** The song's cycle they start from: of a clip launched by hand, the one it landed on. */
 	from?: number;
+	/** What is played goes into them: the step that plays is red. */
+	recording?: boolean;
 }
 
 const ROW_STEP = 3;
@@ -44,6 +46,10 @@ const STEP_ROWS = 4;
 
 const WHITE = '#ffffff';
 const GREEN = '#00ff00';
+const RED = '#ff0000';
+
+/** The step that plays. */
+export const headColor = ({ recording }: Pick<SurfaceSteps, 'recording'>): string => (recording ? RED : GREEN);
 
 export const DEFAULT_SCALE = 'C:major';
 
@@ -103,7 +109,7 @@ export function gridLights(keys: SurfaceKeys, octave: number, grid: Grid, page: 
 		if (note === undefined || !steps || column >= inRow(steps.rate, grid.columns)) return undefined;
 		const step = page * inRow(steps.rate, grid.columns) + column;
 		if (step >= steps.hits.length) return undefined;
-		if (step === playing(steps, position)) return { hex: GREEN, ...(steps.hits[step] ? {} : { dim: true }) };
+		if (step === playing(steps, position)) return { hex: headColor(steps), ...(steps.hits[step] ? {} : { dim: true }) };
 		if (steps.hits[step]) return { hex: keys.color ?? WHITE };
 		return isRoot(note, keys.scale) ? { hex: WHITE, dim: true } : undefined;
 	});
@@ -125,7 +131,7 @@ export function stepLights(steps: SurfaceSteps, color: string | undefined, grid:
 	return everyPad({ columns: grid.columns, rows: Math.max(0, grid.rows - STEP_ROWS) }, (column, row) => {
 		const step = stepAt(steps, column, row, grid, page);
 		if (step === undefined) return undefined;
-		if (step === now) return { hex: GREEN };
+		if (step === now) return { hex: headColor(steps) };
 		return steps.hits[step] ? { hex: color ?? WHITE } : { hex: WHITE, dim: true };
 	});
 }

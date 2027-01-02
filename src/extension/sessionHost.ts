@@ -190,6 +190,7 @@ function stateChanged(p: Parts, session: Session): void {
 	p.arrangement.setPlaying(document, started);
 	if (!started && document === p.mixer.front()) p.partsShown.follow(document, undefined);
 	p.clips.setPlaying(document, started);
+	p.surfaceDevices.take.playing(document, started);
 	p.automation.setPlaying(document, p.sessions.isPlaying(document));
 	p.audioThread.follow();
 	p.stageCode.follow();

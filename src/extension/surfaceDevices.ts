@@ -21,6 +21,7 @@ import { viewMessageProblem } from '../shared/viewMessages';
 import { onStrudelSelection } from './editorSelection';
 import { SurfaceClips } from './surfaceClips';
 import { SurfaceDrums } from './surfaceDrums';
+import { SurfaceTake } from './surfaceTake';
 import { type HeldPart, SurfaceHeldStep } from './surfaceHeldStep';
 import { choosePart } from './partChoice';
 import type { Parts } from './parts';
@@ -47,6 +48,7 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	private part?: string;
 	private noteMode = false;
 	private readonly drums: SurfaceDrums;
+	readonly take: SurfaceTake;
 	private readonly held = new SurfaceHeldStep(SETTLE_MS);
 	/** The steps of a cycle the pads show. Undefined: those the row or the clip has. */
 	private stepRate?: number | undefined;
@@ -69,6 +71,7 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	constructor(private readonly p: Pick<Parts, 'arrangement' | 'clips' | 'controlSurfaces' | 'devices' | 'fadersSight' | 'machine' | 'midi' | 'mixer' | 'mixerPlace' | 'padTaps' | 'partsShown' | 'rack'>) {
 		this.clips = new SurfaceClips(p);
 		this.drums = new SurfaceDrums(p, this.clips);
+		this.take = new SurfaceTake(p, this.clips, this.drums);
 		this.view.sight('faders', p.mixerPlace.visible);
 		this.view.sight('devices', p.devices.visible);
 		this.ends = [
@@ -77,6 +80,7 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 			onStrudelSelection(() => this.leavePads()),
 			disposable(() => clearTimeout(this.timer)),
 			this.held,
+			this.take,
 		];
 	}
 
@@ -356,7 +360,12 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		if (!rack?.drums) return undefined;
 		const pads = surfacePads(rack.name, rack.drums, rack.color, this.drums.from(rack));
 		const steps = this.noteMode ? this.drums.steps(rack, pads, this.stepRate) : undefined;
-		return { ...pads, ...(steps ? { steps } : {}) };
+		return { ...pads, ...(steps ? { steps: this.inTake(steps) } : {}) };
+	}
+
+	/** The step that plays is red while a take runs. */
+	private inTake(steps: SurfaceSteps): SurfaceSteps {
+		return this.take.on ? { ...steps, recording: true } : steps;
 	}
 
 	step(step: number): void {
@@ -404,12 +413,15 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 
 	key(note: number, on: boolean): void {
 		const document = this.p.mixer.front();
-		if (document && this.rack) this.clips.key(document, this.rack, note, on);
+		if (!document || !this.rack) return;
+		this.clips.key(document, this.rack, note, on);
+		if (!on) this.take.released(this.rack);
 	}
 
 	keySteps(note: number): SurfaceSteps | undefined {
 		const document = this.p.mixer.front();
-		return document && this.rack && this.clips.keySteps(document, this.rack, note, this.stepRate);
+		const steps = document && this.rack && this.clips.keySteps(document, this.rack, note, this.stepRate);
+		return steps && this.inTake(steps);
 	}
 
 	keyStep(note: number, step: number): void {
@@ -442,14 +454,17 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		this.loadPads();
 	}
 
+	/** Over the clip while the pads are its part's. On a surface whose keys are an instrument of their own: a take with a count-in. */
 	record(): void {
 		const document = this.p.mixer.front();
-		if (document && this.rack) this.clips.record(document, this.rack);
+		if (!document || !this.rack) return;
+		if (this.noteMode && !this.p.clips.tabOf(document, this.rack.chain)?.recording) this.take.toggle(document, this.rack);
+		else this.clips.record(document, this.rack);
 	}
 
 	get recording(): boolean {
 		const document = this.p.mixer.front();
-		return !!document && !!this.rack && !!this.p.clips.tabOf(document, this.rack.chain)?.recording;
+		return this.take.on || !!document && !!this.rack && !!this.p.clips.tabOf(document, this.rack.chain)?.recording;
 	}
 
 	hit(sound: string): void {
@@ -457,7 +472,7 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		const rack = this.racks.find((r) => r.name === this.padsOf);
 		if (!document || !rack) return;
 		this.drums.choose(rack, sound);
-		this.p.padTaps.tap(document, rack.chain, sound);
+		if (!this.take.hit(document, rack, sound)) this.p.padTaps.tap(document, rack.chain, sound);
 	}
 
 	choosePad(sound: string): void {

@@ -147,6 +147,7 @@ test('the step that plays counts from the launch of the clip', () => {
 	const steps: SurfaceSteps = { sound: 'bd', hits: Array<number>(32).fill(0), rate: 16, from: 3 };
 	const green = (position: number) => stepLights(steps, undefined, GRID, position).findIndex(({ color }) => color?.hex === '#00ff00');
 	assert.deepEqual([green(2.5), green(3.01), green(4.01)], [-1, 0, 16]);
+	assert.equal(stepLights({ ...steps, recording: true }, undefined, GRID, 3.01)[0]?.color?.hex, '#ff0000', 'red while what is played goes in');
 });
 
 test('Push: a button held with a pad of the Drum Rack changes its sound and plays nothing', () => {

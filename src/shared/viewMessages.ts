@@ -11,6 +11,7 @@ const chain = { chain: optional(isIndex) };
 const CHANGE: Check = (value) => {
 	if (!isFields(value)) return false;
 	if ('pad' in value) return isText(value.pad);
+	if ('hits' in value) return listOf(shape({ sound: isText, cycle: isNumber }))(value.hits) && isPositive(value.grid) && optional(isPositive)(value.fresh);
 	if ('sound' in value) return isText(value.sound) && optional(isPositive)(value.fresh) && isFields(value.edit) && !('sound' in value.edit) && CHANGE({ row: 0, ...value.edit });
 	if ('grid' in value && !isPositive(value.grid)) return false;
 	if ('chance' in value && !isNumber(value.chance)) return false;

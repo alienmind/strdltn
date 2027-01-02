@@ -36,10 +36,8 @@ export class PadTaps {
 
 	tap(document: Song, chain: number, sound: string): void {
 		const at = Date.now();
-		const part = this.part(document, chain);
+		const part = this.strike(document, chain, sound);
 		if (!part) return;
-		const bank = readClipSource(document.text, chain)?.bank;
-		this.play(document, { part: part.label, sound, ...(bank ? { bank } : {}) });
 		if (this.host.record(document, chain, sound, at)) return;
 		const songTaps = this.taps.get(document) ?? new Map<string, PadTap[]>();
 		this.taps.set(document, songTaps);
@@ -47,6 +45,14 @@ export class PadTaps {
 		const cycle = this.host.heard(document, at)?.cycle;
 		songTaps.set(part.key, [...before, { sound, at, ...(cycle === undefined ? {} : { cycle }) }].slice(-KEPT));
 		if (!before.length) this.host.changed(document);
+	}
+
+	/** A pad that is heard and not remembered. */
+	strike(document: Song, chain: number, sound: string): ReturnType<PadTaps['part']> {
+		const part = this.part(document, chain);
+		const bank = readClipSource(document.text, chain)?.bank;
+		if (part) this.play(document, { part: part.label, sound, ...(bank ? { bank } : {}) });
+		return part;
 	}
 
 	/** Only the sound: of a pad, or of a key of a melody part. */

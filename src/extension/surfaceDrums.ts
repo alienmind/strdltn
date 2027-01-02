@@ -4,6 +4,7 @@
 import { notices } from '#host';
 import { padInUse, type RowEdit, type SequenceChange } from '../shared/rack/drums';
 import type { RackView } from '../shared/devices';
+import type { PlayedHit } from '../shared/rack/playedHits';
 import { cellsOf } from '../shared/rack/gridRows';
 import type { SurfacePads } from '../shared/controlSurface/drumPads';
 import { padChange } from '../shared/controlSurface/drumRows';
@@ -92,6 +93,13 @@ export class SurfaceDrums {
 		if (!first) return void notices.hint('strdltn: the clip has no steps yet to double', 3000);
 		if (rows.some(({ hits }) => hits.length * 2 > MAX_LENGTH)) return void notices.hint(`strdltn: not doubled: a row has at most ${MAX_LENGTH} steps`, 4000);
 		this.edit(rack, first.sound, { double: true });
+	}
+
+	/** What a hand played over the clip. */
+	play(rack: RackView, hits: PlayedHit[], grid: number): void {
+		const song = this.p.mixer.front();
+		const fresh = song && this.clips.rowLength(song, rack);
+		this.change(rack, { hits, grid, ...(fresh === undefined ? {} : { fresh }) });
 	}
 
 	private edit(rack: RackView, sound: string, edit: RowEdit, fresh?: number): void {

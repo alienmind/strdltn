@@ -2,7 +2,7 @@
 // while a step is a sixteenth and two bars while it is an eighth. They set how long the row is and which of its steps the
 // pads above show. A row of Strudel starts at its first step, so the loop does too: on a Push it can start at any page.
 import { MAX_LENGTH } from '../stepRows.ts';
-import type { SurfaceSteps } from './notePads.ts';
+import { headColor, type SurfaceSteps } from './notePads.ts';
 import { inRow } from './stepPages.ts';
 import type { LightColor } from './model.ts';
 
@@ -42,12 +42,11 @@ export function loopTap({ hits }: Pick<SurfaceSteps, 'hits'>, pad: number, { siz
 }
 
 const WHITE = '#ffffff';
-const GREEN = '#00ff00';
 
 /** The steps in sight bright, the rest of the loop low, green where it plays. `now`: the step that plays. */
-export function loopLight({ hits }: Pick<SurfaceSteps, 'hits'>, pad: number, shown: { page: number; size: number; each: number }, now: number, color: string = WHITE): LightColor {
+export function loopLight({ hits, ...head }: Pick<SurfaceSteps, 'hits' | 'recording'>, pad: number, shown: { page: number; size: number; each: number }, now: number, color: string = WHITE): LightColor {
 	const start = pad * shown.each;
 	if (start >= (hits.length || NEW_STEPS)) return undefined;
-	if (now >= start && now < start + shown.each) return { hex: GREEN };
+	if (now >= start && now < start + shown.each) return { hex: headColor(head) };
 	return { hex: color, ...(Math.floor(start / shown.size) === shown.page ? {} : { dim: true }) };
 }

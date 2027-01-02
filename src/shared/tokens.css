@@ -53,6 +53,7 @@
 	--strdltn-view-devices: #ffb454;
 	--strdltn-view-mixer: #ff6fb5;
 	--strdltn-view-files: #ffe066;
+	--strdltn-view-waves: #6fffe0;
 	/* A sample's waveform (src/ui/waveform.css): its begin and end handles, the loop, the bars outside the part that plays. */
 	--strdltn-trim: var(--strdltn-amber);
 	--strdltn-trim-hot: #ffd166;

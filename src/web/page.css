@@ -354,6 +354,7 @@ body {
 :root:not(:has(.shell.small)) .clip-window-place { display: none; }
 /* As exact as the line above: the window's own style comes later. */
 @media (orientation: portrait) { :root .clip-window-place { display: none; } }
+:root:has(.shell.split) .clip-window-place { display: none; }
 /* A song's visuals are as large as their place, whatever size the canvas was made in. */
 :is(.view-webview, .visuals-stage) > :is(#test-canvas, #hydra-canvas) { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; }
 /* A song that is not in the user's files yet. */

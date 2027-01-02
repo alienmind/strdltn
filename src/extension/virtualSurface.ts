@@ -2,7 +2,7 @@
 // what its buttons do and what its display shows is theirs.
 import { actions, type Disposable, type PageTab, settings, views } from '#host';
 import type { SimulatedPush } from '../shared/controlSurface/simulator';
-import type { SidePart, SidePeaks } from '../shared/surfaceSides';
+import type { WavePart, WavePeaks } from '../shared/surfaceWaves';
 import type { ScreenView } from '../shared/controlSurface/screen/view';
 import { type FromVirtualSurface, isSkin, type Skin, type ToVirtualSurface, virtualSurfaceProblem } from '../shared/virtualSurface';
 import { setPage } from './surface';
@@ -17,9 +17,10 @@ export interface VirtualSurfaceHost {
 	plug(on: boolean): SimulatedPush | undefined;
 	hand(messages: number[][]): void;
 	view(): ScreenView;
-	/** The parts of the song in front, for the rows beside the device. */
-	parts(): SidePart[];
-	level(column: number, value: number): void;
+	/** The parts of the song in front, for their waves. */
+	parts(): WavePart[];
+	/** The waves came into sight or went. */
+	waves(): void;
 	pick(column: number): void;
 }
 
@@ -27,6 +28,7 @@ export class VirtualSurface implements Disposable {
 	private tab?: PageTab;
 	private device?: SimulatedPush;
 	private timer?: ReturnType<typeof setInterval>;
+	private waves = false;
 	/** Our logo is on the display when it comes, as on a real one, until a hand touches it. */
 	private logoUntil = 0;
 	/** What the page has, as JSON: only a change is sent. */
@@ -58,6 +60,7 @@ export class VirtualSurface implements Disposable {
 		clearInterval(this.timer);
 		this.tab = undefined;
 		this.device = undefined;
+		this.waves = false;
 		this.sent.clear();
 		this.host.plug(false);
 	}
@@ -68,7 +71,10 @@ export class VirtualSurface implements Disposable {
 			this.logoUntil = 0;
 			return this.host.hand(message.messages);
 		}
-		if (message.type === 'level') return this.host.level(message.column, message.value);
+		if (message.type === 'waves') {
+			this.waves = message.on;
+			return this.host.waves();
+		}
 		if (message.type === 'pick') return this.host.pick(message.column);
 		this.sent.clear();
 		this.look();
@@ -84,15 +90,16 @@ export class VirtualSurface implements Disposable {
 		this.post({ type: 'skin', skin: this.skin });
 		this.post({ type: 'lights', lights: { pads: this.device.pads(), buttons: [...this.device.lights] } });
 		this.post({ type: 'screen', view: Date.now() < this.logoUntil ? { kind: 'logo' } : this.host.view() });
-		this.post({ type: 'parts', parts: this.host.parts() });
+		if (this.waves) this.post({ type: 'parts', parts: this.host.parts() });
 	}
 
-	get open(): boolean {
-		return !!this.tab;
+	/** The page shows the waves of the parts, and needs their peaks. */
+	get wantsPeaks(): boolean {
+		return this.waves;
 	}
 
 	/** What is heard of each part now, about 20 times a second. */
-	peaks(peaks: SidePeaks): void {
+	peaks(peaks: WavePeaks): void {
 		void this.tab?.page.post({ type: 'peaks', peaks } satisfies ToVirtualSurface);
 	}
 

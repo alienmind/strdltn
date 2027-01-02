@@ -12,35 +12,59 @@ const control = (number) => `document.querySelector('.push [data-cc="${number}"]
 /** The buttons are in an SVG, which has no click of its own. */
 const pressed = (js, number) => js(`(() => { const node = ${control(number)}; const event = { bubbles: true, cancelable: true, pointerId: 5, button: 0 }; node.dispatchEvent(new PointerEvent('pointerdown', event)); window.dispatchEvent(new PointerEvent('pointerup', event)); })()`);
 
-/** The page with ?push: a Push over everything, which opens its songs by itself. Leaves that page open. */
-export async function testPushOnly({ js, click, shot, send }, base, { start, text, shows, check }) {
-	await start(`${base}?push`);
-	check('with ?push the page is a Push', await shows('the Push', `!!document.querySelector('.push-only .push .pad.lit')`, 15_000));
-	check('over all the rest', await js(`!!document.elementFromPoint(20, 20).closest('.push-only')`));
-	await shot('web-push-only-start');
-	await click('.push-only-start');
-	check('Start takes the cover away', await shows('no cover', `!document.querySelector('.push-only-welcome')`));
-	const size = (width, height) => send(width ? 'Emulation.setDeviceMetricsOverride' : 'Emulation.clearDeviceMetricsOverride', width ? { width, height, deviceScaleFactor: 1, mobile: false } : {});
+const box = (selector) => `document.querySelector('${selector}').getBoundingClientRect()`;
+const key = (view) => `.phone-view[data-view="${view}"]`;
+const SPLIT = `document.body.classList.contains('push-split')`;
+const TYPING = `document.body.classList.contains('push-typing')`;
+
+/** The page that starts with a Push: an editor in one half, the Push in the other. Leaves the full editor open. */
+export async function testPushSplit({ js, click, shot, send, type, press }, base, { start, text, shows, check }) {
+	await start(`${base}?initView=push`);
+	check('with ?initView=push the page has a Push', await shows('the Push', `${SPLIT} && !!document.querySelector('.push-half .push .pad.lit')`, 15_000));
+	await shot('web-push-start');
+	await click('.push-start');
+	check('Start takes the cover away', await shows('no cover', `!document.querySelector('.push-welcome')`));
+	check('a wide page has the code at the left and the Push at the right', await shows('the halves', `(() => { const [code, push] = [${box('.shell')}, ${box('.push-half')}]; return code.left === 0 && Math.abs(code.right - push.left) < 2 && push.width > 300 && document.querySelector('.pages .cm-content').checkVisibility(); })()`), await js(`JSON.stringify([${box('.shell')}, ${box('.push-half')}])`));
+	check('the Push is none of the open files', await js(`![...document.querySelectorAll('.tab')].some((one) => one.textContent.includes('Push'))`));
 	const songs = await js(`document.querySelectorAll('.tab').length`);
 	await pressed(js, SETS);
 	await shows('the songs', `${control(SETS)}.matches('.lit:not(.dim)')`);
-	await shot('web-push-only');
 	await pressed(js, FIRST);
 	check('Sets makes a new song', await shows('one more tab', `document.querySelectorAll('.tab').length === ${songs + 1}`), await js(`[...document.querySelectorAll('.tab')].map((one) => one.textContent).join()`));
-	check('and the Push stays in front', await js(`!!document.elementFromPoint(20, 20).closest('.push-only')`));
-	check('with the new song', await until('its text', async () => (await text()).includes('$kick')).then(() => true, () => false));
-	// The song of the page with the code over the Push, as on a tablet held upright.
-	await size(800, 1200);
-	check('upright the code is over the Push', await shows('the code', `(() => { const [code, push] = ['.push-only-code .cm-content', '.push-only .push'].map((one) => document.querySelector(one)?.getBoundingClientRect()); return !!code && code.height > 20 && code.top < push.top && push.width > 780; })()`));
-	await shot('web-push-only-upright');
-	await size();
-	check('and goes back to its tab when the page is wide', await shows('the code', `!document.querySelector('.push-only-code .cm-content') && !!document.querySelector('.pages .cm-content')`));
-	await click('.push-only-corner button:last-child');
-	check('Editor shows the code', await shows('the editor', `!document.elementFromPoint(20, 20).closest('.push-only') && !!document.querySelector('.pages .cm-content')?.checkVisibility()`));
+	check('the code beside the Push is that song', await until('its text', async () => (await text()).includes('$kick')).then(() => true, () => false));
+	for (const [view, what] of [['mixer', '.view-mixer'], ['devices', '.view-devices'], ['waves', '.waves .wave-row']]) {
+		await click(key(view));
+		check(`the other half shows ${view}`, await shows(view, `document.querySelector('${what}')?.checkVisibility() && !document.querySelector('.pages .cm-content').checkVisibility()`));
+	}
+	check('the waves have a row for each part and the master', await shows('the rows', `document.querySelectorAll('.wave-row').length === 2`), await js(`document.querySelector('.waves').innerText`));
+	await shot('web-push-waves');
+	await click(key('code'));
+	await js(`document.querySelector('.pages .cm-content').focus()`);
+	await type(' ');
+	check('who types has the whole page', await shows('the code alone', `${TYPING} && ${box('.push-half')}.width === 0`));
+	await shot('web-push-typing');
+	await click('.phone-eval');
+	check('Eval brings the Push back', await shows('the Push', `!${TYPING} && ${box('.push-half')}.width > 300`));
+	check('and plays the code', await shows('Play lit', `!!document.querySelector('.strip .play.on')`, 20_000));
+	await js(`document.querySelector('.pages .cm-content').focus()`);
+	await type(' ');
+	await shows('the code alone', TYPING);
+	await press('Enter', 'Enter', 2);
+	check('so does Ctrl+Enter', await shows('the Push', `!${TYPING}`));
+	await click('.strip .stop');
+	await send('Emulation.setDeviceMetricsOverride', { width: 800, height: 1200, deviceScaleFactor: 1, mobile: false });
+	check('upright the code is over the Push, which has the whole width', await shows('the halves', `(() => { const [code, push] = [${box('.shell')}, ${box('.push-half')}]; return code.top === 0 && Math.abs(code.bottom - push.top) < 2 && push.width === 800 && push.height > 600; })()`));
+	await shot('web-push-upright');
+	await send('Emulation.clearDeviceMetricsOverride', {});
+	await click(key('full'));
+	check('Full shows the whole editor', await shows('the editor', `!${SPLIT} && !document.querySelector('.push') && !document.querySelector('.shell.small') && document.querySelector('.pages .cm-content').checkVisibility()`));
+	await start(`${base}?initView=clips`);
+	check('?initView=clips starts with the clips', await shows('the clips', `document.querySelector('.strip-view.on')?.dataset.view === 'session'`));
+	await click('.strip-view[data-view="code"]');
 }
 
 /** Overwrites the song in front and puts it back. */
-export async function testSurface({ js, click, shot, type, mouse }, { text, replaceText, shows, check, press }) {
+export async function testSurface({ js, click, shot, type }, { text, replaceText, shows, check, press }) {
 	await click(SONG_TAB);
 	const original = await text();
 	await replaceText(SONG);
@@ -50,28 +74,6 @@ export async function testSurface({ js, click, shot, type, mouse }, { text, repl
 	await press('Enter', 'Enter');
 	check('the virtual Push opens with its pads lit', await shows('the Push', `!!document.querySelector('.push .pad.lit')`, 10_000));
 	check('with its display', await js(`(() => { const canvas = document.querySelector('.push canvas'); return canvas.width > 0 && canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some((value, i) => i % 4 < 3 && value > 100); })()`));
-	// The place beside or above the Push depends on the window: its size is set so that there is one.
-	await js(`document.querySelector('.push-stage').style.cssText = 'position: fixed; inset: auto; left: 0; top: 0; width: 1000px; height: 600px; z-index: 9'`);
-	check('beside it is a row for each part and the master', await shows('the rows', `document.querySelector('.push-stage').dataset.sides === 'beside' && [...document.querySelectorAll('.push-levels .side-row')].filter((row) => row.checkVisibility()).length === document.querySelectorAll('.push-sounds .side-row').length && document.querySelectorAll('.push-levels .side-row').length > 1`), await js(`document.querySelector('.push-levels').innerText`));
-	// The sides follow the size a frame later, and the row is somewhere else before that.
-	await shows('the new size', `Math.abs(document.querySelector('.push-stage .push').getBoundingClientRect().height - 600) < 2`);
-	const before = await text();
-	const middle = () => js(`(() => { const row = document.querySelector('.push-levels .side-row:not(.master)'); const box = row.getBoundingClientRect(); const at = [box.x + box.width / 2, box.y + box.height / 2]; return [...at, row.contains(document.elementFromPoint(...at))]; })()`);
-	// The rows can move once more after the Push has its size: the hand waits until this one is under it twice.
-	let last = '';
-	await until('the row to stand still', async () => {
-		const now = await middle();
-		const still = now[2] && last === now.join();
-		last = now.join();
-		return still;
-	});
-	const [x, y] = await middle();
-	await mouse(x, y, ['mousePressed']);
-	await mouse(x - 30, y, ['mouseMoved']);
-	await mouse(x - 30, y, ['mouseReleased']);
-	check('a row dragged sideways sets the level in the code', await until('the level', async () => (await text()) !== before && (await text()).includes('slider(')).then(() => true, () => false), await text());
-	await shot('web-virtual-push-rows');
-	await js(`document.querySelector('.push-stage').style.cssText = ''`);
 	const hit = (number) => pressed(js, number);
 	await hit(ADD);
 	check('the plus lights up with its menu', await shows('the menu', `${control(ADD)}.matches('.lit:not(.dim)')`));
@@ -83,10 +85,10 @@ export async function testSurface({ js, click, shot, type, mouse }, { text, repl
 	check('its tab closes', await shows('closed', `!document.querySelector('.push')`));
 	await click(SONG_TAB);
 	await click('.rail-button[data-opens="push"]');
-	check('the Push button of the page puts one over all of it', await shows('the Push', `!!document.querySelector('.push-only .push .pad.lit') && !!document.elementFromPoint(20, 20).closest('.push-only')`, 10_000));
-	check('with no cover to take away', await js(`!document.querySelector('.push-only-welcome')`));
-	await shot('web-push-mode');
-	await click('.push-only-corner button:last-child');
-	check('Editor goes back to the song, with no tab left over', await shows('the editor', `!document.querySelector('.push') && !document.elementFromPoint(20, 20).closest('.push-only') && !!document.querySelector('.pages .cm-content')?.checkVisibility() && document.querySelector('.tab.active .tab-name')?.title === 'test/first.strudel'`), await js(`[...document.querySelectorAll('.tab')].map((one) => one.className + one.textContent).join()`));
+	check('the Push key of the page puts one beside the song', await shows('the Push', `${SPLIT} && !!document.querySelector('.push-half .push .pad.lit') && document.querySelector('.pages .cm-content').checkVisibility()`, 10_000));
+	check('with no cover to take away', await js(`!document.querySelector('.push-welcome')`));
+	await shot('web-push-split');
+	await click(key('full'));
+	check('Full goes back to the song, with no tab left over', await shows('the editor', `!document.querySelector('.push') && !${SPLIT} && !!document.querySelector('.pages .cm-content')?.checkVisibility() && document.querySelector('.tab.active .tab-name')?.title === 'test/first.strudel'`), await js(`[...document.querySelectorAll('.tab')].map((one) => one.className + one.textContent).join()`));
 	await replaceText(original);
 }

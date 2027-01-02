@@ -7,7 +7,7 @@ import type { Session } from './session';
 export function metersWanted(p: Parts, session: Session): string[] | false {
 	// By address: a song closed and opened again is another document object, and the Faders may still hold the one before.
 	if (p.mixer.front()?.key !== session.document.key) return false;
-	// The virtual Push has a row for every part.
+	// The waves beside the virtual Push have a row for every part.
 	if (p.controlSurfaces?.drawsPeaks) return p.mixer.labels();
 	if (!p.mixerPlace?.visible) return false;
 	return p.mixer.sightLabels();

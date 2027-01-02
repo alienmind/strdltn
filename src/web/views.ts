@@ -109,6 +109,11 @@ export class Views {
 		if (webview !== undefined) this.all.get(webview)?.receive(message);
 	}
 
+	/** The same, by the view's id. */
+	tellNamed(view: string, message: unknown): void {
+		[...this.all.values()].find(({ mounted }) => mounted.view === view)?.receive(message);
+	}
+
 	/** The element of a view at the side or below, by its id in package.json. */
 	named(view: string): HTMLElement | undefined {
 		return [...this.all.values()].find(({ mounted }) => mounted.view === view)?.root;

@@ -13,7 +13,10 @@ import type { Views } from './views';
 type Mount = Extract<ToShell, { type: 'mount' }>;
 
 export class Tabs {
+	/** The open files, without the view that has a place of its own. */
 	private tabs: TabInfo[] = [];
+	private every: TabInfo[] = [];
+	private away: HTMLElement | undefined;
 	private active: number | undefined;
 	/** The files that are only shown, by tab. */
 	private readonly files = new Map<number, HTMLElement>();
@@ -88,18 +91,14 @@ export class Tabs {
 
 	/** Closes the tab of a view of the extension. */
 	closeView(root: HTMLElement | undefined): void {
-		const tab = root && this.tabs.find(({ webview }) => this.views.rootOf(webview) === root);
+		const tab = root && this.every.find(({ webview }) => this.views.rootOf(webview) === root);
 		if (tab) this.host.post({ type: 'tab', tab: tab.id, action: 'close' });
 	}
 
-	/** The page of the songs in another place, in sight whichever tab is in front, or back here. */
-	lendSong(to: HTMLElement | undefined): void {
-		const root = this.songRoot;
-		if (!root) return;
-		const place = to ?? this.pages;
-		if (root.parentElement !== place) place.append(root);
-		if (to) this.views.setShown(root, true);
-		else this.front();
+	/** A view of the extension that the page shows beside the tabs: it is none of them, and a song stays in front. */
+	putAway(root: HTMLElement): void {
+		this.away = root;
+		this.show(this.every, this.active);
 	}
 
 	focus(): void {
@@ -114,8 +113,11 @@ export class Tabs {
 
 	private show(tabs: TabInfo[], active: number | undefined): void {
 		const before = this.active;
-		this.tabs = tabs;
+		const away = this.away && tabs.find(({ webview }) => this.views.rootOf(webview) === this.away);
+		this.every = tabs;
+		this.tabs = tabs.filter((tab) => tab !== away);
 		this.active = active;
+		if (away && active === away.id) this.showSong();
 		if (this.activeTab?.kind === 'song') this.last = active;
 		for (const [id, page] of this.files) {
 			if (tabs.some((tab) => tab.id === id)) continue;

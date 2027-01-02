@@ -44,7 +44,8 @@ export interface Upload {
 export type Shown = { text: string } | { url: string };
 
 export type ToShell =
-	| { type: 'ready' }
+	/** `fresh`: nothing was open before, and the page starts with a new track. */
+	| { type: 'ready'; fresh: boolean }
 	| { type: 'failed'; message: string }
 	| { type: 'mount'; webview: number; place: 'view' | 'panel' | 'song'; view: string; script: string; body: string }
 	| { type: 'post'; webview: number; message: unknown }

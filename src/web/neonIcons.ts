@@ -13,6 +13,8 @@ export const NEON_ICONS = {
 	code: icon('<path d="M8 6l-5.5 6L8 18M16 6l5.5 6L16 18"/>', '<path d="M13.6 4.5l-3.2 15"/>'),
 	devices: icon('<circle cx="12" cy="12.5" r="5.2"/>', '<path d="M5.6 18.9a9 9 0 1 1 12.8 0M12 12.5l3-3.4"/>'),
 	mixer: icon('<path d="M5 3v18M12 3v18M19 3v18"/>', '<path d="M2.8 15h4.4M9.8 7.5h4.4M16.8 12h4.4" stroke-width="3.6"/>'),
+	waves: icon('<path d="M3 10v4M6.6 7v10M17.4 8v8M21 10.5v3"/>', '<path d="M10.200 3.500v17M13.800 6v12"/>'),
+	full: icon('<rect x="2.8" y="4" width="18.4" height="16" rx="2.2"/>', '<path d="M13.500 7.500h4v4M10.500 16.500h-4v-4"/>'),
 	files: icon('<path d="M4.5 7.5v12a1.5 1.5 0 0 0 1.5 1.5h9"/>', '<path d="M8.5 3h6.500l4.5 4.500v9.500h-11zM15 3v4.500h4.5"/>'),
 	panel: icon('<rect x="2.8" y="4" width="18.4" height="16" rx="2.2"/>', '<rect class="solid" x="5.4" y="13" width="13.2" height="4.5" rx="1.2"/>'),
 	layout: icon('<rect x="2.8" y="4" width="18.4" height="16" rx="2.2"/>', '<path d="M9.2 4.500v15M9.7 12.500h11"/>'),

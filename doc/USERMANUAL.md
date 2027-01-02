@@ -727,13 +727,12 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
   every note on the pads (Chromatic).
 - **No Push?** The command **strdltn: Virtual Push** opens one in a tab, with its screen. Click its buttons and pads, drag an encoder up or down or turn the mouse wheel over it.
   Right-click a button to keep it held, such as Mute, Shift or Delete, and again to let it go. The setting `strdltn.virtualSurface.skin` changes it to plain buttons with names.
-  Where the page has space left beside or above the Push, it shows a row for each part: drag a row sideways for its level, tap it to pick the part. The other side shows what each part played in the last seconds.
-- **Push alone, on a tablet.** [push.strdltn.com](https://push.strdltn.com) is the web version as a Push and nothing else, in full screen after the first tap. **Sets** (the first button at the top left) makes a new song or
-  opens one of yours, a demo or an example; **Save** keeps a demo you changed as a song of yours. **Editor** shows the code and all other views, and **Push** there goes back.
-  Hold the tablet upright and the code is above the Push, which takes the whole width. Its songs are kept in
-  that browser for that address, apart from those of livecode.strdltn.com; to move them use **Download all** in Files. Any address of the web version does the same with `?push` at its end.
-- **Push over the editor.** The **Push** key in the bar at the left of the web version (on a phone: **More**, then **Push**) puts the same page over the song that is open. On a touch screen it fills the screen.
-  **Editor** goes back to the song and its code.
+- **Push beside the song, on the web.** The **Push** key in the bar at the left (on a phone: **More**, then **Push**) gives half of the page to a Push: the right half, or the lower one on
+  a page held upright. The other half shows one view at a time: **Browser**, **Clips**, **Arrange**, **Code**, **Devices**, **Faders** or **Waves**, the sound of every part in the last seconds. **Full** gives the whole page back to the editor.
+  Type in the code and it takes the whole page; Ctrl+Enter, or **Eval** at the top, plays it and brings the Push back. **Push** at the top brings it back without playing.
+- **Start with a Push.** [push.strdltn.com](https://push.strdltn.com) is the same page and starts with a Push. **Start** also asks for your MIDI devices, so a real Push is found. Any address of the web version does it
+  with `?initView=push` at its end; `clips`, `arrangement`, `code`, `devices`, `faders`, `browser` and `files` work too. On a Push, **Sets** (the first button at the top left) makes a new song or opens one of yours, a demo or an
+  example, and **Save** keeps a demo you changed as a song of yours. A browser keeps the songs by address: those of push.strdltn.com are not those of livecode.strdltn.com. To move them use **Download all** in Files.
 - **Push's screen** shows the menu, the picked device or the levels. In VS Code it needs nothing. On the web it works in Chrome and Edge: click
   "Push screen" in the status line once and pick the device.
 
@@ -1076,6 +1075,7 @@ not to the Strudel project.
 
 The same tool runs as a web page, without VS Code: the Browser, the song tabs, Faders, Devices and Visuals are the ones of
 this manual. From the project's source, `pnpm web` builds it and serves it at http://localhost:4190.
+The first visit starts with a new track, one kick on every beat; the demos are in Files.
 
 - **The bar at the left** is hidden, so the song has the whole width. Move the mouse to the left edge of the page, or press the [str]dltn key at the top left, and it comes: Browser, Files, the panel below, Layout, Share, Manual
   and Settings. It goes when you leave it. **Keep this bar open** in the Layout list leaves it there.
@@ -1099,7 +1099,7 @@ this manual. From the project's source, `pnpm web` builds it and serves it at ht
   part, or opens the Browser: pick a kind or a kit, a sound, then **Add**. A tap on a clip shows its buttons: Edit, its length in bars, Copy, Delete and more. A tap
   on a scene's name shows Name, its length and Duplicate. Hold a clip and drag it to move or copy it. The menu beside Play
   has - and + for the tempo. In the piano roll a tap writes a note, and buttons make it higher, lower, copy or delete it.
-- **MIDI** works in browsers with Web MIDI, such as Chrome and Edge: click **MIDI** in the status line once to allow it.
+- **MIDI** works in browsers with Web MIDI, such as Chrome and Edge: click **MIDI** in the status line once to allow it. Click it again to let all devices go, for example to use a Push in another program. It then stays off until you click it.
 - **Share** makes a link that holds the whole song. It opens on [play.strdltn.com](https://play.strdltn.com), a page that only plays.
   **Open in strudel.cc** shows the song there, in a new tab. A song that comes by a link never plays by itself.
 - **Sounds that are not in the link.** Your own samples, firmwares and MIDI parts stay with you. Share lists each with the parts and

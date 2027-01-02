@@ -49,15 +49,16 @@ async function start({ base, songs, opensIn }: Extract<FromShell, { type: 'start
 	openValues(values, Object.fromEntries(manifest.settings.flatMap(({ settings: list }) => list.map(([key, entry]) => [key, entry.default]))));
 	registerCommands();
 	const firstVisit = !values.has(OPEN_TABS);
-	// The Welcome Screen is one click away in the Browser's title: a visit starts with a song.
+	// The Welcome Screen is one click away in the Browser's title: the first visit starts with a new track, or with the song it brings.
+	const fresh = firstVisit && !songs.length;
 	if (firstVisit) await stores.user.set('strdltn.welcomeDismissed', true);
 	files.sendList();
-	post({ type: 'ready' });
+	post({ type: 'ready', fresh });
 	// Nothing ends the tool here but the end of the page.
 	api = activate([]);
 	if (opensIn) await actions.run('strdltn.view.opensIn', opensIn);
-	if (firstVisit) await actions.run('strdltn.openDemo', opensIn === 'session');
-	else await window.restore(values.get(OPEN_TABS));
+	if (fresh) await actions.run('strdltn.newTrack', { rename: false });
+	else if (!firstVisit) await window.restore(values.get(OPEN_TABS));
 	for (const { text, folder } of songs) await openSong(text, folder);
 	window.send();
 }

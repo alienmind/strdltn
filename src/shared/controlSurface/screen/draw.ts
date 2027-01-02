@@ -4,7 +4,7 @@
 import { unzlibSync } from 'fflate';
 import { fromBase64 } from '../../bytesJson.ts';
 import { LOGO } from './logo.ts';
-import { fitText, mixed, Raster } from './raster.ts';
+import { fitText, mixed, Raster, textWidth } from './raster.ts';
 import { CURVE_CELLS, type ScreenCell, type ScreenName, type ScreenPage, type ScreenView } from './view.ts';
 
 export const WIDTH = 960;
@@ -21,6 +21,8 @@ const TRACK = '#343945';
 const TEXT = '#ffffff';
 const DIM = '#aab0bd';
 const FAINT = '#6a7180';
+/** The words in brackets of our name, as in the logo. */
+const BRACKETS = '#43afcd';
 
 const COLUMN = WIDTH / 8;
 /** The knobs' arc: from 7:30 to 4:30. */
@@ -78,6 +80,15 @@ function drawPage(raster: Raster, page: ScreenPage): void {
 	if (page.more?.right) raster.text('>', WIDTH - 5, KNOB, 'value', page.curve ? TEXT : DIM);
 }
 
+/** A line in the middle, with its words in brackets in the color of the logo. */
+function drawTitle(raster: Raster, title: string, middle: number): void {
+	let left = (WIDTH - textWidth(title, 'value')) / 2;
+	for (const piece of title.split(/(\[[^\]]*\])/)) {
+		raster.text(piece, left, middle, 'value', piece.startsWith('[') ? BRACKETS : TEXT, 'left');
+		left += textWidth(piece, 'value');
+	}
+}
+
 /** The pixels in the display's 16 bits. */
 function pixels(view: ScreenView): Uint8Array {
 	if (view.kind === 'logo') return unzlibSync(fromBase64(LOGO));
@@ -85,7 +96,7 @@ function pixels(view: ScreenView): Uint8Array {
 	raster.box(0, 0, WIDTH, HEIGHT, BACK);
 	if (view.kind === 'page') drawPage(raster, view);
 	else {
-		raster.text(view.title, WIDTH / 2, 66, 'value', TEXT);
+		drawTitle(raster, view.title, 66);
 		raster.text(view.line, WIDTH / 2, 98, 'label', DIM);
 	}
 	const out = new Uint8Array(WIDTH * HEIGHT * 2);

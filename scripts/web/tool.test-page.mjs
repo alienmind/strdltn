@@ -1,5 +1,5 @@
 // The web editor as a user has it: every view, the files in the browser's storage, songs that play, and links.
-import { testPushOnly, testSurface } from './surface.test-page.mjs';
+import { testPushSplit, testSurface } from './surface.test-page.mjs';
 import { testStrip } from './strip.test-page.mjs';
 import { deflateSync } from 'node:zlib';
 import { sleep, until } from './chrome.mjs';
@@ -62,7 +62,7 @@ export async function testTool(tab, base, check) {
 	await testRail(tab, { shows, check });
 	check('the song of the small editor is kept as a file and opens', (await until('its tab', async () => (await front()) === 'Kept from before.strudel').catch(() => false)) && (await until('its text', async () => (await text()) === LIGHT).catch(() => false)), [await front(), (await text()).slice(0, 80)]);
 	check('its own copy stays', (await js(`localStorage.getItem('strdltn.song')`)) === LIGHT);
-	check('the demo is open too', (await js(`[...document.querySelectorAll('.tab')].map((one) => one.textContent).join()`)).includes('On My Way to Hell'));
+	check('nothing else is open: no demo, and no new track beside a song of the user', (await js(`document.querySelectorAll('.tab').length`)) === 1, await js(`[...document.querySelectorAll('.tab')].map((one) => one.textContent).join()`));
 	check('there is no frame in the page', (await js(`document.querySelectorAll('iframe,frame,webview').length`)) === 0);
 	check('the Browser lists sounds, songs and snippets', await shows('the library', `/Sounds\\s*\\d+/.test(document.querySelector('.view-browser').innerText) && /Snippets\\s*\\d+/.test(document.querySelector('.view-browser').innerText)`, 30_000));
 	await shot('web-tool-first');
@@ -259,7 +259,7 @@ export async function testTool(tab, base, check) {
 	check('no error in the page', !tab.problems.length, tab.problems.slice(0, 3));
 	const noise = await js(`document.querySelector('.output').textContent.split('\\n').filter((line) => /\\berror\\b/i.test(line) && !line.includes('midi: refused')).slice(0, 5)`);
 	check('no error in the output', !noise.length, noise);
-	await testPushOnly(tab, base, { start, text, shows, check });
+	await testPushSplit(tab, base, { start, text, shows, check });
 }
 
 /** The bar at the left comes for the hand and goes again. Leaves it kept open: the other steps press its keys. */

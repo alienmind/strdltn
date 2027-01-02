@@ -3,7 +3,7 @@
 // messages mean and what its lights show is in src/shared/controlSurface/.
 import { actions, desk, type Disposable, notices, settings, type Song } from '#host';
 import type { SurfaceHost, SurfaceRack } from '../shared/controlSurface/controller';
-import { type Level, rangeOf } from '../shared/controlSurface/levels';
+import type { Level } from '../shared/controlSurface/levels';
 import type { MenuHand } from '../shared/controlSurface/menuHand';
 import type { SurfaceMidi } from '../shared/controlSurface/midiPort';
 import type { RingView } from '../shared/controlSurface/ring';
@@ -16,7 +16,7 @@ import { levelsPage, type ScreenView } from '../shared/controlSurface/screen/vie
 import { sliderText } from '../shared/macros';
 import type { ScopeFrame } from '../shared/protocol';
 import type { CellPress } from '../shared/sessionGrid';
-import type { SidePart } from '../shared/surfaceSides';
+import type { WavePart } from '../shared/surfaceWaves';
 import { followMeters } from './meterFollow';
 import type { Parts } from './parts';
 import { BridgeSurfaceMidi } from './surfaceMidi';
@@ -91,8 +91,8 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 			plug: (on) => this.draw(on),
 			hand: (messages) => this.drawn?.midi.hand(this.drawn.device, messages),
 			view: () => this.screenView(),
-			parts: () => this.sideParts(),
-			level: (column, value) => this.setLevel(column, value),
+			parts: () => this.waveParts(),
+			waves: () => followMeters(this.p as Parts),
 			pick: (column) => this.selectPart(column),
 		});
 		this.listening = settings.onChange((touches) => {
@@ -135,22 +135,19 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 		return this.all.flatMap((surfaces) => surfaces.names);
 	}
 
-	/** The virtual Push shows what is heard of every part. */
+	/** The page of the virtual Push shows what is heard of every part. */
 	get drawsPeaks(): boolean {
-		return this.virtual.open;
+		return this.virtual.wantsPeaks;
 	}
 
-	private sideParts(): SidePart[] {
+	private waveParts(): WavePart[] {
 		const picked = this.selectedPart();
-		return (this.session()?.parts ?? []).map(({ name, color, muted }, column) => {
-			const level = this.level(column);
-			return { name, muted, picked: column === picked, ...(color ? { color } : {}), ...(level.kind === 'none' ? {} : { level: { ...rangeOf(level), value: level.value } }) };
-		});
+		return (this.session()?.parts ?? []).map(({ name, color, muted }, column) => ({ name, muted, picked: column === picked, ...(color ? { color } : {}) }));
 	}
 
 	/** The peaks of the engine, by the labels of the parts. */
 	scopes(document: Song, frames: readonly ScopeFrame[]): void {
-		if (!this.virtual.open || document !== this.p.mixer.front()) return;
+		if (!this.virtual.wantsPeaks || document !== this.p.mixer.front()) return;
 		const peaks = new Map(frames.map(({ chain, peak }) => [chain, peak && loudest(peak)]));
 		const labels = this.p.mixer.labels();
 		const parts = this.session()?.parts ?? [];

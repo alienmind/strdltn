@@ -4,6 +4,11 @@ import type { ToMidiWorker } from '../desktop/midi-worker';
 import { findPort, type MidiOut, type MidiPorts } from '../shared/midi';
 import type { Host } from './host';
 
+/** The user turned it off: then it stays off on the next visit too, also when the browser still allows it. */
+const OFF = 'strdltn.midiOff';
+/** The devices get their last message before their ports close. */
+const FAREWELL_MS = 300;
+
 /** The time of the events is the computer's; Web MIDI wants the page's. */
 const pageTime = (at: number) => at - performance.timeOrigin;
 
@@ -46,14 +51,20 @@ export class PageMidi {
 		return 'requestMIDIAccess' in navigator;
 	}
 
-	/** Without a question to the user: only when the browser gave the ports before. */
+	get on(): boolean {
+		return !!this.access;
+	}
+
+	/** Without a question to the user: only when the browser gave the ports before, and the user did not turn them off. */
 	async openIfAllowed(): Promise<void> {
+		if (localStorage.getItem(OFF)) return;
 		// Firefox does not know the name of this permission: then a click opens the ports.
 		const state = await navigator.permissions.query({ name: 'midi', sysex: this.sysex() } as unknown as PermissionDescriptor).then((status) => status.state, () => 'prompt');
 		if (PageMidi.here && state === 'granted') await this.open();
 	}
 
 	async open(): Promise<void> {
+		localStorage.removeItem(OFF);
 		if (this.access) return this.sendPorts();
 		try {
 			this.access = await navigator.requestMIDIAccess({ sysex: this.sysex() });
@@ -61,9 +72,26 @@ export class PageMidi {
 			this.log('warn', `MIDI was not allowed: ${(error as Error).message}`);
 			return this.changed('refused');
 		}
-		this.access.addEventListener('statechange', () => this.sendPorts());
+		this.access.addEventListener('statechange', () => this.access && this.sendPorts());
 		this.changed('open');
 		this.sendPorts();
+	}
+
+	/** Lets every device go, so another program can have it. */
+	async letGo(): Promise<void> {
+		const { access } = this;
+		if (!access) return;
+		localStorage.setItem(OFF, 'yes');
+		this.panic();
+		// Without its input a control surface is gone for the host, which then sends what gives it back.
+		this.host.post({ type: 'midi', message: { type: 'ports', ports: { inputs: [], outputs: this.ports.outputs } } });
+		await new Promise((resolve) => setTimeout(resolve, FAREWELL_MS));
+		this.access = undefined;
+		this.used.clear();
+		this.sendPorts();
+		for (const input of access.inputs.values()) input.onmidimessage = null;
+		await Promise.all([...access.inputs.values(), ...access.outputs.values()].map((port) => port.close()));
+		this.changed('closed');
 	}
 
 	private get ports(): MidiPorts {

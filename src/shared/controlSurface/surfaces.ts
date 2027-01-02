@@ -56,7 +56,8 @@ export class Surfaces {
 		for (const [input, surface] of this.open) {
 			if (found.has(input)) continue;
 			this.open.delete(input);
-			surface.port?.close([]);
+			// The page lets a device go by taking its input away first: then it can still be told.
+			surface.port?.close(this.options.midi.names().outputs.includes(surface.found.output) ? surface.controller.farewell() : []);
 			this.options.log(`${surface.found.profile.name} is gone`);
 			this.changed();
 		}

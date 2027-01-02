@@ -6,7 +6,7 @@ import './theme.css';
 import './page.css';
 import './neonKey.css';
 import './phone.css';
-import './pushOnly.css';
+import './pushSplit.css';
 import { closePages } from './dialog';
 import { el } from '../ui/dom';
 import { showMenuUnder } from '../ui/menu';
@@ -16,7 +16,7 @@ import { countVisit } from './countVisit';
 import { App } from './app/app';
 import type { DockView } from './dock';
 import { FilesView } from './filesView';
-import { Frame } from './frame';
+import { Frame, type PageView } from './frame';
 import { Host } from './host';
 import { doubleTaps } from './doubleTap';
 import { undoKey } from './keys';
@@ -31,8 +31,8 @@ import { Rail, type RailKey } from './rail';
 import { redraw } from './redraw';
 import { openSettings } from './settingsDialog';
 import { openShare } from './shareDialog';
-import { PushOnly } from './pushOnly';
-import { isPushOnly } from './pushOnlyAddress';
+import { initView } from './initView';
+import { canFill, fillScreen, PushSplit } from './pushSplit';
 import { PushDisplay } from './pushDisplay';
 import { StatusBar } from './statusBar';
 import { Tabs } from './tabs';
@@ -44,6 +44,7 @@ const BROWSER = 'strdltn.browser';
 /** From the start of the page, and the fade after it (page.css). */
 const LOGO_MS = 1200;
 const FADE_MS = 400;
+const CONNECT = 'Click to connect your MIDI devices';
 const PUSH_COMMAND = 'strdltn.virtualSurface';
 /** The view that command opens. */
 const PUSH_VIEW = 'strdltn.virtualSurface';
@@ -77,8 +78,14 @@ class WebEditor {
 	/** The tab in front. */
 	private front: number | undefined;
 	private phone: Phone | undefined;
-	/** The Push over the whole page: from the start at its own address, else once its button was pressed. */
-	private pushOnly = isPushOnly(location) ? this.pushPage(true) : undefined;
+	/** The view the address asks for. */
+	private readonly first = initView(location);
+	/** A Push in the other half of the page. */
+	private readonly push = new PushSplit({ changed: (on) => this.pushChanged(on), started: () => void this.openMidi() });
+	/** The place for the waves of the parts, which the page of the Push draws. */
+	private readonly waves = el('div', 'view view-surface vscode-dark');
+	private wavesShown: boolean | undefined;
+	private openMidi: () => Promise<void> = async () => undefined;
 	private readonly back = new Back(() => this.frame.small, () => this.shownPart);
 
 	start(): void {
@@ -89,6 +96,7 @@ class WebEditor {
 		this.frame.pane('strdltn.visuals').append(this.visuals.root);
 		this.frame.pane('output').append(outputView(this.host));
 		for (const [view, root] of this.beside) this.frame.pane(view).append(root);
+		this.frame.pane('waves').append(this.waves);
 		this.tabs.tools.addEventListener('click', (event) => this.frame.act(event));
 		this.actions.watch(() => this.frame.drawHeads());
 		this.listen();
@@ -96,23 +104,26 @@ class WebEditor {
 		this.phone = this.drawPhone();
 		longPressMenus(part('shell'));
 		doubleTaps(part('shell'));
+		if (this.first === 'push') this.push.welcome();
 		const { song, problem } = fromAddress();
 		const light = fromLightEditor();
 		void countVisit(song?.text);
-		this.host.post({ type: 'start', base: new URL('.', document.baseURI).href, songs: [light, song].filter((one) => one !== undefined), ...(this.frame.small ? { opensIn: 'session' as const } : {}) });
+		this.host.post({ type: 'start', base: new URL('.', document.baseURI).href, songs: [light, song].filter((one) => one !== undefined), ...(this.frame.small && !this.push.on ? { opensIn: 'session' as const } : {}) });
 		if (problem) void this.prompts.notice(problem, 'error');
 		this.onlyOnce();
 	}
 
 	private listen(): void {
 		const { host } = this;
-		host.on('ready', () => {
+		host.on('ready', ({ fresh }) => {
 			this.running = true;
 			taken();
 			this.started();
 			// The host registers its views in the same turn, so they are there when this arrives.
 			this.arranged();
-			if (this.pushOnly) this.host.run(PUSH_COMMAND);
+			if (this.push.on) this.host.run(PUSH_COMMAND);
+			else if (this.first) this.phone?.openIn(this.first === 'push' ? 'code' : this.first);
+			else if (fresh && this.frame.small) this.phone?.openIn('session');
 			void this.app.keepFiles();
 		});
 		host.on('failed', ({ message }) => this.failed(message));
@@ -154,17 +165,12 @@ class WebEditor {
 	}
 
 	private place(mounted: Parameters<Tabs['place']>[0], root: HTMLElement): void {
-		if (this.pushOnly?.active && mounted.view === PUSH_VIEW) {
-			this.pushOnly.show(root);
-			this.views.setShown(root, true);
-			return;
-		}
+		if (this.push.on && mounted.view === PUSH_VIEW) return this.showPush(root);
 		// The Devices or the Faders in a tab of their own come as a panel.
 		const view = mounted.place === 'view' ? dockViewOf(mounted.view) : undefined;
 		if (view) this.frame.pane(view).replaceChildren(root);
 		else this.tabs.place(mounted, root);
 		if (mounted.place === 'song') {
-			this.pushOnly?.arrange();
 			this.visuals.watch(root);
 			this.besideShown = '';
 			this.stripShown = undefined;
@@ -190,7 +196,7 @@ class WebEditor {
 		// A server that asks for a sign-in says where the way out is.
 		const out = document.querySelector<HTMLMetaElement>('meta[name=sign-out]')?.content;
 		return [
-			{ key: 'push', icon: 'layout-grid', label: 'Push: the song on a virtual Push, over the whole page', run: () => this.openPush() },
+			{ key: 'push', icon: 'layout-grid', label: 'Push: a virtual Push beside the song', run: () => this.openPush() },
 			{ key: 'share', icon: 'share', label: 'Share the song as a link', run: () => void this.share() },
 			{ key: 'manual', icon: 'text', label: 'Manual', run: () => this.host.post({ type: 'file', request: { action: 'open', path: 'help/USERMANUAL.md' } }) },
 			{ key: 'settings', icon: 'gear', label: 'Settings', run: () => this.settings() },
@@ -198,22 +204,25 @@ class WebEditor {
 		];
 	}
 
-	private pushPage(always: boolean): PushOnly {
-		const changed = (on: boolean) => {
-			// The button of the editor's page takes the Push away again: it would go on to draw in a tab nobody looks at.
-			if (!on && !always) this.tabs.closeView(this.views.named(PUSH_VIEW));
-			this.arranged();
-		};
-		return new PushOnly({ lend: (to) => this.tabs.lendSong(to), showSong: () => this.tabs.showSong(), changed }, always);
+	private openPush(): void {
+		this.push.open();
+		const open = this.views.named(PUSH_VIEW);
+		if (open) this.showPush(open);
+		else this.host.run(PUSH_COMMAND);
 	}
 
-	private openPush(): void {
-		this.pushOnly ??= this.pushPage(false);
-		this.pushOnly.open();
-		const open = this.views.named(PUSH_VIEW);
-		if (!open) return this.host.run(PUSH_COMMAND);
-		this.pushOnly.show(open);
-		this.views.setShown(open, true);
+	private showPush(root: HTMLElement): void {
+		this.push.show(root);
+		this.views.setShown(root, true);
+		this.tabs.putAway(root);
+		this.wavesShown = undefined;
+		this.arranged();
+	}
+
+	private pushChanged(on: boolean): void {
+		// It would go on to draw where nobody looks.
+		if (!on) this.tabs.closeView(this.views.named(PUSH_VIEW));
+		this.frame.setSplit(on);
 	}
 
 	private drawPhone(): Phone {
@@ -229,9 +238,18 @@ class WebEditor {
 					return frame.small;
 				},
 				show: (which) => this.fill(which),
-				entries: this.services().map(({ key, icon, label, run }) => ({ label: `$(${icon}) ${label}`, run, opens: key === 'settings' })),
+				entries: [
+					...this.services().map(({ key, icon, label, run }) => ({ label: `$(${icon}) ${label}`, run, opens: key === 'settings' })),
+					...(canFill() ? [{ label: '$(maximize) Full screen', run: fillScreen }] : []),
+				],
 				palette: () => void this.palette(),
 				back: this.back,
+				evaluate: () => {
+					this.push.type(false);
+					host.run('strdltn.play');
+				},
+				full: () => this.push.close(),
+				push: () => this.push.type(false),
 			},
 			part('shell'),
 		);
@@ -248,9 +266,9 @@ class WebEditor {
 	}
 
 	/** The buttons of a view in its head. */
-	private fillHead(place: HTMLElement, view: DockView): void {
+	private fillHead(place: HTMLElement, view: PageView): void {
 		if (view === 'files') place.replaceChildren(this.files.buttons);
-		else if (view === 'browser' || PANEL.includes(view)) this.actions.fill(place, view === 'browser' ? BROWSER : view);
+		else if (view === 'browser' || (view !== 'waves' && PANEL.includes(view))) this.actions.fill(place, view === 'browser' ? BROWSER : view);
 		else place.replaceChildren();
 	}
 
@@ -264,7 +282,7 @@ class WebEditor {
 			const shown = frame.shows(view);
 			views.setShown(frame.pane(view).querySelector<HTMLElement>('.view') ?? undefined, shown);
 			// The Push has them on its display, so what they read has to go on.
-			const read = shown || (!!this.pushOnly?.active && view !== 'browser');
+			const read = shown || (this.push.on && view !== 'browser');
 			host.post({ type: 'sight', view: view === 'browser' ? BROWSER : view, visible: read });
 		}
 		this.visuals.setShown(frame.shows('strdltn.visuals'));
@@ -273,6 +291,7 @@ class WebEditor {
 		redraw(this.tabs.tools, frame.small ? [] : frame.tools('song'));
 		this.showBeside();
 		this.showStrip();
+		this.showWaves();
 		this.phone?.shown(this.shownPart);
 	}
 
@@ -283,6 +302,14 @@ class WebEditor {
 		if (names === this.besideShown || !this.tabs.songRoot) return;
 		this.besideShown = names;
 		this.tabs.tellSong({ type: 'places', places: { panes: Object.fromEntries(shown) } });
+	}
+
+	/** The Push reads the sound of every part only while somebody looks at it. */
+	private showWaves(): void {
+		const shown = this.push.on && this.frame.shows('waves');
+		if (shown === this.wavesShown) return;
+		this.wavesShown = shown;
+		this.views.tellNamed(PUSH_VIEW, { type: 'waves', ...(shown ? { into: this.waves } : {}) });
 	}
 
 	private showStrip(): void {
@@ -372,14 +399,19 @@ class WebEditor {
 
 	private midi(): void {
 		if (!PageMidi.here) return;
-		const sign = this.status.own('$(midi) MIDI', 'Click to connect your MIDI devices', () => void midi.open());
+		const sign = this.status.own('$(midi) MIDI', CONNECT, () => void (midi.on ? midi.letGo() : midi.open()));
 		const midi = new PageMidi(this.host, (state) => {
 			sign.classList.toggle('on', state === 'open');
-			sign.title = state === 'open' ? 'MIDI is connected' : 'The browser did not allow MIDI for this page';
+			sign.title = { open: 'MIDI is connected. Click to let all devices go, for another program', closed: CONNECT, refused: 'The browser did not allow MIDI for this page' }[state];
 		}, () => this.actions.setting('strdltn.experimental.controlSurfaces') === true);
 		const screen = this.status.own('Push screen', 'Click to show your song on the screen of your Push', () => void display.ask());
 		screen.hidden = true;
-		const display = new PushDisplay(this.host, (on) => (screen.hidden = !on));
+		const display = new PushDisplay(this.host, (on) => {
+			screen.hidden = !on;
+			// This page has no line at the bottom for the sign.
+			if (on && this.push.on) void this.prompts.notice('A Push is connected. Show your song on its screen too?', 'info', ['Connect the screen']).then((yes) => (yes === 0 ? display.ask() : undefined));
+		});
+		this.openMidi = () => midi.open();
 		// The settings are there by then: with control surfaces on, more is asked for.
 		this.host.on('ready', () => void midi.openIfAllowed());
 	}

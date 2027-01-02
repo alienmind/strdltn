@@ -1,0 +1,39 @@
+/* The page in two halves (pushSplit.ts): the editor, which shows one view at a time as on a phone (phone.css), and a virtual Push.
+   The numbers are those of the picture of the Push (src/surface/pushSkin.ts). */
+.push-half { display: none; }
+body.push-split { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto; }
+body.push-split > .push-half {
+	--push-width: min(100dvh * 1048 / 878, 60vw);
+	--push-height: 100%;
+	display: block;
+	position: relative;
+	width: var(--push-width);
+	height: var(--push-height);
+	overflow: hidden;
+	background: var(--vscode-editor-background);
+	touch-action: none;
+	overscroll-behavior: none;
+	transition: width .22s ease-out, height .22s ease-out;
+}
+.push-place { position: absolute; top: 0; left: 0; width: var(--push-width); height: var(--push-height); }
+body.push-split.push-typing > .push-half { width: 0; }
+@media (max-aspect-ratio: 1) {
+	body.push-split { --under: min(100vw * 878 / 1048, 62dvh); grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
+	body.push-split > .push-half { --push-width: 100%; --push-height: var(--under); }
+	body.push-split.push-typing:has(> .split) > .notices { bottom: 78px; }
+	body.push-split.push-typing > .push-half { width: 100%; height: 0; }
+}
+@media (prefers-reduced-motion: reduce) { body.push-split > .push-half { transition: none; } }
+/* What a view puts at the edges of the window is at the edges of its half. */
+body.push-split > .shell { contain: layout; z-index: 1; }
+/* The pads stay free: a notice is over the editor. */
+body.push-split:has(> .split) .notices { right: auto; bottom: calc(var(--under, 0px) + 78px); left: 10px; }
+
+.push-welcome { position: fixed; inset: 0; z-index: 55; display: grid; place-items: center; padding: 20px; overflow: auto; background: color-mix(in srgb, var(--vscode-editor-background) 88%, transparent); color: var(--vscode-foreground); font: var(--vscode-font-size) var(--strdltn-font); }
+.push-welcome > div { max-width: 480px; font-size: 15px; line-height: 1.5; }
+.push-logo { display: block; width: 100%; margin-bottom: 20px; }
+.push-welcome dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 18px 0; }
+.push-welcome dt { font-weight: 600; }
+.push-welcome dd { margin: 0; }
+.push-start { width: 100%; min-height: 52px; border: 0; border-radius: 8px; background: var(--vscode-button-background); color: var(--vscode-button-foreground); font: inherit; font-size: 18px; font-weight: 600; cursor: pointer; }
+.push-note { opacity: .7; font-size: 12px; }

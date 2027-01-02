@@ -36,7 +36,12 @@ export async function testPhone(tab, base, check) {
 	await size(390, 760);
 	await load(base);
 	await until('the editor', () => js(`!document.querySelector('.starting') && !!document.querySelector('.view-webview .cm-content')`), 30_000);
-	check('a visit starts with the clips, over the whole width', (await only('songs')) && (await shows('the clips', `document.querySelectorAll('.slot').length > 10`)) && (await lit()) === 'session', await parts());
+	check('a first visit starts with a new track', await shows('its name', `document.querySelector('.place-file').textContent.includes('New Track')`), await js(`document.querySelector('.place-file').textContent`));
+	check('on its clips', await shows('the clips', `document.querySelector('.phone-view.active')?.dataset.view === 'session' && !!document.querySelector('.slot')`), await lit());
+	await row('.phone-more', 'All files');
+	await until('the demos', () => js(`!!document.querySelector('.example-row')`));
+	await click(`([...document.querySelectorAll('.example-row .file-name')].find((one) => one.textContent.includes('(Session)')))`);
+	check('a song with sections opens on its clips, over the whole width', (await only('songs')) && (await shows('the clips', `document.querySelectorAll('.slot').length > 10`)) && (await lit()) === 'session', await parts());
 	check('the bars fit, with Play and Undo at the top', (await fits()) && (await shows('the strip', `['.play', '.stop', '.undo', '.strip-more'].every((one) => { const { width, height, right } = document.querySelector('.strip-row ' + one).getBoundingClientRect(); return width >= 38 && height >= 38 && right <= innerWidth; })`)));
 	check('its views are only at the bottom', await js(`document.querySelector('.strip-views').offsetWidth === 0`));
 	check('the Browser is the first of the bar', (await js(`document.querySelector('.phone-view').dataset.view`)) === 'browser');

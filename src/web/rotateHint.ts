@@ -11,7 +11,7 @@ export class RotateHint {
 	private offered = false;
 	private timer: ReturnType<typeof setTimeout> | undefined;
 
-	constructor(shell: HTMLElement) {
+	constructor(private readonly shell: HTMLElement) {
 		this.node.append(el('span', 'rotate-phone'), el('span', undefined, 'Turn your phone sideways to see more of the song'));
 		this.node.hidden = true;
 		this.node.addEventListener('click', () => this.close());
@@ -25,6 +25,8 @@ export class RotateHint {
 	}
 
 	offer(): void {
+		// Half of a tablet is as narrow, and no turn makes it wider.
+		if (this.shell.classList.contains('split')) return;
 		if (this.offered || !this.upright.matches || localStorage.getItem(KEY)) return;
 		this.offered = true;
 		this.node.hidden = false;

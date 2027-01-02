@@ -17,7 +17,7 @@ import { type Place, ViewHistory } from './viewHistory';
 
 export type SongView = 'session' | 'arrangement' | 'code';
 /** What fills the page: the song, or one other thing over it. */
-export type PhonePart = 'song' | 'devices' | 'mixer' | 'visuals' | 'output' | 'browser' | 'files';
+export type PhonePart = 'song' | 'devices' | 'mixer' | 'visuals' | 'output' | 'browser' | 'files' | 'waves';
 type Item = { label: string; detail?: string; run: () => void; /** It opens a page of its own, and Back from that is this list. */ opens?: boolean };
 
 /** The list of the open files. */
@@ -43,10 +43,17 @@ export interface PhoneParts {
 	entries: Item[];
 	palette(): void;
 	back: Back;
+	/** Plays the code as it is now. */
+	evaluate(): void;
+	/** The editor over the whole page, without the Push. */
+	full(): void;
+	/** The Push back beside the code. */
+	push(): void;
 }
 
 export class Phone {
 	private readonly save = el('button', 'phone-button phone-save');
+	private readonly evaluate = el('button', 'phone-word phone-eval', 'Eval');
 	private readonly targets = new Map<string, HTMLButtonElement>();
 	private readonly hint: RotateHint;
 	private readonly shell: HTMLElement;
@@ -82,7 +89,12 @@ export class Phone {
 		this.save.addEventListener('click', () => host.run('strdltn.saveSong'));
 		// The strip of the song comes first in it (main.ts).
 		top.append(more);
-		this.path.append(this.save);
+		this.evaluate.title = 'Play the code as it is now (Ctrl+Enter)';
+		this.evaluate.addEventListener('click', () => parts.evaluate());
+		const push = el('button', 'phone-word phone-push', 'Push');
+		push.title = 'Back to the Push, without playing the code';
+		push.addEventListener('click', () => parts.push());
+		this.path.append(push, this.evaluate, this.save);
 		shell.append(this.path, top, this.viewBar());
 		this.shell = shell;
 		this.hint = new RotateHint(shell);
@@ -103,7 +115,9 @@ export class Phone {
 	private viewBar(): HTMLElement {
 		const bar = el('nav', 'phone-views');
 		bar.setAttribute('aria-label', 'Views');
-		const add = (id: 'browser' | 'devices' | 'mixer' | SongView, label: string, run: () => void) => {
+		// Who goes to another view is not typing any more.
+		bar.addEventListener('click', () => this.parts.push());
+		const add = (id: 'browser' | 'devices' | 'mixer' | 'waves' | 'full' | SongView, label: string, run: () => void) => {
 			const button = bar.appendChild(el('button', 'phone-view neon-key'));
 			button.innerHTML = NEON_ICONS[id];
 			button.append(el('span', 'label', label));
@@ -115,7 +129,18 @@ export class Phone {
 		for (const [view, label] of SONG_VIEWS) add(view, label, () => this.songView(view));
 		add('devices', 'Devices', () => this.show('devices'));
 		add('mixer', 'Faders', () => this.show('mixer'));
+		// In sight beside a Push only (phone.css).
+		add('waves', 'Waves', () => this.show('waves'));
+		add('full', 'Full', () => this.parts.full());
 		return bar;
+	}
+
+	/** The view the page starts with. A song that is still to come shows in it. */
+	openIn(view: SongView | PhonePart): void {
+		if (view === 'code' || view === 'session' || view === 'arrangement') {
+			this.wanted = view;
+			this.draw();
+		} else this.parts.show(view);
 	}
 
 	/** Another part: a list or a question that is open has no place there. */
@@ -132,7 +157,7 @@ export class Phone {
 		if (here) return back.over('song').reverse().forEach((layer) => layer.close());
 		if (tabs.activeTab?.kind === 'song') return host.run(`strdltn.view.${view}`);
 		const song = tabs.lastSong;
-		if (!song) return host.run('strdltn.openDemo', true);
+		if (!song) return this.newTrack(view);
 		this.wanted = view;
 		host.post({ type: 'tab', tab: song.id, action: 'show' });
 	}
@@ -184,6 +209,7 @@ export class Phone {
 			this.wanted = undefined;
 		}
 		const lit = this.part === 'song' ? mode : this.part;
+		this.evaluate.hidden = lit !== 'code';
 		for (const [id, button] of this.targets) {
 			button.classList.toggle('active', id === lit);
 			button.setAttribute('aria-pressed', String(id === lit));
@@ -221,9 +247,9 @@ export class Phone {
 	}
 
 	/** It opens on its clips, with no name asked for. */
-	private newTrack(): void {
+	private newTrack(view: SongView = 'session'): void {
 		this.show('song');
-		this.wanted = 'session';
+		this.wanted = view;
 		this.parts.host.run('strdltn.newTrack', { rename: false });
 	}
 

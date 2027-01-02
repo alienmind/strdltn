@@ -7,7 +7,7 @@ import type { PhonePart, SongView } from './phone';
 import type { Tabs } from './tabs';
 
 const VIEWS: Record<SongView, string> = { session: 'Clips', arrangement: 'Arrange', code: 'Code' };
-const PARTS: Record<Exclude<PhonePart, 'song'>, string> = { devices: 'Devices', mixer: 'Faders', visuals: 'Visuals', output: 'Output', browser: 'Browser', files: 'Files' };
+const PARTS: Record<Exclude<PhonePart, 'song'>, string> = { devices: 'Devices', mixer: 'Faders', visuals: 'Visuals', output: 'Output', browser: 'Browser', files: 'Files', waves: 'Waves' };
 
 export interface PlaceShown {
 	small: boolean;

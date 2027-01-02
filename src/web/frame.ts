@@ -9,12 +9,15 @@ import { iconHtml } from './icons';
 import { keptLayouts } from './layouts';
 import { redraw } from './redraw';
 
+/** A view that fills a small page, and is in no layout of a large one. */
+export type PageView = DockView | 'waves';
+
 /** Where only one view fits: a phone, held either way. */
 const SMALL = '(max-width: 760px), (max-height: 480px)';
 /** A press that moves less than this is a click. */
 const SLACK = 6;
 
-export const VIEW_NAMES: Readonly<Record<DockView, string>> = {
+export const VIEW_NAMES: Readonly<Record<PageView, string>> = {
 	browser: 'Browser',
 	files: 'Files',
 	song: 'Song',
@@ -24,15 +27,22 @@ export const VIEW_NAMES: Readonly<Record<DockView, string>> = {
 	'strdltn.mixer': 'strdltn::Faders',
 	'strdltn.visuals': 'strdltn::Visuals',
 	output: 'Output',
+	waves: 'Waves',
 };
 
 export interface FrameOptions {
 	shell: HTMLElement;
 	into: HTMLElement;
 	/** The buttons of a view's title, drawn into `place`. */
-	fill(place: HTMLElement, view: DockView): void;
+	fill(place: HTMLElement, view: PageView): void;
 	/** After every change of what shows. */
 	changed(): void;
+}
+
+/** The views of one place, and the one in front. */
+interface Shown {
+	views: readonly PageView[];
+	front: PageView;
 }
 
 interface Head {
@@ -41,16 +51,18 @@ interface Head {
 	actions: HTMLElement;
 	tools: HTMLElement;
 	fold: HeadFold;
-	front?: DockView;
+	front?: PageView;
 }
 
 export class Frame {
-	readonly panes = new Map<DockView, HTMLElement>();
+	readonly panes = new Map<PageView, HTMLElement>();
 	private readonly layouts = keptLayouts();
 	private dock: Dock = this.layouts.now;
 	private full: DockView | undefined;
 	/** The view that fills a small page. */
-	private filled: DockView = 'song';
+	private filled: PageView = 'song';
+	/** Something else has the other half of the page. */
+	private split = false;
 	/** Views that are in a tab of the songs. */
 	private readonly away = new Set<DockView>();
 	private readonly heads: Head[] = [];
@@ -60,7 +72,7 @@ export class Frame {
 	private groups: { group: Group; box: Box }[] = [];
 
 	constructor(private readonly options: FrameOptions) {
-		for (const view of DOCK_VIEWS) {
+		for (const view of [...DOCK_VIEWS, 'waves'] as const) {
 			const pane = options.into.appendChild(el('section', 'pane'));
 			pane.dataset.view = view;
 			this.panes.set(view, pane);
@@ -69,7 +81,7 @@ export class Frame {
 		options.into.append(this.mark);
 		new ResizeObserver(() => this.draw()).observe(options.into);
 		this.window.addEventListener('change', () => {
-			this.filled = 'song';
+			if (!this.split) this.filled = 'song';
 			this.update();
 		});
 		// A clip's window opens over the code, also from the Session in a place of its own.
@@ -77,27 +89,36 @@ export class Frame {
 	}
 
 	get small(): boolean {
-		return this.window.matches;
+		return this.split || this.window.matches;
+	}
+
+	/** In half of the page one view shows at a time, as on a phone. */
+	setSplit(on: boolean): void {
+		if (this.split === on) return;
+		this.split = on;
+		this.filled = 'song';
+		this.options.shell.classList.toggle('split', on);
+		this.update();
 	}
 
 	/** The view that fills a small page. */
-	get part(): DockView {
+	get part(): PageView {
 		return this.filled;
 	}
 
-	pane(view: DockView): HTMLElement {
+	pane(view: PageView): HTMLElement {
 		return this.panes.get(view)!;
 	}
 
 	/** In sight, not behind another tab. */
-	shows(view: DockView): boolean {
+	shows(view: PageView): boolean {
 		if (this.small) return this.filled === view;
 		return this.full ? this.full === view : this.groups.some(({ group }) => group.front === view);
 	}
 
-	open(view: DockView): void {
+	open(view: PageView): void {
 		if (this.small) this.filled = view;
-		else {
+		else if (view !== 'waves') {
 			if (this.full && this.full !== view) this.full = undefined;
 			this.dock = showView(this.dock, view);
 		}
@@ -207,8 +228,8 @@ export class Frame {
 		const placed = this.placed(box);
 		this.groups = placed.groups;
 		const only = this.small ? this.filled : this.full;
-		const shown = only ? [{ group: { views: [only], front: only }, box }] : placed.groups;
-		const fronts = new Set(shown.map(({ group }) => group.front));
+		const shown: { group: Shown; box: Box }[] = only ? [{ group: { views: [only], front: only }, box }] : placed.groups;
+		const fronts = new Set<PageView>(shown.map(({ group }) => group.front));
 		for (const [view, pane] of this.panes) pane.hidden = !fronts.has(view);
 		shown.forEach(({ group, box: at }, index) => this.drawGroup(this.headAt(index), group, at));
 		for (const head of this.heads.slice(shown.length)) head.root.hidden = true;
@@ -217,7 +238,7 @@ export class Frame {
 		for (const line of this.lines.slice(lines.length)) line.hidden = true;
 	}
 
-	private drawGroup(head: Head, group: Group, box: Box): void {
+	private drawGroup(head: Head, group: Shown, box: Box): void {
 		const { front, views } = group;
 		// The song has a strip of its tabs already. On a phone the bar below names the view, but the files have buttons.
 		const bare = front === 'song' || (this.small && front !== 'files' && front !== 'browser');
@@ -234,7 +255,7 @@ export class Frame {
 		head.fold();
 	}
 
-	private name(view: DockView, active: boolean): HTMLElement {
+	private name(view: PageView, active: boolean): HTMLElement {
 		const button = el('button', `panel-name${active ? ' active' : ''}`, VIEW_NAMES[view]);
 		button.dataset.view = view;
 		button.title = `${VIEW_NAMES[view]}. Drag it to another place, double-click for the full window`;
@@ -242,7 +263,7 @@ export class Frame {
 	}
 
 	/** Full window and back, and close. */
-	tools(view: DockView): HTMLElement[] {
+	tools(view: PageView): HTMLElement[] {
 		const add = (icon: string, title: string, act: string) => {
 			const button = el('button', 'action');
 			button.innerHTML = iconHtml(icon);
@@ -278,7 +299,7 @@ export class Frame {
 			else this.act(event);
 		});
 		root.addEventListener('dblclick', (event) => {
-			if (nameUnder(event) && !this.small) this.fullOf(this.full ? undefined : head.front);
+			if (nameUnder(event) && !this.small && head.front !== 'waves') this.fullOf(this.full ? undefined : head.front);
 		});
 		root.addEventListener('pointerdown', (event) => this.press(event));
 		this.options.into.append(root);

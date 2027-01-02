@@ -564,7 +564,7 @@ cables hung below the panel in every picture. The runner saves the place of the 
 
 **Logo and icons.** The Browser has no logo: its colors do not match the theme and it takes room. `doc/logo.jpg` stays for the README and `doc/ABOUT.md`.
 `media/logo.png` is the same picture with a transparent ground. The web page shows it while it starts, for at least 1.2 seconds
-(`started()` in `src/web/main.ts`), and the page that is a Push alone has it on its cover. The display of the virtual Push
+(`started()` in `src/web/main.ts`), and the cover of a page that starts with a Push has it too. The display of the virtual Push
 shows the logo of the real one's display for its first 4 seconds, or until a hand touches it.
 
 Play and Stop in the editor's title are `media/play.svg` (green) and `media/stop.svg`
@@ -5387,19 +5387,18 @@ on a canvas with the code that draws for the USB display, so both show the same 
 a function that mounts itself and gives back `lights` and `screen` (`src/surface/skin.ts`). A mouse has one pointer, so a right click keeps a button down
 until the next right click: Mute, Shift and Delete need a second hand.
 
-**The rows beside it.** The drawn Push is almost square, so a wide or an upright page has space left. `sideLayout` (`src/shared/surfaceSides.ts`) gives it to
-two sides, left and right or above and below, of at least 90 px: the Push gives up at most a tenth of its size for them, and with less room there are none.
-`src/surface/sides.ts` draws a row per part on both: its level with the meter under it, and the peaks of the last seconds. The message `parts` has the names,
-colors and levels, as the other messages on change; `peaks` goes out with each `scopes` of the engine, about 20 times a second. The page answers with `level`
-and `pick`, which do what an encoder in the mix and the button under the display do (`ControlSurfaces.setLevel`, `selectPart`). While the tab is open the engine
-meters every part, not only those whose strips are in sight (`metersWanted`).
+**A Push beside the editor.** `src/web/pushSplit.ts` splits the web page with a class on the body: the Push in one half, the shell of the editor in the other, on a wide page left and right,
+on a high one above and below. `Frame.setSplit` makes the shell `small`, so the half is the page of a phone with its bar of views (`phone.ts`, `phone.css`), always in the form of a phone held
+upright (`.split`). `contain: layout` on the shell makes what a view puts at the edges of the window stay in its half; the shell starts at the corner of the window either way, so menus placed by the mouse need no change.
+The host runs `strdltn.virtualSurface`, and the page puts that view in its half and takes its tab out of the list (`Tabs.putAway`), so a song stays in front. The page tells the host that
+the Devices and the Faders are in sight, because the display reads what they show. A key in the code that changes it gives the code the whole page (`push-typing`), and Ctrl+Enter or Eval ends that.
+`initView.ts` reads the view the page starts with: `?initView=`, or `push` at an address that starts with `push.`. It starts with a cover then: full screen, sound, MIDI and the wake lock
+(`navigator.wakeLock`) each wait for a tap. `Full` closes the tab of the virtual Push, which takes the device out.
 
-**A page that is a Push alone.** `src/web/pushOnly.ts`, at an address that starts with `push.` or with `?push` (`pushOnlyAddress.ts`): the same web page with
-the view of the virtual Push in a layer over it. The host runs `strdltn.virtualSurface` when it is ready, and the page puts that view in the layer, not in the tabs, so it stays in
-front whichever song opens. The Devices and the Faders are behind the layer: the page still tells the host that they are in sight, because the display reads what they show. The page starts with a cover: full
-screen, sound and the wake lock (`navigator.wakeLock`) each wait for a tap. On a page that is higher than wide `Tabs.lendSong` moves the one page of the songs from its tab
-into the layer, over the Push, and back when the page is turned or the editor is shown. The Push key of the rail, and of a phone's More list, makes the same layer over the editor
-(`openPush` in `src/web/main.ts`): without the cover, as the click is the tap it waits for, and its Editor button closes the tab of the virtual Push, which takes the device out. The Sets button (CC 80) opens the menu of songs (`songTree`), Save (CC 82) is `strdltn.surface.save`; both
+**The waves.** One view of that half is drawn by the page of the Push (`src/surface/waves.ts`): the web page lends it the place with the message `waves`, and it tells the host, which sends `parts` and,
+with each `scopes` of the engine, about 20 times a second, `peaks`. Only then does the engine meter every part (`metersWanted`). The newest peak is at the right edge. A tap on a row picks the part.
+
+The Sets button (CC 80) opens the menu of songs (`songTree`), Save (CC 82) is `strdltn.surface.save`; both
 numbers are those of DrivenByMoss, expected and not seen on the device.
 
 `pnpm surface:probe` tries a device with neither: it lights a test picture and prints each control as the profile reads it.
@@ -5638,7 +5637,7 @@ parts are sent also while the viewport shows the code. In VS Code nobody sends `
 `localStorage` (`strdltn.dock`).
 
 **The bars and the scroll bars.** The rail at the left and the phone's bar share their keys (`neonKey.css`, `neonIcons.ts`): a color
-per key, lit while what it opens is in sight. The rail is 44 pixels wide, and 54 while the Browser or the Files are open. A scroll
+per key, lit while what it opens is in sight. The rail comes when the mouse is within 4 pixels of the left edge, or by its key at the top left (`rail.ts`). A scroll
 bar keeps its room and shows only while the pointer is within 26 pixels of its edge (`scrollBars.ts`, the end of `theme.css`).
 A view that sets `scrollbar-width` itself takes `--scroll-bar`, else those rules do not reach it. VS Code draws its own.
 
@@ -5646,8 +5645,7 @@ A view that sets `scrollbar-width` itself takes `--scroll-bar`, else those rules
 timeline, the code, the Devices, the Faders or the Browser, one tap each in the bar at the bottom. The strip is always in sight at
 the top, under the place line, and the rest (files, Share, Settings, MIDI, Visuals, the commands of the view) is a list behind the dots. Held
 sideways both bars are one column at the left, with Play, Stop and the strip's menu at its top. The parts stay mounted, so a song plays on behind the Browser. A song with
-sections opens in the Session (`strdltn.view.opensIn`), one without as code, and the first visit gets the version of the
-demo made of clips. Upright, a picture of a turning phone comes once (`rotateHint.ts`) until the phone was turned once.
+sections opens in the Session (`strdltn.view.opensIn`), one without as code. The first visit gets a new track, shown as clips on a phone (`fresh` in the worker's `ready`). Upright, a picture of a turning phone comes once (`rotateHint.ts`) until the phone was turned once.
 
 What a finger does, in the views themselves, so a touch screen in VS Code has it too. The pointer's type decides per
 gesture and `(pointer: coarse)` the sizes, so nothing changes for a mouse:

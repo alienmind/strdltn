@@ -48,6 +48,9 @@
 .phone-button svg { width: 20px; height: 20px; }
 .phone-more { grid-area: 1 / 2; }
 .phone-save { height: 36px; }
+.phone-word { flex: none; height: 29px; margin: 0 4px 0 0; padding: 0 12px; border: 1px solid var(--strdltn-line-strong); border-radius: var(--strdltn-radius-sm); background: var(--strdltn-raised); color: inherit; font: 600 12.5px/1 var(--strdltn-font); cursor: pointer; touch-action: manipulation; }
+.phone-eval { border-color: var(--strdltn-play); color: var(--strdltn-play); }
+body:not(.push-typing) .phone-push { display: none; }
 .phone-button:active { opacity: 0.75; }
 /* A new version waits: its line is in the list behind the dots. */
 .small:has(.status-item.new-version) .phone-more { position: relative; }
@@ -81,6 +84,9 @@
 .phone-view[data-view='code'] { --glow: var(--strdltn-view-code); }
 .phone-view[data-view='devices'] { --glow: var(--strdltn-view-devices); }
 .phone-view[data-view='mixer'] { --glow: var(--strdltn-view-mixer); }
+.phone-view[data-view='waves'] { --glow: var(--strdltn-view-waves); }
+.phone-view[data-view='full'] { --glow: var(--strdltn-view-browser); }
+.small:not(.split) .phone-view:is([data-view='waves'], [data-view='full']) { display: none; }
 .phone-view svg { width: 23px; height: 23px; }
 .phone-view .logo { width: 30px; height: 21px; margin: 1px 0; }
 
@@ -146,7 +152,7 @@ body:has(> .small :is(.pads-view, .keys-view)) .notices { top: 92px; bottom: aut
 
 /* ---- held sideways */
 @media (orientation: landscape) {
-	.shell.small {
+	.shell.small:not(.split) {
 		/* The strip and the dots are 84 px high, beside the place line where there is one. */
 		--path: 0px;
 		--page-top: 0px;
@@ -155,20 +161,20 @@ body:has(> .small :is(.pads-view, .keys-view)) .notices { top: 92px; bottom: aut
 		grid-template: var(--path) calc(84px - var(--path)) minmax(0, 1fr) / var(--page-left) minmax(0, 1fr);
 		grid-template-areas: 'top path' 'top middle' 'views middle';
 	}
-	.small:is([data-part='devices'], [data-part='mixer']) { --path: 38px; }
+	.small:not(.split):is([data-part='devices'], [data-part='mixer']) { --path: 38px; }
 	/* Play and Stop side by side, then the strip's menu and the dots. */
-	.small .phone-top { display: block; position: relative; border-bottom: 0; border-right: var(--line); }
-	.small .strip-place { height: 100%; }
+	.small:not(.split) .phone-top { display: block; position: relative; border-bottom: 0; border-right: var(--line); }
+	.small:not(.split) .strip-place { height: 100%; }
 	/* The line costs height that the clip needs: what is open over a view has the way back in its own head. The Devices and
 	   the Faders have it, for the choice of their parts. */
-	.small:not([data-part='devices'], [data-part='mixer']) .phone-path { display: none; }
-	.phone-more { position: absolute; right: 3px; bottom: 2px; height: 40px; }
-	.small .phone-views { flex-direction: column; gap: 4px; padding: 4px 6px; border-top: 0; border-right: 1px solid var(--strdltn-line-strong); }
-	.phone-view { gap: 1px; font-size: 9.5px; }
-	.phone-view svg { width: 20px; height: 20px; }
-	.phone-view .logo { height: 18px; }
-	.phone-view.active::before { top: 25%; right: auto; bottom: 25%; left: -1px; width: 2.5px; height: auto; }
-	.small > .status { bottom: 8px; left: 100px; }
+	.small:not(.split):not([data-part='devices'], [data-part='mixer']) .phone-path { display: none; }
+	.small:not(.split) .phone-more { position: absolute; right: 3px; bottom: 2px; height: 40px; }
+	.small:not(.split) .phone-views { flex-direction: column; gap: 4px; padding: 4px 6px; border-top: 0; border-right: 1px solid var(--strdltn-line-strong); }
+	.small:not(.split) .phone-view { gap: 1px; font-size: 9.5px; }
+	.small:not(.split) .phone-view svg { width: 20px; height: 20px; }
+	.small:not(.split) .phone-view .logo { height: 18px; }
+	.small:not(.split) .phone-view.active::before { top: 25%; right: auto; bottom: 25%; left: -1px; width: 2.5px; height: auto; }
+	.small:not(.split) > .status { bottom: 8px; left: 100px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -180,7 +186,9 @@ body:has(> .small :is(.pads-view, .keys-view)) .notices { top: 92px; bottom: aut
 /* ---- what the page asks or lists, in the place of the view */
 .small > .box.page { grid-area: middle; }
 @media (orientation: portrait) { .small > .box.page > .box-head { display: none; } }
-@media (orientation: landscape) { .small > .box.page { grid-row: path-start / middle-end; } }
+/* Half a page is as a phone held upright, whichever way the whole page is. */
+.split > .box.page > .box-head { display: none; }
+@media (orientation: landscape) { .small:not(.split) > .box.page { grid-row: path-start / middle-end; } }
 @media (pointer: coarse) {
 	.pick-row { padding-block: 12px; }
 	/* The keyboard's place in the list: no keyboard here. */

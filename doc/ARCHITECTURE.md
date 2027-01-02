@@ -5780,7 +5780,62 @@ origin, so a linked song that is played can read them: a notice says so, and Sha
 its parts and lines, and what to start with: a synth for notes, the same hit of a TR-909 for a drum, else silence. `withInstead` writes the
 choices into the copy in the link, with a comment for each on top. The song is not changed. A name the song computes can only be muted or kept.
 
-**The page that only plays** (`src/web/play/`) has a song, Play, Stop, Share and a way to open a link. Its editor is
+### Git on the page
+
+The Files view can clone a repository of GitHub, commit to it and push. It is there only when the build names a relay
+(`STRDLTN_GIT_RELAY=https://git.example.com pnpm build:web`, a `<meta name="git-relay">` in the page) and that relay answers that it has its
+settings. Else nothing of it is shown, and no database is made for it. VS Code has git of its own.
+
+There is no git in the page. `src/shared/git/` speaks GitHub's REST API for git data (branches, commits, lists of files, files) and keeps
+what git would keep in `.git` in an IndexedDB of its own, `strdltn-git`. The files of a clone are a folder among the user's files.
+
+| Part | Where | What it does |
+|---|---|---|
+| The core | `src/shared/git/` | `repo.ts`: clone, changes, diff, commit, history, branches, going back. `send.ts`: pull and push. `checkout.ts`: brings the files from one commit to another. `github.ts`: the requests, through a `Line`. It knows no page and no browser storage |
+| The worker's side | `src/host/web/git/` | `clones.ts` answers the page (`GitRequest` in `protocol.ts`) and sends the outbox, `store.ts` is the database |
+| The pages | `src/web/git/` | The button and the signs in Files, "N not pushed" in the place line, and the pages for a clone |
+| The relay | `src/gitRelay/` | The server between the page and GitHub, one file for a Cloudflare Worker: `dist-relay/git-relay.js` |
+
+**Commits and the outbox.** A commit is written to the browser at once, with its files, and needs no network (`LocalCommit` in `state.ts`). The outbox goes out
+after a commit, on the browser's `online` event, when the page opens or comes to the front, a minute after a try that failed, and on Push. Each commit keeps the
+hash GitHub gave it as soon as it is made there, and the branch is moved last, so a push that was cut off at any request goes on and makes
+nothing twice (`repo.test.ts` cuts it at each one). A branch is never moved with force.
+
+**Both sides changed.** Files changed on one side only are put together in a commit with two parents. When the same file changed on both, or the history at GitHub was
+written again, our commits go to a branch `strdltn/web-<date>-<time>` and the branch they were on becomes what it is at GitHub. Nothing is joined line by line.
+
+**Files of the user.** A pull, another branch and going back write files only where they are as the commit before had them. One file in the way, also an ignored one,
+stops it before the first is written, and all files are fetched before that. Songs are saved first, and an open song follows.
+
+**What stays out of the browser**, and stays in the repository as it is: links, submodules, files of Git LFS, files over 70 MB, and paths that leave their folder. A
+repository has up to 5000 files. Texts up to 100 KB go to GitHub inside the list of files, since GitHub allows about 80 new things a minute and a file of its own is one.
+
+**The relay.** A song is JavaScript in the page, so it can read what the page can read and ask what the page can ask. So the page never has the
+key, and what it can ask for is small:
+
+- The tokens of GitHub are in a cookie, sealed with AES-GCM, `HttpOnly`, of the relay's own address. The server stores nothing and logs nothing.
+- The user says on a page of the relay which repositories the editor may use. It holds for 12 hours. A song can open that page, but it is of another origin, cannot be framed, and its form
+  is checked by origin and by a sealed value made for that session. The button takes no click for the first 1.2 seconds.
+- Only the requests in `rules.ts` go through. Each body is written again from the fields that are known: a branch moves without force, nothing is deleted, the author is who signed in, and nothing is
+  written under `.github/workflows`.
+- Only pages of the addresses in `EDITORS` are answered, with a header that another page cannot send.
+
+What is left: while a repository is open for the editor, a song that plays can read it and add commits and branches to it. History stays, so that can be undone. The page to choose says so.
+
+| Setting of the relay | What |
+|---|---|
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Of a GitHub App with expiring user tokens, `Contents: read and write`, and the callback address `<relay>/callback` |
+| `GITHUB_APP` | The app's name in its address, for the link that adds repositories |
+| `SESSION_KEY` | 32 random bytes as base64. A new one signs everybody out |
+| `EDITORS` | The addresses of the web editors, with commas |
+| `USERS` | Who may sign in, by name at GitHub, with commas, or `*` |
+
+The relay has to be on the same site as the editor (two names of one domain): a browser may keep the cookies of another site from it. `pnpm test:web git` runs the page, the real relay and a GitHub in
+memory (`fakeGitHub.ts`).
+
+### The page that only plays
+
+It (`src/web/play/`) has a song, Play, Stop, Share and a way to open a link. Its editor is
 upstream's `StrudelMirror`, read-only, with the scope and the sounds of our other pages (`src/webview/engineScope.ts`,
 `songSounds.ts`). It keeps nothing: the song stays in the address, "Source" leads to the commit of the build, and `firmware()` only says that its part is silent.
 

@@ -82,6 +82,10 @@ test('Push: the display says what a button just set', () => {
 	const drums = onPush({ ...drumsOf(16), setGrid: () => {} });
 	drums.hand([...drums.device.button(31), ...drums.device.button(42)]);
 	assert.deepEqual(drums.flashes, ['16 Velocities', 'Steps: 1/32']);
+	const made: string[] = [];
+	const rhythm = onPush({ ...drumsOf(16), setRhythm: ({ hits }, text) => void made.push(`${text} ${hits.join('')}`) });
+	rhythm.hand([...rhythm.device.button(31), ...rhythm.device.button(31), ...rhythm.device.press(5, 6)]);
+	assert.deepEqual([rhythm.flashes, made], [['16 Velocities', 'Rhythm Generator'], ['Density: 8 1010101010101010']]);
 });
 
 test('Push: the pads over a Drum Rack are steps, the others are its sounds', () => {
@@ -120,7 +124,7 @@ test('Push: Layout gives every pad to the drums, four for each sound, and back',
 	const hits: string[] = [];
 	const pads = Array.from({ length: 16 }, (_, i) => ({ sound: `s${i}`, used: true }));
 	const { device, hand } = onPush({ notes: true, pads: () => ({ part: 'drums', pads, steps: row(16) }), hit: (sound) => void hits.push(sound) });
-	hand([...device.button(31), ...device.button(31), ...device.press(0, 7), ...device.press(1, 6), ...device.press(7, 7), ...device.press(7, 0)]);
+	hand([...device.button(31), ...device.button(31), ...device.button(31), ...device.press(0, 7), ...device.press(1, 6), ...device.press(7, 7), ...device.press(7, 0)]);
 	assert.deepEqual(hits, ['s0', 's0', 's3', 's15']);
 	hand([...device.button(31), ...device.press(7, 0)]);
 	assert.equal(hits.length, 4);

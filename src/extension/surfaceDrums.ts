@@ -1,7 +1,7 @@
 // The Drum Rack of a part under the pads of a control surface: the steps of the sound in hand, its loop, and what the pads do
 // with Mute, Solo, Delete and Duplicate. Everything is one change of the Sequence (src/shared/rack/drums.ts), made on the code
 // as it is when its turn comes, so fast hands lose nothing to a card that is a moment behind.
-import { padInUse, type RowEdit, type SequenceChange } from '../shared/rack/drums';
+import { padInUse, type RowEdit, type RowRhythm, type SequenceChange } from '../shared/rack/drums';
 import type { RackView } from '../shared/devices';
 import type { PlayedHit } from '../shared/rack/playedHits';
 import { type Cells, cellsOf } from '../shared/rack/gridRows';
@@ -67,6 +67,10 @@ export class SurfaceDrums {
 	private grid(rack: RackView, sound: string, rate: number): { grid?: number } {
 		const own = rowOf(rack, sound)?.rate ?? rack.drums?.sequence.steps;
 		return rate === own ? {} : { grid: rate };
+	}
+
+	setRhythm(rack: RackView, { sound }: SurfaceSteps, rhythm: RowRhythm): void {
+		this.edit(rack, sound, { rhythm }, rack.drums?.sequence.steps);
 	}
 
 	setLength(rack: RackView, { sound, hits, rate }: SurfaceSteps, length: number): void {

@@ -5,10 +5,12 @@ import { lcm } from '../mini.ts';
 import { MAX_LENGTH, normalRow, rowRate } from '../stepRows.ts';
 import { type DrumRow, type Drums, setSteps } from '../steps.ts';
 import { velocityAt, withVelocity, writtenVelocity } from '../stepVelocity.ts';
+import type { RowRhythm } from './drums.ts';
 import { drumBase } from '../gmDrums.ts';
 
 /** More steps than this in one row make a string nobody reads. */
 const MAX_CELLS = 192;
+const SIXTEENTHS = 16;
 
 /** The steps of a row, seen on some grid. */
 export interface Cells {
@@ -76,6 +78,13 @@ export function lengthOnGrid(drums: Drums, row: number, length: number, grid: nu
 	const { hits, rate, velocity } = cellsOf(own, drums.steps, grid);
 	const next = withVelocity(withoutRing({ ...own, hits: Array.from({ length }, (_, i) => hits[i] ?? 0), rate }), velocity);
 	return { ...drums, rows: drums.rows.map((other, i) => (i === row ? normalRow(next, drums.steps) : other)) };
+}
+
+/** The row with the steps of a rhythm in place of its own, all at full velocity. */
+export function withRhythm(drums: Drums, row: number, { hits, ring }: RowRhythm): Drums | undefined {
+	if (!hits.length || hits.length > MAX_LENGTH) return undefined;
+	const made = ({ velocity: _velocity, ...own }: DrumRow): DrumRow => ({ ...withoutRing(own), hits, rate: SIXTEENTHS, ...(ring ? { euclid: ring } : {}) });
+	return { ...drums, rows: drums.rows.map((own, i) => (i === row ? normalRow(made(own), drums.steps) : own)) };
 }
 
 /** Every row with a hit twice as long, its steps once more. Undefined: one would be too long. */

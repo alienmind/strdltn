@@ -5393,6 +5393,9 @@ edit evaluates the song. The take ends with the song, but only after the song wa
 **Velocity of a drum** (`stepVelocity.ts`) is a string of its own after the row's string, a number for each step: `"hh*4".velocity("1 .5 1 .25")`, in steps of 0.05. A row at full velocity has none, so the code of a song that never uses it does not change. A row with one is split out into
 the `stack(...)` like a row with a swing. `PadForce` decides the velocity of a pad: full while Accent is on, which it is at the start, else that of the hit or of the last of the 16 velocity pads. Steps under one half have a low light.
 
+**The Rhythm Generator** (`padRhythm.ts`) counts the spreads of `k` hits over `n` steps with the first hit in its place, `C(n-1, k-1)` of them, 0 being the Euclid one. What a row has is read back from its steps, so a rhythm set by hand or by the card can be varied too. It replaces the row's
+steps and their velocities (`withRhythm`). On a Push a finger slides over a lane; the pads here send no slide, so each pad has a quarter of the values and a press more takes the next.
+
 **Repeat** (`padRepeat.ts`) has a timer of its own for each step of a held pad: the refresh of the lights comes too seldom for a 1/32. The next step is counted again from the clock of the song after every hit, so a late timer does not
 add up. While the song stands the steps count from the first pad that went down, in the tempo the song is written in. A pad in the mode of the clips does not repeat. Live also plays softer with less pressure; the pads send no pressure here, so a repeated hit is as hard as the first.
 

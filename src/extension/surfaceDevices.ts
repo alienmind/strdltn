@@ -14,6 +14,7 @@ import { findKnobs } from '../shared/knob';
 import { padSounds } from '../shared/rack/drums';
 import { keysInSight, type SurfaceKeys, type SurfaceSteps, surfaceScale } from '../shared/controlSurface/notePads';
 import { drumStepControls } from '../shared/controlSurface/stepControls';
+import type { RowRhythm } from '../shared/rack/drums';
 import type { HeldStep } from '../shared/controlSurface/stepHold';
 import { readSongScale } from '../shared/songScale';
 import type { RackChange, RackParam } from '../shared/rack/types';
@@ -418,6 +419,13 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	setLength(length: number): void {
 		const [rack, steps] = [this.padRack, this.pads()?.steps];
 		if (rack && steps) this.drums.setLength(rack, steps, length);
+	}
+
+	setRhythm(rhythm: RowRhythm, text: string): void {
+		const [rack, steps] = [this.padRack, this.pads()?.steps];
+		if (!rack || !steps) return;
+		this.messages.flash(text);
+		this.drums.setRhythm(rack, steps, rhythm);
 	}
 
 	setGrid(rate: number): void {

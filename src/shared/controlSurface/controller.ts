@@ -16,9 +16,10 @@ import type { MenuHand } from './menuHand.ts';
 import type { HeldStep } from './stepHold.ts';
 import { STEP_RATES, stepName } from './stepPages.ts';
 import type { ClipButton, HoldKey, PlainButton, SurfaceAction, SurfaceProfile } from './model.ts';
+import { PadRepeat, type RepeatClock } from './padRepeat.ts';
 import { PadLook, QuickHolds } from './quickHolds.ts';
 import { clampRing, moveRing, newRing, type Ring } from './ring.ts';
-import { beatOf, columnNow, type Light, surfaceLights, type SurfaceSession } from './sessionPads.ts';
+import { beatOf, columnNow, GREEN, type Light, surfaceLights, type SurfaceSession } from './sessionPads.ts';
 import type { SurfaceView } from './viewFront.ts';
 
 /** The Rack of the part in front, for a surface's encoders and pads. */
@@ -123,6 +124,8 @@ export interface SurfaceHost {
 	finger?(index: number, on: boolean): void;
 }
 
+/** 120 BPM, for a song whose tempo is not known. */
+const STANDING_CPS = 0.5;
 const number = (value: number) => value.toFixed(2);
 /** What a turn counts while Shift is held. */
 const FINE = 0.1;
@@ -130,7 +133,7 @@ const FINE = 0.1;
 const QUICK = 0.5;
 
 /** A hand that lets go. */
-const isOff = (action: SurfaceAction): boolean => action.type === 'release' || (action.type === 'touch' && !action.on) || (action.type === 'pads' && !!action.off) || (action.type === 'accent' && !action.on);
+const isOff = (action: SurfaceAction): boolean => action.type === 'release' || (action.type === 'touch' && !action.on) || (action.type === 'pads' && !!action.off) || ((action.type === 'accent' || action.type === 'repeat') && !action.on);
 
 /** The first column of the frame with `column` in it, moved no further than it has to. */
 const inFrame = ({ column: first, columns }: Ring, column: number): number => Math.min(Math.max(first, column - columns + 1), column);
@@ -167,7 +170,7 @@ export class SurfaceController {
 		this.ringNow = newRing(profile);
 		this.holds = new QuickHolds(now);
 		this.look = new PadLook(now);
-		this.notes = new NoteHand(profile, now);
+		this.notes = new NoteHand(profile, now, new PadRepeat(() => this.clock()));
 		this.devices = new DeviceHand(host, this.held);
 		this.launches = new PadLaunches(host, profile.levels === 'encoders');
 	}
@@ -179,6 +182,11 @@ export class SurfaceController {
 
 	private get held(): ReadonlySet<HoldKey> {
 		return this.holds.held;
+	}
+
+	private clock(): RepeatClock {
+		const session = this.host.session();
+		return { position: session?.position, cps: session?.cps ?? STANDING_CPS };
 	}
 
 	get ring(): Ring {
@@ -217,8 +225,8 @@ export class SurfaceController {
 		const pads = this.hasNotes && rack ? this.notes.lights(rack, position) : undefined;
 		// A part with nothing to play: a pad that launches a clip there would surprise the hand.
 		if (!pads) return this.hasNotes && rack?.notes ? [...lights.filter(({ target }) => target.kind !== 'pad'), ...everyPad(this.profile, () => undefined)] : lights;
-		const rate = rack?.setGrid && this.notes.rate(rack);
-		const beside = rate === undefined ? undefined : STEP_RATES.map((one, row): Light => ({ target: { kind: 'scene', row }, color: { hex: '#ffffff', ...(one === rate ? {} : { dim: true }) } }));
+		const rate = this.repeats ? this.notes.repeat.rate : rack?.setGrid && this.notes.rate(rack);
+		const beside = rate === undefined ? undefined : STEP_RATES.map((one, row): Light => ({ target: { kind: 'scene', row }, color: { hex: this.repeats && one === rate ? GREEN : '#ffffff', ...(one === rate ? {} : { dim: true }) } }));
 		return [...lights.filter(({ target }) => target.kind !== 'pad' && (!beside || target.kind !== 'scene')), ...(beside ?? []), ...pads];
 	}
 
@@ -226,9 +234,9 @@ export class SurfaceController {
 	private withMenu(lights: Light[]): Light[] {
 		const { menu, rack } = this.host;
 		if (!menu || this.profile.levels !== 'encoders') return lights;
-		const on: Partial<Record<PlainButton, boolean>> = { notes: !!rack?.notes, session: !rack?.notes, record: !!rack?.recording, layout: this.notes.changed, accent: this.notes.force.accent, setup: rack?.settings === 'launch', lock: this.holds.isLocked, ...rack?.lit?.() };
+		const on: Partial<Record<PlainButton, boolean>> = { notes: !!rack?.notes, session: !rack?.notes, record: !!rack?.recording, layout: this.notes.changed, accent: this.notes.force.accent, repeat: this.notes.repeat.on, setup: rack?.settings === 'launch', lock: this.holds.isLocked, ...rack?.lit?.() };
 		if (menu.open) on[menu.open.which] = true;
-		const buttons = (['add', 'swap', 'sets', 'save', 'undo', 'notes', 'session', 'record', 'layout', 'accent', 'setup', 'tempo', 'scale', 'length', 'new', 'double', 'capture', 'lock'] as const).map((name): Light => ({ target: { kind: 'button', name }, color: { hex: name === 'record' ? '#ff0000' : '#ffffff', dim: !on[name] } }));
+		const buttons = (['add', 'swap', 'sets', 'save', 'undo', 'notes', 'session', 'record', 'layout', 'accent', 'repeat', 'setup', 'tempo', 'scale', 'length', 'new', 'double', 'capture', 'lock'] as const).map((name): Light => ({ target: { kind: 'button', name }, color: { hex: name === 'record' ? '#ff0000' : '#ffffff', dim: !on[name] } }));
 		const own = menu.lights();
 		return [...(own.length ? lights.filter(({ target }) => target.kind !== 'device' && target.kind !== 'lower') : lights), ...own, ...buttons];
 	}
@@ -314,6 +322,7 @@ export class SurfaceController {
 			case 'lock':
 			case 'layout':
 			case 'accent':
+			case 'repeat':
 			case 'setup':
 			case 'tap':
 				return this.part(session, action);
@@ -376,7 +385,7 @@ export class SurfaceController {
 	}
 
 	/** What a hand does with the part in front: its pads, its clips and its take. */
-	private part(session: SurfaceSession, action: Extract<SurfaceAction, { type: 'pad' | 'release' | 'pads' | 'record' | 'clip' | 'lock' | 'layout' | 'accent' | 'setup' | 'tap' }>): void {
+	private part(session: SurfaceSession, action: Extract<SurfaceAction, { type: 'pad' | 'release' | 'pads' | 'record' | 'clip' | 'lock' | 'layout' | 'accent' | 'repeat' | 'setup' | 'tap' }>): void {
 		const { rack } = this.host;
 		switch (action.type) {
 			case 'setup':
@@ -405,6 +414,9 @@ export class SurfaceController {
 				return rack?.clip?.(action.what);
 			case 'accent':
 				this.accent(action.on);
+				return this.refresh();
+			case 'repeat':
+				this.notes.repeat.button(action.on);
 				return this.refresh();
 			case 'layout':
 				if (!this.notes.changeLayout(rack)) return this.host.say('press Note first: Layout is for its pads');
@@ -481,10 +493,20 @@ export class SurfaceController {
 		this.quantizing = undefined;
 	}
 
+	/** The buttons beside the pads are for the rate of Repeat. */
+	private get repeats(): boolean {
+		return this.notes.repeat.on && this.hasNotes && !!this.host.rack?.notes && this.profile.rows >= STEP_RATES.length;
+	}
+
 	/** The button beside a row of pads: how long a step is while the pads show steps, else the scene. */
 	private beside(session: SurfaceSession, row: number): void {
 		const { rack } = this.host;
 		const rate = STEP_RATES[row];
+		if (rate !== undefined && this.repeats) {
+			this.notes.repeat.rate = rate;
+			this.flash(`Repeat: ${stepName(rate)}`);
+			return this.refresh();
+		}
 		if (rack?.setGrid && rate !== undefined && this.notes.rate(rack) !== undefined) {
 			rack.setGrid(rate);
 			this.flash(`Steps: ${stepName(rate)}`);
@@ -564,6 +586,7 @@ export class SurfaceController {
 
 	/** Lights off and the surface given back. The messages, for a caller that has to send them itself when it ends. */
 	farewell(): number[][] {
+		this.notes.repeat.clear();
 		const dark = [...this.lit.keys()].flatMap((place) => this.profile.light(JSON.parse(place) as Light['target'], undefined));
 		return [...dark, ...this.profile.leave];
 	}

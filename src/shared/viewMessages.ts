@@ -20,6 +20,7 @@ const CHANGE: Check = (value) => {
 	if ('grid' in value && !isPositive(value.grid)) return false;
 	if ('chance' in value && !isNumber(value.chance)) return false;
 	if ('velocity' in value && !isNumber(value.velocity)) return false;
+	if ('also' in value && !listOf(isIndex)(value.also)) return false;
 	return isIndex(value.row) && (!('step' in value) || isIndex(value.step)) && (!('euclid' in value) || shape({ k: isIndex, n: isPositive, r: Number.isInteger })(value.euclid));
 };
 

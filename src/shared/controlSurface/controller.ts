@@ -62,7 +62,7 @@ export interface SurfaceRack {
 	keySteps?(note: number): SurfaceSteps | undefined;
 	keyStep?(note: number, step: number, velocity: number): void;
 	/** The encoders are on a step while a finger is on it; undefined: on the device again. True: they were turned. */
-	holdStep?(held: HeldStep | undefined): boolean;
+	holdStep?(held: readonly HeldStep[]): boolean;
 	/** How many steps of a cycle the pads show; the one that is set once more goes back to the row's own. */
 	setGrid?(rate: number): void;
 	clip?(what: ClipButton): void;

@@ -232,7 +232,7 @@ test('Push: the buttons beside the steps set how long a step is, triplets use si
 test('Push: a step that is there goes out when its pad is let go, not when an encoder turned it', () => {
 	const calls: string[] = [];
 	let turned = false;
-	const { device, hand } = onPush({ ...drumsOf(16), step: (step) => void calls.push(`step ${step}`), holdStep: (held) => (calls.push(held ? `on ${held.step}` : 'off'), !held && turned) });
+	const { device, hand } = onPush({ ...drumsOf(16), step: (step) => void calls.push(`step ${step}`), holdStep: (held) => (calls.push(held.length ? `on ${held.map(({ step }) => step).join()}` : 'off'), !held.length && turned) });
 	const [down = [], up = []] = device.press(0, 0);
 	hand([down]);
 	assert.deepEqual(calls.splice(0), ['on 0']);
@@ -241,6 +241,11 @@ test('Push: a step that is there goes out when its pad is let go, not when an en
 	turned = true;
 	hand([down, up, ...device.press(1, 0)]);
 	assert.deepEqual(calls, ['on 0', 'off', 'step 1', 'on 1', 'off'], 'a new step comes at once');
+	calls.length = 0;
+	turned = false;
+	const [other = [], otherUp = []] = device.press(4, 0);
+	hand([down, other, up, otherUp]);
+	assert.deepEqual(calls, ['on 0', 'on 0,4', 'on 4', 'step 0', 'off', 'step 4'], 'two fingers take out both of theirs');
 });
 
 test('Push: the second layout of a melody is a grid, a row for each note of the scale', () => {
@@ -267,7 +272,7 @@ test('the steps in sight follow the song until a hand picks a page', () => {
 
 test('a turn on a held step changes that note alone', () => {
 	const note = (start: number, pitch: number) => ({ start, length: 1 / 16, pitch, velocity: 1, chance: 1 });
-	const notes = turnedNotes([note(0, 60), note(0, 64), note(0.25, 60)], 60, 4, 16, new Map([['length', 3], ['chance', 0.5]]));
+	const notes = turnedNotes([note(0, 60), note(0, 64), note(0.25, 60)], [{ pitch: 60, step: 4 }], 16, new Map([['length', 3], ['chance', 0.5]]));
 	assert.deepEqual(notes.map(({ length, chance }) => [length * 16, chance]), [[1, 1], [1, 1], [3, 0.5]]);
 	assert.deepEqual(noteStepControls('step', undefined, { rate: 16, room: 12 }, new Map()).map(({ text }) => text), ['1 step', '100%', '100%']);
 });

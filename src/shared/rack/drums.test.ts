@@ -185,3 +185,10 @@ test('a row of the Sequence gets its own length, rate, direction and swing', () 
 	assert.ok('refused' in sequenceEdits(code, 0, undefined, { row: 0, length: 0 }));
 	assert.ok('refused' in sequenceEdits(code, 0, undefined, JSON.parse('{"row":0,"dir":"sideways"}')));
 });
+
+test('a velocity of several steps is one change of the row', () => {
+	const song = '$drums: s("bd*4")\n';
+	const out = apply(song, sequenceEdits(song, 0, undefined, { row: 0, step: 0, also: [8], velocity: 0.5 }));
+	assert.match(out, /\.velocity\("0?\.5 1 0?\.5 1"\)/);
+	assert.ok('refused' in sequenceEdits(song, 0, undefined, { row: 0, step: 0, also: [99], velocity: 0.5 }));
+});

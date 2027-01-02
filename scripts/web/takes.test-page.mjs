@@ -44,7 +44,8 @@ export async function testPushTakes({ js, shot }, { text, replaceText, shows, ch
 	await hit(THIRD);
 	await hit(THIRD);
 	check('the + of a Push makes an audio part', await until('the part', async () => (await text()).includes('$audio')).then(() => true, () => false), await text());
-	const red = (row) => `(() => { const pad = document.querySelector('.push [aria-label="Pad 2, ${row}"]'); return pad.classList.contains('dim') && pad.style.getPropertyValue('--light') === '#ff0000'; })()`;
+	// The red of the Push's own palette.
+	const red = (row) => `(() => { const pad = document.querySelector('.push [aria-label="Pad 2, ${row}"]'); const [red, green, blue] = [1, 3, 5].map((at) => parseInt(pad.style.getPropertyValue('--light').slice(at, at + 2), 16)); return pad.classList.contains('dim') && red > 200 && green < 90 && blue < 90; })()`;
 	check('its empty pads are red', await shows('the pads', `${red(1)} && ${red(2)}`));
 	await shot('web-push-audio');
 	await hit(RECORD);

@@ -270,7 +270,8 @@ async function testRail({ js, click, mouse, shot }, { shows, check }) {
 	await mouse(700, 400, ['mouseMoved']);
 	check('it goes when the mouse leaves', await shows('no bar', OUT));
 	check('its key is at the top left, beside Play', await js(`(() => { const [key, play] = ['.rail-handle', '.strip .play'].map((one) => document.querySelector(one).getBoundingClientRect()); return key.left < 12 && key.right <= play.left && Math.abs(key.top + key.height / 2 - play.top - play.height / 2) < 4; })()`));
-	await mouse(1, 400, ['mouseMoved']);
+	// With no button down: the bar does not come for a drag that passes the edge.
+	await mouse(1, 400, ['mouseMoved'], 'none');
 	check('the mouse at the left edge brings it', await shows('the bar', `!(${OUT})`));
 	await mouse(700, 400, ['mouseMoved']);
 	await shows('no bar', OUT);

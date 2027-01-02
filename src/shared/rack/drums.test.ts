@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Edits } from '../chains.ts';
 import { compareDrums } from '../gmDrums.ts';
-import { padInUse, readDrumPart, sequenceEdits } from './drums.ts';
+import { padInUse, padSounds, readDrumPart, sequenceEdits } from './drums.ts';
 import { readRack } from './read.ts';
 import { must } from '../must.ts';
 
@@ -184,4 +184,9 @@ test('a row of the Sequence gets its own length, rate, direction and swing', () 
 	// What the page sends is checked: not a change of a row.
 	assert.ok('refused' in sequenceEdits(code, 0, undefined, { row: 0, length: 0 }));
 	assert.ok('refused' in sequenceEdits(code, 0, undefined, JSON.parse('{"row":0,"dir":"sideways"}')));
+});
+
+test('an empty clip has the sounds of the other clips on its pads', () => {
+	const code = 'const K = { Main: "bd*4, hh*8", B: "~" }\n$kick: s("<Main@8>".pickRestart(K)).bank("mine")\n';
+	assert.deepEqual(padSounds(part(code, 0, 'B') ?? { drumRack: { sounds: [] } }), ['bd', 'hh']);
 });

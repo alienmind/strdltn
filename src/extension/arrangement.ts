@@ -12,7 +12,8 @@ import { clipFacts } from '../shared/clipFacts';
 import { loopRuns, partForm, placeRuns } from '../shared/partClips';
 import { partLanes, type PartLanes } from '../shared/partLanes';
 import type { RingView } from '../shared/controlSurface/ring';
-import { type SongSession, surfaceSession, type TimedSession, withTime } from '../shared/controlSurface/songSession';
+import type { SurfaceSession } from '../shared/controlSurface/sessionPads';
+import { type SongSession, surfaceSession, withTime } from '../shared/controlSurface/songSession';
 import type { ToWebview } from '../shared/protocol';
 import { viewMessageProblem } from '../shared/viewMessages';
 import { ClipWriter } from './clipWriter';
@@ -98,7 +99,7 @@ export class ArrangementView {
 	private rings: RingView[] = [];
 	private sampled = false;
 	private playingSong?: { document: Song; version: number; report?: ActivityReport; song: PlayingSong };
-	readonly writer: ClipWriter;
+	private readonly writer: ClipWriter;
 	pages = 0;
 
 	constructor(
@@ -196,7 +197,7 @@ export class ArrangementView {
 	private songSession?: { document: Song; version: number; report?: ActivityReport; session: SongSession };
 
 	/** The Session of the song in front as it is now, for a control surface. */
-	session(): TimedSession | undefined {
+	session(): SurfaceSession | undefined {
 		const document = this.document;
 		if (!document) return undefined;
 		const report = this.report();

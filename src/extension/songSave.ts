@@ -15,26 +15,21 @@ async function playOn(p: Parts, place: Place): Promise<void> {
 	if (session && !session.started) session.play();
 }
 
-/** `place`: a song that is not in front, as from a control surface. */
-export async function saveSong(p: Parts, place?: Place): Promise<Place | undefined> {
-	const song = place ? songs.find(place) : front();
+export async function saveSong(p: Parts): Promise<Place | undefined> {
+	const song = front();
 	if (!song) return undefined;
 	if (!song.unsaved) return (await song.save()) ? song.place : undefined;
 	try {
 		const playing = p.sessions.isPlaying(song);
-		const saved = await songs.saveAs(song, song.name);
-		if (!saved) return undefined;
+		const place = await songs.saveAs(song, song.name);
+		if (!place) return undefined;
 		await p.songs.refresh();
-		if (playing) await playOn(p, saved);
-		return saved;
+		if (playing) await playOn(p, place);
+		return place;
 	} catch (error) {
 		void notices.fail(`strdltn: the song is not saved: ${(error as Error).message}`);
 		return undefined;
 	}
 }
 
-/** The second one is a control surface's: VS Code gives the command of a title bar an argument of its own. */
-export function registerSaving(p: Parts): Disposable {
-	const ends = [actions.register('strdltn.saveSong', () => saveSong(p)), actions.register('strdltn.surface.save', (place?: Place) => saveSong(p, place))];
-	return { dispose: () => ends.forEach((end) => end.dispose()) };
-}
+export const registerSaving = (p: Parts): Disposable => actions.register('strdltn.saveSong', () => saveSong(p));

@@ -21,7 +21,6 @@ import { viewMessageProblem } from '../shared/viewMessages';
 import { ArmSurface } from './armSurface';
 import { ClipHand, isOfHand } from './clipHand';
 import { ClipRecorder } from './clipRecorder';
-import { type ClipSpot, newHandTab, spotCycle, toSpot } from './handTab';
 import type { MachineControls } from './machine';
 import { type ClipSurface, type ClipTab, RECORD_LATENCY } from './clipTab';
 import type { MidiBridge } from './midi';
@@ -73,7 +72,7 @@ export class ClipEditors {
 	/** One write at a time per song: each reads the text the last one left. */
 	private writing: Promise<unknown> = Promise.resolve();
 	private readonly recorder: ClipRecorder;
-	readonly hand: ClipHand;
+	private readonly hand: ClipHand;
 
 	constructor(
 		ends: Disposable[],
@@ -180,30 +179,27 @@ export class ClipEditors {
 		});
 	}
 
-	/** A of part `chain`: arms its recording as the editor's Rec does, or ends the take armed. Arming another part ends the first. */
-	armPart(document: Song, chain: number, spot?: ClipSpot): void {
-		const tab = this.handTab(document, chain, spot);
-		if (!tab) return void notices.hint('strdltn: this part plays no notes or drums to record into', 5000);
-		if (tab.recording) return void this.recorder.arm(tab, { type: 'record', on: false, snap: 1 });
+	/**
+	 * A of part `chain`: arms its recording as the editor's Rec does, with no editor open (or in the open one), or ends
+	 * the take armed (written when it was recording). One part is armed at a time: arming another ends the first.
+	 */
+	armPart(document: Song, chain: number): void {
+		const text = document.text;
+		const model = readChains(text);
+		const label = 'error' in model ? undefined : model.chains[chain]?.label;
+		if (label === undefined || !readClipSource(text, chain)) {
+			void notices.hint('strdltn: this part plays no notes or drums to record into', 5000);
+			return;
+		}
+		let tab = [...this.tabs].find((t) => t.document === document && laneKey(t.label) === laneKey(label));
+		if (tab?.recording) return void this.recorder.arm(tab, { type: 'record', on: false, snap: 1 });
 		this.stopTakes();
-		void this.recorder.arm(tab, { type: 'record', on: true, snap: this.snapOf(tab) });
-	}
-
-	/** The editor of part `chain`, or one that draws nothing, on the clip at `spot` when the hand has one of its own. */
-	handTab(document: Song, chain: number, spot?: ClipSpot): ClipTab | undefined {
-		let tab = this.tabOf(document, chain);
-		const source = tab ? undefined : readClipSource(document.text, chain);
-		if (source) {
-			this.tabs.add((tab = newHandTab(document, source.label, this.playingClip(document, chain))));
+		if (!tab) {
+			tab = { surface: new ArmSurface(), document, label, clip: this.playingClip(document, chain), follow: false, from: 0, rows: [], writes: 0, octave: 0 };
+			this.tabs.add(tab);
 			this.attach(tab, tab.surface);
 		}
-		if (tab) toSpot(tab, spot);
-		return tab;
-	}
-
-	/** The editor of part `chain`, or the take armed on it with none open. */
-	tabOf(document: Song, chain: number): ClipTab | undefined {
-		return [...this.tabs].find((t) => t.document === document && this.find(t, document.text)?.chain === chain);
+		void this.recorder.arm(tab, { type: 'record', on: true, snap: this.snapOf(tab) });
 	}
 
 	/** The grid a take of a part with no editor snaps to: the step count of drums, else the notes' own grid. */
@@ -267,9 +263,9 @@ export class ClipEditors {
 
 	/** A pad tapped: the take armed on its part takes it. False: none is armed there. */
 	recordTap(document: Song, chain: number, sound: string, at: number): boolean {
-		const tab = this.tabOf(document, chain);
-		if (tab?.recording) this.recorder.tap(tab, sound, at);
-		return !!tab?.recording;
+		const tab = [...this.tabs].find((t) => t.recording && t.document === document && this.find(t, document.text)?.chain === chain);
+		if (tab) this.recorder.tap(tab, sound, at);
+		return !!tab;
 	}
 
 	tapsChanged(document: Song): void {
@@ -519,7 +515,7 @@ export class ClipEditors {
 		// A part renamed `$kick` -> `_$kick` by its M button keeps its tab.
 		tab.label = source.label;
 		const form = source.clip === undefined ? undefined : partForms(text)[index];
-		return { chain: index, source, at: spotCycle(tab) ?? (form?.form === 'clips' ? clipCycle(form.clips, source.clip, tab.from) : tab.from) };
+		return { chain: index, source, at: form?.form === 'clips' ? clipCycle(form.clips, source.clip, tab.from) : tab.from };
 	}
 
 	/** The cycles shown: chosen in the toolbar, else the string's own period (1 for drums). */

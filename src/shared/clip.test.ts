@@ -230,6 +230,11 @@ test('a drum part with a sample in one clip keeps its editor', () => {
 	assert.equal(readClipSource('const X = { A: "vox", B: "<pad ~>" }\n$x: s("<A@4 B@4>".pickRestart(X))', 0, 'A'), undefined);
 });
 
+test('a part with no sound in it yet is a drum part, with clips or without', () => {
+	assert.equal(readClipSource('$drums: s("~")', 0)?.kind, 'drums');
+	assert.equal(readClipSource('const X = { A: "~" }\n$x: s("<A@4>".pickRestart(X))', 0, 'A')?.kind, 'drums');
+});
+
 test('reads and writes drums back to the same music', async () => {
 	for (const [code, expected] of DRUMS) {
 		const written = writeDrums(drums(code));

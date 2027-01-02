@@ -1,18 +1,10 @@
 // One connected control surface: what its controls do to the song, its ring, and the lights it shows. The song is behind
 // `SurfaceHost`, the MIDI behind `send` and `receive`, so this runs in the extension host and in a page alike.
 import { type CellPress, pressCell } from '../sessionGrid.ts';
-import { type ClipEdits, ClipPads } from './clipPads.ts';
-import { ControlTurns, type DeviceControl, type DeviceView } from './deviceControls.ts';
-import { DeviceHand } from './deviceHand.ts';
-import { deviceLights } from './deviceLights.ts';
-import type { SurfacePads } from './drumPads.ts';
+import { ControlTurns, type DeviceControl, deviceRow, type DeviceView, PAGE } from './deviceControls.ts';
+import { drumLights, drumPadAt, type SurfacePads } from './drumPads.ts';
 import { type Level, LevelControls, type LevelMove } from './levels.ts';
-import { NoteHand } from './noteHand.ts';
-import type { SurfaceKeys, SurfaceSteps } from './notePads.ts';
-import type { MenuHand } from './menuHand.ts';
-import type { HeldStep } from './stepHold.ts';
-import { STEP_RATES } from './stepPages.ts';
-import type { ClipButton, HoldKey, PlainButton, SurfaceAction, SurfaceProfile } from './model.ts';
+import type { SurfaceAction, SurfaceProfile } from './model.ts';
 import { clampRing, moveRing, newRing, type Ring } from './ring.ts';
 import { beatOf, columnNow, type Light, surfaceLights, type SurfaceSession } from './sessionPads.ts';
 import type { SurfaceView } from './viewFront.ts';
@@ -26,15 +18,6 @@ export interface SurfaceRack {
 	/** The devices of the part while the encoders are theirs, undefined while they are the levels'. */
 	devices(): DeviceView | undefined;
 	pick(id: string): void;
-	/** The picked device gets the display to itself, or gives it back. */
-	open(on: boolean): void;
-	/** Switches a device on or off. */
-	bypass(id: string): void;
-	/** Takes a device out of the part. */
-	remove?(id: string): void;
-	/** A device that can move changes places with the one before or after it. */
-	move?(id: string, by: number): void;
-	bank(page: number): void;
 	page(by: 1 | -1): void;
 	setControl(control: DeviceControl, value: number): void;
 	/** The song has a use of its own for this message of a pot, or MIDI learn waits for one. */
@@ -42,37 +25,6 @@ export interface SurfaceRack {
 	/** The pads of the Drum Rack while the surface plays them. */
 	pads(): SurfacePads | undefined;
 	hit(sound: string): void;
-	/** Note mode: the pads are the part's, whatever else a hand does, until the Session has them back. */
-	readonly notes?: boolean;
-	setNotes?(on: boolean): void;
-	/** The notes of the part in Note mode. */
-	keys?(): SurfaceKeys | undefined;
-	key?(note: number, on: boolean): void;
-	/** A step of the sound of `pads().steps`, on or off. */
-	step?(step: number): void;
-	/** How many steps the row of that sound has. */
-	setLength?(length: number): void;
-	/** The steps of a note of `keys()` in the clip the hand is on, and one of them on or off. */
-	keySteps?(note: number): SurfaceSteps | undefined;
-	keyStep?(note: number, step: number): void;
-	/** The encoders are on a step while a finger is on it; undefined: on the device again. True: they were turned. */
-	holdStep?(held: HeldStep | undefined): boolean;
-	/** How many steps of a cycle the pads show; the one that is set once more goes back to the row's own. */
-	setGrid?(rate: number): void;
-	clip?(what: ClipButton): void;
-	/** The buttons of the clips and the scale that are lit. */
-	lit?(): Partial<Record<PlainButton, boolean>>;
-	/** Arms the part, or ends its take. */
-	record?(): void;
-	readonly recording?: boolean;
-	/** The encoders of the open Drum Rack turn the row of this pad. */
-	pickPad(sound: string): void;
-	/** Gives a pad a row in the Sequence or takes it out, switches its row off and on, or the others. */
-	changePad(sound: string, what: 'row' | 'mute' | 'solo'): void;
-	/** The steps of a pad for another one. */
-	copyPad?(from: string, to: string): void;
-	/** The steps of this pad in sight, without a sound. */
-	choosePad?(sound: string): void;
 }
 
 export interface SurfaceHost {
@@ -81,7 +33,7 @@ export interface SurfaceHost {
 	launchScene(section: number): void;
 	/** A part loops a section or a clip from the next boundary, or stops there. `row`: the cell that was pressed. */
 	launchPart(column: number, press: Exclude<CellPress, 'code' | 'empty'>, row: number): void;
-	transport(action: 'play' | 'stop' | 'undo' | 'redo' | 'save'): void;
+	transport(action: 'play' | 'stop'): void;
 	level(column: number): Level;
 	setLevel(column: number, value: number): void;
 	/** Where a fader is that waits for its level, for the Faders view; undefined once it has it. */
@@ -92,38 +44,22 @@ export interface SurfaceHost {
 	ringMoved(): void;
 	/** Undefined where there is no Rack: the encoders are the levels'. */
 	readonly rack?: SurfaceRack;
-	/** The menu of the + button. Undefined where nothing can be added. */
-	readonly menu?: MenuHand;
-	/** The clips of the Session under a held button. Undefined where they cannot be edited. */
-	readonly clipEdits?: ClipEdits;
 	/** A hand is on the surface. */
 	touched?(): void;
-	/** Shows the devices of the part in `column`. Without it a surface's lower buttons stop the parts. */
-	selectPart?(column: number): void;
-	/** The column of the part whose devices show. */
-	selectedPart?(): number | undefined;
-	/** A finger is on an encoder: the screen marks its control. */
-	finger?(index: number, on: boolean): void;
 }
 
 const number = (value: number) => value.toFixed(2);
-/** What a turn counts while Shift is held. */
-const FINE = 0.1;
-
-/** The first column of the frame with `column` in it, moved no further than it has to. */
-const inFrame = ({ column: first, columns }: Ring, column: number): number => Math.min(Math.max(first, column - columns + 1), column);
+/** How long the pad of a Drum Rack is white after a hit, in seconds. */
+const HIT = 0.12;
+const WHITE = '#ffffff';
 
 export class SurfaceController {
 	private ringNow: Ring;
 	private shift = false;
-	private readonly held = new Set<HoldKey>();
 	private readonly levels = new LevelControls();
 	private readonly turns = new ControlTurns();
-	private readonly notes: NoteHand;
-	private readonly devices: DeviceHand;
-	private readonly clips = new ClipPads();
-	/** The part that was selected last. */
-	private followed?: number | undefined;
+	/** When each pad of the Drum Rack was hit last. */
+	private readonly hits = new Map<number, number>();
 	/** What each light shows, by its place: only a change is sent. */
 	private readonly lit = new Map<string, string>();
 	private shownText = '';
@@ -139,8 +75,6 @@ export class SurfaceController {
 		this.host = host;
 		this.now = now;
 		this.ringNow = newRing(profile);
-		this.notes = new NoteHand(profile, now);
-		this.devices = new DeviceHand(host, this.held);
 	}
 
 	get ring(): Ring {
@@ -164,48 +98,40 @@ export class SurfaceController {
 	refresh(): void {
 		const session = this.host.session();
 		if (session) this.keepRing(session);
-		const lights = session ? this.withMenu(this.withRack(session, this.withPads(session, surfaceLights(session, this.ringNow, beatOf(session, this.now()))))) : this.withMenu([]);
+		const lights = session ? [...this.withPads(surfaceLights(session, this.ringNow, beatOf(session, this.now()))), ...this.rackLights()] : [];
 		const messages = lights.flatMap((light) => this.changed(light));
 		messages.push(...this.screen(session));
 		if (messages.length) this.send(messages);
 	}
 
-	/** While the pads are a part's, its lights in place of the Session's. */
-	private withPads({ position }: SurfaceSession, lights: Light[]): Light[] {
-		const { rack } = this.host;
-		const pads = rack && this.notes.lights(rack, position);
+	/** While the pads are a Drum Rack's, its lights in place of the Session's. */
+	private withPads(lights: Light[]): Light[] {
+		const pads = this.host.rack?.pads();
 		if (!pads) return lights;
-		const rate = rack.setGrid && this.notes.rate(rack);
-		const beside = rate === undefined ? undefined : STEP_RATES.map((one, row): Light => ({ target: { kind: 'scene', row }, color: { hex: '#ffffff', ...(one === rate ? {} : { dim: true }) } }));
-		return [...lights.filter(({ target }) => target.kind !== 'pad' && (!beside || target.kind !== 'scene')), ...(beside ?? []), ...pads];
+		const now = this.now();
+		return [...lights.filter((light) => light.target.kind !== 'pad'), ...drumLights(pads, this.profile, (pad) => now - (this.hits.get(pad) ?? -HIT) < HIT)];
 	}
 
-	/** The plain buttons, and the lights of the menu around the display while it is open. */
-	private withMenu(lights: Light[]): Light[] {
-		const { menu, rack } = this.host;
-		if (!menu || this.profile.levels !== 'encoders') return lights;
-		const on: Partial<Record<PlainButton, boolean>> = { notes: !!rack?.notes, session: !rack?.notes, record: !!rack?.recording, layout: this.notes.changed, ...rack?.lit?.() };
-		if (menu.open) on[menu.open.which] = true;
-		const buttons = (['add', 'swap', 'sets', 'save', 'undo', 'notes', 'session', 'record', 'layout', 'scale', 'length', 'new', 'double', 'capture'] as const).map((name): Light => ({ target: { kind: 'button', name }, color: { hex: name === 'record' ? '#ff0000' : '#ffffff', dim: !on[name] } }));
-		const own = menu.lights();
-		return [...(own.length ? lights.filter(({ target }) => target.kind !== 'device' && target.kind !== 'lower') : lights), ...own, ...buttons];
-	}
-
-	/** An encoder surface has the buttons around the display in place of a stop button for each part. */
-	private withRack(session: SurfaceSession, lights: Light[]): Light[] {
+	/** The buttons of the devices and the views: only an encoder surface has them. */
+	private rackLights(): Light[] {
 		const { rack } = this.host;
-		if (!rack || this.profile.levels !== 'encoders' || !this.host.selectPart) return lights;
-		const shown = { view: rack.devices(), front: rack.front, session, column: this.ringNow.column, selected: this.host.selectedPart?.(), held: this.held };
-		return [...lights.filter(({ target }) => target.kind !== 'stopColumn'), ...deviceLights(shown, lights)];
+		if (!rack || this.profile.levels !== 'encoders') return [];
+		const view = rack.devices();
+		const first = view ? deviceRow(view) : 0;
+		const lights: Light[] = Array.from({ length: PAGE }, (_, index) => {
+			const device = view?.devices[first + index];
+			return { target: { kind: 'device', index }, color: device && { hex: view?.color ?? WHITE, ...(first + index === view?.picked ? {} : { dim: true }) } };
+		});
+		for (const by of [-1, 1] as const) {
+			const more = view && (by < 0 ? view.page > 0 || view.picked > 0 : view.page < view.pages - 1 || view.picked < view.devices.length - 1);
+			lights.push({ target: { kind: 'page', by }, color: more || !view ? { hex: WHITE, dim: true } : undefined });
+		}
+		for (const name of ['devices', 'faders'] as const) lights.push({ target: { kind: 'view', view: name }, color: { hex: WHITE, ...(rack.front === name ? {} : { dim: true }) } });
+		return lights;
 	}
 
-	/** The frame keeps to the song, and goes to the part whose devices show when that is another one. */
 	private keepRing(session: SurfaceSession): void {
-		const size = { columns: session.parts.length, rows: session.rows.length };
-		const selected = this.host.selectedPart?.();
-		let ring = clampRing(this.ringNow, size);
-		if (selected !== undefined && selected !== this.followed) ring = clampRing({ ...ring, column: inFrame(ring, selected) }, size);
-		this.followed = selected;
+		const ring = clampRing(this.ringNow, { columns: session.parts.length, rows: session.rows.length });
 		if (ring === this.ringNow) return;
 		this.ringNow = ring;
 		this.host.ringMoved();
@@ -251,60 +177,33 @@ export class SurfaceController {
 			this.shift = action.on;
 			return;
 		}
-		if (action.type === 'hold' && !action.on) return this.letGo(action.key);
 		if (action.type === 'shown') return this.repaint();
 		const session = this.host.session();
-		// Before the song is asked for: Sets opens one.
-		if (this.host.menu?.act(action)) return this.refresh();
 		if (!session) return this.host.say('open a song first');
 		switch (action.type) {
 			case 'pad':
-			case 'release':
-			case 'pads':
-			case 'record':
-			case 'clip':
-			case 'layout':
-				return this.part(session, action);
+				if (this.drumPad(action.column, action.row)) return;
+				return this.pad(session, this.ringNow.column + action.column, this.ringNow.row + action.row);
 			case 'scene':
-				return this.beside(session, action.row);
+				return this.scene(session, this.ringNow.row + action.row);
 			case 'stopColumn':
 				return this.stopPart(session, this.ringNow.column + action.column);
 			case 'stopAll':
-				return this.shift ? this.stopAll(session) : undefined;
+				if (this.shift) session.parts.forEach((_, column) => columnNow(session, column).playing >= 0 && this.stopPart(session, column));
+				return;
 			case 'move':
-				// Octave up and down.
-				if (action.whole && action.rows && this.notes.shiftOctave(this.host.rack, -action.rows)) return this.refresh();
-				if (!action.whole && this.devices.arrow(action)) return this.refresh();
-				if (action.columns && this.notes.turnPage(this.host.rack, action.columns)) return this.refresh();
 				return this.move(session, action);
 			case 'transport':
 				return this.host.transport(action.action === 'toggle' ? (session.playing ? 'stop' : 'play') : action.action);
-			case 'undo':
-				return this.host.transport(this.shift ? 'redo' : 'undo');
-			case 'save':
-				return this.host.transport('save');
 			case 'fader':
 				return this.level(session, action);
 			case 'encoder':
-				return this.turn(session, this.shift ? { ...action, turn: action.turn * FINE } : action);
+				return this.control(action) ? undefined : this.level(session, action);
 			case 'pot':
 				return void this.control(action);
 			case 'device':
-				return this.devices.upper(action.index);
-			case 'jog':
-				return this.devices.wheel(action.by, this.shift);
-			case 'enter':
-				return this.devices.enter();
-			case 'back':
-				return this.devices.back();
-			case 'lower':
-				return this.lower(session, action.index);
-			case 'hold':
-				return this.hold(session, action);
-			case 'touch':
-				return this.finger(action);
+				return this.pickDevice(action.index);
 			case 'page':
-				if (this.notes.turnPage(this.host.rack, action.by)) return this.refresh();
 				if (this.host.rack?.devices()) return this.host.rack.page(action.by);
 				return this.move(session, { type: 'move', columns: action.by, rows: 0, whole: true });
 			case 'view':
@@ -312,74 +211,25 @@ export class SurfaceController {
 		}
 	}
 
-	/** What a hand does with the part in front: its pads, its clips and its take. */
-	private part(session: SurfaceSession, action: Extract<SurfaceAction, { type: 'pad' | 'release' | 'pads' | 'record' | 'clip' | 'layout' }>): void {
+	/** True while the pads are a Drum Rack's: then a pad plays its sound, or nothing. */
+	private drumPad(column: number, row: number): boolean {
 		const { rack } = this.host;
-		switch (action.type) {
-			case 'pad':
-				if (rack && this.notes.press(rack, action.column, action.row, this.held)) {
-					this.clips.use();
-					return this.refresh();
-				}
-				return this.pad(session, this.ringNow.column + action.column, this.ringNow.row + action.row);
-			case 'release':
-				return this.notes.release(rack, action.column, action.row);
-			case 'pads':
-				return rack?.setNotes?.(action.mode === 'notes');
-			case 'record':
-				return rack?.record?.();
-			case 'clip':
-				return rack?.clip?.(action.what);
-			case 'layout':
-				return this.notes.changeLayout(rack) ? this.refresh() : this.host.say('press Note first: Layout is for its pads');
+		const pads = rack?.pads();
+		if (!rack || !pads) return false;
+		const at = drumPadAt(column, row, this.profile);
+		const pad = at === undefined ? undefined : pads.pads[at];
+		if (pad) {
+			rack.hit(pad.sound);
+			this.hits.set(at!, this.now());
+			this.refresh();
 		}
+		return true;
 	}
 
-	private turn(session: SurfaceSession, action: Extract<SurfaceAction, { type: 'encoder' }>): void {
-		if (!this.control(action)) this.level(session, action);
-	}
-
-	/** A part, its stop with Stop Clip, a page of the open device, or a pad of the open Drum Rack. */
-	private lower(session: SurfaceSession, index: number): void {
-		const column = this.ringNow.column + index;
-		if (this.held.has('stop') || !this.host.selectPart) return this.stopPart(session, column);
-		if (this.devices.lower(index)) return;
-		if (session.parts[column]) this.host.selectPart(column);
-	}
-
-	private hold(session: SurfaceSession, { key }: Extract<SurfaceAction, { type: 'hold' }>): void {
-		this.held.add(key);
-		if (key === 'duplicate') this.clips.begin();
-		if (key === 'stop' && this.shift) this.stopAll(session);
-	}
-
-	/** Duplicate by itself is the clip in front once more: known when it is let go. */
-	private letGo(key: HoldKey): void {
-		this.held.delete(key);
-		if (key !== 'duplicate') return;
-		this.notes.endCopy();
-		if (this.clips.end()) this.host.rack?.clip?.('duplicate');
-	}
-
-	/** The button beside a row of pads: how long a step is while the pads show steps, else the scene. */
-	private beside(session: SurfaceSession, row: number): void {
-		const { rack } = this.host;
-		const rate = STEP_RATES[row];
-		if (rack?.setGrid && rate !== undefined && this.notes.rate(rack) !== undefined) {
-			rack.setGrid(rate);
-			return this.refresh();
-		}
-		this.scene(session, this.ringNow.row + row);
-	}
-
-	/** A finger on an encoder marks its control; with Delete it sets the control back. */
-	private finger({ index, on }: Extract<SurfaceAction, { type: 'touch' }>): void {
-		this.host.finger?.(index, on);
-		const { rack } = this.host;
-		const control = on && this.held.has('delete') ? rack?.devices()?.controls[index] : undefined;
-		if (!rack || !control) return;
-		if (control.fixed) this.host.say(`${control.label}: ${control.fixed}`);
-		else if (control.value !== control.def) rack.setControl(control, control.def);
+	private pickDevice(index: number): void {
+		const view = this.host.rack?.devices();
+		const device = view?.devices[deviceRow(view) + index];
+		if (device) this.host.rack?.pick(device.id);
 	}
 
 	/** An encoder or a pot on a control of the picked device. False while the levels are in front. */
@@ -402,16 +252,11 @@ export class SurfaceController {
 	private pad(session: SurfaceSession, column: number, row: number): void {
 		const part = session.parts[column];
 		if (!part || row >= session.rows.length) return;
-		if (this.host.clipEdits && this.clips.press(this.host.clipEdits, this.held, { column, row })) return;
 		const press = pressCell(session.cells[column]?.[row], row, session.playing ? columnNow(session, column) : undefined);
 		if (press === 'code') return this.host.say(`${part.name} is made by code: its clips cannot be launched`);
 		// As in Live, an empty slot stops its part.
 		if (press === 'empty' || press === 'stop') return this.stopPart(session, column, row);
 		this.host.launchPart(column, press, row);
-	}
-
-	private stopAll(session: SurfaceSession): void {
-		session.parts.forEach((_, column) => columnNow(session, column).playing >= 0 && this.stopPart(session, column));
 	}
 
 	private stopPart(session: SurfaceSession, column: number, row = 0): void {

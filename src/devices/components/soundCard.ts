@@ -2,7 +2,7 @@
 // per wave that writes its name in the code. A sample shows the start of its file. A sound with neither (a soundfont, a
 // firmware) shows its name alone.
 import { oneSound } from '../../shared/rack/sampler.ts';
-import { SYNTHS, soundTitle, type Synth, synthsOf, wavePoints } from '../../shared/rack/soundWave.ts';
+import { SYNTHS, type Synth, synthsOf, wavePoints } from '../../shared/rack/soundWave.ts';
 import { pulseWave } from '../../shared/rack/soundPictures.ts';
 import type { RackCard } from '../../shared/rack/types.ts';
 import { samplePeaks } from '../../shared/waveform.ts';
@@ -87,7 +87,7 @@ export function soundCard(card: RackCard, text: string | undefined, ctx: RackCon
 	const node = ctx.card(card);
 	const synths = synthsOf(text);
 	const title = node.querySelector(':scope > .card-head > .title');
-	const name = soundTitle(text);
+	const name = synths.length ? 'Oscillator' : 'Sound';
 	if (title) title.textContent = name;
 	callsLine(node, headLine({ ...card, title: name }));
 	// `RolandTR909_bd`: the sound of a machine, named whole.

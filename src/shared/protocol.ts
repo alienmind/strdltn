@@ -196,9 +196,8 @@ export type ToWebview =
 	 * One clip of the Session grid: part `chain` loops `section` from the next bar line, or stops there (nothing given).
 	 * A clip `clip` of a part in clip form loops its run `span` of the song, or plays from `solo`, code evaluated beside
 	 * the song when the clip has no run. `at`: the bar the engine page chose, for a silent webview that follows it.
-	 * `refresh`: the clip plays already and its code changed, `solo` takes the place of what plays.
 	 */
-	| ({ type: 'launchClip'; at?: number; refresh?: true } & ClipLaunch)
+	| ({ type: 'launchClip'; at?: number } & ClipLaunch)
 	/** The Arrangement view is open (`on`): sample what each part plays after every evaluation, and now if the last sampling is old. */
 	| { type: 'activity'; on: boolean }
 	/**

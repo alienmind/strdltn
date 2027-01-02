@@ -236,11 +236,6 @@
 				"title": "strdltn: Flash .fwsc firmware to M-VAVE FM-1 hardware (experimental)..."
 			},
 			{
-				"command": "strdltn.virtualSurface",
-				"title": "strdltn: Virtual Push",
-				"icon": "$(keyboard)"
-			},
-			{
 				"command": "strdltn.openSynthsGallery",
 				"title": "strdltn: Open Synths Gallery",
 				"icon": "$(layout-grid)"
@@ -901,19 +896,6 @@
 						"type": "boolean",
 						"default": true,
 						"description": "A Novation Launchkey MK3, Ableton Push 2 or Push 3 plugged into this computer plays the song in front. Turn it off to keep the device for another program. Its pads launch and stop the clips inside the frame drawn in the Clips view, and its faders or encoders move the gains of those parts. The Launchkey's knobs stay free for .knob(21) to .knob(28) in a song. A Push is used in its User mode. In VS Code it needs a local window on the desktop."
-					},
-					"strdltn.virtualSurface.skin": {
-						"type": "string",
-						"enum": [
-							"push",
-							"plain"
-						],
-						"enumDescriptions": [
-							"Drawn as a Push 3, with every button in its place.",
-							"Plain squares and buttons with their names, in the colors of the theme."
-						],
-						"default": "push",
-						"description": "How strdltn: Virtual Push looks. Both show what the display of a Push shows."
 					},
 					"strdltn.experimental.samplePrefetch": {
 						"type": "boolean",

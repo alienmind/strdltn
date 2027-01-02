@@ -5,30 +5,9 @@
 
 import type { SurfaceView } from './viewFront.ts';
 
-/** A button that changes what another control does while it is held. */
-export type HoldKey = 'mute' | 'solo' | 'delete' | 'stop' | 'select' | 'duplicate';
-
-/** The buttons that open a menu: what to add, what to play a part with in place of its sound, which song to play, its scale, and how long a new clip is. */
-export type MenuButton = 'add' | 'swap' | 'sets' | 'scale' | 'length';
-
-/** A clip of the part in front: an empty one, the same once more, what was just played written into it, or the clip twice as long. */
-export type ClipButton = 'new' | 'duplicate' | 'capture' | 'double';
-
-/** A button with a light and no other meaning to the rules of the lights. */
-export type PlainButton = MenuButton | Exclude<ClipButton, 'duplicate'> | 'save' | 'undo' | 'notes' | 'session' | 'record' | 'layout';
-
 /** What a hand did. Columns and rows count from the top left pad. */
 export type SurfaceAction =
 	| { type: 'pad'; column: number; row: number }
-	/** The pad was let go. */
-	| { type: 'release'; column: number; row: number }
-	/** What the pads are: the notes or drums of the part in front, or the clips. */
-	| { type: 'pads'; mode: 'notes' | 'session' }
-	/** The pads of Note mode laid out another way, and back. */
-	| { type: 'layout' }
-	| { type: 'clip'; what: ClipButton }
-	/** Arms the part in front, or ends its take. */
-	| { type: 'record' }
 	/** The launch button of a row of pads. */
 	| { type: 'scene'; row: number }
 	/** The stop button of a column. */
@@ -48,22 +27,10 @@ export type SurfaceAction =
 	| { type: 'pot'; index: number; position: number }
 	/** A button over the names of the devices. */
 	| { type: 'device'; index: number }
-	/** A button under the display: a part, or a page of the open device. */
-	| { type: 'lower'; index: number }
-	| { type: 'hold'; key: HoldKey; on: boolean }
-	/** A finger on an encoder, or off it. */
-	| { type: 'touch'; index: number; on: boolean }
 	/** The next or the previous controls of a device; while the levels are in front, the frame by its width. */
 	| { type: 'page'; by: 1 | -1 }
 	/** Brings a view to the front. */
 	| { type: 'view'; view: SurfaceView }
-	| { type: 'menu'; which: MenuButton }
-	/** The jog wheel: turned by steps, pressed, or pushed to the left. */
-	| { type: 'jog'; by: number }
-	| { type: 'enter' }
-	| { type: 'back' }
-	| { type: 'undo'; redo?: boolean }
-	| { type: 'save' }
 	/** The pads show the Session again (after a drum or a custom mode of the device): the lights have to be sent again. */
 	| { type: 'shown' };
 
@@ -76,11 +43,8 @@ export type LightTarget =
 	| { kind: 'stopColumn'; column: number }
 	| { kind: 'move'; direction: MoveDirection }
 	| { kind: 'device'; index: number }
-	| { kind: 'lower'; index: number }
-	| { kind: 'hold'; key: HoldKey }
 	| { kind: 'page'; by: 1 | -1 }
 	| { kind: 'view'; view: SurfaceView }
-	| { kind: 'button'; name: PlainButton }
 	| { kind: 'play' };
 
 /** The color of a light: a track color (`#rrggbb`) or one with a meaning, at full or low light. Undefined: off. */

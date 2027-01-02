@@ -1,5 +1,4 @@
 // The web editor as a user has it: every view, the files in the browser's storage, songs that play, and links.
-import { testPushOnly, testSurface } from './surface.test-page.mjs';
 import { testStrip } from './strip.test-page.mjs';
 import { deflateSync } from 'node:zlib';
 import { sleep, until } from './chrome.mjs';
@@ -188,8 +187,6 @@ export async function testTool(tab, base, check) {
 	await click('.visuals-note .plain');
 	check('the visuals can be turned on', await shows('on', `!document.querySelector('.visuals').classList.contains('off')`));
 
-	await testSurface(tab, { text, replaceText, shows, check, press });
-
 	// ---- the next visit
 	await sleep(600);
 	await start(base);
@@ -259,7 +256,6 @@ export async function testTool(tab, base, check) {
 	check('no error in the page', !tab.problems.length, tab.problems.slice(0, 3));
 	const noise = await js(`document.querySelector('.output').textContent.split('\\n').filter((line) => /\\berror\\b/i.test(line) && !line.includes('midi: refused')).slice(0, 5)`);
 	check('no error in the output', !noise.length, noise);
-	await testPushOnly(tab, base, { start, text, shows, check });
 }
 
 /** The bar at the left comes for the hand and goes again. Leaves it kept open: the other steps press its keys. */

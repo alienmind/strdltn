@@ -79,7 +79,6 @@ export class ClipLauncher {
 	/** A launch from the host: a section, a run of the song, a clip of its own, or (none of them) a stop. The bar it lands on. */
 	async launch(message: Extract<ToWebview, { type: 'launchClip' }>): Promise<number | undefined> {
 		const { chain, section, span, solo, clip } = message;
-		if (message.refresh) return this.renew(chain, clip, solo);
 		if (this.deps.follows?.() && message.at === undefined) return undefined;
 		let mode: ClipMode = { kind: 'stop' };
 		if (solo !== undefined) {
@@ -103,20 +102,6 @@ export class ClipLauncher {
 		this.prune();
 		this.deps.post({ type: 'clipLaunches', launches: [...this.views.values()] });
 		return at;
-	}
-
-	/** The clip that plays from code of its own was edited: its new pattern goes on where the old one is. Every engine does it for itself. */
-	private async renew(chain: string, clip: string | undefined, solo: string | undefined): Promise<undefined> {
-		const plays = () => {
-			const mode = this.views.get(chain)?.clip === clip ? this.states.get(chain)?.at(-1)?.mode : undefined;
-			return mode?.kind === 'alt' ? mode.id : undefined;
-		};
-		const id = plays();
-		if (id === undefined || solo === undefined) return undefined;
-		const pattern = await this.evaluate(chain, solo);
-		// Another launch can have come meanwhile.
-		if (pattern && plays() === id) this.alts.set(id, pattern);
-		return undefined;
 	}
 
 	/** The cycles the launches land on, those that landed too. */

@@ -169,15 +169,6 @@ const builds = [
 	},
 	{
 		...shared,
-		// The virtual Push in a tab. Its CSS lands in dist/surface.css.
-		entryPoints: ['src/surface/main.ts'],
-		outfile: 'dist/surface.js',
-		platform: 'browser',
-		format: 'iife',
-		target: 'es2022',
-	},
-	{
-		...shared,
 		// The First-Install Welcome Screen editor tab. Its CSS lands in dist/welcome.css.
 		entryPoints: ['src/welcome/main.ts'],
 		outfile: 'dist/welcome.js',

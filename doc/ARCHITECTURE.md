@@ -564,8 +564,7 @@ cables hung below the panel in every picture. The runner saves the place of the 
 
 **Logo and icons.** The Browser has no logo: its colors do not match the theme and it takes room. `doc/logo.jpg` stays for the README and `doc/ABOUT.md`.
 `media/logo.png` is the same picture with a transparent ground. The web page shows it while it starts, for at least 1.2 seconds
-(`started()` in `src/web/main.ts`), and the page that is a Push alone has it on its cover. The display of the virtual Push
-shows the logo of the real one's display for its first 4 seconds, or until a hand touches it.
+(`started()` in `src/web/main.ts`).
 
 Play and Stop in the editor's title are `media/play.svg` (green) and `media/stop.svg`
 (a red square), fixed colors, because a codicon (`$(play)`) is drawn in the theme's one
@@ -2402,7 +2401,7 @@ and read back as bypassed cards (`distort~0`), so the state lives in the code an
 a bypassed card's LED puts its calls back where the comment was. One edit each way, so one undo. Refused: a card whose
 code holds `*/`, the Source, Duck and Orbit. An LFO's `/*lfo VOL*/` is not calls, so it is not a card.
 
-**Take out.** The menu of a card's title, and Delete with the button of a device on a Push, take its calls out of the code (`rackRemoveEdits`, the message
+**Take out.** The menu of a card's title takes its calls out of the code (`rackRemoveEdits`, the message
 `rackBypass` with `remove`), each with the line it had for itself. What cannot be bypassed cannot be taken out.
 
 **Add effect.** `+ Add effect` lists the component cards and placed controls the part does not have, in superdough's order,
@@ -2412,8 +2411,8 @@ the part (`.dist(2).distvol(.4)`, `.delay(.3).delaytime(.25).delayfeedback(.4)`,
 low end of its range, `.leslie(0)`). With the reference loaded, a call it does not document is not offered, so a function
 upstream drops leaves the menu.
 
-The pattern functions of a family are listed under the family's title, the modulators, distortions and worklets under theirs
-(`RackAddable.group`). A function that needs an argument only the song knows (`pick`) is not offered.
+The menu has headings by category and group (`addGroups` in `src/shared/rack/addPlaces.ts`, one table of names in words). A family
+of pattern functions brings its group with it (`RackAddable.group`); what no table names is under More. A function that needs an argument only the song knows (`pick`) is not offered.
 
 **Coverage.** `standingOf` (`coverage.ts`) says for each function of `@strudel/reference` where the Rack shows it: a device, a
 picture of the notes, the source, a signal, "SuperDirt only", or no transformation of a part and why. `coverage.test.ts`
@@ -5220,17 +5219,11 @@ simulated device only.
 | `ring.ts`, `sessionPads.ts`, `levels.ts` | The frame, the light of each pad, faders with pickup and encoders |
 | `songSession.ts` | The Session and the levels of a song, from its lanes and its code |
 | `deviceControls.ts`, `drumPads.ts`, `viewFront.ts` | The devices of a part under the encoders, the pads of a Drum Rack, and which view the encoders follow |
-| `drumRows.ts` | The open Drum Rack: its pads under the display and the row of one on the encoders |
-| `menu.ts`, `menuHand.ts`, `addTree.ts` | The menu of the + and the Swap button: lists in lists, the controls that walk them, and what is in them |
-| `notePads.ts`, `loopPads.ts`, `noteHand.ts` | Note mode: the notes of a melody part, or the steps of a sound over its Drum Rack with its loop beside it |
 | `screen/` | What the screen of a Push shows (`view.ts`), its picture (`draw.ts`, `raster.ts`) and the sender (`sender.ts`) |
-| `deviceLights.ts` | The lights of a Push's buttons around its display |
 | `controller.ts`, `surfaces.ts` | One connected device on a `SurfaceHost`; all of them, as they are plugged in and out |
 | `midiPort.ts`, `webMidi.ts`, `simulator.ts` | The MIDI behind an interface: WebMIDI in a page, simulated devices |
 | `src/extension/surfaceMidi.ts`, `controlSurfaces.ts` | The MIDI of the extension host, and the `SurfaceHost` of the extension |
 | `src/extension/surfaceDevices.ts` | The Rack of the part in front as the encoders and pads see it |
-| `src/extension/surfaceMenu.ts`, `src/shared/addPart.ts` | What a choice of the menu writes into the song |
-| `pushFace.ts`, `src/surface/`, `src/extension/virtualSurface.ts` | The virtual Push: where each control of the front is, its page, and its tab |
 | `src/extension/surfaceScreen.ts`, `src/web/pushDisplay.ts` | When the screen shows what, and the USB device behind it on a page |
 | `src/arrangement/rings.ts` | The frames in the Session grid |
 
@@ -5258,21 +5251,13 @@ devices can blink by themselves, but only to a MIDI clock, so we do it.
 | Frame | 8 parts, 2 scenes | 8 parts, 8 scenes |
 | Move the frame | Scene up and down, Track left and right; with Shift by its size | Arrows; Page and Octave by its size |
 | Scenes | The two buttons right of the pads | The buttons right of the pads |
-| Stop a part | The buttons under the faders | Stop Clip and a button under the display |
-| Choose the part whose devices show | Click it | The buttons under the display |
+| Stop a part | The buttons under the faders | The buttons under the display |
 | Stop every part | Shift and Arm/Select | Shift and Stop Clip |
 | Gains | Faders 1 to 8, with pickup | The 8 encoders, while Faders is in front |
 | Controls of a device | The 8 pots, while Devices is in front | The 8 encoders, while Devices is in front |
 | Pick a device, more controls | Click its card | The buttons over the display; Page left and right |
-| Open a device, its pages, back | | The button of the picked device again; the buttons under the display; the first one over it |
-| A device on or off | | Mute and its button |
-| Turn finely; set back | | Shift and an encoder; Delete and a touch on it |
 | Change the view | | Device, Mix |
 | Play, stop | Play, Stop | Play |
-| Add a part, a device or an effect; another sound | | +; Swap |
-| Undo, redo | | Undo; Shift and Undo |
-| What the pads are | | Note, Session; Octave changes the octave of the notes |
-| Record into the part | | Record |
 | Left to the song | The 8 pots, CC 21 to 28 on channel 16, unless a device has them | Nothing |
 | Screen | The parts and scenes of the frame; a level while it moves | The picked device with its curve, or the levels |
 
@@ -5281,71 +5266,6 @@ Devices, the encoders are the first 8 controls of the picked device (`DevicePick
 of its card. A slider moves the sound at once; a plain number is written 300 ms after the last turn, so a turn is one
 edit. A control that follows a pattern does not turn, and the status bar says why. The pots of a Launchkey do the same,
 with pickup, but a pot the song has a `.knob(cc)` for stays with the song, and so do all while MIDI learn or MIDI map waits.
-
-**The devices of a Push** follow Live's Device view. A part is chosen under the display (`SurfaceHost.selectPart`), a device over it, and a
-second press opens that device: then its pages of 8 controls are under the display, each by the name of its first control, and
-the first button over it goes back. `DevicePicker` holds which device is picked, its page and whether it is open. All of it is
-view state: the code is only written by a turn, by Mute and a device (`rackBypass`, the power light of the card) and by Delete and a touch
-(the control's own default). Shift makes a turn count a tenth. The arrows move the frame also here, unlike in Live, because the pads stay on the clips.
-`deviceLights.ts` works out the lights of these buttons. Mute, Delete, Stop Clip and the touch of the encoders have the numbers of Ableton's manual for Push 2;
-that a Push 3 sends the same is expected, not tried.
-
-The cards are read only while the Devices view is in sight, or while a surface shows them (`ControlSurfaces.showsDevices`): with the
-view hidden its screen and its encoders would have the values from before the last edit.
-
-**The Drum Rack opened.** Its first press picks it and gives it the pads, the second opens it. Then the buttons under the display are its pads, 8 at a time
-(Page for the others), and the encoders are how the row of the picked pad plays: length, rate, direction, swing, and the Euclid ring as Hits, Over and Rotate
-(`rowControls`). The pad that was played last is picked. A turn is a `SequenceChange` as the Sequence card sends it (`rackStep`), written 300 ms after the hand rests.
-Hits comes first for a row without a hit, which is not in the string yet, and for steps set by hand that make no ring: the encoders that need one say so.
-A pad without a row gets one by a second press of its button; Delete takes a row out and Mute switches it (`.hush()`). Another device or part gives the pads back to the clips.
-
-**The menu of a Push.** `+` opens a list on the screen (`MenuHand`): Drums by maker, Instruments by family, the devices the part in
-front can take, samples, snippets, the favorites of the Browser and what was added last. The wheel or an encoder moves the mark,
-a press goes in or chooses, left goes back, and a button under the display is the entry over it: a list opens at once, a choice
-is marked first and taken by the second press. The screen has one row of eight entries where Live has three columns, because our page has one
-row of names over the buttons. A kit or an instrument is always a new part (`addPart`): silent, and with one clip over the whole song when the
-song has sections or clips, so a step or a take has a place. The devices are those of the Rack's own `+`, sorted for both by
-`src/shared/rack/addPlaces.ts`. Swap opens the kits or the instruments for the part in front and stays open. Preview is off
-until its button is pressed, as in Live, and plays what the play button of the Browser plays. Every choice goes through the writer of the Clips view
-or of the Rack, so it is one undo step. An installed FM-1 firmware is an instrument; its part comes with the line that loads it (`firmwareLoadEdit`).
-Swap follows what the encoders are on (`SurfaceDevices.swappable`): an effect gives its place to another device in one edit (`rackSwapEdits`, a pattern effect at the same place in the chain), a pad of an open Drum Rack another sample of its drum (`bd:3`), and
-anything else the sound of the part. The same drum of another machine is not offered: `.bank()` names one machine for the whole part. A control with named choices turns through them and is written as the menu of its card writes it (`rackText`).
-
-**The clip of the hand.** `src/extension/surfaceClips.ts` knows which clip of a part the pads edit, the keys play into and Record records: the one New or
-Duplicate made, else the one launched by hand, else the one that plays in the song. New adds an empty clip to the part's clips and Duplicate the text of the clip of
-the hand (`clipButtons.ts`), as the Session's own gesture does, so a part of one line gets its clips that way; with the song playing the clip is launched at once.
-Fixed Length is the number of bars of a new clip: `<~!4>` for a melody, and for drums the length of each row as its first hit is put in, up to 64 steps.
-The keys are kept by the part's clip editor, and with none open by a tab of it that draws nothing (`handTab.ts`), so Capture and a take work without
-an editor. A launched clip starts at its first bar where it landed, so the tab has that bar as its first (`ClipSpot`).
-
-A launched clip that the song does not play by itself sounds from code of its own (`soloClipCode`). After each evaluation of the song the host sends that
-code again with `refresh` (`launchedClips.ts`), and each engine puts the new pattern in the place of the old one without a launch, so a step is heard at once.
-
-Scale writes `const SCALE`, as Music Controls do. Chromatic is a layout of the pads only: each row a fourth above the one below, the notes outside the scale dark.
-
-**Note mode.** The Note button gives the pads to the part in front until Session takes them back; a click on the screen of the computer does
-not end it, unlike the pads of a Drum Rack taken by their title. A melody part has its notes on the pads in the song's `SCALE`, or in C major without one,
-each row three notes of the scale higher. A drum part has its Drum Rack at the bottom left and, in the four rows above, 32 steps of the
-sound played last. At the bottom right is its loop, 16 pads of 4 steps, so they are the longest row the Sequence takes (`MAX_LENGTH`, 64): a pad
-inside the loop shows its steps above, one after its end makes the row that long, and while another pad is held the loop ends with the pressed one.
-With Delete it ends before it. The length is that of the sound alone, as the Sequence card writes it, so a sound with no hit yet has none to set.
-Page and the left and right arrows turn the pages of steps when there are two; until a hand picks one the page follows the song (`StepPages`). Layout gives all 64 pads to the 16 sounds, four pads each. Live's third layout,
-16 velocities, is not built: a drum has no velocity in the string. Repeat and Accent are not built for the same reason, and because a tap is not exact to the clock. For a melody Layout goes to the clip as a grid of
-8 notes and 8 steps, then to the steps of the note played last in the upper four rows (`noteSteps.ts`) with 32 notes below.
-
-**Steps of another length.** The buttons beside the pads set how many steps of a cycle the pads show (`STEP_RATES`, 48 to 4; triplets leave two columns dark). It is view state. `gridRows.ts` shows a row on that grid (`cellsOf`) and a
-press works on the smallest grid that holds both the row's own steps and the shown ones (`editCell`), so looking loses nothing. Every change a pad makes names the sound and not the row (`{ sound, edit }` of `SequenceChange`) and goes
-to the clip of the hand: the card can be a moment behind the code, in VS Code more than on the web, and a change by row went to the clip before or to no row at all.
-
-**A finger on a step.** An empty step comes on at once; one that is there goes out when the finger leaves it within half a second and no encoder was turned (`StepHold`). Meanwhile the encoders are the step's (`SurfaceHeldStep`, `stepControls.ts`),
-written when the hand rests, and the screen shows them after 200 ms, so a tap does not make it blink.
-
-**Held buttons.** `drumPads.ts` has the colors of the pads. Mute, Solo, Delete, Select and Duplicate with a pad of the Drum Rack are in `NoteHand`, with a pad of the Session in `ClipPads` and `surfaceSession.ts`, which writes the gestures of the
-Session's own keys. Duplicate is the clip in front once more only when it is let go with no pad pressed. Double writes the steps of drums twice. A melody of two equal halves is the same string as one half, so there it only shows twice the bars, and the string
-gets longer with the first change in the new half. A note is a key of the part's clip editor (`ClipHand`), so a take hears it; Record arms the take as the A button of the part does.
-
-The numbers of +, Swap, Record, the wheel and the D-pad are those DrivenByMoss uses for Push 3; they are not in Ableton's manual and were not
-tried on the device. On a Push 2 Add Device and Add Track both open the menu.
 
 **The pads of a Drum Rack.** A click on the title of the Drum Rack gives the pads to its sounds: the 4 x 4 pads at the bottom left of
 a Push, both halves of a Launchkey. A hit is a tap as on the screen ("Pads played by hand"): heard at once, recorded while the part
@@ -5377,30 +5297,6 @@ a message in 9 to 11 ms, a page over WebMIDI in Chrome 159 in 1.4 ms; and two pr
 a song without sound; it has a simulated Launchkey and Push too. Chrome asks the user for MIDI and refuses without an
 answer. SysEx is part of the same request: a Push needs it for User mode, a Launchkey only for its screen. A webview of
 VS Code has no MIDI, so there the extension host is the only way.
-
-**The virtual Push.** The command `strdltn.virtualSurface` opens a tab with a Push drawn on it. The host plugs a `SimulatedPush` in
-for as long as the tab is open, with a `Surfaces` of its own, so a real device can be connected beside it. The page knows nothing of
-songs: it sends the MIDI bytes that the real button, pad or encoder sends, and gets messages, each only when it changed, looked at every 50 ms:
-the skin, the lights (pads and buttons as the device has them) and the screen as a `ScreenView`. `screenImage` (`screen/draw.ts`) draws that view
-on a canvas with the code that draws for the USB display, so both show the same picture. `strdltn.virtualSurface.skin` picks the skin:
-`push` is an SVG made from the plan in `pushFace.ts` (each button by its CC number, in the units of the front), `plain` is a grid of HTML buttons. A skin is
-a function that mounts itself and gives back `lights` and `screen` (`src/surface/skin.ts`). A mouse has one pointer, so a right click keeps a button down
-until the next right click: Mute, Shift and Delete need a second hand.
-
-**The rows beside it.** The drawn Push is almost square, so a wide or an upright page has space left. `sideLayout` (`src/shared/surfaceSides.ts`) gives it to
-two sides, left and right or above and below, of at least 90 px: the Push gives up at most a tenth of its size for them, and with less room there are none.
-`src/surface/sides.ts` draws a row per part on both: its level with the meter under it, and the peaks of the last seconds. The message `parts` has the names,
-colors and levels, as the other messages on change; `peaks` goes out with each `scopes` of the engine, about 20 times a second. The page answers with `level`
-and `pick`, which do what an encoder in the mix and the button under the display do (`ControlSurfaces.setLevel`, `selectPart`). While the tab is open the engine
-meters every part, not only those whose strips are in sight (`metersWanted`).
-
-**A page that is a Push alone.** `src/web/pushOnly.ts`, at an address that starts with `push.` or with `?push` (`pushOnlyAddress.ts`): the same web page with
-the view of the virtual Push in a layer over it. The host runs `strdltn.virtualSurface` when it is ready, and the page puts that view in the layer, not in the tabs, so it stays in
-front whichever song opens. The Devices and the Faders are behind the layer: the page still tells the host that they are in sight, because the display reads what they show. The page starts with a cover: full
-screen, sound and the wake lock (`navigator.wakeLock`) each wait for a tap. On a page that is higher than wide `Tabs.lendSong` moves the one page of the songs from its tab
-into the layer, over the Push, and back when the page is turned or the editor is shown. The Push key of the rail, and of a phone's More list, makes the same layer over the editor
-(`openPush` in `src/web/main.ts`): without the cover, as the click is the tap it waits for, and its Editor button closes the tab of the virtual Push, which takes the device out. The Sets button (CC 80) opens the menu of songs (`songTree`), Save (CC 82) is `strdltn.surface.save`; both
-numbers are those of DrivenByMoss, expected and not seen on the device.
 
 `pnpm surface:probe` tries a device with neither: it lights a test picture and prints each control as the profile reads it.
 

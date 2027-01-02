@@ -1,5 +1,5 @@
 // Where a device that can be added is found: a category, a group in it and a name in words. A part takes about 130
-// functions, more than a list can show. The + of the Rack and the menu of a Push read this one table. A family of pattern
+// functions, more than a list can show. The + of the Rack reads this table. A family of pattern
 // functions (movers.ts, FAMILIES) gives its functions their group, so only the rest is named one by one.
 import type { RackAddable } from './types.ts';
 

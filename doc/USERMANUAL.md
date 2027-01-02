@@ -699,42 +699,8 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
 - **Encoders** (Push) and **knobs** (Launchkey) follow the view you used last: the levels of the parts with the Faders, the knobs of the
   picked device with the Devices. On Push, Mix and Device change the view, the buttons over the display pick a device, and Page left and
   right show its next controls. A knob of the Launchkey that a song uses with `.knob(21)` to `.knob(28)` stays with the song.
-- **Devices on a Push** work as in Live. The buttons under the display choose a part, those over it a device. Press the same device again
-  to open it: the buttons under the display are then its pages, and the first one over it goes back. The wheel does the same: turn it to pick a device, press it to open, push it left to go back. With **Shift** the wheel moves a pattern effect before or after its neighbor; the other devices have their place in the sound. Hold **Mute** and press a device to switch it
-  off or on. Hold **Shift** to turn finely. Hold **Delete** and touch an encoder to set its control back, or press a device to take it out of the part. Hold **Stop Clip** and press a button under
-  the display to stop that part; Shift and Stop Clip stops them all.
 - **Drum pads.** Click the title Drum Rack in the Devices: the pads play its sounds. The red arrow of the card keeps what you played. A click elsewhere gives them back to the clips.
-- **Drum Rack on a Push.** Its button gives the pads to the drums; once more opens it. The buttons under the display are then its sounds, and the encoders set the row of the
-  chosen one: how long it is, its rate, direction and swing, and how many hits it spreads over how many steps. Press a grey sound twice to add it. Hold **Delete** and press a sound to
-  take it out, **Mute** to silence it, **Solo** to hear it alone. The wheel and the arrows go from sound to sound.
-- **Pads of the drums.** The 16 pads at the bottom left are the sounds, the first one at the bottom left. A pad has the color of the part when its sound has steps, a low one when it has none. It is green when it plays, white when its steps are
-  above, blue when it is alone and a low white when it is silent. Hold **Mute** or **Solo** and press a pad for that sound, **Delete** to take its steps out, **Select** to see its steps without playing it. Hold **Duplicate**, press a pad
-  and then another: the second gets the steps of the first.
-- **Add with a Push.** **+** opens a menu on its screen: a drum kit, an instrument, an effect or device for the part in front, a sample or a snippet. Turn the
-  wheel or an encoder to move, press the wheel to go in or to choose, push it left to go back. The buttons under the display pick what is over them. A kit or
-  an instrument becomes a new part. **Preview** lets you hear a sound before you take it. **Swap** gives the part in front another kit or sound, and stays open so you can try several. With an effect picked it puts another device in its place, and in an open Drum Rack another sample of the sound you picked.
-  The FM-1 firmwares you installed are under Instruments, FM-1.
-- **Play notes on a Push.** **Note** turns the pads into the notes of the part in front, in the scale of the song, or into its drums with the steps of the last
-  one you played above them. The 16 pads at the bottom right are the loop of that sound, 4 steps each: press one after the end to make it longer, hold one and press another to end it there,
-  or hold **Delete** and press one to end it before that pad. A longer loop than 32 steps shows the part you press; the left and right arrows do the same. **Layout** gives all pads to the drums, and back.
-  On a melody **Layout** goes from the 64 notes to a grid of the clip, a row for each note and a column for each step, and then to 32 notes with the steps of the last one you played above them. Press a step to put the note there or take it out.
-  While pads are steps, the buttons right of them set how long a step is, from 1/32 triplets at the top to quarters; the lit one again goes back. The steps follow the song until you pick a page with **Page** or the loop pads.
-  Keep a finger on a step and turn an encoder: **Chance** for a drum, **Length**, **Velocity** and **Chance** for a note.
-  **Octave** moves the notes up and down. **Session** brings the clips back. **Record** records into the part. **Undo** takes back the last change; with Shift it puts it back.
-- **Clips from a Push.** **New** makes an empty clip in the part in front and, while the song plays, starts it at the next bar: what you play and put in goes there. **Fixed Length** sets how many bars a new clip has.
-  **Duplicate** makes the same clip once more and goes on with it. **Double** makes it twice as long, its drum steps once more.
-  With the clips on the pads, hold **Delete** and press one to take it out, **Duplicate** and press one and then another to copy it, or **Select** to work on one without playing it. **Capture** lights when you played something that is not written: press it to keep the last bars. **Scale** sets the key and scale of the song, or puts
-  every note on the pads (Chromatic).
-- **No Push?** The command **strdltn: Virtual Push** opens one in a tab, with its screen. Click its buttons and pads, drag an encoder up or down or turn the mouse wheel over it.
-  Right-click a button to keep it held, such as Mute, Shift or Delete, and again to let it go. The setting `strdltn.virtualSurface.skin` changes it to plain buttons with names.
-  Where the page has space left beside or above the Push, it shows a row for each part: drag a row sideways for its level, tap it to pick the part. The other side shows what each part played in the last seconds.
-- **Push alone, on a tablet.** [push.strdltn.com](https://push.strdltn.com) is the web version as a Push and nothing else, in full screen after the first tap. **Sets** (the first button at the top left) makes a new song or
-  opens one of yours, a demo or an example; **Save** keeps a demo you changed as a song of yours. **Editor** shows the code and all other views, and **Push** there goes back.
-  Hold the tablet upright and the code is above the Push, which takes the whole width. Its songs are kept in
-  that browser for that address, apart from those of livecode.strdltn.com; to move them use **Download all** in Files. Any address of the web version does the same with `?push` at its end.
-- **Push over the editor.** The **Push** key in the bar at the left of the web version (on a phone: **More**, then **Push**) puts the same page over the song that is open. On a touch screen it fills the screen.
-  **Editor** goes back to the song and its code.
-- **Push's screen** shows the menu, the picked device or the levels. In VS Code it needs nothing. On the web it works in Chrome and Edge: click
+- **Push's screen** shows the picked device or the levels. In VS Code it needs nothing. On the web it works in Chrome and Edge: click
   "Push screen" in the status line once and pick the device.
 
 ## 8. The Devices panel
@@ -1105,7 +1071,7 @@ this manual. From the project's source, `pnpm web` builds it and serves it at ht
 - **Sounds that are not in the link.** Your own samples, firmwares and MIDI parts stay with you. Share lists each with the parts and
   lines that use it (a click goes there) and asks what plays instead: a synth, a sound you type, or the part muted. Your song is not
   changed.
-- **What we count.** On livecode.strdltn.com, play.strdltn.com and push.strdltn.com, that the page was opened, with
+- **What we count.** On livecode.strdltn.com and play.strdltn.com, that the page was opened, with
   [GoatCounter](https://www.goatcounter.com/help/privacy) and without cookies. For a song from a link we also count a short code made
   from it, to see how often a track is opened. The song itself is not sent. A copy of the page on another server counts nothing.
 - **Only in VS Code:** the native editor and its stage, plugins on the master, Run Native and flashing for the FM-1, copies of

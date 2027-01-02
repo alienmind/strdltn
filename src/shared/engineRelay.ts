@@ -50,7 +50,7 @@ function readLaunchClip(m: Record<string, unknown>): ToPage | undefined {
 	if (m.clip !== undefined) launch.clip = m.clip as string;
 	if (m.solo !== undefined) launch.solo = m.solo as string;
 	if (m.span !== undefined) launch.span = m.span as ClipLaunch['span'];
-	return { type: 'launchClip', ...launch, ...(m.refresh === true ? { refresh: true } : {}) };
+	return { type: 'launchClip', ...launch };
 }
 
 function readMidiToPage(m: Record<string, unknown>): ToPage | undefined {

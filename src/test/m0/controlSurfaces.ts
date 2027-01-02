@@ -2,7 +2,6 @@
 // of the devices (src/shared/controlSurface/simulator.ts), and everything after them is the extension as it runs.
 import * as vscode from 'vscode';
 import { must } from '../../shared/must';
-import type { SimulatedSurface } from '../../shared/controlSurface/simulator';
 import type { Ctx } from './context';
 import { gesture } from './gesture';
 
@@ -22,15 +21,6 @@ const PAGE_DOWN = 54;
 const FIRST_DEVICE = 102;
 const DEVICE_VIEW = 110;
 const MIX_VIEW = 112;
-/** The first button under the display, and Mute. */
-const FIRST_PART = 20;
-const MUTE = 60;
-const DELETE = 118;
-/** The plus, the wheel's press, Undo, Note and Session of a Push 3. */
-const [ADD, JOG_PRESS, UNDO, NOTE, SESSION] = [32, 94, 119, 50, 51];
-const [NEW_CLIP, DUPLICATE, SCALE] = [87, 88, 58];
-/** The fifth button beside the pads: twelve steps of a cycle. */
-const TRIPLETS = 39;
 
 export async function runControlSurfaces(t: Ctx): Promise<void> {
 	const { api, steps, demo, save } = t;
@@ -45,9 +35,6 @@ export async function runControlSurfaces(t: Ctx): Promise<void> {
 		results.faders = await faders(t);
 		results.push = await pushGrid(t);
 		results.devices = await pushDevices(t);
-		results.added = await pushAdds(t);
-		results.clips = await pushClips(t);
-		await virtualPush(t);
 	} catch (error) {
 		results.error = String(error);
 	} finally {
@@ -159,154 +146,6 @@ async function pushGrid(t: Ctx): Promise<unknown> {
 	return { lights: device.pads(), before, level: level() };
 }
 
-/** A device opened and left, switched off and on, and another part chosen, all from the buttons around the display. */
-async function pushOpens(t: Ctx, device: SimulatedSurface): Promise<void> {
-	const { api, until, expectTrue, demo } = t;
-	const state = () => api.surfaceState();
-	const title = () => {
-		const { screen } = state();
-		return screen.kind === 'page' ? screen.title : undefined;
-	};
-	api.surfaceHand(device.button(FIRST_DEVICE + 1));
-	expectTrue('CS13', 'a second press opens the device', await until(() => !!title()?.startsWith('growl: '), 2000));
-	api.surfaceHand(device.button(FIRST_DEVICE));
-	expectTrue('CS13', 'the first button goes back to the devices', await until(() => !title(), 2000));
-
-	const before = await t.textLf(demo);
-	const { screen } = state();
-	const filter = screen.kind === 'page' ? screen.names.findIndex((name) => /low-pass/i.test(name?.text ?? '')) : -1;
-	const power = () => api.surfaceHand([...device.hold(MUTE, true), ...device.button(FIRST_DEVICE + filter), ...device.hold(MUTE, false)]);
-	power();
-	expectTrue('CS14', 'Mute and a device puts its calls in a comment', await until(async () => (await t.textLf(demo)) !== before, 4000));
-	await until(() => {
-		const now = state().screen;
-		return now.kind === 'page' && !!now.names[filter]?.off;
-	}, 3000);
-	power();
-	// The same calls, though a line can break at another place.
-	const calls = (text: string) => text.replace(/\s+/g, '');
-	expectTrue('CS14', 'and takes them out again', await until(async () => calls(await t.textLf(demo)) === calls(before), 4000));
-
-	api.surfaceHand(device.button(FIRST_PART));
-	expectTrue('CS15', 'a button under the display shows the devices of its part', await until(() => state().device?.part === 'kick', 3000));
-}
-
-/** A drum part from nothing on a Push: its kit from the menu, a step, and both taken back by Undo. */
-async function pushAdds(t: Ctx): Promise<unknown> {
-	const { api, until, expect, expectTrue } = t;
-	const device = must(api.surfaceSimulate('push'), 'the simulated Push');
-	const hand = (messages: number[][]) => api.surfaceHand(messages);
-	await until(() => device.taken, 3000);
-	const before = await t.text(t.demo);
-	const drumParts = (text: string) => text.split(/\$drums\d*: s\(/).length;
-	const title = () => {
-		const { screen } = api.surfaceState();
-		return screen.kind === 'page' ? screen.title : undefined;
-	};
-	hand(device.button(ADD));
-	expect('CS20', 'the plus opens the menu on the screen', title(), 'Add');
-	await t.shot('surface-push-add');
-	hand(device.button(JOG_PRESS));
-	expect('CS20', 'the wheel goes into Drums', title(), 'Add > Drums');
-	hand(device.button(JOG_PRESS));
-	expectTrue('CS20', 'the kit is a new part of the song', await until(async () => drumParts(await t.text(t.demo)) > drumParts(before), 5000));
-	expectTrue('CS20', 'the pads are its sounds', await until(() => !!api.surfaceState().pads?.length, 5000));
-	const added = await t.text(t.demo);
-	hand([...device.button(NOTE), ...device.press(0, 0)]);
-	expectTrue('CS21', 'a pad of the upper half writes a step', await until(async () => (await t.text(t.demo)) !== added, 5000));
-	const stepped = await t.text(t.demo);
-	hand([...device.hold(DELETE, true), ...device.press(6, 4), ...device.hold(DELETE, false)]);
-	expectTrue('CS23', 'Delete and a pad of the loop end the loop of the sound there', await until(async () => (await t.text(t.demo)) !== stepped, 5000));
-	const played = await t.text(t.demo);
-	hand(device.button(SESSION));
-	expectTrue('CS21', 'Session gives the pads back to the clips', await until(() => !api.surfaceState().pads, 3000));
-	hand(device.button(UNDO));
-	expectTrue('CS21', 'Undo takes the last edit back', await until(async () => (await t.text(t.demo)) !== played, 5000));
-	return { lines: played.split('\n').slice(-6) };
-}
-
-/** A new clip on a Push that plays at once, steps in it, the same clip once more, and the scale of the song. */
-async function pushClips(t: Ctx): Promise<unknown> {
-	const { api, until, expectTrue, demo } = t;
-	const device = must(api.surfaceSimulate('push'), 'the simulated Push');
-	const hand = (messages: number[][]) => api.surfaceHand(messages);
-	await until(() => device.taken, 3000);
-	const has = (pattern: RegExp) => until(async () => pattern.test(await t.textLf(demo)), 5000);
-	const launched = (clip: string) => until(() => api.arrangement().launches.some((launch) => launch.chain === '$kick' && launch.clip === clip), 5000);
-	hand([...device.button(DEVICE_VIEW), ...device.button(FIRST_PART)]);
-	await until(() => api.surfaceState().device?.part === 'kick', 3000);
-	hand(device.button(NEW_CLIP));
-	expectTrue('CS24', 'New puts an empty clip in the part', await has(/Main: "bd\*4",\s+B: "~"/));
-	expectTrue('CS24', 'and it plays from the next bar', await launched('B'));
-	await until(() => api.surfaceState().device?.part === 'kick', 3000);
-	hand(device.button(NOTE));
-	expectTrue('CS24', 'an empty clip has the sounds of the part on its pads', await until(() => api.surfaceState().pads?.[0] === 'bd', 3000));
-	hand([...device.press(0, 7), ...device.press(0, 0)]);
-	expectTrue('CS24', 'the steps go into the new clip, the other stays', await has(/Main: "bd\*4",\s+B: "[^"~]*bd/));
-	hand(device.button(DUPLICATE));
-	expectTrue('CS25', 'Duplicate makes the same clip once more', await has(/B: ("[^"]*bd[^"]*"),\s+C: \1/));
-	expectTrue('CS25', 'and plays it', await launched('C'));
-	await pushSteps(t, device, hand);
-	const lines = (await t.textLf(demo)).split('\n').filter((line) => /KICK|Main|^\s+[B-E]:|\$kick/.test(line));
-	hand([...device.button(SESSION), ...device.button(SCALE), ...device.button(JOG_PRESS), ...device.level(0, 10), ...device.button(JOG_PRESS)]);
-	expectTrue('CS26', 'Scale writes the key of the song', await has(/^const SCALE = "c#:major"/m));
-	return { lines };
-}
-
-/** In the clip that was just made: a step under a finger and an encoder, steps of another length, and a pad with Mute. */
-async function pushSteps({ api, until, expectTrue, demo, textLf }: Ctx, device: SimulatedSurface, hand: (messages: number[][]) => void): Promise<void> {
-	const has = (pattern: RegExp) => until(async () => pattern.test(await textLf(demo)), 5000);
-	const text = await textLf(demo);
-	const [down = [], up = []] = device.press(0, 0);
-	hand([down, ...device.level(0, 127 - 20)]);
-	expectTrue('CS27', 'a finger on a step puts its chance on the encoders', await until(() => api.surfaceState().device?.controls[0]?.label === 'Chance', 3000));
-	hand([up]);
-	expectTrue('CS27', 'and a turn writes it', await has(/C: "[^"]*bd\?/));
-	hand([...device.button(TRIPLETS), ...device.press(1, 0)]);
-	expectTrue('CS28', 'the buttons beside the pads set how long a step is', await until(async () => (await textLf(demo)) !== text, 5000));
-	hand([...device.hold(MUTE, true), ...device.press(0, 7), ...device.hold(MUTE, false)]);
-	expectTrue('CS29', 'Mute and a pad silence its sound', await has(/C: [^\n]*hush/));
-}
-
-/** The tab with a Push drawn on it is a device of its own, as long as it is open. */
-async function virtualPush({ api, until, expectTrue, shot }: Ctx): Promise<void> {
-	const before = api.surfaceState().names.length;
-	await vscode.commands.executeCommand('strdltn.virtualSurface');
-	expectTrue('CS22', 'the virtual Push is one more device', await until(() => api.surfaceState().names.length === before + 1, 5000));
-	// Nothing reports that the page has drawn.
-	await new Promise((done) => setTimeout(done, 1500));
-	await shot('surface-virtual-push');
-	const tab = vscode.window.tabGroups.all.flatMap((group) => group.tabs).find(({ label }) => label === 'strdltn::Virtual Push');
-	if (tab) await vscode.window.tabGroups.close(tab);
-	expectTrue('CS22', 'and goes with its tab', !!tab && (await until(() => api.surfaceState().names.length === before, 3000)));
-}
-
-/** The Drum Rack of the part in front opened from a Push: a row turned, and back. */
-async function pushDrumRack(t: Ctx, device: SimulatedSurface): Promise<void> {
-	const { api, until, expectTrue, demo } = t;
-	const page = () => {
-		const { screen } = api.surfaceState();
-		return screen.kind === 'page' ? screen : undefined;
-	};
-	// The click on its title picked it: a press would open it at once.
-	api.surfaceHand(device.button(FIRST_DEVICE + 1));
-	await until(() => !!page()?.names[1]?.on, 3000);
-	api.surfaceHand(device.button(FIRST_DEVICE));
-	expectTrue('CS16', 'the Drum Rack is picked and the pads are its sounds', await until(() => !!page()?.names[0]?.on && !!api.surfaceState().pads?.includes('hh'), 3000));
-	api.surfaceHand(device.button(FIRST_DEVICE));
-	expectTrue('CS16', 'a second press opens it, with the row of a sound on the encoders', await until(() => !!page()?.title?.includes('Drum Rack: ') && page()?.cells[0]?.name === 'Length', 3000));
-	await t.shot('surface-drum-rack');
-	const before = await t.textLf(demo);
-	api.surfaceHand(device.level(3, 21));
-	expectTrue('CS16', 'an encoder gives the row a swing in the code', await until(async () => (await t.textLf(demo)) !== before && (await t.textLf(demo)).includes('.swingBy('), 4000));
-	expectTrue('CS16', 'the page stays open and the pads stay its sounds', !!page()?.title && !!api.surfaceState().pads);
-	// Turned all the way back: the row plays straight again.
-	api.surfaceHand(device.level(3, 64));
-	expectTrue('CS16', 'turned back the swing is gone', await until(async () => !(await t.textLf(demo)).includes('.swingBy('), 4000));
-	api.surfaceHand(device.button(FIRST_DEVICE));
-	expectTrue('CS16', 'the first button goes back to the devices', await until(() => !page()?.title, 2000));
-}
-
 /** The encoders on the devices of a part, and the pads on a Drum Rack. */
 async function pushDevices(t: Ctx): Promise<unknown> {
 	const { api, until, expect, expectTrue, demo } = t;
@@ -322,7 +161,6 @@ async function pushDevices(t: Ctx): Promise<unknown> {
 	expectTrue('CS10', 'a button over the display picks the next device', await until(() => state().device?.title !== before?.title, 2000));
 	expect('CS11', 'the screen has the names of the devices', state().screen.kind, 'page');
 	await t.shot('surface-devices');
-	await pushOpens(t, device);
 
 	expectTrue('CS12', 'the Rack of the hats is there', await t.rackShow(demo, '$hh'));
 	const title = '.rack-card.drum-rack > .card-head > .title';
@@ -333,7 +171,6 @@ async function pushDevices(t: Ctx): Promise<unknown> {
 	await t.shot('surface-drum-pads');
 	await gesture(t, title, [{ click: true }]);
 	expectTrue('CS12', 'a second click gives the pads back to the Session', await until(() => !state().pads, 3000));
-	await pushDrumRack(t, device);
 	api.surfaceHand(device.button(MIX_VIEW));
 	expectTrue('CS10', 'Mix gives the encoders back to the levels', await until(() => !state().device, 3000));
 	return { before, pads };

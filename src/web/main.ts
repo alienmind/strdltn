@@ -6,7 +6,6 @@ import './theme.css';
 import './page.css';
 import './neonKey.css';
 import './phone.css';
-import './pushOnly.css';
 import { closePages } from './dialog';
 import { el } from '../ui/dom';
 import { showMenuUnder } from '../ui/menu';
@@ -31,8 +30,6 @@ import { Rail, type RailKey } from './rail';
 import { redraw } from './redraw';
 import { openSettings } from './settingsDialog';
 import { openShare } from './shareDialog';
-import { PushOnly } from './pushOnly';
-import { isPushOnly } from './pushOnlyAddress';
 import { PushDisplay } from './pushDisplay';
 import { StatusBar } from './statusBar';
 import { Tabs } from './tabs';
@@ -44,9 +41,6 @@ const BROWSER = 'strdltn.browser';
 /** From the start of the page, and the fade after it (page.css). */
 const LOGO_MS = 1200;
 const FADE_MS = 400;
-const PUSH_COMMAND = 'strdltn.virtualSurface';
-/** The view that command opens. */
-const PUSH_VIEW = 'strdltn.virtualSurface';
 const CODE_KEYS = /^strdltn\.(editor\.|view\.(back|forward)$)/;
 const PANEL: readonly DockView[] = ['strdltn.devices', 'strdltn.mixer', 'strdltn.visuals', 'output'];
 /** The context keys that are true while a view is in a tab of its own. */
@@ -77,8 +71,6 @@ class WebEditor {
 	/** The tab in front. */
 	private front: number | undefined;
 	private phone: Phone | undefined;
-	/** The Push over the whole page: from the start at its own address, else once its button was pressed. */
-	private pushOnly = isPushOnly(location) ? this.pushPage(true) : undefined;
 	private readonly back = new Back(() => this.frame.small, () => this.shownPart);
 
 	start(): void {
@@ -112,7 +104,6 @@ class WebEditor {
 			this.started();
 			// The host registers its views in the same turn, so they are there when this arrives.
 			this.arranged();
-			if (this.pushOnly) this.host.run(PUSH_COMMAND);
 			void this.app.keepFiles();
 		});
 		host.on('failed', ({ message }) => this.failed(message));
@@ -154,17 +145,11 @@ class WebEditor {
 	}
 
 	private place(mounted: Parameters<Tabs['place']>[0], root: HTMLElement): void {
-		if (this.pushOnly?.active && mounted.view === PUSH_VIEW) {
-			this.pushOnly.show(root);
-			this.views.setShown(root, true);
-			return;
-		}
 		// The Devices or the Faders in a tab of their own come as a panel.
 		const view = mounted.place === 'view' ? dockViewOf(mounted.view) : undefined;
 		if (view) this.frame.pane(view).replaceChildren(root);
 		else this.tabs.place(mounted, root);
 		if (mounted.place === 'song') {
-			this.pushOnly?.arrange();
 			this.visuals.watch(root);
 			this.besideShown = '';
 			this.stripShown = undefined;
@@ -190,30 +175,11 @@ class WebEditor {
 		// A server that asks for a sign-in says where the way out is.
 		const out = document.querySelector<HTMLMetaElement>('meta[name=sign-out]')?.content;
 		return [
-			{ key: 'push', icon: 'layout-grid', label: 'Push: the song on a virtual Push, over the whole page', run: () => this.openPush() },
 			{ key: 'share', icon: 'share', label: 'Share the song as a link', run: () => void this.share() },
 			{ key: 'manual', icon: 'text', label: 'Manual', run: () => this.host.post({ type: 'file', request: { action: 'open', path: 'help/USERMANUAL.md' } }) },
 			{ key: 'settings', icon: 'gear', label: 'Settings', run: () => this.settings() },
 			...(out ? [{ key: 'sign-out' as const, icon: 'sign-out', label: 'Sign out', run: () => location.assign(out) }] : []),
 		];
-	}
-
-	private pushPage(always: boolean): PushOnly {
-		const changed = (on: boolean) => {
-			// The button of the editor's page takes the Push away again: it would go on to draw in a tab nobody looks at.
-			if (!on && !always) this.tabs.closeView(this.views.named(PUSH_VIEW));
-			this.arranged();
-		};
-		return new PushOnly({ lend: (to) => this.tabs.lendSong(to), showSong: () => this.tabs.showSong(), changed }, always);
-	}
-
-	private openPush(): void {
-		this.pushOnly ??= this.pushPage(false);
-		this.pushOnly.open();
-		const open = this.views.named(PUSH_VIEW);
-		if (!open) return this.host.run(PUSH_COMMAND);
-		this.pushOnly.show(open);
-		this.views.setShown(open, true);
 	}
 
 	private drawPhone(): Phone {
@@ -259,13 +225,10 @@ class WebEditor {
 		// The frame calls this while the page is made, before the parts it needs are.
 		if (!this.running) return;
 		const { frame, host, views } = this;
-		// The Devices last: a control surface shows the view that came last.
-		for (const view of ['browser', 'strdltn.mixer', 'strdltn.devices'] as const) {
+		for (const view of ['browser', 'strdltn.devices', 'strdltn.mixer'] as const) {
 			const shown = frame.shows(view);
 			views.setShown(frame.pane(view).querySelector<HTMLElement>('.view') ?? undefined, shown);
-			// The Push has them on its display, so what they read has to go on.
-			const read = shown || (!!this.pushOnly?.active && view !== 'browser');
-			host.post({ type: 'sight', view: view === 'browser' ? BROWSER : view, visible: read });
+			host.post({ type: 'sight', view: view === 'browser' ? BROWSER : view, visible: shown });
 		}
 		this.visuals.setShown(frame.shows('strdltn.visuals'));
 		for (const name of ['browser', 'files'] as const) this.rail.light(name, frame.shows(name));

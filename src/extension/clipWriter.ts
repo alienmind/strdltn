@@ -102,11 +102,6 @@ export class ClipWriter {
 		});
 	}
 
-	/** A part a control surface adds, or the one it gives another sound. */
-	edit(song: Song, op: string, make: (text: string) => PartEdit): Promise<void> {
-		return this.queue(op, () => this.writePart(song, op, make(song.text)));
-	}
-
 	private async writePart(song: Song, op: string, result: PartEdit): Promise<void> {
 		this.output.line(`arrangement: ${op} of a part: ${'refused' in result ? result.refused : 'written'}`);
 		if ('refused' in result) return this.actions.notice(song, `Not done: ${result.refused}`);

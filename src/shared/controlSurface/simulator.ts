@@ -80,14 +80,11 @@ export class SimulatedPush extends Device {
 	input = 'MIDIIN2 (Ableton Push 3 MIDI)';
 	output = 'MIDIOUT2 (Ableton Push 3 MIDI)';
 	protected readonly layout = Array.from({ length: 8 }, (_, row) => run(92 - 8 * row));
-	/** The value each button light was sent last, by controller. */
-	readonly lights = new Map<number, number>();
 
 	receive(bytes: readonly number[]): void {
 		const [status = 0, data = 0, value = 0] = bytes;
 		if (status === 0xf0 && [0x00, 0x21, 0x1d, 0x01, 0x01, 0x0a].every((b, i) => bytes[i + 1] === b)) this.taken = bytes[7] === 1;
 		else if (this.taken && status === 0x90) this.notes.set(data, value);
-		else if (this.taken && status === 0xb0) this.lights.set(data, value);
 	}
 
 	hold(controller: number, down: boolean): number[][] {

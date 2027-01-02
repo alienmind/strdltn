@@ -80,28 +80,6 @@ export class Tabs {
 		return this.views.rootOf(this.song);
 	}
 
-	/** The last song comes to the front. */
-	showSong(): void {
-		const song = this.lastSong;
-		if (song && song.id !== this.active) this.host.post({ type: 'tab', tab: song.id, action: 'show' });
-	}
-
-	/** Closes the tab of a view of the extension. */
-	closeView(root: HTMLElement | undefined): void {
-		const tab = root && this.tabs.find(({ webview }) => this.views.rootOf(webview) === root);
-		if (tab) this.host.post({ type: 'tab', tab: tab.id, action: 'close' });
-	}
-
-	/** The page of the songs in another place, in sight whichever tab is in front, or back here. */
-	lendSong(to: HTMLElement | undefined): void {
-		const root = this.songRoot;
-		if (!root) return;
-		const place = to ?? this.pages;
-		if (root.parentElement !== place) place.append(root);
-		if (to) this.views.setShown(root, true);
-		else this.front();
-	}
-
 	focus(): void {
 		this.views.focus(this.activeRoot());
 	}

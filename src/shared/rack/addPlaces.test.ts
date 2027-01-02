@@ -19,7 +19,7 @@ test('a device has a name in words, in the group a hand looks in', () => {
 	assert.deepEqual(addPlace({ kind: 'acid()', title: 'acid(): a 303 sound as one word', section: 'other', group: 'Ready-made functions' }), { category: 'Shared devices', group: 'Ready-made functions', title: 'acid' });
 });
 
-test('no group is longer than five pages of a Push, and none is lost', () => {
+test('no group is longer than 40 devices, and none is lost', () => {
 	const groups = addGroups(addable);
 	assert.equal(groups.flatMap(({ items }) => items).length, addable.length);
 	for (const { group, items } of groups) assert.ok(items.length <= 40, `${group}: ${items.length}`);

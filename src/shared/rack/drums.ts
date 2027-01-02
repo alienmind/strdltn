@@ -13,8 +13,7 @@ import { drumBase, type PadMap, padNotes } from '../gmDrums.ts';
 import type { PadView } from '../padTaps.ts';
 import { findTagComment, tagCommentEdit } from '../tagComment.ts';
 import { drumEdits, type DrumRow, type Drums, inDrumOrder, readDrums, ringOf, setEuclid, toggleStep } from '../steps.ts';
-import { isRowSoloed, reverseRow, type RowDir, setDir, setLength, setMuted, setRate, setSwing, toggleRowSolo } from '../stepRows.ts';
-import { copiedRow, doubled, editCell, lengthOnGrid } from './gridRows.ts';
+import { isRowSoloed, reverseRow, type RowDir, setDir, setLength, setRate, setSwing } from '../stepRows.ts';
 import { callsHelp } from './help.ts';
 import type { FunctionDoc } from '../catalog.ts';
 import type { CardHelp, Rack } from './types.ts';
@@ -118,34 +117,18 @@ export function withNotes(shown: string[], sounds: readonly string[], pads: PadM
 	return shown.map((sound, i) => ({ sound, used: padInUse(sounds, sound), ...(notes[i] === undefined ? {} : { note: notes[i] }) }));
 }
 
-type WithoutRow<Change> = Change extends { row: number } ? Omit<Change, 'row'> : never;
-type RowChange = Extract<SequenceChange, { row: number }>;
-/** A change of the row of a sound, for a hand that knows the sound and not its row. */
-export type RowEdit = WithoutRow<SequenceChange>;
-
 /**
  * A cell or a ring of the Sequence, or a pad of the Drum Rack: `pad` turns the sound's row on or off. `length` (a drag
- * on the row), `rate`, `reverse`, `dir`, `swing` and `muted` set how a row plays (stepRows.ts).
+ * on the row), `rate`, `reverse`, `dir` and `swing` set how a row plays (stepRows.ts).
  */
 export type SequenceChange =
-	/** `grid`: the steps of a cycle the step is counted in, when that is not the row's own; `chance`: 0 to 1, in place of on or off. */
-	| { row: number; step: number; grid?: number; chance?: number }
+	| { row: number; step: number }
 	| { row: number; euclid: { k: number; n: number; r: number } }
-	| { row: number; length: number; grid?: number }
-	| { row: number; solo: true }
-	/** Every row twice as long. */
-	| { row: number; double: true }
-	/** The steps of the row for another sound too. */
-	| { row: number; copyTo: string }
-	/** Another sample of the same drum: `bd:3`, 0 for `bd`. */
-	| { row: number; variation: number }
+	| { row: number; length: number }
 	| { row: number; rate: number }
 	| { row: number; reverse: true }
 	| { row: number; dir: RowDir | 'forward' }
 	| { row: number; swing: number }
-	| { row: number; muted: boolean }
-	/** `fresh`: a sound with no row gets one of this length with the change, in one edit. Without it there has to be one. */
-	| { sound: string; fresh?: number; edit: RowEdit }
 	| { pad: string };
 
 /**
@@ -160,10 +143,6 @@ export function sequenceEdits(code: string, chain: number, clip: string | undefi
 	const drums = readPartDrums(code, source);
 	if ('error' in drums) return { refused: drums.error };
 	if ('pad' in change) return padEdits(code, chain, source, drums, change.pad);
-	if ('sound' in change) {
-		const next = ofSound(drums, change);
-		return next ? drumPartEdits(code, source, next) : { refused: `Not a change of ${change.sound}` };
-	}
 	const row = drums.rows[change.row];
 	if (!row || (shown?.[change.row] && shown[change.row]?.sound !== row.sound)) return { refused: 'No such row' };
 	const next = changed(drums, change);
@@ -171,33 +150,17 @@ export function sequenceEdits(code: string, chain: number, clip: string | undefi
 	return drumPartEdits(code, source, next);
 }
 
-/** The change of the row of a sound, which comes with its first step. */
-function ofSound(drums: Drums, { sound, fresh, edit }: Extract<SequenceChange, { sound: string }>): Drums | undefined {
-	const at = drums.rows.findIndex((row) => padInUse([row.sound], sound));
-	if (at >= 0) return changed(drums, { ...edit, row: at } as RowChange);
-	if (fresh === undefined || !SOUND_WORD.test(sound)) return undefined;
-	const row = drums.rows.length;
-	const next = changed({ ...drums, rows: [...drums.rows, { sound, hits: new Array<number>(drums.steps).fill(0) }] }, { ...edit, row } as RowChange);
-	return next && fresh !== drums.steps ? setLength(next, row, fresh) : next;
-}
-
 /** The drums after a change of one row; undefined when the page sent something that is not one. */
-function changed(drums: Drums, change: RowChange): Drums | undefined {
+function changed(drums: Drums, change: Exclude<SequenceChange, { pad: string }>): Drums | undefined {
 	const { row } = change;
 	const whole = (x: unknown): x is number => Number.isInteger(x) && (x as number) > 0;
-	if ('step' in change && (change.grid !== undefined || change.chance !== undefined)) return editCell(drums, row, change.step, change.grid, (now) => change.chance ?? (now > 0 ? 0 : 1));
-	if ('solo' in change) return toggleRowSolo(drums, row);
-	if ('double' in change) return doubled(drums);
-	if ('variation' in change) return Number.isInteger(change.variation) && change.variation >= 0 ? { ...drums, rows: drums.rows.map((one, i) => (i === row ? { ...one, sound: `${one.sound.split(':')[0]}${change.variation ? `:${change.variation}` : ''}` } : one)) } : undefined;
-	if ('copyTo' in change) return SOUND_WORD.test(change.copyTo) ? copiedRow(drums, row, change.copyTo) : undefined;
 	if ('step' in change) return Number.isInteger(change.step) && change.step >= 0 && change.step < (drums.rows[row]?.hits.length ?? 0) ? toggleStep(drums, row, change.step) : undefined;
 	if ('euclid' in change) return setEuclid(drums, row, change.euclid.k, change.euclid.n, change.euclid.r);
-	if ('length' in change) return !whole(change.length) ? undefined : change.grid === undefined ? setLength(drums, row, change.length) : lengthOnGrid(drums, row, change.length, change.grid);
+	if ('length' in change) return whole(change.length) ? setLength(drums, row, change.length) : undefined;
 	if ('rate' in change) return whole(change.rate) ? setRate(drums, row, change.rate) : undefined;
 	if ('reverse' in change) return reverseRow(drums, row);
 	if ('dir' in change) return ['backward', 'pingpong', 'random', 'forward'].includes(change.dir) ? setDir(drums, row, change.dir === 'forward' ? undefined : change.dir) : undefined;
 	if ('swing' in change) return Number.isFinite(change.swing) ? setSwing(drums, row, change.swing) : undefined;
-	if ('muted' in change) return setMuted(drums, row, !!change.muted);
 	return undefined;
 }
 

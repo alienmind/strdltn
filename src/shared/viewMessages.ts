@@ -11,9 +11,6 @@ const chain = { chain: optional(isIndex) };
 const CHANGE: Check = (value) => {
 	if (!isFields(value)) return false;
 	if ('pad' in value) return isText(value.pad);
-	if ('sound' in value) return isText(value.sound) && optional(isPositive)(value.fresh) && isFields(value.edit) && !('sound' in value.edit) && CHANGE({ row: 0, ...value.edit });
-	if ('grid' in value && !isPositive(value.grid)) return false;
-	if ('chance' in value && !isNumber(value.chance)) return false;
 	return isIndex(value.row) && (!('step' in value) || isIndex(value.step)) && (!('euclid' in value) || shape({ k: isIndex, n: isPositive, r: Number.isInteger })(value.euclid));
 };
 
@@ -25,7 +22,7 @@ const RACK: Checks = {
 	rackLfo: { card: isText, param: isText, lfo: optional(lfo), ...chain },
 	rackBypass: { card: isText, remove: optional(isFlag), ...chain },
 	rackOrder: { order: listOf(isText), ...chain },
-	rackAdd: { kind: isText, replace: optional(isText), values: optional((value) => isFields(value) && Object.values(value).every(isNumber)), ...chain },
+	rackAdd: { kind: isText, values: optional((value) => isFields(value) && Object.values(value).every(isNumber)), ...chain },
 	rackSlope: { slope: oneOf('12db', '24db', 'ladder'), ...chain },
 	rackModMap: { card: isText, control: isText, ...chain },
 	rackText: { card: isText, param: isText, value: isText, ...chain },

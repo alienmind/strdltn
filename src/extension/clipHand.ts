@@ -10,7 +10,6 @@ import type { ClipModel, FromClip } from '../shared/clipView';
 import { type KeyTap, playedNotes, released } from '../shared/keyTaps';
 import { KEY_VELOCITY } from '../shared/midiRecord';
 import { isPlainSound, melodySounds, partSoundEdits, readPartSound } from '../shared/partSound';
-import type { RollNote } from '../shared/pianoroll';
 import { rackCps } from '../shared/rack/songFacts';
 import type { ClipRecorder } from './clipRecorder';
 import type { ClipTab } from './clipTab';
@@ -41,7 +40,6 @@ export interface ClipHandHost {
 
 export class ClipHand {
 	private readonly played = new WeakMap<Song, Map<string, KeyTap[]>>();
-	private changing: Promise<unknown> = Promise.resolve();
 
 	constructor(private readonly host: ClipHandHost) {}
 
@@ -58,7 +56,7 @@ export class ClipHand {
 			case 'note':
 				return this.note(tab, chain, source, message);
 			case 'loadKeys':
-				return pads.loadKeys(tab.document, { part: this.label(tab.document, chain), sounds: [this.soundOf(tab.document, source)], notes: message.pitches });
+				return pads.loadKeys(tab.document, { part: this.label(tab, chain), sounds: [this.soundOf(tab, source)], notes: message.pitches });
 			case 'capture':
 				if (source.kind === 'drums') return pads.capture(tab.document, chain, tab.clip, tab.steps);
 				return this.capture(tab, source, message.snap ?? 16);
@@ -73,32 +71,14 @@ export class ClipHand {
 		return { sound: { ...(name ? { name } : {}), ...(reason ? { fixed: reason } : {}) }, tapped: this.tapsOf(tab).length > 0 };
 	}
 
-	/** The notes of the clip, for the steps of one of them on a control surface. */
-	notesAt(tab: ClipTab, pitch: number): { notes: RollNote[]; pitch: number; cycles: number } | undefined {
-		const now = this.host.recorder.notesOf(tab, pitch);
-		return 'error' in now ? undefined : now;
-	}
-
-	/** One after the other: each is worked out from the code the one before left. */
-	changeNotes(tab: ClipTab, pitch: number, change: (notes: RollNote[], row: number) => RollNote[]): Promise<string | undefined> {
-		const done = this.changing.then(() => this.host.recorder.changeNotes(tab, pitch, change));
-		this.changing = done;
-		return done;
-	}
-
-	/** Keys of the part were played that are not written. */
-	waiting(document: Song, chain: number): boolean {
-		return !!this.played.get(document)?.get(laneKey(this.label(document, chain)))?.length;
-	}
-
-	private label(document: Song, chain: number): string {
-		const model = readChains(document.text);
+	private label(tab: ClipTab, chain: number): string {
+		const model = readChains(tab.document.text);
 		return 'error' in model ? '' : engineLabel(model.chains, chain);
 	}
 
 	/** Nothing for a pattern of sounds: then the engine takes the one a note of the part has. */
-	private soundOf(document: Song, source: ClipSource): string {
-		const { name, reason } = readPartSound(document.text, source);
+	private soundOf(tab: ClipTab, source: ClipSource): string {
+		const { name, reason } = readPartSound(tab.document.text, source);
 		return isPlainSound(name) ? name : name || reason ? '' : 'triangle';
 	}
 
@@ -114,14 +94,9 @@ export class ClipHand {
 		if (!before !== !taps.length) this.host.changed(tab.document);
 	}
 
-	/** A key of the part, heard and not kept. */
-	sound(document: Song, chain: number, source: ClipSource, note: number): void {
-		this.host.pads().play(document, { part: this.label(document, chain), sound: this.soundOf(document, source), note });
-	}
-
 	private note(tab: ClipTab, chain: number, source: ClipSource, { pitch, on, heard: only }: Extract<HandMessage, { type: 'note' }>): void {
 		const at = Date.now();
-		if (on) this.sound(tab.document, chain, source, pitch);
+		if (on) this.host.pads().play(tab.document, { part: this.label(tab, chain), sound: this.soundOf(tab, source), note: pitch });
 		if (only) return;
 		if (tab.recording) return this.host.recorder.take(tab, pitch, on ? KEY_VELOCITY : 0, on, at);
 		const cycle = this.host.heard(tab.document, at)?.cycle;

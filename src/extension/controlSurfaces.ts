@@ -1,33 +1,23 @@
 // Control surfaces on the song in front: pads launch and stop through the same calls as a click in the Clips view, faders
 // move the gains as a drag in the Faders view does. On unless `strdltn.experimental.controlSurfaces` is off. What a device's
 // messages mean and what its lights show is in src/shared/controlSurface/.
-import { actions, desk, type Disposable, notices, settings, type Song } from '#host';
+import { desk, type Disposable, notices, settings, type Song } from '#host';
 import type { SurfaceHost, SurfaceRack } from '../shared/controlSurface/controller';
-import { type Level, rangeOf } from '../shared/controlSurface/levels';
-import type { MenuHand } from '../shared/controlSurface/menuHand';
+import type { Level } from '../shared/controlSurface/levels';
 import type { SurfaceMidi } from '../shared/controlSurface/midiPort';
 import type { RingView } from '../shared/controlSurface/ring';
 import type { SurfaceSession } from '../shared/controlSurface/sessionPads';
 import { SimulatedLaunchkey, SimulatedMidi, SimulatedPush, type SimulatedSurface } from '../shared/controlSurface/simulator';
 import { type PartLevel, type SongLevels, songLevels } from '../shared/controlSurface/songSession';
 import { Surfaces } from '../shared/controlSurface/surfaces';
-import { menuPage } from '../shared/controlSurface/screen/menuPage';
 import { levelsPage, type ScreenView } from '../shared/controlSurface/screen/view';
 import { sliderText } from '../shared/macros';
-import type { ScopeFrame } from '../shared/protocol';
 import type { CellPress } from '../shared/sessionGrid';
-import type { SidePart } from '../shared/surfaceSides';
-import { followMeters } from './meterFollow';
 import type { Parts } from './parts';
 import { BridgeSurfaceMidi } from './surfaceMidi';
-import { surfaceMenu } from './surfaceMenu';
-import { VirtualSurface } from './virtualSurface';
-import { SurfaceSessionEdits } from './surfaceSession';
 import { SurfaceScreen } from './surfaceScreen';
 
 const SETTING = 'experimental.controlSurfaces';
-
-const loudest = ([left, right]: NonNullable<ScopeFrame['peak']>): number | null => (left === null ? right : right === null ? left : Math.max(left, right));
 /** For this long a moved slider's live value counts more than its number in the code, which is written after the move. */
 const LIVE_MS = 1000;
 /** The longest wait for the engine to know a slider that was just written. */
@@ -55,18 +45,9 @@ export interface SurfaceApi {
 	};
 }
 
-interface Simulated<Device extends SimulatedSurface = SimulatedSurface> {
-	midi: SimulatedMidi;
-	device: Device;
-	surfaces: Surfaces;
-}
-
 export class ControlSurfaces implements SurfaceHost, Disposable {
 	private surfaces?: Surfaces;
-	/** The integration test's device, and the one drawn on a page. */
-	private simulated?: Simulated;
-	private drawn?: Simulated<SimulatedPush>;
-	private readonly virtual: VirtualSurface;
+	private simulated?: { midi: SimulatedMidi; device: SimulatedSurface; surfaces: Surfaces };
 	private read?: { document: Song; version: number; levels: SongLevels };
 	private readonly recent = new Map<number, { value: number; at: number }>();
 	/** Parts whose slider is being written, with the last value their fader sent meanwhile. */
@@ -74,27 +55,9 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 	private readonly evaluations = new Set<(document: Song) => void>();
 	private readonly listening: Disposable;
 	private readonly screen: SurfaceScreen;
-	/** The encoders with a finger on them. */
-	private readonly fingers = new Set<number>();
-	/** The column selected last: two can be members of one part. */
-	private column?: number;
 
-	/** The menu of the + and the Swap button: one for all surfaces, as the devices are. */
-	readonly menu: MenuHand;
-	readonly clipEdits: SurfaceSessionEdits;
-
-	constructor(private readonly p: Pick<Parts, 'arrangement' | 'browser' | 'mixer' | 'midi' | 'output' | 'rack' | 'sessions' | 'surfaceDevices'>) {
-		this.menu = surfaceMenu(p, (text) => this.say(text));
-		this.clipEdits = new SurfaceSessionEdits(p, { select: (column, clip) => this.selectClip(column, clip) });
+	constructor(private readonly p: Pick<Parts, 'arrangement' | 'mixer' | 'midi' | 'output' | 'sessions' | 'surfaceDevices'>) {
 		this.screen = new SurfaceScreen(() => this.screenView(), p.output);
-		this.virtual = new VirtualSurface({
-			plug: (on) => this.draw(on),
-			hand: (messages) => this.drawn?.midi.hand(this.drawn.device, messages),
-			view: () => this.screenView(),
-			parts: () => this.sideParts(),
-			level: (column, value) => this.setLevel(column, value),
-			pick: (column) => this.selectPart(column),
-		});
 		this.listening = settings.onChange((touches) => {
 			if (touches(`strdltn.${SETTING}`)) this.follow();
 		});
@@ -106,11 +69,7 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 		const on = settings.get<boolean>(`strdltn.${SETTING}`, true) && !desk.about.remote;
 		if (on === !!this.surfaces) return;
 		this.surfaces?.dispose();
-		this.surfaces = on ? this.connect(new BridgeSurfaceMidi(this.p.midi), (names) => {
-			// A finger on a device that is pulled out never lets go.
-			this.fingers.clear();
-			this.screen.follow(names.some(isPush));
-		}) : undefined;
+		this.surfaces = on ? this.connect(new BridgeSurfaceMidi(this.p.midi), (names) => this.screen.follow(names.some(isPush))) : undefined;
 		if (!on) this.screen.follow(false);
 		this.ringMoved();
 	}
@@ -127,77 +86,16 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 		return this.names.length > 0;
 	}
 
-	private get all(): Surfaces[] {
-		return [this.surfaces, this.drawn?.surfaces, this.simulated?.surfaces].filter((one) => one !== undefined);
-	}
-
 	private get names(): string[] {
-		return this.all.flatMap((surfaces) => surfaces.names);
-	}
-
-	/** The virtual Push shows what is heard of every part. */
-	get drawsPeaks(): boolean {
-		return this.virtual.open;
-	}
-
-	private sideParts(): SidePart[] {
-		const picked = this.selectedPart();
-		return (this.session()?.parts ?? []).map(({ name, color, muted }, column) => {
-			const level = this.level(column);
-			return { name, muted, picked: column === picked, ...(color ? { color } : {}), ...(level.kind === 'none' ? {} : { level: { ...rangeOf(level), value: level.value } }) };
-		});
-	}
-
-	/** The peaks of the engine, by the labels of the parts. */
-	scopes(document: Song, frames: readonly ScopeFrame[]): void {
-		if (!this.virtual.open || document !== this.p.mixer.front()) return;
-		const peaks = new Map(frames.map(({ chain, peak }) => [chain, peak && loudest(peak)]));
-		const labels = this.p.mixer.labels();
-		const parts = this.session()?.parts ?? [];
-		this.virtual.peaks({ parts: parts.map((_, column) => peaks.get(labels[this.part(column)?.part.chain ?? -1] ?? '') ?? null), master: peaks.get('@master') ?? null });
+		return [...(this.surfaces?.names ?? []), ...(this.simulated?.surfaces.names ?? [])];
 	}
 
 	/** What the screen of a Push shows. */
 	private screenView(): ScreenView {
-		if (this.menu.open) return menuPage(this.menu.open);
 		const session = this.session();
-		if (!session) return { kind: 'text', title: '[str]dltn Live[code]', line: 'Press Sets to open a song' };
+		if (!session) return { kind: 'text', title: '[str]dltn Live[code]', line: 'Open a song' };
 		const ring = this.rings().find(({ name }) => isPush(name)) ?? { column: 0 };
-		const frame = { session, ring, selected: this.selectedPart(), fingers: this.fingers };
-		return this.p.surfaceDevices.screen(frame) ?? levelsPage(frame, (column) => this.level(column));
-	}
-
-	selectPart(column: number): void {
-		const chain = this.part(column)?.part.chain;
-		if (chain === undefined) return;
-		this.column = column;
-		this.p.surfaceDevices.select(chain);
-	}
-
-	private selectClip(column: number, clip: string | undefined): void {
-		this.selectPart(column);
-		const [song, part] = [this.p.mixer.front(), this.part(column)?.part];
-		if (song && part && clip !== undefined) this.p.surfaceDevices.clips.choose(song, { chain: part.chain, name: part.name }, clip);
-	}
-
-	selectedPart(): number | undefined {
-		const { chain } = this.p.surfaceDevices;
-		if (chain === undefined) return undefined;
-		const levels = this.levels();
-		const has = (column: number) => levels?.of(column)?.part.chain === chain;
-		if (this.column !== undefined && has(this.column)) return this.column;
-		const found = this.session()?.parts.findIndex((_, column) => has(column)) ?? -1;
-		return found < 0 ? undefined : found;
-	}
-
-	finger(index: number, on: boolean): void {
-		if (on) this.fingers.add(index);
-		else this.fingers.delete(index);
-	}
-
-	/** The devices show on a surface, so they have to be up to date also while their view is hidden. */
-	get showsDevices(): boolean {
-		return this.connected && this.rack.front === 'devices';
+		return this.p.surfaceDevices.screen() ?? levelsPage(session, ring, (column) => this.level(column));
 	}
 
 	touched(): void {
@@ -205,7 +103,7 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 	}
 
 	private rings(): RingView[] {
-		return this.all.flatMap((surfaces) => surfaces.rings()).map((ring, color) => ({ ...ring, color }));
+		return [...(this.surfaces?.rings() ?? []), ...(this.simulated?.surfaces.rings() ?? [])].map((ring, color) => ({ ...ring, color }));
 	}
 
 	session(): SurfaceSession | undefined {
@@ -213,17 +111,14 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 	}
 
 	launchScene(section: number): void {
-		this.p.surfaceDevices.clips.release();
 		this.p.arrangement.receive({ type: 'launch', section });
 	}
 
 	launchPart(column: number, press: Exclude<CellPress, 'code' | 'empty'>, row: number): void {
-		this.p.surfaceDevices.clips.release(this.part(column)?.part.name);
 		this.p.arrangement.receive({ type: 'launchClip', chain: column, row, ...(press === 'stop' ? {} : press) });
 	}
 
-	transport(action: 'play' | 'stop' | 'undo' | 'redo' | 'save'): void {
-		if (action === 'save') return void actions.run('strdltn.surface.save', this.p.mixer.front()?.place);
+	transport(action: 'play' | 'stop'): void {
 		this.p.mixer.control({ type: 'transport', action });
 	}
 
@@ -316,26 +211,11 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 		this.simulated = undefined;
 		this.ringMoved();
 		if (!kind) return undefined;
-		this.simulated = this.plug(kind === 'push' ? new SimulatedPush() : new SimulatedLaunchkey());
-		return this.simulated.device;
-	}
-
-	private plug<Device extends SimulatedSurface>(device: Device): Simulated<Device> {
 		const midi = new SimulatedMidi();
-		const surfaces = this.connect(midi);
+		const device = kind === 'push' ? new SimulatedPush() : new SimulatedLaunchkey();
+		this.simulated = { midi, device, surfaces: this.connect(midi) };
 		midi.plug(device);
-		return { midi, device, surfaces };
-	}
-
-	/** The device of the virtual Push comes or goes. */
-	private draw(on: boolean): SimulatedPush | undefined {
-		this.drawn?.surfaces.dispose();
-		this.drawn = on ? this.plug(new SimulatedPush()) : undefined;
-		this.fingers.clear();
-		this.ringMoved();
-		// The tab is known to be open or closed after this turn.
-		queueMicrotask(() => followMeters(this.p as Parts));
-		return this.drawn?.device;
+		return device;
 	}
 
 	private rackState(): Pick<ReturnType<SurfaceApi['surfaceState']>, 'device' | 'pads'> {
@@ -371,6 +251,5 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 		this.screen.dispose();
 		this.surfaces?.dispose();
 		this.simulated?.surfaces.dispose();
-		this.virtual.dispose();
 	}
 }

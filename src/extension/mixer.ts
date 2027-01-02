@@ -550,11 +550,6 @@ export class MixerView implements Surface {
 		return withMapped(this.actions.sight?.(this.document, this.model.chains) ?? this.model.chains.map((_, i) => i), this.model.sliders, this.model.chains.length);
 	}
 
-	/** The engine labels of every part, by index. */
-	labels(): string[] {
-		return this.model ? sightLabels(this.model, this.model.chains.map((_, i) => i)) : [];
-	}
-
 	/** The engine labels of the parts in sight: the engine meters these and the whole mix. */
 	sightLabels(): string[] {
 		return this.model ? sightLabels(this.model, this.inSight()) : [];

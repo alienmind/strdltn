@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SurfaceController, type SurfaceHost, type SurfaceRack } from './controller.ts';
+import { SurfaceController, type SurfaceHost } from './controller.ts';
+import type { SurfaceRack } from './surfaceRack.ts';
 import { keyLights, padNote, stepAt, stepLights, surfaceScale, type SurfaceSteps } from './notePads.ts';
 import type { ClipEdits, ClipPlace } from './clipPads.ts';
 import { drumLights } from './drumPads.ts';
@@ -82,6 +83,10 @@ test('Push: the display says what a button just set', () => {
 	const drums = onPush({ ...drumsOf(16), setGrid: () => {} });
 	drums.hand([...drums.device.button(31), ...drums.device.button(42)]);
 	assert.deepEqual(drums.flashes, ['16 Velocities', 'Steps: 1/32']);
+	const made: string[] = [];
+	const rhythm = onPush({ ...drumsOf(16), setRhythm: ({ hits }, text) => void made.push(`${text} ${hits.join('')}`) });
+	rhythm.hand([...rhythm.device.button(31), ...rhythm.device.button(31), ...rhythm.device.press(5, 6)]);
+	assert.deepEqual([rhythm.flashes, made], [['16 Velocities', 'Rhythm Generator'], ['Density: 8 1010101010101010']]);
 });
 
 test('Push: the pads over a Drum Rack are steps, the others are its sounds', () => {
@@ -120,7 +125,7 @@ test('Push: Layout gives every pad to the drums, four for each sound, and back',
 	const hits: string[] = [];
 	const pads = Array.from({ length: 16 }, (_, i) => ({ sound: `s${i}`, used: true }));
 	const { device, hand } = onPush({ notes: true, pads: () => ({ part: 'drums', pads, steps: row(16) }), hit: (sound) => void hits.push(sound) });
-	hand([...device.button(31), ...device.button(31), ...device.press(0, 7), ...device.press(1, 6), ...device.press(7, 7), ...device.press(7, 0)]);
+	hand([...device.button(31), ...device.button(31), ...device.button(31), ...device.press(0, 7), ...device.press(1, 6), ...device.press(7, 7), ...device.press(7, 0)]);
 	assert.deepEqual(hits, ['s0', 's0', 's3', 's15']);
 	hand([...device.button(31), ...device.press(7, 0)]);
 	assert.equal(hits.length, 4);
@@ -232,7 +237,7 @@ test('Push: the buttons beside the steps set how long a step is, triplets use si
 test('Push: a step that is there goes out when its pad is let go, not when an encoder turned it', () => {
 	const calls: string[] = [];
 	let turned = false;
-	const { device, hand } = onPush({ ...drumsOf(16), step: (step) => void calls.push(`step ${step}`), holdStep: (held) => (calls.push(held ? `on ${held.step}` : 'off'), !held && turned) });
+	const { device, hand } = onPush({ ...drumsOf(16), step: (step) => void calls.push(`step ${step}`), holdStep: (held) => (calls.push(held.length ? `on ${held.map(({ step }) => step).join()}` : 'off'), !held.length && turned) });
 	const [down = [], up = []] = device.press(0, 0);
 	hand([down]);
 	assert.deepEqual(calls.splice(0), ['on 0']);
@@ -241,6 +246,11 @@ test('Push: a step that is there goes out when its pad is let go, not when an en
 	turned = true;
 	hand([down, up, ...device.press(1, 0)]);
 	assert.deepEqual(calls, ['on 0', 'off', 'step 1', 'on 1', 'off'], 'a new step comes at once');
+	calls.length = 0;
+	turned = false;
+	const [other = [], otherUp = []] = device.press(4, 0);
+	hand([down, other, up, otherUp]);
+	assert.deepEqual(calls, ['on 0', 'on 0,4', 'on 4', 'step 0', 'off', 'step 4'], 'two fingers take out both of theirs');
 });
 
 test('Push: the second layout of a melody is a grid, a row for each note of the scale', () => {
@@ -267,7 +277,7 @@ test('the steps in sight follow the song until a hand picks a page', () => {
 
 test('a turn on a held step changes that note alone', () => {
 	const note = (start: number, pitch: number) => ({ start, length: 1 / 16, pitch, velocity: 1, chance: 1 });
-	const notes = turnedNotes([note(0, 60), note(0, 64), note(0.25, 60)], 60, 4, 16, new Map([['length', 3], ['chance', 0.5]]));
+	const notes = turnedNotes([note(0, 60), note(0, 64), note(0.25, 60)], [{ pitch: 60, step: 4 }], 16, new Map([['length', 3], ['chance', 0.5]]));
 	assert.deepEqual(notes.map(({ length, chance }) => [length * 16, chance]), [[1, 1], [1, 1], [3, 0.5]]);
 	assert.deepEqual(noteStepControls('step', undefined, { rate: 16, room: 12 }, new Map()).map(({ text }) => text), ['1 step', '100%', '100%']);
 });

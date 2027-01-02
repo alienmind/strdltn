@@ -97,8 +97,13 @@ export async function testTakes({ js, click, shot }, { text, replaceText, shows,
 	await click('.strip-view[data-view="session"]');
 	await shows('two scenes', `document.querySelectorAll('.session .scene').length === 2`);
 	check('a song with no audio part has no row for takes', await js(`!document.querySelector('.take-bar')?.checkVisibility()`));
-	await click('.session .add-part');
-	await click(item('New audio part'));
+	// A song that was just replaced is drawn again, and that closes an open menu: it is asked for once more then.
+	await until('the new part', async () => {
+		if (!(await js(`!!${item('New audio part')}`))) await click('.session .add-part');
+		if (!(await js(`!!${item('New audio part')}`))) return false;
+		await js(`${item('New audio part')}.click()`);
+		return true;
+	}, 10_000);
 	check('+ Part makes an audio part', await written('the part', /\$audio: s\("<~@4>"\.pickRestart\(\{\}\)\)\.clip\(1\)/), await text());
 	check('with cells to record into', await shows('the cells', `document.querySelectorAll('.slot.records').length === 2 && document.querySelector('.take-bar').checkVisibility()`));
 	await shot('web-takes-ready');

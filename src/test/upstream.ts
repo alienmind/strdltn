@@ -63,8 +63,8 @@ let songLoaded: Promise<Any> | undefined;
 
 /**
  * What upstream plays for a whole song, as the engine evaluates it: core, mini, tonal and the transpiler (so `$name:`
- * parts and `slider(...)` work), each part's haps in [0, cycles), the tempo, or the error. `slider` is a constant here:
- * its widget needs a page. The parts are taken as `tagChains` in src/webview/main.ts takes them, by wrapping `.p`.
+ * parts and `slider(...)` work), each part's haps in [0, cycles), the tempo, or the error. `slider` is a value read
+ * at each query, as the engine has it, without the widget that moves it. The parts are taken as `tagChains` in src/webview/main.ts takes them, by wrapping `.p`.
  */
 export async function upstreamSong(code: string, cycles: number): Promise<{ cps: number; parts: { chain: string; haps: { begin: number; end: number; value: Any }[] }[]; error?: string }> {
 	songLoaded ??= (async () => {
@@ -81,7 +81,7 @@ export async function upstreamSong(code: string, cycles: number): Promise<{ cps:
 		console.log = console.warn = console.error = () => {};
 		try {
 			const m = await import(pathToFileURL(out).href);
-			await m.core.evalScope(m.core, m.mini, m.tonal, { slider: (value: number) => m.core.pure(value), sliderWithID: (_id: string, value: number) => m.core.pure(value) });
+			await m.core.evalScope(m.core, m.mini, m.tonal, { slider: (value: number) => m.core.ref(() => value), sliderWithID: (_id: string, value: number) => m.core.ref(() => value) });
 			return m;
 		} finally {
 			Object.assign(console, { log, warn, error });

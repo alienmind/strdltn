@@ -185,3 +185,17 @@ test('a row of the Sequence gets its own length, rate, direction and swing', () 
 	assert.ok('refused' in sequenceEdits(code, 0, undefined, { row: 0, length: 0 }));
 	assert.ok('refused' in sequenceEdits(code, 0, undefined, JSON.parse('{"row":0,"dir":"sideways"}')));
 });
+
+test('a velocity of several steps is one change of the row', () => {
+	const song = '$drums: s("bd*4")\n';
+	const out = apply(song, sequenceEdits(song, 0, undefined, { row: 0, step: 0, also: [8], velocity: 0.5 }));
+	assert.match(out, /\.velocity\("0?\.5 1 0?\.5 1"\)/);
+	assert.ok('refused' in sequenceEdits(song, 0, undefined, { row: 0, step: 0, also: [99], velocity: 0.5 }));
+});
+
+test('a made rhythm is an Euclid call while it is even, and steps when it is not', () => {
+	const song = '$drums: s("bd*4, hh*8")\n';
+	const make = (rhythm: { hits: number[]; ring?: { k: number; n: number; r: number } }) => apply(song, sequenceEdits(song, 0, undefined, { sound: 'bd', edit: { rhythm } }));
+	assert.match(make({ hits: [1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0], ring: { k: 5, n: 16, r: 0 } }), /bd\(5,16\)/);
+	assert.match(make({ hits: [1, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0] }), /bd bd ~ bd/);
+});

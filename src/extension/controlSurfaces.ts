@@ -2,7 +2,8 @@
 // move the gains as a drag in the Faders view does. On unless `strdltn.experimental.controlSurfaces` is off. What a device's
 // messages mean and what its lights show is in src/shared/controlSurface/.
 import { actions, desk, type Disposable, settings, type Song } from '#host';
-import type { SurfaceHost, SurfaceRack } from '../shared/controlSurface/controller';
+import type { SurfaceHost } from '../shared/controlSurface/controller';
+import type { SurfaceRack } from '../shared/controlSurface/surfaceRack';
 import { PAGE } from '../shared/controlSurface/deviceControls';
 import type { Level } from '../shared/controlSurface/levels';
 import type { MenuHand } from '../shared/controlSurface/menuHand';

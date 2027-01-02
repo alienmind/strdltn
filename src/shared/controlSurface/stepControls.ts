@@ -30,11 +30,11 @@ export function noteStepControls(card: string, note: RollNote | undefined, { rat
 	];
 }
 
-/** The notes of the clip with what was turned on those of one step. */
-export function turnedNotes(notes: readonly RollNote[], pitch: number, step: number, rate: number, turned: Turned): RollNote[] {
+/** The notes of the clip with what was turned on those of the steps in hand. */
+export function turnedNotes(notes: readonly RollNote[], steps: readonly { pitch: number; step: number }[], rate: number, turned: Turned): RollNote[] {
 	const [length, velocity, chance] = ['length', 'velocity', 'chance'].map((param) => turned.get(param));
 	return notes.map((note) =>
-		isAt(note, pitch, step, rate)
+		steps.some(({ pitch, step }) => isAt(note, pitch, step, rate))
 			? { ...note, ...(length === undefined ? {} : { length: length / rate }), ...(velocity === undefined ? {} : { velocity }), ...(chance === undefined ? {} : { chance }) }
 			: note,
 	);

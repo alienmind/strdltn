@@ -9,6 +9,7 @@
 // To change the behavior, add a case to distortion.test.ts first.
 import type { Edits } from '../chains.ts';
 import { must } from '../must.ts';
+import { argumentRefusal } from './edits.ts';
 import { readRack, type Signatures } from './read.ts';
 import type { RackCard } from './types.ts';
 
@@ -123,6 +124,8 @@ export function distortTypeEdits(code: string, chain: number, cardId: string, ty
 	const settings = distortSettings(card);
 	if (settings.typeAt === 'string') return { refused: 'The type is written in the distort string: edit it in the code' };
 	const param = card.params.find((p) => p.name === 'disttype');
+	const argument = param && argumentRefusal(param);
+	if (argument) return { refused: argument };
 	if (param?.from !== undefined && param.to !== undefined) return { edits: [{ from: param.from, to: param.to, insert: `"${type}"` }] };
 	const end = card.calls[card.calls.length - 1]?.to;
 	if (end === undefined) return { refused: 'Distort has no call to add the type to' };

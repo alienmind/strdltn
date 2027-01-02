@@ -8,6 +8,7 @@ import type { DrumPart, SequenceChange } from './rack/drums.ts';
 import type { SampleRef } from './rack/sampler.ts';
 import type { PartHit } from './rack/hits.ts';
 import type { LensData } from './rack/lens.ts';
+import type { ShareForm, ShareRequest } from './rack/extract.ts';
 import type { Rack, RackChange } from './rack/types.ts';
 import type { Generator } from './generator.ts';
 import type { IdleFirmware } from './idleFirmware.ts';
@@ -80,7 +81,11 @@ export type ToDevices =
 	/** A display frame: 480 x 320 RGB565, row by row, and the parameters' values now. */
 	| { type: 'frame'; engine: string; key: string; px: Uint8Array; values: number[] }
 	/** The Rack of the part selected in the Faders view or under the editor's cursor. Undefined: no song, or no part. */
-	| { type: 'racks'; racks: RackView[]; shared?: SharedView }
+	| { type: 'racks'; racks: RackView[]; shared?: SharedView; /** The functions of the song opened, a Rack each. */ bodies?: RackView[] }
+	/** What `rackShareForm` asked for: the form of "Make a shared device". `card`: the one it was asked on. */
+	| { type: 'shareForm'; chain: number; form: ShareForm; card?: string }
+	/** The shared device was made, or why not. */
+	| { type: 'shareResult'; refused?: string }
 	/** The selected part's spectrum (64 log bands, 0 to 255) and wave form (128 points, -1 to 1), while the Rack is shown. */
 	| { type: 'spectrum'; chain: number; bins: number[]; wave?: number[] }
 	/** The part's notes, each a little before it is heard. */
@@ -100,7 +105,8 @@ export type ToDevices =
 
 /** The functions the song declares, as devices no part has to call, and those of the library it can take. */
 export interface SharedView {
-	functions: { name: string; args: { name: string; about: string }[]; users: string[] }[];
+	/** `inside`: it has devices to show; `open`: they are shown. */
+	functions: { name: string; args: { name: string; about: string }[]; users: string[]; inside: boolean; open: boolean }[];
 	ready: { name: string; title: string }[];
 }
 
@@ -111,6 +117,8 @@ export type LensCards = Readonly<Record<string, LensData>>;
 export interface RackView extends Rack {
 	song: string;
 	playing: boolean;
+	/** The chain is the body of this function, and not a part: an edit changes everyone who calls it. */
+	body?: { name: string; users: string[] };
 	/** The code does not parse right now: the cards are the last ones that did. */
 	stale?: boolean;
 	/** What a melody part plays, for its Notes card. */
@@ -188,6 +196,13 @@ export type FromDevices =
 	| { type: 'rackLfo'; card: string; param: string; lfo?: Lfo; chain?: number }
 	/** `remove`: takes the card out of the part. */
 	| { type: 'rackBypass'; card: string; remove?: boolean; chain?: number }
+	/** The devices inside a function of the song, shown or put away. */
+	| { type: 'rackBody'; name: string; on: boolean; chain?: number }
+	/** "Make a shared device": the calls of the part to pick from, then the function asked for. */
+	| { type: 'rackShareForm'; card?: string; chain?: number }
+	| { type: 'rackShare'; request: ShareRequest; chain?: number }
+	/** "Put it into the part again": the call of a function becomes the calls it stands for. */
+	| { type: 'rackPutBack'; card: string; chain?: number }
 	/** The pattern FX cards in their new order, by id. */
 	| { type: 'rackOrder'; order: string[]; chain?: number }
 	/** `+ Add effect`, or a double click on the filter curve (with the frequency clicked). */

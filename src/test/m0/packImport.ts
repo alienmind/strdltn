@@ -1,5 +1,6 @@
 // A step of the integration test: a sample pack imported in the Browser, from the files dropped on its page to a song that
 // plays them. The sounds are made here.
+import { zipSync } from 'fflate';
 import * as vscode from 'vscode';
 import { type Ctx, EDITOR } from './context';
 import { gesture, lookUntil } from './gesture';
@@ -22,6 +23,12 @@ async function hostAnswers(t: Ctx, samples: vscode.Uri): Promise<void> {
 	expect('IMPORT1', 'a cancel leaves no file and no folder', await exists(vscode.Uri.joinPath(samples, `${PACK}_bd`)), false);
 }
 
+/** The folder of the first category once the sheet is ready with a pack of this name, or what it says instead. */
+async function groupNamed(t: Ctx, pack: string): Promise<string | undefined> {
+	const shown = await lookUntil(t, '.pack-import[data-phase="ready"] .pack-fold .word', (read) => !!read.read?.elements[0]?.text.startsWith(pack), 10000);
+	return shown.read?.elements[0]?.text;
+}
+
 /** The page's side: files dropped on the Browser, the sheet, Import. */
 async function byDrop(t: Ctx): Promise<void> {
 	const { expect, expectTrue, shot } = t;
@@ -39,13 +46,17 @@ async function byDrop(t: Ctx): Promise<void> {
 	expectTrue('IMPORT2', 'files dropped on the Browser are sorted', sorted.read?.count === 3);
 	// The pack has no name of its own: a few files have no folder.
 	const field = '.pack-import input[type="text"]';
-	// Keys go to the page with the focus, and the focus reaches a side bar that was not clicked before a moment after the click.
-	const focused = await gesture(t, field, [{ click: true }], { read: { selector: `${field}:focus` }, until: (g) => (g.read?.count ?? 0) > 0 });
-	t.steps.packImportField = focused;
-	await gesture(t, field, [{ key: 'End' }, ...Array.from('pack', () => ({ key: 'Backspace' })), { type: PACK }]);
-	const named = await lookUntil(t, '.pack-import[data-phase="ready"] .pack-fold .word', (read) => !!read.read?.elements[0]?.text.startsWith(PACK), 10000);
-	expect('IMPORT2', 'the name typed is the name of the pack', named.read?.elements[0]?.text, `${PACK}_bd`);
+	// Keys go to the page with the focus, and the command left it in the song.
+	await vscode.commands.executeCommand('strdltn.browser.focus');
+	t.steps.packImportField = await gesture(t, field, [{ click: true }], { read: { selector: `${field}:focus` }, until: (g) => (g.read?.count ?? 0) > 0 });
+	await gesture(t, field, [{ key: 'End' }, ...Array.from('pack', () => ({ key: 'Backspace' })), { type: 'zzname' }]);
+	const named = await groupNamed(t, 'zzname');
+	expect('IMPORT2', 'the name typed is the name of the pack', named, 'zzname_bd');
 	await shot('pack-import-sorted');
+	// A zip has the name of its file.
+	const zip = zipSync(Object.fromEntries(files.map(({ name, base64: data }) => [name, new Uint8Array(Buffer.from(data, 'base64'))])));
+	await gesture(t, '.pack-import', [{ drop: [{ name: `${PACK}.zip`, base64: base64(zip) }] }]);
+	expect('IMPORT2', 'a zip dropped gives the pack its name', await groupNamed(t, PACK), `${PACK}_bd`);
 	const done = await gesture(t, '.pack-foot .primary', [{ click: true }], { read: { selector: '.pack-import[data-phase="done"]' }, until: (g) => (g.read?.count ?? 0) > 0, ms: 20000 });
 	t.steps.packImportDone = done.read?.elements[0]?.text;
 	expectTrue('IMPORT2', 'Import copies them', done.read?.count);

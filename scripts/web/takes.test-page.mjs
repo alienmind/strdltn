@@ -44,17 +44,17 @@ export async function testPushTakes({ js, shot }, { text, replaceText, shows, ch
 	await hit(THIRD);
 	await hit(THIRD);
 	check('the + of a Push makes an audio part', await until('the part', async () => (await text()).includes('$audio')).then(() => true, () => false), await text());
-	const red = (row) => `(() => { const pad = document.querySelector('.push [aria-label="Pad 2, ${row}"]'); return pad.classList.contains('lit'); })()`;
-	check('its empty pads are lit', await shows('the pads', `${red(1)} && ${red(2)}`));
+	const red = (row) => `(() => { const pad = document.querySelector('.push [aria-label="Pad 2, ${row}"]'); return pad.classList.contains('dim') && pad.style.getPropertyValue('--light') === '#ff0000'; })()`;
+	check('its empty pads are red', await shows('the pads', `${red(1)} && ${red(2)}`));
 	await shot('web-push-audio');
 	await hit(RECORD);
 	check('Record opens the input', await shows('the sign', SIGN), await text());
 	await shot('web-push-recording');
 	await hit(UNDO);
-	check('Undo drops the take', (await shows('closed', `${CLOSED} && !${SIGN}`)) && !/Take1/.test(await text()));
+	check('Undo drops the take', (await shows('closed', `${CLOSED} && !${SIGN}`)) && !/Take\d/.test(await text()));
 	check('and not the part', (await text()).includes('$audio'), await text());
 	await js(`(() => { const pad = document.querySelector('.push [aria-label="Pad 2, 2"]'); const event = { bubbles: true, cancelable: true, pointerId: 6, button: 0 }; pad.dispatchEvent(new PointerEvent('pointerdown', event)); window.dispatchEvent(new PointerEvent('pointerup', event)); })()`);
-	check('a red pad records into its scene', await until('the clip', async () => /"<~@2 Take1@2>"/.test(await text()), 20_000).then(() => true, () => false), await text());
+	check('a red pad records into its scene', await until('the clip', async () => /"<~@2 Take\d+@2>"/.test(await text()), 20_000).then(() => true, () => false), await text());
 	check('and the input is closed', await shows('closed', `${CLOSED} && !${SIGN}`));
 	await js(`document.querySelector('.strip .stop').click()`);
 }

@@ -8,6 +8,7 @@ import { songBars, songSections } from './arrangement.ts';
 import { clipGesture, type ClipEditResult } from './clipEdit.ts';
 import { parseArrangement } from './controls.ts';
 import { addEmptyPart } from './emptyPart.ts';
+import { partForm } from './partClips.ts';
 import { callsOf, sampleName, type SampleClip, type SamplePlace, takesSamples } from './sampleClip.ts';
 import { songParts } from './songParts.ts';
 
@@ -28,9 +29,14 @@ export function takeName(part: string, taken: ReadonlySet<string>): TakeName {
 	}
 }
 
-/** Whether part `chain` plays whole files: a take can be one of its clips. */
+/** One file, and silence after it: `<audio_take_1@4>`, `vox`, `<vox ~@3>`. A drum clip has more than that. */
+const ONE_FILE = /^<?\s*(?:[\w:.-]+(?:@[\d.]+)?)?(?:\s*~(?:@[\d.]+)?)*\s*>?$/;
+
+/** Whether part `chain` is in clip form and its clips play whole files: a take can be one of them. */
 export function isAudioPart(code: string, chain: number): boolean {
 	if (!takesSamples(code, chain)) return false;
+	const form = partForm(code, chain);
+	if (form.form !== 'clips' || !form.clips.clips.every(({ literal }) => literal && ONE_FILE.test(literal.text.trim()))) return false;
 	const clip = callsOf(code, chain)?.find(({ name }) => name === 'clip');
 	return clip?.args[0]?.type === 'Literal' && clip.args[0].value === 1;
 }

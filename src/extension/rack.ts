@@ -7,6 +7,7 @@ import { shareForm } from '../shared/rack/extract';
 import { messageEdits } from '../shared/rack/messageEdits';
 import { chainPlace } from '../shared/rack/place';
 import { isBodyChain } from '../shared/songFunctions';
+import { isAudioPart } from '../shared/takeClip';
 import { type DrumPart, readDrumPart, sequenceEdits, withDrumHelp } from '../shared/rack/drums';
 import type { FromWebview } from '../shared/protocol';
 import { readRack } from '../shared/rack/read';
@@ -220,6 +221,8 @@ export class RackHost {
 			return generator?.kind === 'melody' ? [[rack.chain, generator] as const] : [];
 		}));
 		this.drums = new Map(this.racks.flatMap((rack) => {
+			// One file a clip has nothing to set on a grid of steps.
+			if (isAudioPart(text, rack.chain)) return [];
 			const clip = this.clipChoice.get(this.clipKey(document, rack.name)) ?? this.actions.playingClip(document, rack.chain);
 			const drums = readDrumPart(text, rack, clip);
 			if (!drums) return [];

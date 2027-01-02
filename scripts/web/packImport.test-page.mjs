@@ -54,7 +54,8 @@ function sheetOf({ js, click, send, type }, shows) {
 	const rename = async (name) => {
 		await click(`${SHEET} input[aria-label="Name of the pack"]`);
 		await js(`document.activeElement.select()`);
-		await type(name);
+		await js(`window.fieldLeft = 0; document.activeElement.addEventListener('blur', () => window.fieldLeft++)`);
+		for (const letter of name) await type(letter);
 	};
 	const button = (label) => named(`${SHEET} .pack-foot button`, label);
 	return { groups, notes, phase, open, give, rename, button };
@@ -70,6 +71,7 @@ async function importsFolder({ js, click, shot }, { groups, notes, phase, open, 
 	check('the name of a drum machine is refused', (await shows('the problem', `/drum machine/.test(document.querySelector('${SHEET} .pack-problem').textContent)`)) && (await js(`${button('Import')}.disabled`)));
 	await rename('mykit');
 	await phase('ready');
+	check('the field keeps the focus while the sheet is drawn again', (await js('window.fieldLeft')) === 0, await js('window.fieldLeft'));
 	await click(`(document.querySelector('${SHEET} .pack-group[data-category="misc"] .pack-fold'))`);
 	await click(`(document.querySelector('${SHEET} .pack-sound .chip'))`);
 	await click(named('.pack-menu .menu-item', 'Clap'));

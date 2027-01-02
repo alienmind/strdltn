@@ -46,8 +46,6 @@ async function byDrop(t: Ctx): Promise<void> {
 	expectTrue('IMPORT2', 'files dropped on the Browser are sorted', sorted.read?.count === 3);
 	// The pack has no name of its own: a few files have no folder.
 	const field = '.pack-import input[type="text"]';
-	// Keys go to the page with the focus, and the command left it in the song.
-	await vscode.commands.executeCommand('strdltn.browser.focus');
 	t.steps.packImportField = await gesture(t, field, [{ click: true }], { read: { selector: `${field}:focus` }, until: (g) => (g.read?.count ?? 0) > 0 });
 	await gesture(t, field, [{ key: 'End' }, ...Array.from('pack', () => ({ key: 'Backspace' })), { type: 'zzname' }]);
 	const named = await groupNamed(t, 'zzname');

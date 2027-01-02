@@ -192,17 +192,19 @@ export class ImportSheet {
 	}
 
 	private show(body: HTMLElement[], foot: HTMLElement[]): void {
-		// The field stays where it is while it is typed in: taken out, it would lose the cursor.
-		const typing = document.activeElement === this.name && body.includes(this.name);
-		const { selectionStart, selectionEnd } = this.name;
 		const { scrollTop } = this.body;
-		this.body.replaceChildren(...body);
+		// The field stays in the page while it is typed in: taken out, even for a moment, it loses the focus and the word that
+		// the keyboard of a phone is putting together.
+		const at = body.indexOf(this.name);
+		if (at < 0 || this.name.parentNode !== this.body) this.body.replaceChildren(...body);
+		else {
+			for (const node of [...this.body.childNodes]) if (node !== this.name) node.remove();
+			this.name.before(...body.slice(0, at));
+			this.name.after(...body.slice(at + 1));
+		}
 		this.foot.replaceChildren(...foot);
 		this.foot.hidden = !foot.length;
 		this.body.scrollTop = scrollTop;
-		if (!typing) return;
-		this.name.focus();
-		this.name.setSelectionRange(selectionStart, selectionEnd);
 	}
 
 	private drawStart(): void {
@@ -216,7 +218,7 @@ export class ImportSheet {
 		const intro = el('p', '', 'The sounds are sorted by their names into kicks, snares, hats, loops and so on, and copied into the samples folder of the project. You see the result first, and your own files stay as they are.');
 		const note = el('p', 'pack-problem', this.note);
 		note.setAttribute('role', 'alert');
-		this.show([intro, choose, el('p', 'pack-hint', 'Or drop them on the Browser.'), ...(this.note ? [note] : [])], []);
+		this.show([intro, choose, el('p', 'pack-hint', this.app.model.downloads ? 'Or drop them on the Browser.' : 'Or drop them on the Browser, with Shift held: VS Code keeps a drop without it.'), ...(this.note ? [note] : [])], []);
 	}
 
 	private drawSorted(run: ImportRun): void {

@@ -302,6 +302,9 @@ file, `packDone`, or `packUndo`. So VS Code, Codespaces and the web page go the 
 A page cannot open the folder dialog in a test without DevTools, so the tests give the field its files (`scripts/web/packImport.test-page.mjs`) or make a drop in
 the page (`src/test/m0/packImport.ts`). The dialog in a VS Code window and a drop from the system's file manager onto the side bar are expected to work, not tested.
 
+VS Code 1.151 takes the mouse from a webview while something is dragged over it without Shift, and gives it back when the mouse moves over the window
+with no button down. So a drop on the side bar needs Shift, and the drop a test makes says that Shift is held: without it the next click was lost.
+
 ## Default sounds
 
 The webview loads the sounds strudel.cc loads. The list is the one upstream publishes

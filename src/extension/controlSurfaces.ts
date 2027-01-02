@@ -220,6 +220,12 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 		this.p.surfaceDevices.select(chain);
 	}
 
+	switchPart(column: number, button: 'mute' | 'solo'): void {
+		const part = this.part(column)?.part;
+		if (!part) return;
+		void (part.member === undefined ? this.p.mixer.toggle(part.chain, button) : this.p.mixer.toggleMember(part.member, button));
+	}
+
 	private selectClip(column: number, clip: string | undefined): void {
 		this.selectPart(column);
 		const [song, part] = [this.p.mixer.front(), this.part(column)?.part];

@@ -99,6 +99,11 @@ export class SurfaceDrums {
 		this.edit(rack, first.sound, { double: true });
 	}
 
+	/** The sounds stay on their pads. */
+	empty(rack: RackView): void {
+		this.change(rack, { empty: true });
+	}
+
 	/** What a hand played over the clip. */
 	play(rack: RackView, hits: PlayedHit[], grid: number): void {
 		const song = this.p.mixer.front();

@@ -702,7 +702,8 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
 - **Devices on a Push** work as in Live. The buttons under the display always choose a part, those over it a device. Press the same device again
   to open it: **Page** left and right then shows its other controls, and a press on the same button goes back. The wheel does the same: turn it to pick a device, press it to open, push it left to go back. With **Shift** the wheel moves a pattern effect before or after its neighbor; the other devices have their place in the sound. Hold **Mute** and press a device to switch it
   off or on. Hold **Shift** to turn finely. Hold **Delete** and touch an encoder to set its control back, or press a device to take it out of the part. Hold **Stop Clip** and press a button under
-  the display to stop that part; Shift and Stop Clip stops them all.
+  the display to stop that part; Shift and Stop Clip stops them all. **Mute** and **Solo** are for the part in front, and for another one while you hold them
+  and press its button; **Lock** keeps them down. **Delete** by itself empties the clip in front. Hold **Session** or **Note** for a look at the other pads.
 - **Drum pads.** Click the title Drum Rack in the Devices: the pads play its sounds. The red arrow of the card keeps what you played. A click elsewhere gives them back to the clips.
 - **Drum Rack on a Push.** With the Drum Rack picked the encoders set the row of the sound you played last: how long it is, its rate, direction and swing, and how many hits it spreads over
   how many steps. Opened with the wheel, the wheel and the arrows go from sound to sound.

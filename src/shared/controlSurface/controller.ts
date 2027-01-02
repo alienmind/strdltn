@@ -16,6 +16,7 @@ import type { MenuHand } from './menuHand.ts';
 import type { HeldStep } from './stepHold.ts';
 import { STEP_RATES, stepName } from './stepPages.ts';
 import type { ClipButton, HoldKey, PlainButton, SurfaceAction, SurfaceProfile } from './model.ts';
+import { PadLook, QuickHolds } from './quickHolds.ts';
 import { clampRing, moveRing, newRing, type Ring } from './ring.ts';
 import { beatOf, columnNow, type Light, surfaceLights, type SurfaceSession } from './sessionPads.ts';
 import type { SurfaceView } from './viewFront.ts';
@@ -113,6 +114,8 @@ export interface SurfaceHost {
 	selectPart?(column: number): void;
 	/** The column of the part whose devices show. */
 	selectedPart?(): number | undefined;
+	/** Mutes or solos a part, or takes that back. */
+	switchPart?(column: number, button: 'mute' | 'solo'): void;
 	/** How clips are launched; undefined: as a click in the Clips view does by default. */
 	readonly launch?: LaunchSettings;
 	tapTempo?(): void;
@@ -126,13 +129,17 @@ const FINE = 0.1;
 /** A press of Quantize shorter than this, in seconds, is not for its settings. */
 const QUICK = 0.5;
 
+/** A hand that lets go. */
+const isOff = (action: SurfaceAction): boolean => action.type === 'release' || (action.type === 'touch' && !action.on) || (action.type === 'pads' && !!action.off) || (action.type === 'accent' && !action.on);
+
 /** The first column of the frame with `column` in it, moved no further than it has to. */
 const inFrame = ({ column: first, columns }: Ring, column: number): number => Math.min(Math.max(first, column - columns + 1), column);
 
 export class SurfaceController {
 	private ringNow: Ring;
 	private shift = false;
-	private readonly held = new Set<HoldKey>();
+	private readonly holds: QuickHolds;
+	private readonly look: PadLook;
 	private readonly levels = new LevelControls();
 	private readonly turns = new ControlTurns();
 	private readonly notes: NoteHand;
@@ -158,6 +165,8 @@ export class SurfaceController {
 		this.host = host;
 		this.now = now;
 		this.ringNow = newRing(profile);
+		this.holds = new QuickHolds(now);
+		this.look = new PadLook(now);
 		this.notes = new NoteHand(profile, now);
 		this.devices = new DeviceHand(host, this.held);
 		this.launches = new PadLaunches(host, profile.levels === 'encoders');
@@ -166,6 +175,10 @@ export class SurfaceController {
 	/** Note mode is of the surfaces that have a button for it: on another one the clips would be out of reach. */
 	private get hasNotes(): boolean {
 		return this.profile.levels === 'encoders' || !this.host.rack?.notes;
+	}
+
+	private get held(): ReadonlySet<HoldKey> {
+		return this.holds.held;
 	}
 
 	get ring(): Ring {
@@ -213,9 +226,9 @@ export class SurfaceController {
 	private withMenu(lights: Light[]): Light[] {
 		const { menu, rack } = this.host;
 		if (!menu || this.profile.levels !== 'encoders') return lights;
-		const on: Partial<Record<PlainButton, boolean>> = { notes: !!rack?.notes, session: !rack?.notes, record: !!rack?.recording, layout: this.notes.changed, accent: this.notes.force.accent, setup: rack?.settings === 'launch', ...rack?.lit?.() };
+		const on: Partial<Record<PlainButton, boolean>> = { notes: !!rack?.notes, session: !rack?.notes, record: !!rack?.recording, layout: this.notes.changed, accent: this.notes.force.accent, setup: rack?.settings === 'launch', lock: this.holds.isLocked, ...rack?.lit?.() };
 		if (menu.open) on[menu.open.which] = true;
-		const buttons = (['add', 'swap', 'sets', 'save', 'undo', 'notes', 'session', 'record', 'layout', 'accent', 'setup', 'tempo', 'scale', 'length', 'new', 'double', 'capture'] as const).map((name): Light => ({ target: { kind: 'button', name }, color: { hex: name === 'record' ? '#ff0000' : '#ffffff', dim: !on[name] } }));
+		const buttons = (['add', 'swap', 'sets', 'save', 'undo', 'notes', 'session', 'record', 'layout', 'accent', 'setup', 'tempo', 'scale', 'length', 'new', 'double', 'capture', 'lock'] as const).map((name): Light => ({ target: { kind: 'button', name }, color: { hex: name === 'record' ? '#ff0000' : '#ffffff', dim: !on[name] } }));
 		const own = menu.lights();
 		return [...(own.length ? lights.filter(({ target }) => target.kind !== 'device' && target.kind !== 'lower') : lights), ...own, ...buttons];
 	}
@@ -282,10 +295,12 @@ export class SurfaceController {
 		}
 		if (action.type === 'hold' && !action.on) return this.letGo(action.key);
 		if (action.type === 'shown') return this.repaint();
+		const off = isOff(action);
+		if (!off && action.type !== 'hold') this.holds.use();
 		const session = this.host.session();
 		// Before the song is asked for: Sets opens one.
 		if (this.host.menu?.act(action)) return this.refresh();
-		if (!session) return this.host.say('open a song first');
+		if (!session) return off ? undefined : this.host.say('open a song first');
 		this.onSong(session, action);
 	}
 
@@ -296,6 +311,7 @@ export class SurfaceController {
 			case 'pads':
 			case 'record':
 			case 'clip':
+			case 'lock':
 			case 'layout':
 			case 'accent':
 			case 'setup':
@@ -360,7 +376,7 @@ export class SurfaceController {
 	}
 
 	/** What a hand does with the part in front: its pads, its clips and its take. */
-	private part(session: SurfaceSession, action: Extract<SurfaceAction, { type: 'pad' | 'release' | 'pads' | 'record' | 'clip' | 'layout' | 'accent' | 'setup' | 'tap' }>): void {
+	private part(session: SurfaceSession, action: Extract<SurfaceAction, { type: 'pad' | 'release' | 'pads' | 'record' | 'clip' | 'lock' | 'layout' | 'accent' | 'setup' | 'tap' }>): void {
 		const { rack } = this.host;
 		switch (action.type) {
 			case 'setup':
@@ -380,7 +396,9 @@ export class SurfaceController {
 				this.launches.release(action);
 				return this.notes.release(rack, action.column, action.row);
 			case 'pads':
-				return rack?.setNotes?.(action.mode === 'notes');
+				return this.showPads(action);
+			case 'lock':
+				return this.holds.lock() ? this.refresh() : this.host.say('hold Mute or Solo, then press Lock to keep it down');
 			case 'record':
 				return rack?.record?.();
 			case 'clip':
@@ -393,6 +411,13 @@ export class SurfaceController {
 				this.flash(this.notes.layoutName);
 				return this.refresh();
 		}
+	}
+
+	private showPads({ mode, off }: Extract<SurfaceAction, { type: 'pads' }>): void {
+		const { rack } = this.host;
+		if (!off) this.look.press(mode, rack?.notes ? 'notes' : 'session');
+		const next = off ? this.look.release(mode) : mode;
+		if (next) rack?.setNotes?.(next === 'notes');
 	}
 
 	private flash(text: string | undefined): void {
@@ -415,11 +440,14 @@ export class SurfaceController {
 	private lower(session: SurfaceSession, index: number): void {
 		const column = this.ringNow.column + index;
 		if (this.held.has('stop') || !this.host.selectPart) return this.stopPart(session, column);
-		if (session.parts[column]) this.host.selectPart(column);
+		if (!session.parts[column]) return;
+		const button = this.held.has('mute') ? 'mute' : this.held.has('solo') ? 'solo' : undefined;
+		if (button) this.host.switchPart?.(column, button);
+		else this.host.selectPart(column);
 	}
 
 	private hold(session: SurfaceSession, { key }: Extract<SurfaceAction, { type: 'hold' }>): void {
-		this.held.add(key);
+		this.holds.press(key);
 		if (key === 'duplicate') this.clips.begin();
 		if (key === 'quantize') {
 			this.quantizing = this.now();
@@ -430,11 +458,19 @@ export class SurfaceController {
 
 	/** Duplicate by itself is the clip in front once more: known when it is let go. */
 	private letGo(key: HoldKey): void {
-		this.held.delete(key);
+		if (this.holds.release(key)) this.alone(key);
 		if (key === 'quantize') return this.endQuantize();
 		if (key !== 'duplicate') return;
 		this.notes.endCopy();
 		if (this.clips.end()) this.host.rack?.clip?.('duplicate');
+	}
+
+	/** Pressed with nothing else: for the part in front. */
+	private alone(key: HoldKey): void {
+		const column = this.host.selectedPart?.();
+		if (column === undefined) return;
+		if (key === 'mute' || key === 'solo') this.host.switchPart?.(column, key);
+		else if (key === 'delete') this.host.rack?.clip?.('empty');
 	}
 
 	/** A press that did nothing else puts the clip on its grid. */

@@ -76,6 +76,7 @@ export class SurfaceClips {
 	press(what: ClipButton, song: Song, part: HandPart): void {
 		if (what === 'capture') return void this.capture(song, part);
 		if (what === 'double') return this.double(song, part);
+		if (what === 'empty') return this.changeNotes(song, part, MIDDLE, () => []);
 		void this.add(what, song, part);
 	}
 

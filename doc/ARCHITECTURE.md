@@ -5261,6 +5261,9 @@ devices can blink by themselves, but only to a MIDI clock, so we do it.
 | Stop a part | The buttons under the faders | Stop Clip and a button under the display |
 | Choose the part whose devices show | Click it | The buttons under the display |
 | Stop every part | Shift and Arm/Select | Shift and Stop Clip |
+| Mute or solo a part | | Mute or Solo: the part in front; held, or kept down by Lock, with a button under the display (`quickHolds.ts`) |
+| Empty the clip in front | | Delete by itself |
+| A look at the other pads | | Note or Session held for half a second or longer |
 | Gains | Faders 1 to 8, with pickup | The 8 encoders, while Faders is in front |
 | Controls of a device | The 8 pots, while Devices is in front | The 8 encoders, while Devices is in front |
 | Pick a device, more controls | Click its card | The buttons over the display; Page left and right |

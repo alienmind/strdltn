@@ -477,6 +477,8 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		if (!document || !this.rack) return this.messages.say('pick a part first', 3000);
 		this.write();
 		if (what === 'double' && this.rack.drums) return this.drums.double(this.rack);
+		if (what === 'empty') this.messages.say('the clip is empty now, Undo brings it back', 3000);
+		if (what === 'empty' && this.rack.drums) return this.drums.empty(this.rack);
 		this.clips.press(what, document, this.rack);
 	}
 

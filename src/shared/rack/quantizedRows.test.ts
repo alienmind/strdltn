@@ -23,3 +23,10 @@ test('one sound alone, and the swing', () => {
 	assert.equal(after('"bd ~ ~ ~ ~ ~ ~ bd, ~ ~ ~ ~ ~ ~ ~ sd"', { quantize: 4, only: 'bd' }), '$d: s("bd, ~ ~ ~ ~ ~ ~ ~ sd")');
 	assert.equal(after('"hh*16"', { quantize: 16, swing: 0.2 }), '$d: s("hh*16".swingBy(0.2, 8))');
 });
+
+test('an emptied clip has no hit, and its sounds stay listed for their pads', () => {
+	const code = after('"bd*4, ~ sd"', { empty: true });
+	assert.match(code, /\/\/ @drums bd sd/);
+	assert.match(code, /s\("~"\)/);
+	assert.ok(!/bd\*4/.test(code));
+});

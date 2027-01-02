@@ -288,6 +288,23 @@ async function pushTake({ api, until, expectTrue, demo, textLf }: Ctx, device: S
 	hand([...device.button(RECORD), ...device.press(1, 7)]);
 	expectTrue('CS31', 'a pad played while Record is on goes into the clip', await until(async () => (await textLf(demo)) !== before, 8000));
 	hand(device.button(RECORD));
+	// The take writes what is left of it after the button.
+	await new Promise((done) => setTimeout(done, 600));
+	await pushAlone({ api, until, expectTrue, demo, textLf } as Ctx, device, hand);
+}
+
+/** Mute and Delete pressed by themselves: the part in front and its clip. */
+async function pushAlone({ api, until, expectTrue, demo, textLf }: Ctx, device: SimulatedSurface, hand: (messages: number[][]) => void): Promise<void> {
+	const text = await textLf(demo);
+	const is = (same: boolean) => until(async () => ((await textLf(demo)) === text) === same, 5000);
+	hand(device.button(MUTE));
+	expectTrue('CS32', 'Mute by itself mutes the part in front', await is(false));
+	hand(device.button(MUTE));
+	expectTrue('CS32', 'and a second press gives it back', await is(true));
+	hand(device.button(DELETE));
+	const { screen } = api.surfaceState();
+	expectTrue('CS33', 'Delete by itself says on the display that the clip is empty', screen.kind === 'page' && /empty/.test(screen.message ?? ''));
+	expectTrue('CS33', 'and its hits are gone', await is(false));
 }
 
 /** The tab with a Push drawn on it is a device of its own, as long as it is open. */

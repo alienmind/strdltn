@@ -27,6 +27,8 @@ export interface AudioTakesActions {
 	engine(song: Song): Session | undefined;
 	/** Why no microphone can be had where this song sounds. */
 	blocked(): Promise<string> | undefined;
+	/** The song sounds in a page that VS Code shows elsewhere: there it has to play first. `wanted`: the take was not cancelled. */
+	elsewhere?(): { sounds(session: Session, wanted: () => boolean): Promise<boolean> } | undefined;
 	sections(song: Song): ArrangementSection[];
 	parts(song: Song): PartLanes;
 	/** Writes the file and the clip. The name of the new sound, or undefined when it was refused. */
@@ -40,6 +42,8 @@ interface Run {
 	label?: string;
 	section: number;
 	progress: TakeProgress;
+	/** The page was asked: it says when the microphone is closed. */
+	sent?: boolean;
 	/** The file is being written: the page is done. */
 	writes?: boolean;
 }
@@ -93,7 +97,7 @@ export class AudioTakes {
 			case 'measure':
 				return void this.start(song, { section: -1, progress: { phase: 'delay', bars: 1 } }, (session) => session.pads({ type: 'take', ask: { do: 'delay', ...this.chosen } }));
 			default:
-				this.run?.session.pads({ type: 'take', ask: { do: ask.do } });
+				return this.end(ask.do);
 		}
 	}
 
@@ -140,9 +144,39 @@ export class AudioTakes {
 		if (blocked) return void notices.warn(await blocked);
 		const session = this.actions.engine(song);
 		if (!session) return void notices.tell('strdltn: open the song first, then record.');
-		this.run = { song, session, ...what };
+		const run: Run = { song, session, ...what };
+		this.run = run;
 		this.changed.fire();
+		const page = this.actions.elsewhere?.();
+		if (page && !(await this.playsIn(page, run))) return;
+		run.sent = true;
 		go(session);
+	}
+
+	/** The page with the sound is out of sight, so the sign that the microphone is open is a notice too, with a button that closes it. */
+	private async playsIn(page: NonNullable<ReturnType<NonNullable<AudioTakesActions['elsewhere']>>>, run: Run): Promise<boolean> {
+		void notices.during({ title: 'strdltn: the microphone is on. Cancel closes it', cancellable: true }, async (task) => {
+			task.onCancel(() => this.run === run && this.end('cancel'));
+			await new Promise<void>((done) => {
+				const look = this.onChange(() => {
+					if (this.run === run && !run.writes) return;
+					look.dispose();
+					done();
+				});
+			});
+		});
+		const sounds = await page.sounds(run.session, () => this.run === run);
+		if (!sounds && this.run === run) this.off(run, 'the song did not start in the engine page, so there is nothing to record to');
+		if (!sounds) this.changed.fire();
+		return sounds;
+	}
+
+	private end(how: 'stop' | 'cancel'): void {
+		const { run } = this;
+		if (!run) return;
+		if (run.sent) return run.session.pads({ type: 'take', ask: { do: how } });
+		this.run = undefined;
+		this.changed.fire();
 	}
 
 	private keepDelay({ seconds, input }: Extract<FromTake, { do: 'delay' }>): void {

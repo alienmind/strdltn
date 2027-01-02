@@ -8,6 +8,7 @@ import { type FromPage, pageMessageFor, readToPage, type ToPage } from '../share
 import { metersMessage } from '../shared/engineWants';
 import type { ToWebview } from '../shared/protocol';
 import type { ToPlugins } from '../shared/plugins';
+import { TakeJoin } from '../shared/takeParts';
 import type { MidiBridge } from './midi';
 import type { Session } from './session';
 
@@ -27,6 +28,8 @@ export interface PageRelayDeps {
 }
 
 export class PageRelay {
+	private readonly take = new TakeJoin();
+
 	constructor(private readonly deps: PageRelayDeps) {}
 
 	/** A message the host sent a song's webview. */
@@ -77,6 +80,14 @@ export class PageRelay {
 			case 'pluginStatus':
 				void this.deps.owner()?.receive(message);
 				return;
+			case 'take':
+				void this.deps.owner()?.receive(message);
+				return;
+			case 'takePart': {
+				const file = this.take.add(message.part);
+				if (file) void this.deps.owner()?.receive({ type: 'take', take: { do: 'taken', ...file } });
+				return;
+			}
 			case 'showCode':
 				this.deps.showCode(message.on);
 				return;
@@ -90,6 +101,7 @@ export class PageRelay {
 
 	/** The page went away: its notes stop and the bridge forgets it. */
 	gone(): void {
+		this.take.drop();
 		this.deps.midi()?.forget(MIDI_ID);
 	}
 

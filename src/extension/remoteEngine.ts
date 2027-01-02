@@ -30,6 +30,8 @@ export interface RemoteEngineDeps {
 /** How long a song that lost its last view keeps playing in the page while another view of it comes up, ms. */
 const HANDOVER_MS = 4000;
 const HANDOVER_LOOK_MS = 250;
+/** The page may have to open first, and wait for a click. */
+const SOUNDS_MS = 60_000;
 
 export class RemoteEngine implements Disposable {
 	/** The song the page plays: during a handover, the view that closed. */
@@ -40,6 +42,8 @@ export class RemoteEngine implements Disposable {
 	private readonly fresh = new Map<Session, { code: string; at: EvalTiming | undefined }>();
 	/** The views whose first state report after loading was seen. */
 	private readonly greeted = new WeakSet<Session>();
+	/** The view whose song the page last gave a clock of: it is heard. */
+	private heard: Session | undefined;
 	/** One request at a time, in order: a stop must not overtake the play before it. */
 	private queue: Promise<void> = Promise.resolve();
 	private readonly disposables: Disposable[] = [];
@@ -98,6 +102,16 @@ export class RemoteEngine implements Disposable {
 		return this.owner === session;
 	}
 
+	/** Plays the song of `session` in the page if it does not yet. True once it is heard there, false when that takes too long or `wanted` says no. */
+	async sounds(session: Session, wanted: () => boolean): Promise<boolean> {
+		if (this.live !== session || this.heard !== session) session.play();
+		for (const until = Date.now() + SOUNDS_MS; Date.now() < until && wanted(); ) {
+			if (this.live === session && this.heard === session) return true;
+			await new Promise((done) => setTimeout(done, HANDOVER_LOOK_MS));
+		}
+		return false;
+	}
+
 	/** `strdltn: Measure audio` in the page, once the play on its way there has arrived: the probe measures what plays. */
 	async measure(bars: number): Promise<unknown> {
 		await this.queue;
@@ -122,6 +136,7 @@ export class RemoteEngine implements Disposable {
 		const step = remoteStep(sameSong ? undefined : this.owner, { id: session, started: session.state.started, fresh: fresh?.code, at: fresh?.at });
 		if (sameSong && step.owner === undefined) return;
 		if (step.owner !== before) this.endHandover();
+		if (step.owner !== before || !session.state.started) this.heard = undefined;
 		this.owner = step.owner;
 		if (before && step.owner && before !== step.owner && !sameSong) this.overtaken(before);
 		for (const message of step.send) this.send(message, session);
@@ -191,6 +206,7 @@ export class RemoteEngine implements Disposable {
 	private clock(clock: EngineClock): void {
 		const owner = this.live;
 		if (!owner) return;
+		this.heard = owner;
 		owner.post({ type: 'engineClock', clock });
 		void owner.receive({ type: 'clock', ...clock });
 	}
@@ -200,10 +216,12 @@ export class RemoteEngine implements Disposable {
 		const owner = this.live;
 		this.endHandover();
 		this.owner = undefined;
+		this.heard = undefined;
 		this.relay.gone();
 		this.takes.lost();
 		if (!owner) return;
 		this.output.line('engine page: closed while a song played; the song stops');
+		void owner.receive({ type: 'take', take: { do: 'off' } });
 		owner.stop();
 	}
 

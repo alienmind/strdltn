@@ -12,12 +12,14 @@ import type { DeviceInfo, DeviceRequest } from './devices';
 import type { MidiOut, MidiPorts } from './midi';
 import type { FromWebview, ScopeFrame, ToWebview } from './protocol';
 import { type FromPlugins, readFromPlugins, readToPlugins, type ToPlugins } from './plugins.ts';
+import { type FromTake, isFromTake, isToTake } from './audioTake.ts';
 import { isPadLoad } from './padLoading.ts';
 import { isPartHit } from './rack/hits.ts';
+import { readTakePart, type TakePart } from './takeParts.ts';
 
 /** Down, host to page. `slider` is the live value of a slider by its id (`slider_<offset>` of the evaluated code). */
 export type ToPage =
-	| Extract<ToWebview, { type: 'seek' | 'launch' | 'launchClip' | 'release' | 'loop' | 'limiter' | 'preview' | 'tap' | 'loadPads' | 'midiIn' | 'midiPong' | 'midiPorts' | 'midiMonitor' | 'device' | 'meters' | 'spectrum' }>
+	| Extract<ToWebview, { type: 'seek' | 'launch' | 'launchClip' | 'release' | 'loop' | 'limiter' | 'preview' | 'tap' | 'loadPads' | 'take' | 'midiIn' | 'midiPong' | 'midiPorts' | 'midiMonitor' | 'device' | 'meters' | 'spectrum' }>
 	| { type: 'slider'; id: string; value: number }
 	| ToPlugins;
 
@@ -28,6 +30,9 @@ export type ToPage =
 export type FromPage =
 	| Extract<FromWebview, { type: 'jump' | 'clipLaunches' | 'midiOut' | 'midiPing' | 'midiListen' | 'midiPanic' | 'log' | 'devices' | 'scopes' | 'spectrum' | 'hits' | 'padLoad' | 'firmwareStore' | 'frame' }>
 	| { type: 'showCode'; on: boolean }
+	| { type: 'take'; take: FromTake }
+	/** The file of a take (src/shared/takeParts.ts): `take` has all but that. */
+	| { type: 'takePart'; part: TakePart }
 	| FromPlugins;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -115,6 +120,8 @@ export function readToPage(value: unknown): ToPage | undefined {
 			return str(value.part) && str(value.sound) && (value.bank === undefined || str(value.bank)) && optional(value.note, num) && optional(value.velocity, num) ? { type: 'tap', part: value.part, sound: value.sound, ...(value.bank ? { bank: value.bank } : {}), ...(num(value.note) ? { note: value.note } : {}), ...(num(value.velocity) ? { velocity: value.velocity } : {}) } : undefined;
 		case 'loadPads':
 			return str(value.part) && strings(value.sounds) && optional(value.bank, str) && optional(value.notes, numbers) ? { type: 'loadPads', part: value.part, sounds: value.sounds, ...(value.bank ? { bank: value.bank as string } : {}), ...(numbers(value.notes) ? { notes: value.notes } : {}) } : undefined;
+		case 'take':
+			return isToTake(value.ask) ? { type: 'take', ask: value.ask } : undefined;
 		case 'slider':
 			return str(value.id) && num(value.value) ? { type: 'slider', id: value.id, value: value.value } : undefined;
 		case 'device': {
@@ -165,6 +172,12 @@ function readAudioFromPage(value: Record<string, unknown>): FromPage | undefined
 		case 'firmwareStore': {
 			const data = value.data === null ? null : readBytes(value.data);
 			return str(value.firmware) && str(value.name) && data !== undefined ? { type: 'firmwareStore', firmware: value.firmware, name: value.name, data } : undefined;
+		}
+		case 'take':
+			return isFromTake(value.take) ? { type: 'take', take: value.take } : undefined;
+		case 'takePart': {
+			const part = readTakePart(value.part);
+			return part && { type: 'takePart', part };
 		}
 		case 'showCode':
 			return typeof value.on === 'boolean' ? { type: 'showCode', on: value.on } : undefined;
@@ -217,6 +230,7 @@ export function pageMessageFor(message: ToWebview): ToPage | undefined {
 		case 'preview':
 		case 'tap':
 		case 'loadPads':
+		case 'take':
 		case 'midiMonitor':
 		case 'device':
 		case 'meters':

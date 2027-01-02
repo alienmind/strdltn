@@ -10,7 +10,7 @@ import { SongSplit } from './songSplit';
 import { followPart, setupPartChoice, showDevices } from './partChoice';
 import { ViewModes } from './viewModes';
 
-const NO_MICROPHONE = 'strdltn: VS Code gives a song\'s tab no microphone. Record in the web version, or drop an audio file on the cell.';
+const NO_MICROPHONE = 'strdltn: VS Code gives a song\'s tab no microphone. Set strdltn.experimental.engineHost to browser, record in the web version, or drop an audio file on the cell.';
 
 /** What the text editor of the host shows of a song's parts, and Collapse and Expand in either editor. */
 function textEditorParts(p: Parts): Disposable[] {
@@ -29,7 +29,8 @@ function createTakes(p: Parts): AudioTakes {
 	const { sessions } = p;
 	const takes = new AudioTakes(p.output, {
 		engine: (song) => sessions.readyAndPlaying(song) ?? sessions.ready(song),
-		blocked: () => (inVsCode() ? Promise.resolve(NO_MICROPHONE) : undefined),
+		blocked: () => (inVsCode() && !p.remoteEngine.active ? Promise.resolve(NO_MICROPHONE) : undefined),
+		elsewhere: () => (p.remoteEngine.active ? p.remoteEngine : undefined),
 		sections: (song) => p.arrangement.sections(song),
 		parts: (song) => p.arrangement.partLanes(song),
 		write: (song, take, place) => p.sampleDrops.onTake(song, take, place),

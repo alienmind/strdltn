@@ -30,6 +30,8 @@ export interface SongControlsDeps {
 	/** The master plugins: true when the message was for them. */
 	plugins(message: ToPage): boolean;
 	warn(message: string): void;
+	/** Takes of a microphone (src/engine/engine.ts). */
+	take(message: Extract<ToPage, { type: 'take' }>): void;
 }
 
 /** The messages of the webview's MIDI module that the host takes from the page; the rest stay here. */
@@ -58,6 +60,10 @@ export class SongControls {
 			},
 			(level, message) => (level === 'info' ? console.info(message) : deps.warn(message)),
 		);
+	}
+
+	get sections(): Launches['sections'] {
+		return this.launches.sections;
 	}
 
 	/** Before an evaluation of `code`: each part goes through the clip launcher, and the new pattern waits for the song's boundary, as in the webview. */
@@ -117,6 +123,8 @@ export class SongControls {
 				return this.pads.tap(message);
 			case 'loadPads':
 				return this.pads.load(message);
+			case 'take':
+				return this.deps.take(message);
 			case 'device':
 			case 'meters':
 			case 'spectrum':

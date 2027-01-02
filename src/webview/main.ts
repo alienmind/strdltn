@@ -201,7 +201,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			void take(message);
 			break;
 		case 'take':
-			return audioTakes.handle(message.ask);
+			return sound.here ? audioTakes.handle(message.ask) : undefined;
 		case 'preview':
 			void preview(message.name, message.index, message.level);
 			break;

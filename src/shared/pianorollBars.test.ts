@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { upstreamEvents } from '../test/upstream.ts';
 import { readClipSource } from './clip.ts';
-import { readMelody, type RollNote, writeMelody } from './pianoroll.ts';
+import { noteName, readMelody, readScale, type RollNote, SCALE_MODES, writeMelody } from './pianoroll.ts';
 import { CHANCES } from './steps.ts';
 import { must } from './must.ts';
 
@@ -64,4 +64,9 @@ test('a note a quarter of a step off the sixteenths: the rests are counted, and 
 	assert.deepEqual(read.notes.map(({ start, velocity: force }) => [start / step, force]), [[0, 0.5], [3.75, 1], [8, 1], [12, 1]]);
 	const played = (await upstreamEvents(text)).map((event) => parseFloat(event) / step);
 	assert.deepEqual(played.sort((a, b) => a - b), [0, 3.75, 8, 12]);
+});
+
+test('every scale of the menus is known by its name with colons, as the song has it', () => {
+	for (const mode of SCALE_MODES) assert.ok(readScale(`g:${mode.replaceAll(' ', ':')}`), mode);
+	assert.deepEqual(readScale('g:phrygian:dominant')?.steps.map((step) => noteName((7 + step) % 12, true).replace(/-?\d+$/, '')), ['g', 'ab', 'b', 'c', 'd', 'eb', 'f']);
 });

@@ -65,6 +65,7 @@ const SCALES: Record<string, number[]> = {
 	aeolian: [0, 2, 3, 5, 7, 8, 10],
 	dorian: [0, 2, 3, 5, 7, 9, 10],
 	phrygian: [0, 1, 3, 5, 7, 8, 10],
+	'phrygian dominant': [0, 1, 4, 5, 7, 8, 10],
 	lydian: [0, 2, 4, 6, 7, 9, 11],
 	mixolydian: [0, 2, 4, 5, 7, 9, 10],
 	locrian: [0, 1, 3, 5, 6, 8, 10],
@@ -81,7 +82,7 @@ const SCALES: Record<string, number[]> = {
 };
 
 /** The modes the scale menus offer, one name per scale of `SCALES` (no aliases). */
-export const SCALE_MODES = ['major', 'minor', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'locrian', 'harmonic minor', 'melodic minor', 'major pentatonic', 'minor pentatonic', 'blues', 'whole tone', 'chromatic'];
+export const SCALE_MODES = ['major', 'minor', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'locrian', 'harmonic minor', 'melodic minor', 'phrygian dominant', 'major pentatonic', 'minor pentatonic', 'blues', 'whole tone', 'chromatic'];
 
 /** `C:minor` -> root 48 and the steps. `D4:dorian` -> root 62. Undefined for a scale we do not know. */
 export function readScale(name: string | undefined): { root: number; steps: number[] } | undefined {

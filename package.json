@@ -1057,6 +1057,13 @@
 						"default": false,
 						"description": "A scene launched on a Push starts to record the part in front."
 					},
+					"strdltn.launch.workflow": {
+						"type": "string",
+						"enum": ["clip", "scene"],
+						"enumDescriptions": ["For the clip in front.", "A new scene below with all that plays. New leaves the part in front empty in it."],
+						"default": "clip",
+						"description": "What New and Duplicate of a Push make."
+					},
 					"strdltn.launch.startWithTapTempo": {
 						"type": "boolean",
 						"default": true,

@@ -82,6 +82,10 @@ test('Push: the display says what a button just set', () => {
 	const drums = onPush({ ...drumsOf(16), setGrid: () => {} });
 	drums.hand([...drums.device.button(31), ...drums.device.button(42)]);
 	assert.deepEqual(drums.flashes, ['16 Velocities', 'Steps: 1/32']);
+	const made: string[] = [];
+	const rhythm = onPush({ ...drumsOf(16), setRhythm: ({ hits }, text) => void made.push(`${text} ${hits.join('')}`) });
+	rhythm.hand([...rhythm.device.button(31), ...rhythm.device.button(31), ...rhythm.device.press(5, 6)]);
+	assert.deepEqual([rhythm.flashes, made], [['16 Velocities', 'Rhythm Generator'], ['Density: 8 1010101010101010']]);
 });
 
 test('Push: the pads over a Drum Rack are steps, the others are its sounds', () => {
@@ -120,7 +124,7 @@ test('Push: Layout gives every pad to the drums, four for each sound, and back',
 	const hits: string[] = [];
 	const pads = Array.from({ length: 16 }, (_, i) => ({ sound: `s${i}`, used: true }));
 	const { device, hand } = onPush({ notes: true, pads: () => ({ part: 'drums', pads, steps: row(16) }), hit: (sound) => void hits.push(sound) });
-	hand([...device.button(31), ...device.button(31), ...device.press(0, 7), ...device.press(1, 6), ...device.press(7, 7), ...device.press(7, 0)]);
+	hand([...device.button(31), ...device.button(31), ...device.button(31), ...device.press(0, 7), ...device.press(1, 6), ...device.press(7, 7), ...device.press(7, 0)]);
 	assert.deepEqual(hits, ['s0', 's0', 's3', 's15']);
 	hand([...device.button(31), ...device.press(7, 0)]);
 	assert.equal(hits.length, 4);
@@ -232,7 +236,7 @@ test('Push: the buttons beside the steps set how long a step is, triplets use si
 test('Push: a step that is there goes out when its pad is let go, not when an encoder turned it', () => {
 	const calls: string[] = [];
 	let turned = false;
-	const { device, hand } = onPush({ ...drumsOf(16), step: (step) => void calls.push(`step ${step}`), holdStep: (held) => (calls.push(held ? `on ${held.step}` : 'off'), !held && turned) });
+	const { device, hand } = onPush({ ...drumsOf(16), step: (step) => void calls.push(`step ${step}`), holdStep: (held) => (calls.push(held.length ? `on ${held.map(({ step }) => step).join()}` : 'off'), !held.length && turned) });
 	const [down = [], up = []] = device.press(0, 0);
 	hand([down]);
 	assert.deepEqual(calls.splice(0), ['on 0']);
@@ -241,6 +245,11 @@ test('Push: a step that is there goes out when its pad is let go, not when an en
 	turned = true;
 	hand([down, up, ...device.press(1, 0)]);
 	assert.deepEqual(calls, ['on 0', 'off', 'step 1', 'on 1', 'off'], 'a new step comes at once');
+	calls.length = 0;
+	turned = false;
+	const [other = [], otherUp = []] = device.press(4, 0);
+	hand([down, other, up, otherUp]);
+	assert.deepEqual(calls, ['on 0', 'on 0,4', 'on 4', 'step 0', 'off', 'step 4'], 'two fingers take out both of theirs');
 });
 
 test('Push: the second layout of a melody is a grid, a row for each note of the scale', () => {
@@ -267,7 +276,7 @@ test('the steps in sight follow the song until a hand picks a page', () => {
 
 test('a turn on a held step changes that note alone', () => {
 	const note = (start: number, pitch: number) => ({ start, length: 1 / 16, pitch, velocity: 1, chance: 1 });
-	const notes = turnedNotes([note(0, 60), note(0, 64), note(0.25, 60)], 60, 4, 16, new Map([['length', 3], ['chance', 0.5]]));
+	const notes = turnedNotes([note(0, 60), note(0, 64), note(0.25, 60)], [{ pitch: 60, step: 4 }], 16, new Map([['length', 3], ['chance', 0.5]]));
 	assert.deepEqual(notes.map(({ length, chance }) => [length * 16, chance]), [[1, 1], [1, 1], [3, 0.5]]);
 	assert.deepEqual(noteStepControls('step', undefined, { rate: 16, room: 12 }, new Map()).map(({ text }) => text), ['1 step', '100%', '100%']);
 });
@@ -275,10 +284,14 @@ test('a turn on a held step changes that note alone', () => {
 test('Push: a button held with pads of the Session edits their clips and starts none', () => {
 	const calls: string[] = [];
 	const at = ({ column, row }: ClipPlace) => `${column}/${row}`;
-	const { device, calls: launched, hand } = onPush({ clip: (what) => void calls.push(what) }, { remove: (place) => void calls.push(`remove ${at(place)}`), copy: (from, to) => void calls.push(`${at(from)} to ${at(to)}`), select: (place) => void calls.push(`select ${at(place)}`) });
+	const { device, calls: launched, hand } = onPush({ clip: (what) => void calls.push(what) }, { remove: (place) => void calls.push(`remove ${at(place)}`), copy: (from, to) => void calls.push(`${at(from)} to ${at(to)}`), select: (place) => void calls.push(`select ${at(place)}`), scene: (edit, row) => void calls.push(`${edit} scene ${row}`) });
 	hand([...device.hold(118, true), ...device.press(0, 0), ...device.hold(118, false), ...device.hold(48, true), ...device.press(0, 1), ...device.hold(48, false)]);
 	hand([...device.hold(88, true), ...device.press(0, 0), ...device.press(0, 1), ...device.hold(88, false)]);
-	assert.deepEqual([calls, launched], [['remove 0/0', 'select 0/1', '0/0 to 0/1'], []]);
+	assert.deepEqual([calls.splice(0), launched], [['remove 0/0', 'select 0/1', '0/0 to 0/1'], []]);
+	for (const held of [118, 88, 87]) hand([...device.hold(held, true), ...device.button(43 - 1), ...device.hold(held, false)]);
+	assert.deepEqual(calls.splice(0), ['delete scene 1', 'duplicate scene 1', 'new scene 1'], 'and the clip in front is not made once more, nor a new one');
+	hand(device.button(87));
+	assert.deepEqual(calls, ['new'], 'New by itself is a clip');
 });
 
 test('Push: with Repeat lit the buttons beside the pads are its rate, and a pad plays as before', () => {

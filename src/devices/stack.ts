@@ -3,10 +3,13 @@
 // once for all of them.
 import type { FromDevices, LensCards, RackPageState, RackView, SharedView } from '../shared/devices.ts';
 import type { PartHit } from '../shared/rack/hits.ts';
+import type { ShareForm } from '../shared/rack/extract.ts';
 import { chainsKey } from '../shared/rack/sight.ts';
+import { isBodyChain } from '../shared/songFunctions.ts';
 import { el } from '../ui/dom.ts';
 import { type CardFolds, RackPanel } from './rack.ts';
 import { SharedPanel } from './shared.ts';
+import { openShareForm } from './shareForm.ts';
 import { SongPlace } from './songPlace.ts';
 
 /** The messages of a Rack that are not about its part. */
@@ -31,6 +34,8 @@ export class RackStack {
 	private pads?: number;
 	private readonly place = new SongPlace();
 	private readonly shared: SharedPanel;
+	/** Tells the open form what became of it. */
+	private sharing?: (refused: string | undefined) => void;
 
 	constructor(
 		private readonly post: (message: FromDevices) => void,
@@ -52,8 +57,9 @@ export class RackStack {
 		return !this.root.hidden;
 	}
 
-	/** The Racks the host sends, in the order of the song: every part selected, then the functions of the song. */
-	set(views: RackView[], shared?: SharedView): void {
+	/** The Racks the host sends, in the order of the song: every part selected, then the functions of the song, then those that are open. */
+	set(parts: RackView[], shared?: SharedView, bodies: RackView[] = []): void {
+		const views = [...parts, ...bodies];
 		this.shared.set(shared);
 		if (!views.some((view) => view.playing)) this.place.clear();
 		for (const [chain, panel] of this.panels) {
@@ -62,18 +68,32 @@ export class RackStack {
 			this.panels.delete(chain);
 			this.wanting.delete(chain);
 		}
-		const nodes = views.map((view) => {
+		const fresh = bodies.find((view) => !this.panels.has(view.chain));
+		const rootOf = (view: RackView) => {
 			const panel = this.panels.get(view.chain) ?? this.add(view.chain);
 			panel.set(view);
 			return panel.root;
-		});
-		if (shared) nodes.push(this.shared.root);
+		};
+		const nodes = [...parts.map(rootOf), ...(shared ? [this.shared.root] : []), ...bodies.map(rootOf)];
 		// Put back only when the order changed: a node taken out and put back is laid out again.
 		if (nodes.length !== this.root.children.length || nodes.some((node, i) => this.root.children[i] !== node)) this.root.replaceChildren(...nodes);
 		this.root.hidden = !nodes.length;
 		// Several Racks: each one shorter, so they fit on screen together.
 		this.root.classList.toggle('multi', nodes.length > 1);
 		this.followSpectrum();
+		// Opened by a hand that is on a card further up.
+		if (fresh) this.panels.get(fresh.chain)?.root.scrollIntoView({ block: 'nearest' });
+	}
+
+	/** The form of "Make a shared device", at the button of its Rack. */
+	shareForm(chain: number, form: ShareForm, card: string | undefined): void {
+		const panel = this.panels.get(chain);
+		if (panel) this.sharing = openShareForm(panel.shareAnchor, form, card, (request) => this.post({ type: 'rackShare', request, chain }));
+	}
+
+	/** The host made the shared device, or says why not. */
+	shareResult(refused: string | undefined): void {
+		this.sharing?.(refused);
 	}
 
 	/** Where the instrument of the part `chain` of `song` goes in its Rack, when that Rack is drawn. */
@@ -129,8 +149,9 @@ export class RackStack {
 
 	/** The first Rack's state, for the integration test, and how many are drawn. */
 	state(): { rack?: RackPageState; racks: number } {
-		const first = this.panels.values().next().value;
-		return { ...(first ? { rack: first.state() } : {}), racks: this.panels.size };
+		const parts = [...this.panels].filter(([chain]) => !isBodyChain(chain));
+		const first = parts[0]?.[1];
+		return { ...(first ? { rack: first.state() } : {}), racks: parts.length };
 	}
 
 	private add(chain: number): RackPanel {

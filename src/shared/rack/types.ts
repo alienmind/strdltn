@@ -64,6 +64,8 @@ export interface RackParam {
 	list?: { text: string; from: number; to: number; shared?: SharedCode };
 	/** The argument is in a const or a helper of the song: an edit changes every part that reads it. */
 	shared?: SharedCode;
+	/** In the body of a function: the arguments of it that are read here. Each part that calls it gives them, so no knob writes over them. */
+	args?: string[];
 	/** A missing argument of a call: written at `at`, between `before` (`, `) and `after`. Without it a missing knob is a new call. */
 	insert?: { at: number; before: string; after?: string };
 }
@@ -109,6 +111,8 @@ export interface RackCard {
 	silent?: boolean;
 	/** The picture of what the call did to the notes, for a pattern function without a component (faces.ts). */
 	face?: Face;
+	/** A call of a function the song declares: its name, who calls it, whether it has devices inside, and whether they are shown. */
+	own?: { name: string; users: string[]; inside: boolean; open: boolean };
 	/** What the card does, from upstream's reference (help.ts): the host adds it to the cards it sends. */
 	help?: CardHelp;
 }

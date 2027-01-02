@@ -2598,6 +2598,42 @@ on the mixed sound, a function does nothing until a part calls it. `src/shared/s
 its knobs, and the library's last. The + of a part lists both (`file` is `song` or `ready`), with the kind `name()` so that none is taken for a control. The page
 (`src/devices/shared.ts`) is the choice Shared of `partChoice.ts`, and the last Rack under All parts when the song has a function. The `racks` message has it as `shared`.
 
+**The devices inside a function.** `register('acid', (amount, pat) => pat.s("sawtooth").lpf(180).lpenv(amount))` is a chain on `pat`, and the Rack
+reads and writes it with the same code as a part. A chain is named by one number: a part by its index, the body of the function at `index` of
+`declaredFunctions` by `bodyChain(index)`, which is below 0. `chainPlace` (`src/shared/rack/place.ts`) gives the expression and the span of either, and
+only `readRack` and the edits that write at the end of a chain ask for it.
+
+- `functionBody` (`src/shared/functionBody.ts`) reads an arrow or a `function` with one expression, also as a single `return`. A function that does
+  more (`trancegate`) has no body here: its card shows its arguments, and its name leads to the code.
+- A name of the song that an argument has too means the argument: `follow` and the sliders leave those names out.
+- A control that reads an argument has `args`. No edit writes over it (`argumentRefusal`), since each part sets it in its own call.
+- Every control says who an edit changes (`shared`, as for a const). The Rack of a body has no M, S, MIDI, scope or pictures of notes: nobody plays it.
+- A function is not put into itself, nor into one that it uses (`callEdits`).
+- `RackBodies` (`src/extension/rackBodies.ts`) keeps which functions are open, by song, and the `racks` message has them as `bodies`, apart from the
+  `racks` of the parts, which a control surface follows.
+
+**A slider inside a function** moves the sound only while every call of the function gives plain numbers. Upstream's `register` runs the function
+once then; with a pattern or a slider for an argument it runs it at each query, and `sliderWithID` sets its value back to the number in the
+code each time. Measured with @strudel/core 1.2.6 (`src/shared/rack/body.test.ts`). `runsOnce` tells the two apart: where it says no, such a slider is
+written when the hand lets go, and "Pin as slider" is refused.
+
+**"Make a shared device"** (`src/shared/rack/extract.ts`) takes neighbouring calls of a part, neighbours in the code and not in the Rack, which has
+the engine's order. Their text goes into the function as it is, comments and switched off devices too, with the numbers picked as arguments. The
+`// @param` lines say today's values and the knobs' ranges. The call and the definition are one edit. `extract.test.ts` plays songs in upstream
+Strudel before and after, and compares the start, the end and the controls of every note, with plain numbers and with sliders for arguments.
+
+- A slider is always an argument, by the rule above.
+- What stays in the part, each with its reason: notes, orbit and duck, MIDI, the calls that draw, firmware, the fader (`.gain(slider(...))`), a recorded curve
+  or a macro, a slider inside a longer expression, a `let` of the song, a call of a const or a helper, and a call before one that counts steps
+  (`pace`, `take`): a function whose argument is a slider gives back a pattern without its step count.
+- A pattern or a signal is not offered as an argument. The function would read it at the query and not at the note, so it stays in the body.
+- `nameRefusal` (`functionName.ts`) keeps the names of upstream free: `register` would replace the function of every part. Its test goes over every method of `Pattern`.
+- "Put it into the part again" (`putBack.ts`) writes the chain in place of the call, with the part's numbers for the arguments. The function stays for the others. It
+  refuses a pattern as an argument, a slider that is used twice or calculated with, and a body that uses its pattern more than once.
+
+The page has the form (`src/devices/shareForm.ts`): `rackShareForm` asks for the calls, `shareForm` brings them, `rackShare` writes, and `shareResult`
+closes the form or puts the reason in it.
+
 ### MIDI in the Rack
 
 The MIDI button at the left of each Rack's head (the `midi` component, `src/devices/components/midi.ts`) opens a menu with the ports of this
@@ -5381,12 +5417,18 @@ written when the hand rests, and the screen shows them after 200 ms, so a tap do
 Session's own keys. Duplicate is the clip in front once more only when it is let go with no pad pressed. Double writes the steps of drums twice. A melody of two equal halves is the same string as one half, so there it only shows twice the bars, and the string
 gets longer with the first change in the new half. A note is a key of the part's clip editor (`ClipHand`), so a take hears it. On a surface without Note mode Record arms the take as the A button of the part does.
 
+**Scenes.** New, Delete and Duplicate with the button of a scene are `ClipEdits.scene`. The setting `strdltn.launch.workflow` says whether New and Duplicate by themselves are for the clip in front or for a scene. `sceneCapture.ts` has the gestures that put what plays into a
+new scene, for this and for the key of the Session. A part of one plain string plays in every scene, so one that is silent in the new scene is put into clip form. The new scene is launched once it is written, so the music goes on.
+
 **Record on a Push** (`surfaceTake.ts`) adds to the clip of the hand while the clip goes round, as Live's Session Record does over an existing clip: press it once more and the clip plays on, again and it records on. A hit has the cycle it was
 heard at, counted from the start of the clip, and goes to the nearest step of the record grid (`onGrid`, `playedHits.ts`). It is written once that step has passed, in lots of 250 ms: written sooner it would sound twice, and every
 edit evaluates the song. The take ends with the song, but only after the song was heard, because a stopped song takes a moment to start.
 
 **Velocity of a drum** (`stepVelocity.ts`) is a string of its own after the row's string, a number for each step: `"hh*4".velocity("1 .5 1 .25")`, in steps of 0.05. A row at full velocity has none, so the code of a song that never uses it does not change. A row with one is split out into
 the `stack(...)` like a row with a swing. `PadForce` decides the velocity of a pad: full while Accent is on, which it is at the start, else that of the hit or of the last of the 16 velocity pads. Steps under one half have a low light.
+
+**The Rhythm Generator** (`padRhythm.ts`) counts the spreads of `k` hits over `n` steps with the first hit in its place, `C(n-1, k-1)` of them, 0 being the Euclid one. What a row has is read back from its steps, so a rhythm set by hand or by the card can be varied too. It replaces the row's
+steps and their velocities (`withRhythm`). On a Push a finger slides over a lane; the pads here send no slide, so each pad has a quarter of the values and a press more takes the next.
 
 **Repeat** (`padRepeat.ts`) has a timer of its own for each step of a held pad: the refresh of the lights comes too seldom for a 1/32. The next step is counted again from the clock of the song after every hit, so a late timer does not
 add up. While the song stands the steps count from the first pad that went down, in the tempo the song is written in. A pad in the mode of the clips does not repeat. Live also plays softer with less pressure; the pads send no pressure here, so a repeated hit is as hard as the first.

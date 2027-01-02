@@ -16,6 +16,7 @@ import type { MenuHand } from './menuHand.ts';
 import type { HeldStep } from './stepHold.ts';
 import { STEP_RATES, stepName } from './stepPages.ts';
 import type { ClipButton, HoldKey, PlainButton, SurfaceAction, SurfaceProfile } from './model.ts';
+import type { RowRhythm } from '../rack/drums.ts';
 import { PadRepeat, type RepeatClock } from './padRepeat.ts';
 import { PadLook, QuickHolds } from './quickHolds.ts';
 import { clampRing, moveRing, newRing, type Ring } from './ring.ts';
@@ -58,11 +59,13 @@ export interface SurfaceRack {
 	step?(step: number, velocity: number): void;
 	/** How many steps the row of that sound has. */
 	setLength?(length: number): void;
+	/** That row with the steps of a rhythm; `text` is what was set. */
+	setRhythm?(rhythm: RowRhythm, text: string): void;
 	/** The steps of a note of `keys()` in the clip the hand is on, and one of them on or off. */
 	keySteps?(note: number): SurfaceSteps | undefined;
 	keyStep?(note: number, step: number, velocity: number): void;
 	/** The encoders are on a step while a finger is on it; undefined: on the device again. True: they were turned. */
-	holdStep?(held: HeldStep | undefined): boolean;
+	holdStep?(held: readonly HeldStep[]): boolean;
 	/** How many steps of a cycle the pads show; the one that is set once more goes back to the row's own. */
 	setGrid?(rate: number): void;
 	clip?(what: ClipButton): void;
@@ -236,7 +239,7 @@ export class SurfaceController {
 		if (!menu || this.profile.levels !== 'encoders') return lights;
 		const on: Partial<Record<PlainButton, boolean>> = { notes: !!rack?.notes, session: !rack?.notes, record: !!rack?.recording, layout: this.notes.changed, accent: this.notes.force.accent, repeat: this.notes.repeat.on, setup: rack?.settings === 'launch', lock: this.holds.isLocked, ...rack?.lit?.() };
 		if (menu.open) on[menu.open.which] = true;
-		const buttons = (['add', 'swap', 'sets', 'save', 'undo', 'notes', 'session', 'record', 'layout', 'accent', 'repeat', 'setup', 'tempo', 'scale', 'length', 'new', 'double', 'capture', 'lock'] as const).map((name): Light => ({ target: { kind: 'button', name }, color: { hex: name === 'record' ? '#ff0000' : '#ffffff', dim: !on[name] } }));
+		const buttons = (['add', 'swap', 'sets', 'save', 'undo', 'notes', 'session', 'record', 'layout', 'accent', 'repeat', 'setup', 'tempo', 'scale', 'length', 'double', 'capture', 'lock'] as const).map((name): Light => ({ target: { kind: 'button', name }, color: { hex: name === 'record' ? '#ff0000' : '#ffffff', dim: !on[name] } }));
 		const own = menu.lights();
 		return [...(own.length ? lights.filter(({ target }) => target.kind !== 'device' && target.kind !== 'lower') : lights), ...own, ...buttons];
 	}
@@ -479,6 +482,7 @@ export class SurfaceController {
 
 	/** Pressed with nothing else: for the part in front. */
 	private alone(key: HoldKey): void {
+		if (key === 'new') return this.host.rack?.clip?.('new');
 		const column = this.host.selectedPart?.();
 		if (column === undefined) return;
 		if (key === 'mute' || key === 'solo') this.host.switchPart?.(column, key);
@@ -512,7 +516,9 @@ export class SurfaceController {
 			this.flash(`Steps: ${stepName(rate)}`);
 			return this.refresh();
 		}
-		this.launches.scene(session, this.ringNow.row + row);
+		const scene = this.ringNow.row + row;
+		if (this.host.clipEdits && scene < session.rows.length && this.clips.scene(this.host.clipEdits, this.held, scene)) return;
+		this.launches.scene(session, scene);
 	}
 
 	/** A finger on an encoder marks its control; with Delete it sets the control back. */

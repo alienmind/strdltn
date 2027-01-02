@@ -5,12 +5,13 @@
 import { drumLights, drumPadAt, type SurfacePads } from './drumPads.ts';
 import type { SurfaceRack } from './controller.ts';
 import { DOUBLE_TAP, loopPadAt, loopSteps, loopTap } from './loopPads.ts';
-import type { HoldKey } from './model.ts';
+import type { HoldKey, LightColor } from './model.ts';
 import { everyPad, gridLights, keyLights, loopLights, padNote, pageSize, rowNote, stepAt, stepLights, type SurfaceKeys, type SurfaceSteps } from './notePads.ts';
 import { noteName } from '../pianoroll.ts';
 import type { Light } from './sessionPads.ts';
 import { type HeldStep, StepHold } from './stepHold.ts';
 import { PadForce } from './padForce.ts';
+import { PadRhythm, rhythmSteps, sixteenths } from './padRhythm.ts';
 import type { PadRepeat } from './padRepeat.ts';
 import { inRow, STEP_RATES, StepPages } from './stepPages.ts';
 
@@ -19,7 +20,7 @@ const HIT = 0.12;
 const OCTAVES = 3;
 
 /** The layouts in their order, as the display names them. */
-const DRUM_LAYOUTS = { steps: 'Loop Selector', velocities: '16 Velocities', pads: '64 Pads' } as const;
+const DRUM_LAYOUTS = { steps: 'Loop Selector', velocities: '16 Velocities', rhythm: 'Rhythm Generator', pads: '64 Pads' } as const;
 const KEY_LAYOUTS = { notes: '64 Notes', grid: 'Melodic Sequencer', steps: 'Sequencer and 32 Notes' } as const;
 
 interface Grid {
@@ -65,6 +66,7 @@ export class NoteHand {
 	readonly repeat: PadRepeat;
 	/** The Accent of the other layouts, while the velocities are out. */
 	private accentBefore = true;
+	private readonly rhythm = new PadRhythm();
 	private drumLayout: keyof typeof DRUM_LAYOUTS = 'steps';
 	private keyLayout: keyof typeof KEY_LAYOUTS = 'notes';
 	private of: 'drums' | 'keys' = 'drums';
@@ -96,6 +98,7 @@ export class NoteHand {
 		const loop = seen && loopPadAt(column, row, this.grid);
 		if (seen && step !== undefined) this.pressStep(rack, seen.steps, { step }, pad);
 		else if (loop !== undefined && this.velocities) this.pressVelocity(rack, pads, loop, pad);
+		else if (seen && loop !== undefined && this.drumLayout === 'rhythm') this.pressRhythm(rack, seen.steps, loop);
 		else if (seen && loop !== undefined) this.pressLoop(rack, seen, loop, held.has('delete'));
 		else this.pressDrum(rack, pads, pad, held);
 		return true;
@@ -112,7 +115,7 @@ export class NoteHand {
 	private edits(rack: SurfaceRack, velocity = 1) {
 		return {
 			toggle: ({ step, note }: HeldStep) => (note === undefined ? rack.step?.(step, velocity) : rack.keyStep?.(note, step, velocity)),
-			hold: (held: HeldStep | undefined) => rack.holdStep?.(held) ?? false,
+			hold: (held: readonly HeldStep[]) => rack.holdStep?.(held) ?? false,
 		};
 	}
 
@@ -185,6 +188,13 @@ export class NoteHand {
 	private pressVelocity(rack: SurfaceRack, { steps }: SurfacePads, pad: number, { column, row }: PadPress): void {
 		const velocity = this.force.pick(upwards(pad));
 		if (steps) this.repeat.press(`${column}/${row}`, () => rack.hit(steps.sound, velocity));
+	}
+
+	/** A lane for each column, from the bottom up. */
+	private pressRhythm(rack: SurfaceRack, steps: SurfaceSteps, pad: number): void {
+		const at = upwards(pad);
+		const { rhythm, text } = this.rhythm.press(steps.sound, sixteenths(steps), at % 4, Math.floor(at / 4));
+		rack.setRhythm?.(rhythmSteps(rhythm), text);
 	}
 
 	/** A pad of the Drum Rack: played, or what the button held with it does to its sound. */
@@ -333,13 +343,23 @@ export class NoteHand {
 		if (!seen) return own;
 		const page = this.pageOf(seen);
 		const steps = stepLights(seen.steps, seen.color, this.grid, position, page);
-		const loop = this.velocities ? this.velocityLights(seen.color) : loopLights(seen.steps, seen.color, this.grid, position, page);
+		const loop = this.velocities ? this.velocityLights(seen.color) : this.drumLayout === 'rhythm' ? this.rhythmLights(seen) : loopLights(seen.steps, seen.color, this.grid, position, page);
 		const free = ({ target }: Light) => target.kind !== 'pad' || loopPadAt(target.column, target.row, this.grid) === undefined;
 		return [...steps, ...own.slice(steps.length).filter(free), ...loop];
 	}
 
 	private velocityLights(color: string | undefined): Light[] {
-		return everyPad(this.grid, (column, row) => this.force.light(upwards(loopPadAt(column, row, this.grid) ?? 0), color)).filter(({ target }) => target.kind === 'pad' && loopPadAt(target.column, target.row, this.grid) !== undefined);
+		return this.cornerLights((pad) => this.force.light(pad, color));
+	}
+
+	private rhythmLights({ steps, color }: Seen): Light[] {
+		const now = this.rhythm.now(steps.sound, sixteenths(steps));
+		return this.cornerLights((pad) => this.rhythm.light(now, pad % 4, Math.floor(pad / 4), color ?? '#ffffff'));
+	}
+
+	/** The 16 pads at the bottom right, counted from the bottom. */
+	private cornerLights(light: (pad: number) => LightColor): Light[] {
+		return everyPad(this.grid, (column, row) => light(upwards(loopPadAt(column, row, this.grid) ?? 0))).filter(({ target }) => target.kind === 'pad' && loopPadAt(target.column, target.row, this.grid) !== undefined);
 	}
 }
 

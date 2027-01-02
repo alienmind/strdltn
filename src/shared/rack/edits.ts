@@ -5,11 +5,12 @@
 //
 // To change the behavior, add a case to rack.test.ts first.
 import { isMapTarget } from './mapTargets.ts';
-import { chainStatements, type Edits, expressionOf, labelEdit, type MixerModel, readChains } from '../chains.ts';
+import { type Edits, labelEdit, type MixerModel, readChains } from '../chains.ts';
 import type { FilterSlope } from '../filterCurve.ts';
 import { type Lfo, lfoExpression } from '../lfoShape.ts';
 import { readLfos } from '../lfo.ts';
 import { must } from '../must.ts';
+import { bodyAt, chainExpression, runsOnce } from '../songFunctions.ts';
 import { readCurve } from '../valueCurve.ts';
 import { PATTERN_ADD, PLACES } from './calls.ts';
 import { componentCard } from './components/index.ts';
@@ -19,6 +20,12 @@ import { MODULATORS } from './modulators.ts';
 import { argSpec, KNOWN } from './ranges.ts';
 import { readRack, type Signatures } from './read.ts';
 import type { Rack, RackCard, RackChange, RackParam } from './types.ts';
+
+/** Why `param` is not written over: each part says it in its own call. Undefined for one that can be. */
+export function argumentRefusal(param: Pick<RackParam, 'label' | 'args' | 'shared'>): string | undefined {
+	const [name] = param.args ?? [];
+	return name && `${param.label} follows ${name}, an argument of ${param.shared?.name ?? 'the function'}: each part sets it on its own card`;
+}
 
 /** A number as the Rack writes it: rounded to the knob's step, or a thousandth of its range; a frequency to the hertz. */
 export function formatRackValue(param: Pick<RackParam, 'min' | 'max' | 'step' | 'log'>, value: number): string {
@@ -72,6 +79,8 @@ export function rackValueEdits(code: string, chain: number, changes: RackChange[
 		if (!card || !param) return { refused: `No ${change.param} on ${change.card}` };
 		if (card.bypassed) return { refused: `${card.title} is bypassed` };
 		if (!Number.isFinite(change.value)) return { refused: 'Not a number' };
+		const argument = argumentRefusal(param);
+		if (argument) return { refused: argument };
 		const value = formatRackValue(param, clampRackValue(param, change.value));
 		if (param.kind === 'modulated' || param.kind === 'text') return { refused: `${param.label} of ${card.title} is not a plain number: edit it in the code` };
 		if (param.kind === 'slider' && param.from !== undefined) {
@@ -101,6 +110,8 @@ export function rackTextEdits(code: string, chain: number, change: { card: strin
 	const card = rack.cards.find((c) => c.id === change.card);
 	const param = card?.params.find((p) => p.name === change.param);
 	if (!card || !param || card.bypassed) return { refused: `No ${change.param} on ${change.card}` };
+	const argument = argumentRefusal(param);
+	if (argument) return { refused: argument };
 	// A list of numbers, or a plain name: nothing that could end the string or the call it is written in.
 	if (!(change.raw ? /^\[[\d\s.,-]*\]$/ : /^[\w .:#-]+$/).test(change.value)) return { refused: `${change.value} cannot be written` };
 	const text = change.raw ? change.value : `"${change.value}"`;
@@ -119,6 +130,8 @@ export function rackCurveEdits(code: string, chain: number, change: { card: stri
 	const card = rack.cards.find((c) => c.id === change.card);
 	const param = card && withStages(card).params.find((p) => p.name === change.param);
 	if (!card || !param || card.bypassed) return { refused: `No ${change.param} on ${change.card}` };
+	const argument = argumentRefusal(param);
+	if (argument) return { refused: argument };
 	// Only a list of numbers: nothing that could end the string it is written in.
 	if (!readCurve(change.value)) return { refused: `${change.value} is no list of values` };
 	if (param.kind === 'text' || (param.kind === 'modulated' && !param.list)) return { refused: `${param.label} of ${card.title} is no list of values: edit it in the code` };
@@ -147,6 +160,10 @@ export function rackPinEdits(code: string, chain: number, cardId: string, name: 
 	const param = card?.params.find((p) => p.name === name);
 	if (!card || !param || card.bypassed) return { refused: `No ${name} on ${cardId}` };
 	if (param.kind === 'slider') return { edits: [] };
+	const argument = argumentRefusal(param);
+	if (argument) return { refused: argument };
+	const inside = bodyAt(code, chain);
+	if (inside && !runsOnce(code, inside.name)) return { refused: `A part gives ${inside.name}() a pattern or a slider: a slider inside it would not move the sound` };
 	const value = param.value ?? param.def;
 	const min = Math.min(param.min, value);
 	const max = Math.max(param.max, value);
@@ -170,6 +187,8 @@ export function rackLfoEdits(code: string, chain: number, change: { card: string
 	const card = rack.cards.find((c) => c.id === change.card);
 	const param = card && withStages(card).params.find((p) => p.name === change.param);
 	if (!card || !param || card.bypassed) return { refused: `No ${change.param} on ${change.card}` };
+	const argument = argumentRefusal(param);
+	if (argument) return { refused: argument };
 	const written = (source: string) => (change.lfo ? `${lfoExpression(change.lfo)}/*lfo ${source}*/` : source);
 	const old = param.lfo ? readLfos(code).find((l) => l.from === param.from) : undefined;
 	if (old) return { edits: [{ from: old.from, to: old.to, insert: written(old.source) }] };
@@ -279,9 +298,8 @@ function addText(kind: string, signatures: Signatures): string | undefined {
 export function rackAddEdits(code: string, chain: number, kind: string, values?: Record<string, number>, signatures: Signatures = []): Edits {
 	const model = readChains(code);
 	if ('error' in model) return { refused: 'The code does not parse right now' };
-	const statement = chainStatements(code)[chain];
-	if (!statement) return { refused: 'No such part' };
-	const end = expressionOf(statement).end;
+	const end = chainExpression(code, chain)?.end;
+	if (end === undefined) return { refused: 'No such part' };
 	let insert = addText(kind, signatures);
 	if (!insert) return { refused: `${kind} cannot be added` };
 	const card = componentCard(kind) ?? (PLACES[kind] ? { title: kind } : undefined);
@@ -309,9 +327,11 @@ export function rackSlopeEdits(code: string, chain: number, slope: FilterSlope, 
 	const rack = rackOrRefuse(code, chain, signatures);
 	if ('refused' in rack) return rack;
 	const param = rack.cards.find((c) => c.kind === 'ftype' && !c.bypassed)?.params.find((p) => p.name === 'ftype');
+	const argument = param && argumentRefusal(param);
+	if (argument) return { refused: argument };
 	if (param?.from !== undefined && param.to !== undefined) return { edits: [{ from: param.from, to: param.to, insert: `'${slope}'` }] };
-	const statement = chainStatements(code)[chain];
-	const end = expressionOf(statement).end;
+	const end = chainExpression(code, chain)?.end;
+	if (end === undefined) return { refused: 'No such part' };
 	return { edits: [{ from: end, to: end, insert: `.ftype('${slope}')` }] };
 }
 

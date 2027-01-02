@@ -718,10 +718,12 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
 - **Play notes on a Push.** **Note** turns the pads into the notes of the part in front, in the scale of the song, or into its drums with the steps of the last
   one you played above them. The 16 pads at the bottom right are the loop of that sound, two rows of steps each, which is a bar of sixteenths: press one after the end to make it longer, tap one twice or hold one and press another to end it there,
   or hold **Delete** and press one to end it before that pad. A longer loop than 32 steps shows the part you press; the left and right arrows do the same. **Layout** changes those 16 pads to 16 velocities of the sound,
-  then gives all pads to the drums, and then goes back.
+  then to a **Rhythm Generator**, then gives all pads to the drums, and then goes back.
+  The Rhythm Generator has four columns for the sound you played last: **Length** in sixteenths, **Density**, how many hits, **Variation**, how they are spread, and **Offset**, how much later it starts. The bottom pad has the low values;
+  press a pad again for the next value in it. Evenly spread it is written as an Euclid rhythm, `bd(5,16)`, else as steps you can change.
   On a melody **Layout** goes from the 64 notes to a grid of the clip, a row for each note and a column for each step, and then to 32 notes with the steps of the last one you played above them. Press a step to put the note there or take it out.
   While pads are steps, the buttons right of them set how long a step is, from 1/32 triplets at the top to quarters; the lit one again goes back. The steps follow the song until you pick a page with **Page** or the loop pads.
-  Keep a finger on a step and turn an encoder: **Velocity** and **Chance** for a drum, **Length**, **Velocity** and **Chance** for a note. The first step you put in a song that stands starts it.
+  Keep a finger on a step and turn an encoder: **Velocity** and **Chance** for a drum, **Length**, **Velocity** and **Chance** for a note. With fingers on several steps all of them get it. The first step you put in a song that stands starts it.
   **Octave** moves the notes up and down. **Session** brings the clips back. **Undo** takes back the last change; with Shift it puts it back.
 - **Record on a Push.** **Record** starts the song if it stands, and while it is lit what you play goes into the clip, on top of what is there. Press it again and the clip plays on without recording; press it
   once more to add more. Each hit goes to the nearest sixteenth. The step that plays is red while it records.
@@ -737,6 +739,8 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
 - **Tap Tempo.** Tap it in time to set the tempo. Four taps start a song that stands.
 - **Clips from a Push.** **New** makes an empty clip in the part in front and, while the song plays, starts it at the next bar: what you play and put in goes there. **Fixed Length** sets how many bars a new clip has.
   **Duplicate** makes the same clip once more and goes on with it. **Double** makes it twice as long, its drum steps once more.
+  **Setup** has **Workflow**: with **Scene**, **Duplicate** puts all that plays into a new scene below and goes on with it, and **New** does the same with an empty clip in the part in front. That way a loop grows into a song, a scene at a time.
+  Hold **Delete**, **Duplicate** or **New** and press the button of a scene, at the right of the pads, to take it out, make it once more or put an empty scene below it.
   With the clips on the pads, hold **Delete** and press one to take it out, **Duplicate** and press one and then another to copy it, or **Select** to work on one without playing it. **Capture** lights when you played something that is not written: press it to keep the last bars. **Scale** sets the key and scale of the song, or puts
   every note on the pads (Chromatic).
 - **No Push?** The command **strdltn: Virtual Push** opens one in a tab, with its screen. Click its buttons and pads, drag an encoder up or down or turn the mouse wheel over it.
@@ -785,6 +789,14 @@ until a part does. Choose **Shared** in the list of parts (the name beside Devic
 song, **Add to...** puts it on a part, and the cross takes it out when no part uses it. The **+** of a part lists them first too, and writes all that is needed at once. In the
 part it is a card with a knob for each of its numbers. A snippet of your own with a `register(...)` in it is in the same lists. A line over the definition says how far a knob
 turns: `// @param seed 0..99 step 1 = 45: which random gate`.
+
+To look inside one, click **shared** on its card in a part, or **Devices** in the list. Its own devices open as one more Rack, which says which parts an edit changes: a knob
+there is for all of them. A knob that follows an argument stays still, as each part sets that one on its own card. A function with more than one step inside, as `trancegate`, has no
+devices to show: click its name to see the code.
+
+To make one of your own, click the button with the two squares that join, at the top of a Rack. Tap the devices that go together (neighbours in the code), give them a name, and tick the numbers
+that each part sets for itself. They become one function in the song, and the part sounds the same. Other parts can take it with **+**. Some things stay in the part, such as its
+notes, its fader and its orbit, and the form says why. A slider always stays as a number of the part. One undo takes it all back, and **Put it into the part again**, under **shared**, does so later.
 
 A knob whose value is a pattern shows its code and stays as it is. Which device shows which function is in
 [DEVICES.md](https://github.com/alienmind/strdltn/blob/main/doc/DEVICES.md).

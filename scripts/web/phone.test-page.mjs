@@ -4,6 +4,7 @@ import { until } from './chrome.mjs';
 import { testPads } from './pads.test-page.mjs';
 import { testPhonePlace } from './place.test-page.mjs';
 import { testPiano } from './piano.test-page.mjs';
+import { testShareDevices } from './share.test-page.mjs';
 
 export async function testPhone(tab, base, check) {
 	const { js, click, shot, send, load, press } = tab;
@@ -86,6 +87,7 @@ export async function testPhone(tab, base, check) {
 	await choose('growl');
 	check('and one again', await shows('one', `document.querySelectorAll('.view-devices .panel.rack').length === 1`));
 	await testShared({ js, click, shot }, { shows, check, choose });
+	await testShareDevices({ js, click, shot }, { shows, check });
 
 	await go('mixer');
 	check('the Faders fill the page with every part', (await shows('the faders', `document.querySelectorAll('.view-mixer .strip').length > 5`)) && (await only('panel')), await parts());

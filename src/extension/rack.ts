@@ -1,13 +1,14 @@
 import { type Disposable, notices, project, type Song, songs, tabs, texts } from '#host';
 import { type Edits, type MixerModel, readChains } from '../shared/chains';
-import type { FromDevices, RackPageState, RackView, ToDevices } from '../shared/devices';
+import type { FromDevices, RackPageState, RackView } from '../shared/devices';
 import { curveReport } from '../shared/filterCurve';
-import { clampRackValue, engineLabel, formatRackValue, labelEdits, rackAddEdits, rackBypassEdits, rackCurveEdits, rackLfoEdits, rackMapEdits, rackOrderEdits, rackPinEdits, rackRemoveEdits, rackSlopeEdits, rackTextEdits, rackValueEdits } from '../shared/rack/edits';
-import { rackSwapEdits } from '../shared/rack/swapEdits';
-import { distortTypeEdits } from '../shared/rack/distortion';
+import { clampRackValue, engineLabel, formatRackValue, labelEdits, rackValueEdits } from '../shared/rack/edits';
+import { shareForm } from '../shared/rack/extract';
+import { messageEdits } from '../shared/rack/messageEdits';
+import { chainPlace } from '../shared/rack/place';
+import { isBodyChain } from '../shared/songFunctions';
 import { type DrumPart, readDrumPart, sequenceEdits, withDrumHelp } from '../shared/rack/drums';
 import type { FromWebview } from '../shared/protocol';
-import { cardHelp } from '../shared/rack/help';
 import { readRack } from '../shared/rack/read';
 import { sampleOfPart } from '../shared/rack/sampler';
 import type { Rack, RackChange } from '../shared/rack/types';
@@ -18,61 +19,12 @@ import { orbitPeers, partMidi, rackCps, sectionsOf } from '../shared/rack/songFa
 import { readPads } from '../shared/padMap';
 import { chainsInSight, spectrumLabels } from '../shared/rack/sight';
 import { chainsInRanges, chosenChains } from '../shared/selection';
-import type { CatalogItem, FunctionDoc } from '../shared/catalog';
-import type { Switch } from '../shared/switch';
 import { viewMessageProblem } from '../shared/viewMessages';
 import { onStrudelSelection } from './editorSelection';
-import type { MachineControls } from './machine';
-import type { MidiBridge } from './midi';
-import type { PadTaps } from './padTaps';
+import type { RackActions } from './rackActions';
 import { RackAsk } from './rackAsk';
+import { RackBodies } from './rackBodies';
 import { LENS_CYCLES, RackLens } from './rackLens';
-import type { Session } from './session';
-
-export interface RackActions {
-	/** The song the Faders view shows: the Rack shows a part of the same song. */
-	front(): Song | undefined;
-	/** A slider moved live, through the path of a fader: the engine changes the sound, the code follows. */
-	moveSlider(document: Song, index: number, value: string): void;
-	/** Evaluates the song again where it plays. */
-	evaluate(document: Song): void;
-	isPlaying(document: Song): boolean;
-	/** The engines of `document` send the spectrum of the parts tagged `labels`; every other engine stops. */
-	spectrum(document: Song | undefined, labels: string[]): void;
-	/** Puts the cursor at an offset of the song. */
-	reveal(document: Song, offset: number): void;
-	/** To the Devices view's page (not to a device taken out into a tab). */
-	post(message: ToDevices): void;
-	/** The piano roll or step sequencer of a part, over the Devices view. */
-	openClip(document: Song, chain: number): void;
-	/** The pads played by hand. */
-	taps(): PadTaps;
-	/** The sound list: the drum machines that have a part's sounds, and the pads of a drum machine. */
-	catalog(): readonly CatalogItem[];
-	/** MIDI map mode of every Rack (`mapMode`: MAP of Music Controls, Escape in the page), REC IN, and the part armed. */
-	machine: MachineControls;
-	/** The next CC (a knob) or note on (a pad) of MIDI input, for map mode: undefined after the wait, 'noMidi' where MIDI does not load, 'cancelled' when map mode ended or another learn started. */
-	midi: Pick<MidiBridge, 'captureCC' | 'captureNote'>;
-	/** The parts to show when they are not chosen one by one: every part, or those that play. */
-	shown(document: Song, count: number): number[] | undefined;
-	/** A of a part: arms its recording with no editor open, or ends the take. */
-	armPart(document: Song, chain: number): void;
-	/**
-	 * Upstream's reference of every function (`dist/functions.json`): the Rack gives a call it has no component for a
-	 * card with a control per declared argument. Every read and write takes the same list, so a card id means one card.
-	 */
-	signatures(): readonly FunctionDoc[];
-	/** The + picked a function (`acid()`): its call, and its definition when the song has none. Undefined: not a function. */
-	addFunction(text: string, chain: number, kind: string): Edits | undefined;
-	/** The clip of a part in clip form that plays now (or the first): what its Sequence card shows. */
-	playingClip(document: Song, chain: number): string | undefined;
-	/** The page of the song's editor, when it is ready: it evaluates the song and says what the calls of a part did. */
-	session(document: Song): Session | undefined;
-	/** `strdltn.devices.animations`. */
-	animations: Pick<Switch, 'value' | 'onChange'>;
-	/** The Devices view can be seen. Hidden, it has no page (not retained), and a page that comes says `ready`. */
-	visible(): boolean;
-}
 
 /** What a write of the Rack did, for the integration test: the part's line after it, or why it was refused. */
 export interface RackWrite {
@@ -101,6 +53,8 @@ export class RackHost {
 	private model?: MixerModel;
 	/** The Racks shown, in the order of the song; the first is the one the API and the test read. */
 	private racks: Rack[] = [];
+	/** The functions of the song that are open, beside them. */
+	readonly bodies = new RackBodies();
 	/** What each shown melody part plays, by chain, for its Notes card. */
 	private generators = new Map<number, Generator>();
 	/** The Sequence and Drum Rack of each shown drum part, by chain. */
@@ -237,6 +191,7 @@ export class RackHost {
 		if (!document) {
 			this.racks = [];
 			this.model = undefined;
+			this.bodies.read(undefined, []);
 			this.send();
 			return;
 		}
@@ -254,10 +209,11 @@ export class RackHost {
 		const chosen = chosenChains(this.selections.filter((s) => s.uri === document.key), model.chains);
 		this.selections = chosen.map((chain) => ({ uri: document.key, name: model.chains[chain]?.name ?? '', chain }));
 		const chains = this.actions.shown(document, model.chains.length) ?? chosen;
-		// Each card with its help from the reference, for the hover over its title.
+		const signatures = this.actions.signatures();
+		this.bodies.read(document, signatures);
 		this.racks = chains.flatMap((chain) => {
-			const rack = readRack(text, chain, this.actions.signatures());
-			return rack ? [{ ...rack, cards: rack.cards.map((card) => ({ ...card, help: cardHelp(text, card, this.actions.signatures()) })) }] : [];
+			const rack = readRack(text, chain, signatures);
+			return rack ? [{ ...rack, cards: this.bodies.cards(document, rack.cards, signatures) }] : [];
 		});
 		this.generators = new Map(this.racks.flatMap((rack) => {
 			const generator = readGenerator(text, rack.chain);
@@ -341,7 +297,12 @@ export class RackHost {
 
 	/** The Racks as they were read last, with what changed beside the code. */
 	send(): void {
-		this.actions.post({ type: 'racks', racks: this.racks.flatMap((rack) => this.viewOf(rack) ?? []) });
+		const bodies = this.openBodies();
+		this.actions.post({ type: 'racks', racks: this.racks.flatMap((rack) => this.viewOf(rack) ?? []), ...(bodies.length ? { bodies } : {}) });
+	}
+
+	private openBodies(): RackView[] {
+		return this.bodies.racks(!!this.document && this.actions.isPlaying(this.document), this.stale);
 	}
 
 	/** A page of the view came: it gets the cards at once. */
@@ -412,11 +373,14 @@ export class RackHost {
 			case 'rackSpectrum':
 				return void this.setSpectrum(message.on, chainsInSight(message.chains));
 			case 'rackReveal': {
-				const target = this.racks.find((r) => r.chain === message.chain) ?? this.rack;
-				const part = target && this.model?.chains[target.chain];
-				if (document && part) this.actions.reveal(document, part.from);
+				const place = this.model && document && chainPlace(document.text, this.model, this.rackAt(message.chain)?.chain ?? this.rack?.chain ?? 0);
+				if (document && place) this.actions.reveal(document, place.from);
 				return undefined;
 			}
+			case 'rackBody':
+				if (!document) return undefined;
+				this.bodies.set(document, message.name, message.on);
+				return void this.refresh();
 			case 'state':
 				if (message.rack) this.page = message.rack;
 				return undefined;
@@ -426,9 +390,13 @@ export class RackHost {
 		const wanted = 'chain' in message ? message.chain : undefined;
 		// A message that names a part not shown (a Rack redrawn for another part meanwhile) writes nothing: falling back
 		// to the first Rack would write the wrong part.
-		const target = wanted === undefined ? this.rack : this.racks.find((r) => r.chain === wanted);
+		const target = wanted === undefined ? this.rack : this.rackAt(wanted);
 		if (!document || !target) return undefined;
 		return this.partMessage(document, target, message);
+	}
+
+	private rackAt(chain: number | undefined): Rack | undefined {
+		return [...this.racks, ...this.openBodies()].find((rack) => rack.chain === chain);
 	}
 
 	/** A message about a part shown: an edit of its line, or what its pads, clip and MIDI button ask for. */
@@ -438,33 +406,26 @@ export class RackHost {
 		// The Racks are read a moment after an edit: a part added above meanwhile gives this index to another part.
 		const now = readChains(text);
 		if ('error' in now) return this.refuse(message.type, 'The code does not parse right now');
-		if (now.chains[chain]?.name !== target.name) {
+		if (chainPlace(text, now, chain)?.name !== target.name) {
 			this.refresh();
 			return this.refuse(message.type, `${target.name} moved in the code meanwhile: try again`);
 		}
+		if (message.type === 'rackKnob') return this.knob(document, text, chain, message.changes, message.phase);
+		const signatures = this.actions.signatures();
+		const change = messageEdits(message, { code: text, chain, signatures, addFunction: (...args) => this.actions.addFunction(...args) });
+		if (change) {
+			const written = await this.write(document, text, change.action, change.edits);
+			if (message.type === 'rackShare') this.actions.post({ type: 'shareResult', ...(written.refused ? { refused: written.refused } : {}) });
+			return written;
+		}
+		// A function is played by nobody: no notes, no MIDI, no mute of its own.
+		if (isBodyChain(chain)) return undefined;
 		switch (message.type) {
-			case 'rackKnob':
-				return this.knob(document, text, chain, message.changes, message.phase);
-			case 'rackPin':
-				return this.write(document, text, `pin ${message.card}.${message.param}`, rackPinEdits(text, chain, message.card, message.param, this.actions.signatures()));
-			case 'rackLfo':
-				return this.write(document, text, `lfo ${message.card}.${message.param}`, rackLfoEdits(text, chain, message, this.actions.signatures()));
-			case 'rackBypass':
-				return this.write(document, text, `${message.remove ? 'remove' : 'bypass'} ${message.card}`, (message.remove ? rackRemoveEdits : rackBypassEdits)(text, chain, message.card, this.actions.signatures()));
-			case 'rackOrder':
-				return this.write(document, text, `order ${message.order.join(',')}`, rackOrderEdits(text, chain, message.order, this.actions.signatures()));
-			case 'rackAdd':
-				return this.write(document, text, `add ${message.kind}`, rackSwapEdits(text, chain, message.replace, (code) => this.actions.addFunction(code, chain, message.kind) ?? rackAddEdits(code, chain, message.kind, message.values, this.actions.signatures()), this.actions.signatures()));
-			case 'rackSlope':
-				return this.write(document, text, `slope ${message.slope}`, rackSlopeEdits(text, chain, message.slope, this.actions.signatures()));
-			case 'rackText':
-				return this.write(document, text, `choose ${message.param} ${message.value}`, rackTextEdits(text, chain, message, this.actions.signatures()));
-			case 'rackCurve':
-				return this.write(document, text, `curve ${message.card}.${message.param}`, rackCurveEdits(text, chain, message, this.actions.signatures()));
-			case 'rackModMap':
-				return this.write(document, text, `map to ${message.control}`, rackMapEdits(text, chain, message.card, message.control, this.actions.signatures()));
-			case 'rackDistType':
-				return this.write(document, text, `distort type ${message.distType}`, distortTypeEdits(text, chain, message.card, message.distType, this.actions.signatures()));
+			case 'rackShareForm': {
+				const form = shareForm(text, chain, signatures);
+				if ('refused' in form) return this.refuse('share', form.refused);
+				return void this.actions.post({ type: 'shareForm', chain, form, ...(message.card === undefined ? {} : { card: message.card }) });
+			}
 			case 'rackExpand':
 				return void this.actions.openClip(document, chain);
 			case 'rackTap':
@@ -583,6 +544,8 @@ export class RackHost {
 		page?: RackPageState;
 		/** How many Racks the page shows. */
 		racks: number;
+		/** The functions open beside them. */
+		bodies: RackView[];
 		spectrum: { on: boolean; label?: string; frames: number; nonzero: number };
 		lastWrite?: RackWrite;
 	} {
@@ -593,6 +556,7 @@ export class RackHost {
 			rack: this.view(),
 			page: this.page,
 			racks: this.racks.length,
+			bodies: this.openBodies(),
 			spectrum: { on: this.spectrumOn, label: this.spectrumLabels.find((label) => label), frames: this.spectrumFrames, nonzero: this.lastBins.filter((v) => v > 0).length },
 			lastWrite: this.lastWrite,
 		};

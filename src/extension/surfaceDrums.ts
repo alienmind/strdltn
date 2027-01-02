@@ -1,7 +1,7 @@
 // The Drum Rack of a part under the pads of a control surface: the steps of the sound in hand, its loop, and what the pads do
 // with Mute, Solo, Delete and Duplicate. Everything is one change of the Sequence (src/shared/rack/drums.ts), made on the code
 // as it is when its turn comes, so fast hands lose nothing to a card that is a moment behind.
-import { padInUse, type RowEdit, type SequenceChange } from '../shared/rack/drums';
+import { padInUse, type RowEdit, type RowRhythm, type SequenceChange } from '../shared/rack/drums';
 import type { RackView } from '../shared/devices';
 import type { PlayedHit } from '../shared/rack/playedHits';
 import { type Cells, cellsOf } from '../shared/rack/gridRows';
@@ -57,16 +57,20 @@ export class SurfaceDrums {
 		this.edit(rack, sound, { step, ...soft, ...this.grid(rack, sound, rate) }, (song && this.clips.rowLength(song, rack)) ?? steps);
 	}
 
-	turnStep(rack: RackView, { sound, rate }: SurfaceSteps, step: number, turned: Turned): void {
+	turnSteps(rack: RackView, { sound, rate }: SurfaceSteps, [step, ...also]: number[], turned: Turned): void {
 		const [chance, velocity] = [turned.get('chance'), turned.get('velocity')];
-		if (chance === undefined && velocity === undefined) return;
-		this.edit(rack, sound, { step, ...(chance === undefined ? {} : { chance }), ...(velocity === undefined ? {} : { velocity }), ...this.grid(rack, sound, rate) });
+		if (step === undefined || (chance === undefined && velocity === undefined)) return;
+		this.edit(rack, sound, { step, ...(also.length ? { also } : {}), ...(chance === undefined ? {} : { chance }), ...(velocity === undefined ? {} : { velocity }), ...this.grid(rack, sound, rate) });
 	}
 
 	/** The steps are counted in `rate` when that is not the row's own. */
 	private grid(rack: RackView, sound: string, rate: number): { grid?: number } {
 		const own = rowOf(rack, sound)?.rate ?? rack.drums?.sequence.steps;
 		return rate === own ? {} : { grid: rate };
+	}
+
+	setRhythm(rack: RackView, { sound }: SurfaceSteps, rhythm: RowRhythm): void {
+		this.edit(rack, sound, { rhythm }, rack.drums?.sequence.steps);
 	}
 
 	setLength(rack: RackView, { sound, hits, rate }: SurfaceSteps, length: number): void {

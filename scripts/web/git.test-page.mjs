@@ -37,6 +37,8 @@ export async function testGit(tab, base, check) {
 		await js(`${EDITOR}.dispatch({ changes: { from: 0, to: ${EDITOR}.state.doc.length, insert: ${JSON.stringify(text)} } })`);
 		await sleep(1200);
 	};
+	/** What a check that failed met. */
+	const seen = () => js(`({ pages: [...document.querySelectorAll('dialog')].map((one) => one.innerText.slice(0, 300)), notices: [...document.querySelectorAll('.notice')].map((one) => one.innerText), tabs: [...document.querySelectorAll('.tab')].map((one) => one.className + ' ' + one.textContent.trim()), files: [...document.querySelectorAll('.file-row')].map((one) => one.className + ' ' + one.textContent.trim()), song: document.querySelector('.view-webview .cm-content') ? ${EDITOR}.state.doc.toString().slice(0, 200) : 'none' })`).catch(({ message }) => message);
 	const dialog = (text) => shows(text, `[...document.querySelectorAll('dialog.git')].some((one) => one.innerText.includes(${JSON.stringify(text)}))`);
 	const message = (text) => js(`(() => { const field = [...document.querySelectorAll('.git textarea')].at(-1); field.value = ${JSON.stringify(text)}; })()`);
 
@@ -84,14 +86,14 @@ export async function testGit(tab, base, check) {
 		await tap(named('.file-row .file-name', 'songs'));
 		check('its files are in Files', await shows('the files', `!!${named('.file-row .file-name', 'one.strudel')} && !!${named('.file-row .file-name', 'samples')}`));
 		await tap(named('.file-row .file-name', 'one.strudel'));
-		await shows('the song', `${EDITOR}.state.doc.toString().includes('bd*4')`);
+		check('one opens', await shows('the song', `${EDITOR}.state.doc.toString().startsWith('// @title One') && ${EDITOR}.state.doc.toString().includes('bd*4')`), await seen());
 
 		// ---- a commit without a network
 		server.state.down = true;
 		await write(SONG.replace('bd*4', 'bd*8'));
 		await openFiles();
 		await tap('.file-clone');
-		check('the change is listed', await dialog('one.strudel'));
+		check('the change is listed', await dialog('one.strudel'), await seen());
 		await tap(named('.git-changes .git-name', 'one.strudel'));
 		check('with its lines', await shows('the lines', `document.querySelector('.git-line.added')?.textContent.includes('bd*8') && document.querySelector('.git-line.removed')?.textContent.includes('bd*4')`));
 		await shot('web-git-diff');
@@ -140,6 +142,9 @@ export async function testGit(tab, base, check) {
 		await shot('web-git-phone-clone');
 		check('nothing is wider than a phone', await js(`[...document.querySelectorAll('dialog.git .box-body')].every((one) => one.scrollWidth <= one.clientWidth + 1)`));
 		check('no error in the page', !tab.problems.length, tab.problems.slice(0, 3));
+	} catch (error) {
+		await shot('web-git-failed');
+		throw new Error(`${error.message} ${JSON.stringify(await seen())}`);
 	} finally {
 		server.close();
 	}

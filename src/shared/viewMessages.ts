@@ -9,7 +9,6 @@ const isNumberText: Check = (value) => isText(value) && /^-?(\d+\.?\d*|\.\d+)(e-
 
 /** A share, as a chance or a velocity is. */
 const chance = within(0, 1);
-const chain = { chain: optional(isIndex) };
 const CHANGE: Check = (value) => {
 	if (!isFields(value)) return false;
 	if ('pad' in value) return isText(value.pad);
@@ -24,30 +23,36 @@ const CHANGE: Check = (value) => {
 
 const lfo = shape({ shape: oneOf(...LFO_SHAPES), period: isPositive, min: isNumber, max: isNumber });
 
+/** A part, or below 0 the body of a function (`bodyChain`). */
+const place = { chain: optional(Number.isSafeInteger) };
 const RACK: Checks = {
-	rackKnob: { changes: listOf(shape({ card: isText, param: isText, value: isNumber })), phase: oneOf('move', 'end'), ...chain },
-	rackPin: { card: isText, param: isText, ...chain },
-	rackLfo: { card: isText, param: isText, lfo: optional(lfo), ...chain },
-	rackBypass: { card: isText, remove: optional(isFlag), ...chain },
-	rackOrder: { order: listOf(isText), ...chain },
-	rackAdd: { kind: isText, replace: optional(isText), values: optional((value) => isFields(value) && Object.values(value).every(isNumber)), ...chain },
-	rackSlope: { slope: oneOf('12db', '24db', 'ladder'), ...chain },
-	rackModMap: { card: isText, control: isText, ...chain },
-	rackText: { card: isText, param: isText, value: isText, ...chain },
-	rackCurve: { card: isText, param: isText, value: isText, ...chain },
-	rackDistType: { card: isText, distType: isText, ...chain },
-	rackPad: { sound: isText, clip: optional(isText), ...chain },
-	rackTap: { sound: isText, ...chain },
-	rackLoadPads: { sounds: listOf(isText), ...chain },
-	rackCapture: { clip: optional(isText), ...chain },
-	rackStep: { change: CHANGE, clip: optional(isText), ...chain },
-	rackClip: { clip: optional(isText), ...chain },
-	rackMidiOut: { port: optional(isText), channel: optional(within(1, 16)), ...chain },
-	rackMidiIn: { port: optional(isText), ...chain },
-	rackToggle: { button: muteOrSolo, ...chain },
-	rackPadMap: { sound: isText, ...chain },
-	rackTouch: { card: optional(isText), ...chain },
-	rackPads: { on: isFlag, ...chain },
+	rackKnob: { changes: listOf(shape({ card: isText, param: isText, value: isNumber })), phase: oneOf('move', 'end'), ...place },
+	rackPin: { card: isText, param: isText, ...place },
+	rackLfo: { card: isText, param: isText, lfo: optional(lfo), ...place },
+	rackBypass: { card: isText, remove: optional(isFlag), ...place },
+	rackBody: { name: isText, on: isFlag, ...place },
+	rackShareForm: { card: optional(isText), ...place },
+	rackShare: { request: shape({ first: isIndex, last: isIndex, texts: listOf(isText), name: isText, args: listOf(shape({ call: isIndex, number: isIndex, name: isText })) }), ...place },
+	rackPutBack: { card: isText, ...place },
+	rackOrder: { order: listOf(isText), ...place },
+	rackAdd: { kind: isText, replace: optional(isText), values: optional((value) => isFields(value) && Object.values(value).every(isNumber)), ...place },
+	rackSlope: { slope: oneOf('12db', '24db', 'ladder'), ...place },
+	rackModMap: { card: isText, control: isText, ...place },
+	rackText: { card: isText, param: isText, value: isText, ...place },
+	rackCurve: { card: isText, param: isText, value: isText, ...place },
+	rackDistType: { card: isText, distType: isText, ...place },
+	rackPad: { sound: isText, clip: optional(isText), ...place },
+	rackTap: { sound: isText, ...place },
+	rackLoadPads: { sounds: listOf(isText), ...place },
+	rackCapture: { clip: optional(isText), ...place },
+	rackStep: { change: CHANGE, clip: optional(isText), ...place },
+	rackClip: { clip: optional(isText), ...place },
+	rackMidiOut: { port: optional(isText), channel: optional(within(1, 16)), ...place },
+	rackMidiIn: { port: optional(isText), ...place },
+	rackToggle: { button: muteOrSolo, ...place },
+	rackPadMap: { sound: isText, ...place },
+	rackTouch: { card: optional(isText), ...place },
+	rackPads: { on: isFlag, ...place },
 };
 
 const MIXER: Checks = {

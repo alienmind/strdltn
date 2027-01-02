@@ -782,6 +782,14 @@ song, **Add to...** puts it on a part, and the cross takes it out when no part u
 part it is a card with a knob for each of its numbers. A snippet of your own with a `register(...)` in it is in the same lists. A line over the definition says how far a knob
 turns: `// @param seed 0..99 step 1 = 45: which random gate`.
 
+To look inside one, click **shared** on its card in a part, or **Devices** in the list. Its own devices open as one more Rack, which says which parts an edit changes: a knob
+there is for all of them. A knob that follows an argument stays still, as each part sets that one on its own card. A function with more than one step inside, as `trancegate`, has no
+devices to show: click its name to see the code.
+
+To make one of your own, click the button with the two squares that join, at the top of a Rack. Tap the devices that go together (neighbours in the code), give them a name, and tick the numbers
+that each part sets for itself. They become one function in the song, and the part sounds the same. Other parts can take it with **+**. Some things stay in the part, such as its
+notes, its fader and its orbit, and the form says why. A slider always stays as a number of the part. One undo takes it all back, and **Put it into the part again**, under **shared**, does so later.
+
 A knob whose value is a pattern shows its code and stays as it is. Which device shows which function is in
 [DEVICES.md](https://github.com/alienmind/strdltn/blob/main/doc/DEVICES.md).
 

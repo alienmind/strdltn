@@ -37,7 +37,7 @@ export class SharedPanel {
 		this.row.replaceChildren(...(cards.length ? cards : [el('div', 'card-note', 'No function yet. Add a ready-made one with +, then add it to a part.')]));
 	}
 
-	private card({ name, args, users }: SharedFunction): HTMLElement {
+	private card({ name, args, users, inside, open }: SharedFunction): HTMLElement {
 		const card = el('div', `rack-card shared-card${users.length ? '' : ' unused'}`);
 		card.dataset.function = name;
 		const head = card.appendChild(el('div', 'card-head'));
@@ -51,7 +51,14 @@ export class SharedPanel {
 		const list = card.appendChild(el('div', 'shared-args'));
 		for (const arg of args) list.appendChild(el('div', 'shared-arg', arg.about ? `${arg.name}: ${arg.about}` : arg.name));
 		card.appendChild(el('div', 'shared-users', users.length ? `In ${users.join(', ')}` : 'In no part yet'));
-		const use = card.appendChild(el('button', 'head-btn shared-use', 'Add to...'));
+		const row = card.appendChild(el('div', 'shared-row'));
+		if (inside) {
+			const devices = row.appendChild(el('button', `head-btn shared-inside${open ? ' on' : ''}`, 'Devices'));
+			devices.title = open ? 'Close the devices inside it' : 'Show the devices inside it: an edit there changes every part that has it';
+			devices.setAttribute('aria-pressed', String(open));
+			devices.addEventListener('click', () => this.post({ type: 'rackBody', name, on: !open }));
+		}
+		const use = row.appendChild(el('button', 'head-btn shared-use', 'Add to...'));
 		use.title = 'Write its call at the end of a part';
 		use.addEventListener('click', () => this.post({ type: 'sharedUse', name }));
 		return card;

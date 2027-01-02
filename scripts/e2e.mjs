@@ -12,7 +12,7 @@ export const STEP_PARTS = {
 	mixer: ['mixerModel', 'controls', 'mixerPlaces', 'mixerButtons', 'controlsEdits', 'dropRelay', 'panels', 'arrangement'],
 	clips: ['controlSurfaces', 'quantize', 'clipEditors', 'partClips', 'sessionClips', 'clipReading', 'midiClips', 'songSplit'],
 	live: ['liveArm', 'automation', 'macros', 'batchB', 'tutorial', 'tour'],
-	rack: ['rack', 'rackMore', 'rackComponents', 'rackPictures', 'rackDevices'],
+	rack: ['rack', 'rackMore', 'rackComponents', 'rackPictures', 'rackDevices', 'rackShared'],
 	editing: ['typing', 'inlineScopes', 'handControls', 'editorFeatures', 'gesturesDevices', 'stepsRows', 'gesturesViews', 'browser'],
 	engine: ['transport', 'idle', 'audio', 'enginePage', 'nativeEditor', 'oneEngine', 'unsavedSong', 'hostContract'],
 	downloads: ['plugins', 'packs', 'firmware'],

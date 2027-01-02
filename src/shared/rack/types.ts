@@ -111,6 +111,8 @@ export interface RackCard {
 	silent?: boolean;
 	/** The picture of what the call did to the notes, for a pattern function without a component (faces.ts). */
 	face?: Face;
+	/** A call of a function the song declares: its name, who calls it, whether it has devices inside, and whether they are shown. */
+	own?: { name: string; users: string[]; inside: boolean; open: boolean };
 	/** What the card does, from upstream's reference (help.ts): the host adds it to the cards it sends. */
 	help?: CardHelp;
 }

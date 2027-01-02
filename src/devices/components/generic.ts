@@ -45,7 +45,8 @@ export function genericCard(card: RackCard, host: GenericHost): HTMLElement {
 			event.preventDefault();
 			showMenu(event.clientX, event.clientY, [
 				{ label: card.bypassed ? 'Switch on' : 'Switch off', run: () => host.post({ type: 'rackBypass', card: card.id }) },
-				{ label: 'Take out of the part', run: () => host.post({ type: 'rackBypass', card: card.id, remove: true }) },
+				...(host.view.body ? [] : [{ label: 'Make a shared device...', run: () => host.post({ type: 'rackShareForm', card: card.id }) }]),
+				{ label: host.view.body ? 'Take out of the function' : 'Take out of the part', run: () => host.post({ type: 'rackBypass', card: card.id, remove: true }) },
 			]);
 		});
 	}
@@ -53,6 +54,7 @@ export function genericCard(card: RackCard, host: GenericHost): HTMLElement {
 	// A control the code names is in the line of calls already.
 	if (card.target && !card.params.some((p) => p.name === 'control')) head.appendChild(el('span', 'card-target', `\u2192 ${card.target}`)).title = `Moves ${card.target}`;
 	if (card.silent) head.appendChild(el('span', 'card-silent', 'SuperDirt only')).title = 'Only SuperDirt plays this, through .osc(): the browser makes no change to the sound';
+	if (card.own) head.appendChild(ownButton(card, card.own, host));
 	callsLine(node, headLine(card));
 	titleHelp(head, [card.help]);
 	const knobs = node.appendChild(el('div', 'card-knobs'));
@@ -64,8 +66,23 @@ export function genericCard(card: RackCard, host: GenericHost): HTMLElement {
 	return node;
 }
 
+/** The sign on the call of a function of the song: who has it, its devices, and the way back into the part. */
+function ownButton(card: RackCard, { name, users, inside, open }: NonNullable<RackCard['own']>, host: GenericHost): HTMLElement {
+	const button = el('button', `card-own${open ? ' on' : ''}`, 'shared');
+	button.title = `${name}() is in the song once, for ${users.join(', ')}. Its knobs here are of this part alone. Click for the devices inside`;
+	button.addEventListener('click', () =>
+		showMenuUnder(button.getBoundingClientRect(), [
+			{ heading: `In ${users.join(', ')}` },
+			{ label: open ? 'Close the devices inside' : 'Open the devices inside', run: () => host.post({ type: 'rackBody', name, on: !open }), disabled: !inside },
+			{ label: 'Put it into the part again', run: () => host.post({ type: 'rackPutBack', card: card.id }), disabled: !inside || card.bypassed },
+			{ label: 'Show its code', run: () => host.post({ type: 'sharedShow', name }) },
+		]),
+	);
+	return button;
+}
+
 function cellOf(card: RackCard, param: RackParam, host: GenericHost): HTMLElement {
-	if (param.options && !card.bypassed && (param.kind === 'text' || param.kind === 'missing')) return choiceCell(card, param, param.options, host);
+	if (param.options && !param.args && !card.bypassed && (param.kind === 'text' || param.kind === 'missing')) return choiceCell(card, param, param.options, host);
 	return knob(card, param, host);
 }
 
@@ -97,6 +114,7 @@ const knobTitle = (card: RackCard, param: RackParam): string => ownTitle(card, p
 
 function ownTitle(card: RackCard, param: RackParam): string {
 	const call = `.${param.call ?? param.name.replace(/#\d+$/, '')}()`;
+	if (param.args) return `${call} follows ${param.args.join(' and ')}, which each part sets on its own card.`;
 	if (param.kind === 'modulated') return `${call} follows ${param.text}: a pattern or a signal, so the knob does not change it. ${param.lfo ? 'Right-click to change the LFO' : param.list ? 'Click <> to draw it' : 'Edit it in the code'}`;
 	if (card.bypassed) return `${card.title} is bypassed. Turn it on to change ${param.label}`;
 	if (param.kind === 'slider') return `${param.label}: a slider, so it moves the sound at once. Drag up or down, Shift for fine, double-click for ${param.def}`;

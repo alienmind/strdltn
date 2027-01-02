@@ -157,11 +157,13 @@ window.addEventListener('message', (event: MessageEvent<ToDevices>) => {
 		show();
 	} else if (message.type === 'frame') paint(message);
 	else if (message.type === 'racks') {
-		racksShown = page.only ? 0 : message.racks.length + (message.shared ? 1 : 0);
+		racksShown = page.only ? 0 : message.racks.length + (message.bodies?.length ?? 0) + (message.shared ? 1 : 0);
 		if (page.only) rack.set([]);
-		else rack.set(message.racks, message.shared);
+		else rack.set(message.racks, message.shared, message.bodies);
 		empty.hidden = racksShown > 0 || devices.length > 0;
-	} else if (message.type === 'rackMapMode') rack.setMapping(message.on);
+	} else if (message.type === 'shareForm') rack.shareForm(message.chain, message.form, message.card);
+	else if (message.type === 'shareResult') rack.shareResult(message.refused);
+	else if (message.type === 'rackMapMode') rack.setMapping(message.on);
 	else if (message.type === 'rackPads') rack.setPads(message.chain);
 	else if (message.type === 'spectrum') rack.spectrum(message.chain, message.bins, message.wave);
 	else if (message.type === 'hits') rack.hits(message.chain, message.hits);

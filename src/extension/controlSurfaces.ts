@@ -14,9 +14,12 @@ import { Surfaces } from '../shared/controlSurface/surfaces';
 import { menuPage } from '../shared/controlSurface/screen/menuPage';
 import { levelsPage, type ScreenView } from '../shared/controlSurface/screen/view';
 import { sliderText } from '../shared/macros';
+import { tapTempoBpm } from '../shared/controls';
+import type { LaunchSettings } from '../shared/launchSettings';
 import type { ScopeFrame } from '../shared/protocol';
 import type { CellPress } from '../shared/sessionGrid';
 import type { WavePart } from '../shared/surfaceWaves';
+import { LAUNCH_SECTION, launchSettings } from './launchSettings';
 import { followMeters } from './meterFollow';
 import type { Parts } from './parts';
 import { BridgeSurfaceMidi } from './surfaceMidi';
@@ -32,6 +35,9 @@ const loudest = ([left, right]: NonNullable<ScopeFrame['peak']>): number | null 
 const LIVE_MS = 1000;
 /** The longest wait for the engine to know a slider that was just written. */
 const EVALUATE_MS = 2000;
+
+/** The taps of eight slow beats. */
+const TAPS_MS = 16_000;
 
 const isPush = (name: string) => name.startsWith('Push');
 
@@ -81,6 +87,7 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 	/** The column selected last: two can be members of one part. */
 	private column?: number;
 	private hasPush = false;
+	private taps: number[] = [];
 
 	/** The menu of the + and the Swap button: one for all surfaces, as the devices are. */
 	readonly menu: MenuHand;
@@ -100,6 +107,7 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 		});
 		this.listening = settings.onChange((touches) => {
 			if (touches(`strdltn.${SETTING}`)) this.follow();
+			if (touches(LAUNCH_SECTION)) this.ringMoved();
 		});
 		this.follow();
 	}
@@ -224,14 +232,29 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 		return this.p.arrangement.session();
 	}
 
+	get launch(): LaunchSettings {
+		return launchSettings();
+	}
+
 	launchScene(section: number): void {
 		this.p.surfaceDevices.clips.release();
 		this.p.arrangement.receive({ type: 'launch', section });
+		if (this.launch.recordOnSceneLaunch && !this.p.surfaceDevices.take.on) this.p.surfaceDevices.record();
 	}
 
 	launchPart(column: number, press: Exclude<CellPress, 'code' | 'empty'>, row: number): void {
 		this.p.surfaceDevices.clips.release(this.part(column)?.part.name);
 		this.p.arrangement.receive({ type: 'launchClip', chain: column, row, ...(press === 'stop' ? {} : press) });
+	}
+
+	/** From the fourth tap on. */
+	tapTempo(): void {
+		const now = Date.now();
+		this.taps = [...this.taps.filter((at) => now - at < TAPS_MS), now];
+		const bpm = tapTempoBpm(this.taps);
+		if (bpm === undefined) return;
+		this.p.mixer.control({ type: 'tempo', bpm: Math.round(bpm) });
+		if (this.launch.startWithTapTempo) this.start();
 	}
 
 	/** As on a Push, the first step put in while the song stands starts it. */

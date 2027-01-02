@@ -16,6 +16,7 @@ import { drumEdits, type DrumRow, type Drums, inDrumOrder, readDrums, ringOf, se
 import { isRowSoloed, reverseRow, type RowDir, setDir, setLength, setMuted, setRate, setSwing, toggleRowSolo } from '../stepRows.ts';
 import { type Cell, copiedRow, doubled, editCell, lengthOnGrid } from './gridRows.ts';
 import { type PlayedHit, withPlayed } from './playedHits.ts';
+import { quantizedRows } from './quantizedRows.ts';
 import { callsHelp } from './help.ts';
 import type { FunctionDoc } from '../catalog.ts';
 import type { CardHelp, Rack } from './types.ts';
@@ -150,6 +151,8 @@ export type SequenceChange =
 	| { sound: string; fresh?: number; edit: RowEdit }
 	/** What a hand played over the clip, on a grid of so many steps a cycle. */
 	| { hits: PlayedHit[]; grid: number; fresh?: number }
+	/** Every hit to the nearest of so many steps a cycle, and swung; `only`: those of one sound. */
+	| { quantize: number; swing?: number; only?: string }
 	| { pad: string };
 
 /**
@@ -165,6 +168,7 @@ export function sequenceEdits(code: string, chain: number, clip: string | undefi
 	if ('error' in drums) return { refused: drums.error };
 	if ('pad' in change) return padEdits(code, chain, source, drums, change.pad);
 	if ('hits' in change) return change.hits.every(({ sound }) => SOUND_WORD.test(sound)) ? drumPartEdits(code, source, withPlayed(drums, change.hits, change.grid, change.fresh)) : { refused: 'Not a sound name' };
+	if ('quantize' in change) return drumPartEdits(code, source, quantizedRows(drums, change.quantize, change));
 	if ('sound' in change) {
 		const next = ofSound(drums, change);
 		return next ? drumPartEdits(code, source, next) : { refused: `Not a change of ${change.sound}` };

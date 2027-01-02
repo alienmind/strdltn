@@ -16,6 +16,7 @@ import { type SongSession, surfaceSession, type TimedSession, withTime } from '.
 import type { ToWebview } from '../shared/protocol';
 import { viewMessageProblem } from '../shared/viewMessages';
 import { ClipWriter } from './clipWriter';
+import { launchSettings } from './launchSettings';
 import { applyEdits } from './textEdits';
 
 export type ClipMidiMessage = Extract<FromArrangement, { type: 'clipMidi' }>;
@@ -189,7 +190,7 @@ export class ArrangementView {
 		const changed = !rings.length !== !this.rings.length;
 		this.rings = rings;
 		if (changed) this.wantActivity();
-		this.post({ type: 'rings', rings });
+		this.post({ type: 'rings', rings, launch: launchSettings() });
 	}
 
 	/** The parts, rows and cells of the Session: read again only for another text or another sampling. */
@@ -559,7 +560,7 @@ export class ArrangementView {
 
 	private use(document: Song): void {
 		// The control surfaces play the song in front, so the page of the one before loses their frames.
-		if (this.rings.length) this.post({ type: 'rings', rings: [] });
+		if (this.rings.length) this.post({ type: 'rings', rings: [], launch: launchSettings() });
 		this.document = document;
 		this.queued = undefined;
 		this.actions.fronted(document);
@@ -588,7 +589,7 @@ export class ArrangementView {
 			},
 			document,
 		);
-		this.post({ type: 'rings', rings: document === this.document ? this.rings : [] }, document);
+		this.post({ type: 'rings', rings: document === this.document ? this.rings : [], launch: launchSettings() }, document);
 	}
 
 	/** To the page of `document` alone: another song's page would draw this song's parts. */

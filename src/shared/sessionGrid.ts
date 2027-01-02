@@ -5,6 +5,7 @@
 import type { Lane } from './arrangement.ts';
 import type { ArrangementSection } from './controls.ts';
 import { firstClip } from './partClips.ts';
+import type { LaunchMode } from './launchSettings.ts';
 import type { ColumnState } from './sessionColumn.ts';
 
 export type SessionCell =
@@ -34,13 +35,13 @@ export type CellPress = { section: number } | { clip: string } | 'stop' | 'code'
 
 /**
  * A press on the cell in `row` of a part whose column is in `state` (sessionColumn.ts): the part loops that section or
- * clip. A cell that plays, by hand or because its scene does, stops, and so does one that waits to play and a section the
- * part is silent in. One that waits to stop plays on. `empty`: a part in clip form has no clip there.
+ * clip. In launch mode Toggle a cell that plays, by hand or because its scene does, stops, and so does one that waits to
+ * play; in the others it starts again. A section the part is silent in stops it. One that waits to stop plays on. `empty`: a part in clip form has no clip there.
  */
-export function pressCell(cell: SessionCell | undefined, row: number, state?: ColumnState): CellPress {
+export function pressCell(cell: SessionCell | undefined, row: number, state?: ColumnState, mode: LaunchMode = 'toggle'): CellPress {
 	if (cell?.kind === 'code') return 'code';
 	if (cell?.kind !== 'clip' && cell?.kind !== 'section') return 'empty';
-	const plays = state?.queued === row || (state?.playing === row && state.queued === undefined);
+	const plays = mode === 'toggle' && (state?.queued === row || (state?.playing === row && state.queued === undefined));
 	if (plays || !isFilled(cell)) return 'stop';
 	return cell.kind === 'clip' ? { clip: cell.key } : { section: row };
 }

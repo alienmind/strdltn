@@ -1,6 +1,6 @@
 // One connected control surface: what its controls do to the song, its ring, and the lights it shows. The song is behind
 // `SurfaceHost`, the MIDI behind `send` and `receive`, so this runs in the extension host and in a page alike.
-import { type CellPress, pressCell } from '../sessionGrid.ts';
+import type { CellPress } from '../sessionGrid.ts';
 import { type ClipEdits, ClipPads } from './clipPads.ts';
 import { ControlTurns, type DeviceControl, type DeviceView } from './deviceControls.ts';
 import { DeviceHand } from './deviceHand.ts';
@@ -9,6 +9,9 @@ import type { SurfacePads } from './drumPads.ts';
 import { type Level, LevelControls, type LevelMove } from './levels.ts';
 import { NoteHand } from './noteHand.ts';
 import { everyPad, type SurfaceKeys, type SurfaceSteps } from './notePads.ts';
+import type { LaunchSettings } from '../launchSettings.ts';
+import { PadLaunches } from './padLaunches.ts';
+import type { SettingsPage } from './settingsPage.ts';
 import type { MenuHand } from './menuHand.ts';
 import type { HeldStep } from './stepHold.ts';
 import { STEP_RATES } from './stepPages.ts';
@@ -70,6 +73,11 @@ export interface SurfaceRack {
 	pickPad(sound: string): void;
 	/** Gives a pad a row in the Sequence or takes it out, switches its row off and on, or the others. */
 	changePad(sound: string, what: 'row' | 'mute' | 'solo'): void;
+	/** The settings on the display, with an encoder for each; undefined: the devices or the levels again. */
+	showSettings?(page: SettingsPage | undefined): void;
+	readonly settings?: SettingsPage | undefined;
+	/** The clip on the nearest steps, or one sound or note of it. */
+	quantize?(only?: string | number): void;
 	/** The steps of a pad for another one. */
 	copyPad?(from: string, to: string): void;
 	/** The steps of this pad in sight, without a sound. */
@@ -103,6 +111,9 @@ export interface SurfaceHost {
 	selectPart?(column: number): void;
 	/** The column of the part whose devices show. */
 	selectedPart?(): number | undefined;
+	/** How clips are launched; undefined: as a click in the Clips view does by default. */
+	readonly launch?: LaunchSettings;
+	tapTempo?(): void;
 	/** A finger is on an encoder: the screen marks its control. */
 	finger?(index: number, on: boolean): void;
 }
@@ -110,6 +121,8 @@ export interface SurfaceHost {
 const number = (value: number) => value.toFixed(2);
 /** What a turn counts while Shift is held. */
 const FINE = 0.1;
+/** A press of Quantize shorter than this, in seconds, is not for its settings. */
+const QUICK = 0.5;
 
 /** The first column of the frame with `column` in it, moved no further than it has to. */
 const inFrame = ({ column: first, columns }: Ring, column: number): number => Math.min(Math.max(first, column - columns + 1), column);
@@ -123,6 +136,9 @@ export class SurfaceController {
 	private readonly notes: NoteHand;
 	private readonly devices: DeviceHand;
 	private readonly clips = new ClipPads();
+	private readonly launches: PadLaunches;
+	/** Quantize went down, and nothing was done with it yet. */
+	private quantizing?: number | undefined;
 	/** The part that was selected last. */
 	private followed?: number | undefined;
 	/** What each light shows, by its place: only a change is sent. */
@@ -142,6 +158,7 @@ export class SurfaceController {
 		this.ringNow = newRing(profile);
 		this.notes = new NoteHand(profile, now);
 		this.devices = new DeviceHand(host, this.held);
+		this.launches = new PadLaunches(host, profile.levels === 'encoders');
 	}
 
 	/** Note mode is of the surfaces that have a button for it: on another one the clips would be out of reach. */
@@ -169,7 +186,10 @@ export class SurfaceController {
 	/** Brings the lights and the screen up to date with the song. Called often: it sends only what changed. */
 	refresh(): void {
 		const session = this.host.session();
-		if (session) this.keepRing(session);
+		if (session) {
+			this.keepRing(session);
+			this.launches.repeat(session);
+		}
 		const lights = session ? this.withMenu(this.withRack(session, this.withPads(session, surfaceLights(session, this.ringNow, beatOf(session, this.now()))))) : this.withMenu([]);
 		const messages = lights.flatMap((light) => this.changed(light));
 		messages.push(...this.screen(session));
@@ -191,9 +211,9 @@ export class SurfaceController {
 	private withMenu(lights: Light[]): Light[] {
 		const { menu, rack } = this.host;
 		if (!menu || this.profile.levels !== 'encoders') return lights;
-		const on: Partial<Record<PlainButton, boolean>> = { notes: !!rack?.notes, session: !rack?.notes, record: !!rack?.recording, layout: this.notes.changed, accent: this.notes.force.accent, ...rack?.lit?.() };
+		const on: Partial<Record<PlainButton, boolean>> = { notes: !!rack?.notes, session: !rack?.notes, record: !!rack?.recording, layout: this.notes.changed, accent: this.notes.force.accent, setup: rack?.settings === 'launch', ...rack?.lit?.() };
 		if (menu.open) on[menu.open.which] = true;
-		const buttons = (['add', 'swap', 'sets', 'save', 'undo', 'notes', 'session', 'record', 'layout', 'accent', 'scale', 'length', 'new', 'double', 'capture'] as const).map((name): Light => ({ target: { kind: 'button', name }, color: { hex: name === 'record' ? '#ff0000' : '#ffffff', dim: !on[name] } }));
+		const buttons = (['add', 'swap', 'sets', 'save', 'undo', 'notes', 'session', 'record', 'layout', 'accent', 'setup', 'tempo', 'scale', 'length', 'new', 'double', 'capture'] as const).map((name): Light => ({ target: { kind: 'button', name }, color: { hex: name === 'record' ? '#ff0000' : '#ffffff', dim: !on[name] } }));
 		const own = menu.lights();
 		return [...(own.length ? lights.filter(({ target }) => target.kind !== 'device' && target.kind !== 'lower') : lights), ...own, ...buttons];
 	}
@@ -264,6 +284,10 @@ export class SurfaceController {
 		// Before the song is asked for: Sets opens one.
 		if (this.host.menu?.act(action)) return this.refresh();
 		if (!session) return this.host.say('open a song first');
+		this.onSong(session, action);
+	}
+
+	private onSong(session: SurfaceSession, action: Exclude<SurfaceAction, { type: 'shift' | 'shown' }>): void {
 		switch (action.type) {
 			case 'pad':
 			case 'release':
@@ -272,6 +296,8 @@ export class SurfaceController {
 			case 'clip':
 			case 'layout':
 			case 'accent':
+			case 'setup':
+			case 'tap':
 				return this.part(session, action);
 			case 'scene':
 				return this.beside(session, action.row);
@@ -329,17 +355,24 @@ export class SurfaceController {
 	}
 
 	/** What a hand does with the part in front: its pads, its clips and its take. */
-	private part(session: SurfaceSession, action: Extract<SurfaceAction, { type: 'pad' | 'release' | 'pads' | 'record' | 'clip' | 'layout' | 'accent' }>): void {
+	private part(session: SurfaceSession, action: Extract<SurfaceAction, { type: 'pad' | 'release' | 'pads' | 'record' | 'clip' | 'layout' | 'accent' | 'setup' | 'tap' }>): void {
 		const { rack } = this.host;
 		switch (action.type) {
+			case 'setup':
+				rack?.showSettings?.(rack.settings ? undefined : 'launch');
+				return this.refresh();
+			case 'tap':
+				return this.host.tapTempo?.();
 			case 'pad':
+				if (this.held.has('quantize')) this.quantizing = undefined;
 				if (rack && this.hasNotes && this.notes.press(rack, action, this.held)) {
 					this.clips.use();
 					return this.refresh();
 				}
 				if (this.hasNotes && rack?.notes) return this.host.say('this part has no notes or drums for the pads. Press Session for the clips');
-				return this.pad(session, this.ringNow.column + action.column, this.ringNow.row + action.row);
+				return this.pad(session, action);
 			case 'release':
+				this.launches.release(action);
 				return this.notes.release(rack, action.column, action.row);
 			case 'pads':
 				return rack?.setNotes?.(action.mode === 'notes');
@@ -356,6 +389,7 @@ export class SurfaceController {
 	}
 
 	private turn(session: SurfaceSession, action: Extract<SurfaceAction, { type: 'encoder' }>): void {
+		this.quantizing = undefined;
 		if (!this.control(action)) this.level(session, action);
 	}
 
@@ -369,15 +403,28 @@ export class SurfaceController {
 	private hold(session: SurfaceSession, { key }: Extract<SurfaceAction, { type: 'hold' }>): void {
 		this.held.add(key);
 		if (key === 'duplicate') this.clips.begin();
+		if (key === 'quantize') {
+			this.quantizing = this.now();
+			this.host.rack?.showSettings?.('quantize');
+		}
 		if (key === 'stop' && this.shift) this.stopAll(session);
 	}
 
 	/** Duplicate by itself is the clip in front once more: known when it is let go. */
 	private letGo(key: HoldKey): void {
 		this.held.delete(key);
+		if (key === 'quantize') return this.endQuantize();
 		if (key !== 'duplicate') return;
 		this.notes.endCopy();
 		if (this.clips.end()) this.host.rack?.clip?.('duplicate');
+	}
+
+	/** A press that did nothing else puts the clip on its grid. */
+	private endQuantize(): void {
+		const { rack } = this.host;
+		rack?.showSettings?.(undefined);
+		if (this.quantizing !== undefined && this.now() - this.quantizing < QUICK) rack?.quantize?.();
+		this.quantizing = undefined;
 	}
 
 	/** The button beside a row of pads: how long a step is while the pads show steps, else the scene. */
@@ -388,7 +435,7 @@ export class SurfaceController {
 			rack.setGrid(rate);
 			return this.refresh();
 		}
-		this.scene(session, this.ringNow.row + row);
+		this.launches.scene(session, this.ringNow.row + row);
 	}
 
 	/** A finger on an encoder marks its control; with Delete it sets the control back. */
@@ -418,15 +465,11 @@ export class SurfaceController {
 		return true;
 	}
 
-	private pad(session: SurfaceSession, column: number, row: number): void {
-		const part = session.parts[column];
-		if (!part || row >= session.rows.length) return;
+	private pad(session: SurfaceSession, pad: { column: number; row: number }): void {
+		const [column, row] = [this.ringNow.column + pad.column, this.ringNow.row + pad.row];
+		if (!session.parts[column] || row >= session.rows.length) return;
 		if (this.host.clipEdits && this.clips.press(this.host.clipEdits, this.held, { column, row })) return;
-		const press = pressCell(session.cells[column]?.[row], row, session.playing ? columnNow(session, column) : undefined);
-		if (press === 'code') return this.host.say(`${part.name} is made by code: its clips cannot be launched`);
-		// As in Live, an empty slot stops its part.
-		if (press === 'empty' || press === 'stop') return this.stopPart(session, column, row);
-		this.host.launchPart(column, press, row);
+		this.launches.press(session, pad, { column, row });
 	}
 
 	private stopAll(session: SurfaceSession): void {
@@ -434,12 +477,7 @@ export class SurfaceController {
 	}
 
 	private stopPart(session: SurfaceSession, column: number, row = 0): void {
-		if (session.playing && session.parts[column]) this.host.launchPart(column, 'stop', row);
-	}
-
-	private scene(session: SurfaceSession, row: number): void {
-		const section = session.rows[row]?.section;
-		if (section !== undefined) this.host.launchScene(section);
+		this.launches.stop(session, { column, row });
 	}
 
 	private move(session: SurfaceSession, move: Extract<SurfaceAction, { type: 'move' }>): void {

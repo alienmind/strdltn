@@ -128,6 +128,7 @@ export class NoteHand {
 		if (seen && row < this.grid.rows / 2) return;
 		const note = padNote(keys, this.octave, column, row, this.grid);
 		if (note === undefined) return;
+		if (held.has('quantize')) return rack.quantize?.(note);
 		this.note = note;
 		// With Select the note is picked and not heard.
 		if (held.has('select')) return;
@@ -180,6 +181,7 @@ export class NoteHand {
 		const at = drumPadAt(column, row, this.drums(pads));
 		const pad = at === undefined ? undefined : pads.pads[at];
 		if (at === undefined || !pad) return;
+		if (held.has('quantize')) return rack.quantize?.(pad.sound);
 		if (held.has('mute')) return rack.changePad(pad.sound, 'mute');
 		if (held.has('solo')) return rack.changePad(pad.sound, 'solo');
 		if (held.has('delete')) return pad.used ? rack.changePad(pad.sound, 'row') : undefined;

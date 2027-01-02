@@ -5,7 +5,7 @@ import { notices, settings, type Song } from '#host';
 import type { ArrangementStyle } from '../shared/arrangeCut';
 import { addedClip, clipOfPart, emptyClip, launchedCycle } from '../shared/controlSurface/clipButtons';
 import type { ClipButton, PlainButton } from '../shared/controlSurface/model';
-import { isAt, NOTE_STEPS, noteSteps, toggleNote } from '../shared/controlSurface/noteSteps';
+import { isAt, NOTE_STEPS, noteSteps, quantizedNotes, toggleNote } from '../shared/controlSurface/noteSteps';
 import type { SurfaceSteps } from '../shared/controlSurface/notePads';
 import { noteStepControls, turnedNotes } from '../shared/controlSurface/stepControls';
 import type { RackView } from '../shared/devices';
@@ -28,8 +28,6 @@ const placeOf = (song: Song, part: string) => `${song.key}#${part}`;
 export class SurfaceClips {
 	/** Of a new clip, in bars. */
 	bars = 1;
-	/** Steps of a cycle that what is recorded goes to. */
-	recordGrid = NOTE_STEPS;
 	/** The clip a button made, by song and part, until another one is launched. */
 	private readonly chosen = new Map<string, string>();
 	/** How long the rows of a new drum clip are, in bars. */
@@ -141,10 +139,10 @@ export class SurfaceClips {
 		this.p.clips.armPart(song, part.chain, this.spot(song, part));
 	}
 
-	/** The notes of a take that were let go, into the clip. */
-	keep(song: Song, part: HandPart): void {
+	/** The notes of a take that were let go, into the clip on `grid`. */
+	keep(song: Song, part: HandPart, grid: number): void {
 		const tab = this.p.clips.handTab(song, part.chain, this.spot(song, part));
-		if (tab) void this.p.clips.hand.keepPlayed(tab, this.recordGrid).then((problem) => problem && this.say(`not written: ${problem}`));
+		if (tab) void this.p.clips.hand.keepPlayed(tab, grid).then((problem) => problem && this.say(`not written: ${problem}`));
 	}
 
 	/** What was played before a take is not part of it. */
@@ -176,6 +174,11 @@ export class SurfaceClips {
 
 	keyStep(song: Song, part: HandPart, pitch: number, step: number, { rate = NOTE_STEPS, velocity }: { rate?: number; velocity: number }): void {
 		this.changeNotes(song, part, pitch, (notes, row) => toggleNote(notes, row, step, rate, velocity));
+	}
+
+	/** The notes of the clip on the nearest steps, or those of one pitch. */
+	quantize(song: Song, part: HandPart, grid: number, pitch?: number): void {
+		this.changeNotes(song, part, pitch ?? MIDDLE, (notes, row) => quantizedNotes(notes, grid, pitch === undefined ? undefined : row));
 	}
 
 	private changeNotes(song: Song, part: HandPart, pitch: number, change: (notes: RollNote[], row: number) => RollNote[]): void {

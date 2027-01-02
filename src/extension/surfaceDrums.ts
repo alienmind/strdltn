@@ -105,6 +105,11 @@ export class SurfaceDrums {
 		this.change(rack, { hits, grid, ...(fresh === undefined ? {} : { fresh }) });
 	}
 
+	/** Every row, or that of one sound, on the nearest steps. */
+	quantize(rack: RackView, { to, swing, only }: { to: number; swing: number; only?: string | undefined }): void {
+		this.change(rack, { quantize: to, swing, ...(only === undefined ? {} : { only }) });
+	}
+
 	private edit(rack: RackView, sound: string, edit: RowEdit, fresh?: number): void {
 		this.change(rack, { sound, edit, ...(fresh === undefined ? {} : { fresh }) });
 	}

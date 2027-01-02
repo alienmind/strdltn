@@ -140,7 +140,7 @@ export function devicePage(view: DeviceView, rack: { cards: readonly RackCard[];
 	return {
 		kind: 'page',
 		names,
-		...(view.step ? { title: `${view.part}: ${view.step}` } : {}),
+		...(view.step ? { title: view.part ? `${view.part}: ${view.step}` : view.step } : {}),
 		...(hint ? { hint } : {}),
 		lower: partNames(frame),
 		cells: marked(COLUMNS.map((i) => view.controls[i] && cellOf(view.controls[i], color)), frame),

@@ -49,6 +49,6 @@ export function deviceLights(shown: DeviceLights, stops: readonly Light[]): Ligh
 		...row.map((index): Light => ({ target: { kind: 'lower', index }, color: held.has('stop') ? stop(index) : lowerLight(shown, index) })),
 		...([-1, 1] as const).map((by): Light => ({ target: { kind: 'page', by }, color: !view || hasMore(view, by) ? DIM : undefined })),
 		...(['devices', 'faders'] as const).map((name): Light => ({ target: { kind: 'view', view: name }, color: front === name ? { hex: WHITE } : DIM })),
-		...(['mute', 'solo', 'delete', 'stop', 'select', 'duplicate'] as const).map((key): Light => ({ target: { kind: 'hold', key }, color: held.has(key) ? { hex: WHITE } : DIM })),
+		...(['mute', 'solo', 'delete', 'stop', 'select', 'duplicate', 'quantize'] as const).map((key): Light => ({ target: { kind: 'hold', key }, color: held.has(key) ? { hex: WHITE } : DIM })),
 	];
 }

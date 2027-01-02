@@ -24,7 +24,7 @@ test('what costs a slow PC its sound, and every experiment, is off by default', 
 test('every setting is in one group, is ours and is described', () => {
 	const ids = settings.map(([id]) => id);
 	assert.equal(new Set(ids).size, ids.length);
-	assert.deepEqual(groups.map((group) => group.title), ['Performance', 'Editor', 'Views', 'Sounds and Samples', 'Render', 'Devices and Firmware', 'MIDI']);
+	assert.deepEqual(groups.map((group) => group.title), ['Performance', 'Editor', 'Launching and recording', 'Views', 'Sounds and Samples', 'Render', 'Devices and Firmware', 'MIDI']);
 	for (const [id, setting] of settings) {
 		assert.match(id, /^strdltn\./);
 		assert.ok(setting.description || setting.markdownDescription, `${id} has no description`);

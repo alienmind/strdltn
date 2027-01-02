@@ -1019,6 +1019,82 @@
 				}
 			},
 			{
+				"title": "Launching and recording",
+				"properties": {
+					"strdltn.launch.mode": {
+						"type": "string",
+						"enum": [
+							"trigger",
+							"gate",
+							"toggle",
+							"repeat"
+						],
+						"default": "toggle",
+						"enumDescriptions": [
+							"A press plays the clip from its start, also while it plays. An empty cell stops the part.",
+							"The clip plays while the pad is held. A click in the Clips view plays it on.",
+							"A press plays the clip, and a press on the one that plays stops it.",
+							"As Trigger, and while the pad is held the clip starts again on every step of the launch quantization."
+						],
+						"description": "What a press on a clip does, in the Clips view and on a Push or a Launchkey. On a Push it is under Setup. The launch quantization is in the song: // @quantize 1bar."
+					},
+					"strdltn.launch.selectOnLaunch": {
+						"type": "boolean",
+						"default": true,
+						"description": "A clip launched on a Push puts its part in front, for the encoders and the pads."
+					},
+					"strdltn.launch.selectNextScene": {
+						"type": "boolean",
+						"default": true,
+						"description": "After a scene is launched in the Clips view the next one is selected, so Enter goes on through the song."
+					},
+					"strdltn.launch.recordOnSceneLaunch": {
+						"type": "boolean",
+						"default": false,
+						"description": "A scene launched on a Push starts to record the part in front."
+					},
+					"strdltn.launch.startWithTapTempo": {
+						"type": "boolean",
+						"default": true,
+						"description": "Four taps on Tap Tempo of a Push start the song when it stands."
+					},
+					"strdltn.quantize.to": {
+						"type": "string",
+						"enum": [
+							"1/4",
+							"1/8",
+							"1/8T",
+							"1/16",
+							"1/16T",
+							"1/32"
+						],
+						"default": "1/16",
+						"description": "The grid that the Quantize button of a Push moves the hits and notes of a clip to."
+					},
+					"strdltn.quantize.swing": {
+						"type": "number",
+						"default": 0,
+						"minimum": 0,
+						"maximum": 0.5,
+						"description": "How late the Quantize button of a Push puts the second of each pair of steps of a drum clip, as a part of a step. 0 leaves the swing as it is."
+					},
+					"strdltn.quantize.recording": {
+						"type": "string",
+						"enum": [
+							"off",
+							"1/4",
+							"1/8",
+							"1/8T",
+							"1/16",
+							"1/16T",
+							"1/32"
+						],
+						"default": "1/16",
+						"description": "The grid that what is played with Record of a Push on goes to. Off keeps the nearest 1/64."
+					}
+				}
+			},
+			{
 				"title": "Views",
 				"order": 2,
 				"properties": {

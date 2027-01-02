@@ -174,7 +174,7 @@ export class ArrangementPanel {
 				state.loop = message.loop;
 				return this.pane.invalidate();
 			case 'rings':
-				return this.grid.setRings(message.rings);
+				return this.grid.setRings(message.rings, message.launch);
 			case 'jump':
 				if (message.state === 'queued') state.queued = { section: message.section, at: message.at };
 				else if (state.queued?.section === message.section) state.queued = undefined;

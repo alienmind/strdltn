@@ -22,3 +22,15 @@ export function toggleNote(notes: readonly RollNote[], pitch: number, step: numb
 	if (left.length < notes.length) return left;
 	return [...left, { start: step / rate, length: 1 / rate, pitch, velocity, chance: 1 }].sort((a, b) => a.start - b.start || b.pitch - a.pitch);
 }
+
+/** The notes moved to the nearest of `grid` steps a cycle. `only`: those of one pitch. Of two that meet at one pitch the first stays. */
+export function quantizedNotes(notes: readonly RollNote[], grid: number, only?: number): RollNote[] {
+	const moved = notes.map((note) => {
+		const start = Math.round(note.start * grid) / grid;
+		// A note lasts to the end of its bar at most, so one that would go to the next bar stays on the last step.
+		const last = Math.floor(note.start + EPS) + 1 - 1 / grid;
+		return only === undefined || note.pitch === only ? { ...note, start: Math.min(start, last) } : note;
+	});
+	const fits = (note: RollNote) => ({ ...note, length: Math.min(note.length, Math.floor(note.start + EPS) + 1 - note.start) });
+	return moved.filter((note, i) => moved.findIndex((other) => other.pitch === note.pitch && Math.abs(other.start - note.start) < EPS) === i).map(fits).sort((a, b) => a.start - b.start || b.pitch - a.pitch);
+}

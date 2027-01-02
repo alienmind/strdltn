@@ -21,7 +21,10 @@ import { viewMessageProblem } from '../shared/viewMessages';
 import { onStrudelSelection } from './editorSelection';
 import { SurfaceClips } from './surfaceClips';
 import { SurfaceDrums } from './surfaceDrums';
+import { SurfaceSettingsPages } from './surfaceSettings';
 import { SurfaceTake } from './surfaceTake';
+import { isSetting, type SettingsPage } from '../shared/controlSurface/settingsPage';
+import { gridSteps } from '../shared/noteGrids';
 import { type HeldPart, SurfaceHeldStep } from './surfaceHeldStep';
 import { choosePart } from './partChoice';
 import type { Parts } from './parts';
@@ -49,6 +52,7 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	private noteMode = false;
 	private readonly drums: SurfaceDrums;
 	readonly take: SurfaceTake;
+	private readonly pages: SurfaceSettingsPages;
 	private readonly held = new SurfaceHeldStep(SETTLE_MS);
 	/** The steps of a cycle the pads show. Undefined: those the row or the clip has. */
 	private stepRate?: number | undefined;
@@ -71,7 +75,8 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	constructor(private readonly p: Pick<Parts, 'arrangement' | 'clips' | 'controlSurfaces' | 'devices' | 'fadersSight' | 'machine' | 'midi' | 'mixer' | 'mixerPlace' | 'padTaps' | 'partsShown' | 'rack'>) {
 		this.clips = new SurfaceClips(p);
 		this.drums = new SurfaceDrums(p, this.clips);
-		this.take = new SurfaceTake(p, this.clips, this.drums);
+		this.pages = new SurfaceSettingsPages(p);
+		this.take = new SurfaceTake(p, this.clips, this.drums, () => this.pages.recordGrid);
 		this.view.sight('faders', p.mixerPlace.visible);
 		this.view.sight('devices', p.devices.visible);
 		this.ends = [
@@ -81,6 +86,7 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 			disposable(() => clearTimeout(this.timer)),
 			this.held,
 			this.take,
+			this.pages,
 		];
 	}
 
@@ -126,6 +132,7 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 
 	/** Part `chain` under the encoders, and in the Devices view. The caret stays where it is. */
 	select(chain: number): void {
+		this.leaveSetup();
 		this.leavePads();
 		this.picker.close();
 		if (this.p.partsShown.mode('devices') === 'chosen' || !this.racks.some((r) => r.chain === chain)) choosePart(this.p, 'devices', chain);
@@ -195,13 +202,39 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	}
 
 	show(view: SurfaceView): void {
+		this.leaveSetup();
 		this.picker.close();
 		this.view.touched(view);
 		if (view === 'faders') this.leavePads();
 		void (view === 'devices' ? this.p.devices.place : this.p.mixerPlace).reveal();
 	}
 
+	get settings(): SettingsPage | undefined {
+		return this.pages.page;
+	}
+
+	showSettings(page: SettingsPage | undefined): void {
+		this.pages.show(page);
+	}
+
+	/** Another view was asked for. Quantize has its page for as long as it is held. */
+	private leaveSetup(): void {
+		if (this.pages.page === 'launch') this.pages.show(undefined);
+	}
+
+	quantize(only?: string | number): void {
+		const document = this.p.mixer.front();
+		if (!document || !this.rack) return;
+		const { to, swing } = this.pages.now;
+		this.write();
+		if (this.rack.drums) this.drums.quantize(this.rack, { to: gridSteps(to), swing, only: typeof only === 'string' ? only : undefined });
+		else this.clips.quantize(document, this.rack, gridSteps(to), typeof only === 'number' ? only : undefined);
+		void notices.hint(`strdltn: ${only === undefined ? 'the clip' : typeof only === 'string' ? only : 'that note'} is on the nearest ${to}`, 2000);
+	}
+
 	devices(): DeviceView | undefined {
+		const settings = this.pages.view();
+		if (settings) return settings;
 		const view = this.front === 'devices' || this.held.on ? this.shown() : undefined;
 		return view && this.held.over(view);
 	}
@@ -213,6 +246,8 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 
 	/** What a surface with a screen shows of the picked device. Undefined while the levels are in front. */
 	screen(frame: ScreenFrame): ScreenView | undefined {
+		const settings = this.pages.view(true);
+		if (settings) return devicePage(settings, { cards: [] }, frame);
 		if (this.front !== 'devices' && !this.held.on) return undefined;
 		const { rack } = this;
 		const now = this.shown();
@@ -274,18 +309,21 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	}
 
 	bank(page: number): void {
+		if (this.settings) return;
 		const view = this.shown();
 		const device = view?.devices[view.picked];
 		if (view && device) this.picker.pick(view.key, device.id, page);
 	}
 
 	page(by: 1 | -1): void {
+		if (this.settings) return;
 		const view = this.shown();
 		if (view) this.picker.turn(view, by);
 	}
 
 	/** As a knob of the card: a slider moves the sound at once, a plain number is written when the hand rests. */
 	setControl(control: DeviceControl, value: number): void {
+		if (isSetting(control)) return this.pages.turn(control, value);
 		const { rack } = this;
 		if (!rack) return;
 		if (SurfaceHeldStep.owns(control)) return this.held.turn(control, value);

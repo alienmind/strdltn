@@ -5,6 +5,7 @@
 import type { ArrangementSection } from './controls.ts';
 import type { AutomationView, Point } from './automation.ts';
 import type { ClipLaunchView } from './clipLaunch';
+import type { LaunchSettings } from './launchSettings.ts';
 import type { ClipGesture } from './clipEdit.ts';
 import type { PartKind } from './emptyPart.ts';
 import type { BlockGesture } from './sessionBlock.ts';
@@ -355,8 +356,8 @@ export type ToArrangement =
 	| { type: 'held'; section?: number }
 	/** The loop brace, also of another page of the same song. */
 	| { type: 'loop'; loop?: LoopBrace }
-	/** The frames of the connected control surfaces around the cells their pads hold. */
-	| { type: 'rings'; rings: RingView[] }
+	/** The frames of the connected control surfaces around the cells their pads hold, and how the cells are launched. */
+	| { type: 'rings'; rings: RingView[]; launch: LaunchSettings }
 	/** The answer to `clipMidi` `drag`: the clip at these bars as a .mid file, base64. */
 	| { type: 'clipFile'; chain: number; start: number; bars: number; name: string; data: string }
 	/** A line for the user over the view. It takes no focus and goes away by itself. */

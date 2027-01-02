@@ -12,6 +12,7 @@ import type { ClipLaunchView } from '../shared/clipLaunch.ts';
 import { clipName, NO_NAME } from '../shared/clipName.ts';
 import type { RingView } from '../shared/controlSurface/ring.ts';
 import type { ArrangementSection } from '../shared/controls.ts';
+import { LAUNCH_DEFAULTS, type LaunchSettings } from '../shared/launchSettings.ts';
 import { countdownLabel } from '../shared/quantize.ts';
 import { clipProgress, columnsOn, type ColumnState, columnState, runProgress } from '../shared/sessionColumn.ts';
 import { blockOf, type CellBlock, type CellPlace, inBlock, sameCell } from '../shared/sessionBlock.ts';
@@ -67,6 +68,7 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 	/** The row clicked for each column's launch: a clip that shows in several scenes lights there. */
 	private launchRows = new Map<number, number>();
 	private readonly rings = new RingFrames();
+	private launch = LAUNCH_DEFAULTS;
 	rows: SessionRow[] = [];
 	/** The cells by column, then row. */
 	private cells: SessionCell[][] = [];
@@ -351,7 +353,8 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 	}
 
 	/** The frames of the control surfaces; one that moved is scrolled into sight. */
-	setRings(rings: RingView[]): void {
+	setRings(rings: RingView[], launch: LaunchSettings): void {
+		this.launch = launch;
 		this.rings.set(rings, this.grid, this.song.tracks.length, this.rows.length);
 	}
 
@@ -385,7 +388,7 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 			slot.focus();
 			clearTimeout(this.tapped);
 			// The second click of a double click does not stop what the first one launched. It does launch a clip that the first one stopped.
-			if (event.detail > 1 && filled && (this.tapped || pressCell(cell, row, this.columns[column]) === 'stop')) return;
+			if (event.detail > 1 && filled && (this.tapped || pressCell(cell, row, this.columns[column], this.launch.mode) === 'stop')) return;
 			this.tapped = undefined;
 			// A double tap opens a clip without starting the song: the first tap waits for a second one.
 			if (isTouch() && filled && !this.columns.length) this.tapped = setTimeout(() => this.launchTapped(row, column, cell), DOUBLE_MS);
@@ -436,7 +439,7 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 		scene.addEventListener('click', (event) => {
 			// Safari gives a clicked button no focus.
 			scene.focus();
-			const on = columnsOn(this.columns, row);
+			const on = this.launch.mode === 'toggle' ? columnsOn(this.columns, row) : [];
 			// The second click of a double click does not stop what the first one launched.
 			if (on.length && event.detail > 1) return;
 			if (on.length) {
@@ -445,7 +448,7 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 			}
 			this.post({ type: 'launch', section: row });
 			// A finger has no Enter: the buttons below are for the scene it tapped.
-			if (isTouch()) return;
+			if (isTouch() || !this.launch.selectNextScene) return;
 			// As in Live the next scene is selected, so Enter goes on through the song.
 			const next = { row: row + 1, column: this.song.tracks.length };
 			if (this.rows[next.row]?.section !== undefined) this.select(next, next);
@@ -476,7 +479,7 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 	 * clip form does nothing on a click: its double click adds a clip.
 	 */
 	private launchCell(row: number, column: number, cell: SessionCell): void {
-		const press = pressCell(cell, row, this.columns[column]);
+		const press = pressCell(cell, row, this.columns[column], this.launch.mode);
 		if (press === 'code') return this.say(`${this.song.tracks[column]?.name ?? 'This part'} is made by code: its clips are read-only. Double click to go to its code`);
 		if (press === 'empty' && this.song.lanes[column]?.form === 'clips') return;
 		// The cell clicked is where a clip that shows in several scenes lights.

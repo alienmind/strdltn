@@ -32,6 +32,8 @@ export class SurfaceTake {
 		private readonly p: Pick<Parts, 'clips' | 'controlSurfaces' | 'padTaps'>,
 		private readonly clips: SurfaceClips,
 		private readonly drums: SurfaceDrums,
+		/** Steps of a cycle. */
+		private readonly grid: () => number,
 	) {}
 
 	get on(): boolean {
@@ -66,7 +68,7 @@ export class SurfaceTake {
 		if (!heard) return false;
 		this.p.padTaps.strike(song, rack.chain, sound, velocity);
 		const played = heard.cycle - (this.drums.from(rack) ?? 0);
-		const cycle = onGrid(played, this.clips.recordGrid);
+		const cycle = onGrid(played, this.grid());
 		this.hits.push({ rack, sound, cycle, velocity, due: at + ((cycle - played) / heard.cps) * 1000 + PAST_MS });
 		this.later();
 		return true;
@@ -92,9 +94,9 @@ export class SurfaceTake {
 		for (const chain of new Set(ready.map(({ rack }) => rack.chain))) {
 			const mine = ready.filter(({ rack }) => rack.chain === chain);
 			const [first] = mine;
-			if (first) this.drums.play(first.rack, mine.map(({ sound, cycle, velocity = 1 }) => ({ sound, cycle, velocity })), this.clips.recordGrid);
+			if (first) this.drums.play(first.rack, mine.map(({ sound, cycle, velocity = 1 }) => ({ sound, cycle, velocity })), this.grid());
 		}
-		if (this.keys && this.song) this.clips.keep(this.song, this.keys);
+		if (this.keys && this.song) this.clips.keep(this.song, this.keys, this.grid());
 		this.keys = undefined;
 		if (this.hits.length) this.later();
 	}

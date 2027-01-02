@@ -31,6 +31,7 @@ const [ADD, JOG_PRESS, UNDO, NOTE, SESSION] = [32, 94, 119, 50, 51];
 const [NEW_CLIP, DUPLICATE, SCALE] = [87, 88, 58];
 /** The fifth button beside the pads: twelve steps of a cycle. */
 const TRIPLETS = 39;
+const [SETUP, QUANTIZE, RECORD] = [30, 116, 86];
 
 export async function runControlSurfaces(t: Ctx): Promise<void> {
 	const { api, steps, demo, save } = t;
@@ -257,18 +258,36 @@ async function pushClips(t: Ctx): Promise<unknown> {
 }
 
 /** In the clip that was just made: a step under a finger and an encoder, steps of another length, and a pad with Mute. */
-async function pushSteps({ api, until, expectTrue, demo, textLf }: Ctx, device: SimulatedSurface, hand: (messages: number[][]) => void): Promise<void> {
+async function pushSteps(t: Ctx, device: SimulatedSurface, hand: (messages: number[][]) => void): Promise<void> {
+	const { api, until, expectTrue, demo, textLf } = t;
 	const has = (pattern: RegExp) => until(async () => pattern.test(await textLf(demo)), 5000);
 	const text = await textLf(demo);
 	const [down = [], up = []] = device.press(0, 0);
-	hand([down, ...device.level(0, 127 - 20)]);
-	expectTrue('CS27', 'a finger on a step puts its chance on the encoders', await until(() => api.surfaceState().device?.controls[0]?.label === 'Chance', 3000));
+	hand([down, ...device.level(1, 127 - 20)]);
+	expectTrue('CS27', 'a finger on a step puts its chance on the encoders', await until(() => api.surfaceState().device?.controls[1]?.label === 'Chance', 3000));
 	hand([up]);
 	expectTrue('CS27', 'and a turn writes it', await has(/C: "[^"]*bd\?/));
 	hand([...device.button(TRIPLETS), ...device.press(1, 0)]);
 	expectTrue('CS28', 'the buttons beside the pads set how long a step is', await until(async () => (await textLf(demo)) !== text, 5000));
 	hand([...device.hold(MUTE, true), ...device.press(0, 7), ...device.hold(MUTE, false)]);
 	expectTrue('CS29', 'Mute and a pad silence its sound', await has(/C: [^\n]*hush/));
+	await pushTake(t, device, hand);
+}
+
+/** The settings on the display, and a pad played while Record is on. */
+async function pushTake({ api, until, expectTrue, demo, textLf }: Ctx, device: SimulatedSurface, hand: (messages: number[][]) => void): Promise<void> {
+	const first = (label: string) => until(() => api.surfaceState().device?.controls[0]?.label === label, 3000);
+	hand(device.button(SETUP));
+	expectTrue('CS30', 'Setup shows how clips are launched', await first('Launch Mode'));
+	hand(device.button(SETUP));
+	hand(device.hold(QUANTIZE, true));
+	expectTrue('CS30', 'and Quantize its grid while it is held', await first('Quantize To'));
+	// A turn there and back, so letting it go is not a press that quantizes the clip.
+	hand([...device.level(0, 21), ...device.level(0, 127 - 20), ...device.hold(QUANTIZE, false)]);
+	const before = await textLf(demo);
+	hand([...device.button(RECORD), ...device.press(1, 7)]);
+	expectTrue('CS31', 'a pad played while Record is on goes into the clip', await until(async () => (await textLf(demo)) !== before, 8000));
+	hand(device.button(RECORD));
 }
 
 /** The tab with a Push drawn on it is a device of its own, as long as it is open. */

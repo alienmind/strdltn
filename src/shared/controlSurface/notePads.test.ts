@@ -158,6 +158,14 @@ test('Push: Layout puts the steps of the last note over a melody', () => {
 	assert.equal(calls.length, 4, 'and the whole of the pads are notes again');
 });
 
+test('Push: Quantize is the whole clip, or the sound of a pad while it is held', () => {
+	const calls: string[] = [];
+	const { device, hand } = onPush({ ...drumsOf(16), quantize: (only) => void calls.push(`quantize ${only}`), showSettings: (page) => void calls.push(`page ${page}`) });
+	hand(device.button(116));
+	hand([...device.hold(116, true), ...device.press(0, 7), ...device.hold(116, false)]);
+	assert.deepEqual(calls, ['page quantize', 'page undefined', 'quantize undefined', 'page quantize', 'quantize bd', 'page undefined']);
+});
+
 test('Push: New, Duplicate and Capture are of the part in front', () => {
 	const calls: string[] = [];
 	const { device, hand } = onPush({ clip: (what) => void calls.push(what) });

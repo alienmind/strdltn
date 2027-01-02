@@ -88,13 +88,18 @@ export function quantizeEdits(code: string, value: Quantize): TextEdit[] {
 	return headerEdits(code, QUANTIZE_HEADER, value, `// @quantize ${value}`);
 }
 
+/** Two cycles this close are one: far less than a tick, far more than the rounding of a long song. */
+const SAME_CYCLE = 1e-9;
+
 /**
  * How a query of the scheduler is answered while an evaluation waits for `at`: the part before `at` from the pattern
- * that plays, the part from `at` on from the new one. A span on one side of `at` is all of one.
+ * that plays, the part from `at` on from the new one. A span on one side of `at` is all of one. The ends of the ticks are
+ * sums of floats: one that is meant to end at `at` can end a hair behind it. What starts at `at` belongs to the next tick
+ * alone then, or it plays twice: upstream rounds both ends to fractions, and both ticks have it.
  */
 export function switchSpans(begin: number, end: number, at: number): { old?: [number, number]; next?: [number, number] } {
-	if (end <= at) return { old: [begin, end] };
-	if (begin >= at) return { next: [begin, end] };
+	if (begin >= at - SAME_CYCLE) return { next: [Math.abs(begin - at) < SAME_CYCLE ? at : begin, end] };
+	if (end <= at + SAME_CYCLE) return { old: [begin, Math.min(end, at)] };
 	return { old: [begin, at], next: [at, end] };
 }
 

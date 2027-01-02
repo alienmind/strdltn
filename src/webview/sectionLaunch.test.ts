@@ -60,6 +60,15 @@ test('a launched scene plays again and again, until the next one', async () => {
 	assert.deepEqual(posts.slice(2), ['queued 2', 'landed 2']);
 });
 
+test('a tick that ends a hair behind the boundary leaves the first note of the scene to the next one', async () => {
+	const { launch, run, scheduler } = setup();
+	await run(1);
+	launch.launch(1);
+	const late = 2 + 1e-15;
+	assert.deepEqual(scheduler.pattern.queryArc(1.75, late), [[1.75, 2]]);
+	assert.deepEqual(scheduler.pattern.queryArc(late, 2.25), [[4, 4.25]]);
+});
+
 test('Back to Arrangement lets the song play on, a seek and a stop too', async () => {
 	const { launch, posts, run } = setup();
 	launch.launch(1, true);

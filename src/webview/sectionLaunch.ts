@@ -7,7 +7,7 @@
 import { launchTarget, sectionAt, songBars, songSections } from '../shared/arrangement.ts';
 import { parseArrangement } from '../shared/controls.ts';
 import type { FromWebview } from '../shared/protocol';
-import { nextBoundary, type Quantize, songQuantize } from '../shared/quantize.ts';
+import { nextBoundary, type Quantize, songQuantize, switchSpans } from '../shared/quantize.ts';
 
 /** The members of upstream's pattern this file uses. The package ships no types. */
 interface Pat {
@@ -234,13 +234,15 @@ export class SectionLaunch {
 		const view = Object.create(inner) as Pat;
 		view.queryArc = (begin: unknown, end: unknown, controls?: unknown) => {
 			const jump = this.pending;
-			if (!jump || Number(end) <= jump.at) return inner.queryArc(begin, end, controls);
+			if (!jump) return inner.queryArc(begin, end, controls);
+			const spans = switchSpans(Number(begin), Number(end), jump.at);
+			const before = spans.old ? inner.queryArc(spans.old[0], spans.old[1], controls) : [];
+			if (!spans.next) return before;
 			this.pending = undefined;
 			const offset = jump.to - jump.at;
-			const before = Number(begin) < jump.at ? inner.queryArc(begin, jump.at, controls) : [];
 			this.deps.shiftClips(offset);
 			// `early(offset)` plays at cycle c what the song plays at c + offset: the section, on the old timeline.
-			const after = inner.early(offset).queryArc(Math.max(Number(begin), jump.at), end, controls);
+			const after = inner.early(offset).queryArc(spans.next[0], spans.next[1], controls);
 			// After the cyclist has timed this tick's haps by its anchors, not before.
 			queueMicrotask(() => {
 				moveTo(scheduler, Number(begin) + offset, Number(end) + offset);

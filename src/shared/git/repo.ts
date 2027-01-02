@@ -1,11 +1,11 @@
 // What a user does with a clone, whatever asks for it: the page's Files view or a line that is typed. Push and pull are
 // in send.ts.
 import { isIgnored, parseGitignore } from '../gitignore.ts';
-import { isLfsNote, textOf } from './bytes.ts';
+import { blobHash, isLfsNote, textOf } from './bytes.ts';
 import { checkout, type Copy, hashes, inLanes, load } from './checkout.ts';
 import { diffHunks, type Hunk } from './diff.ts';
 import { type GitHub, MAX_FILE } from './github.ts';
-import { isBranchName, isHash } from './names.ts';
+import { isBranchName, isHash, isSafePath, isWorkflow, MAX_MESSAGE } from './names.ts';
 import { addCommit, type Branch, branchOf, GitError, type PastCommit, type RepoState, tipOf } from './state.ts';
 import { type Change, fileChanges, type Tree, treeChanges, treeWith } from './tree.ts';
 
@@ -108,6 +108,13 @@ export async function discard(copy: Copy, paths: readonly string[]): Promise<voi
 
 // ---- commits
 
+/** What GitHub or the relay would refuse is refused here: a commit in the outbox that cannot go would hold up all after it. */
+function checkCommit(paths: readonly string[], message: string): void {
+	if (message.length > MAX_MESSAGE) throw new GitError('refused', `The message is longer than ${MAX_MESSAGE} characters.`);
+	const wrong = paths.filter((path) => !isSafePath(path) || isWorkflow(path));
+	if (wrong.length) throw new GitError('refused', 'These cannot be committed from the web page. Take their tick away.', wrong);
+}
+
 /** Writes a commit to the outbox. It needs no network. */
 export async function commit(copy: Copy, paths: readonly string[], message: string): Promise<void> {
 	const { state, work, blobs } = copy;
@@ -116,12 +123,18 @@ export async function commit(copy: Copy, paths: readonly string[], message: stri
 	const chosen = (await changes(copy)).filter(({ path }) => wanted.has(path));
 	if (!message.trim()) throw new GitError('refused', 'A commit needs a message that says what changed.');
 	if (!chosen.length) throw new GitError('refused', 'Choose at least one changed file.');
+	checkCommit(chosen.map(({ path }) => path), message);
 	const sizes = new Map(work.list().map(({ path, size }) => [path, size]));
 	const large = chosen.map(({ path }) => path).filter((path) => (sizes.get(path) ?? 0) > MAX_FILE);
 	if (large.length) throw new GitError('refused', `Larger than ${MAX_FILE / 1e6} MB, which GitHub does not take from a web page: ${large.join(', ')}`, large);
 	const files = await hashes(copy);
-	// What the commit holds is kept apart from the files, which go on changing.
-	for (const { path, kind } of chosen) if (kind !== 'removed') await blobs.put(files.get(path)!, await work.read(path));
+	// What the commit holds is kept apart from the files, which go on changing: also while this reads them.
+	for (const { path, kind } of chosen) {
+		if (kind === 'removed') continue;
+		const bytes = await work.read(path);
+		files.set(path, await blobHash(bytes));
+		await blobs.put(files.get(path)!, bytes);
+	}
 	addCommit(branch, treeWith(tipOf(branch), files, chosen.map(({ path }) => path)), { message: message.trim(), time: copy.now() });
 	await copy.save();
 }

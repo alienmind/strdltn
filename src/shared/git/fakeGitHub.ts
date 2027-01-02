@@ -32,6 +32,8 @@ export class FakeGitHub {
 	readonly commits = new Map<string, Made>();
 	readonly refs = new Map<string, string>();
 	readonly asked: string[] = [];
+	/** A branch that nobody may push to. */
+	closed = '';
 
 	/** Somebody else's commit: `files` to write, or undefined to remove. Gives back its hash. */
 	async commit(branch: string, files: Record<string, string | Uint8Array | undefined>, message = 'theirs', onto = this.refs.get(branch)): Promise<string> {
@@ -98,6 +100,7 @@ export class FakeGitHub {
 		const branch = names.slice(3).join('/');
 		const now = this.refs.get(branch);
 		if (!now) return refused(422, 'Reference does not exist');
+		if (branch === this.closed) return refused(422, 'Repository rule violations found');
 		if (!body.force && !this.before(String(body.sha)).includes(now)) return refused(422, 'Update is not a fast forward');
 		this.refs.set(branch, String(body.sha));
 		return { status: 200, json: {} };

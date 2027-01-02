@@ -115,13 +115,16 @@ export async function pull(copy: Copy): Promise<Met> {
 export async function push(copy: Copy): Promise<Met> {
 	let worst: Met = { kind: 'same' };
 	const weight = { same: 0, pulled: 1, joined: 2, apart: 3 } satisfies Record<Met['kind'], number>;
-	for (let round = 0; round < ROUNDS; round++) {
+	for (let round = 0, refused = false; round < ROUNDS; round++) {
 		// A branch that was deleted at GitHub is made again when there is something to put into it.
 		const met = await meet(copy, (branch) => (branch.made = branch.outbox.length > 0));
 		if (weight[met.kind] > weight[worst.kind]) worst = met;
 		await copy.save();
 		const branch = branchOf(copy.state);
-		if ((branch.outbox.length || branch.made) && !(await send(copy, branch))) continue;
+		// Not moved, and nobody else moved it: a rule of the repository is in the way.
+		if (refused && met.kind === 'same') throw new GitError('refused', `GitHub does not let you push to ${branch.name}: it may be protected. Make a new branch: your commits come along, and go to GitHub there.`);
+		refused = (branch.outbox.length > 0 || branch.made) && !(await send(copy, branch));
+		if (refused) continue;
 		// The branches that are not in front have no files here to put together: what does not fit waits until the user is on them.
 		for (const other of copy.state.branches.values()) if (other !== branch && other.outbox.length) await send(copy, other);
 		await copy.save();

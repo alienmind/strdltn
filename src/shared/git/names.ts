@@ -5,6 +5,8 @@ const HASH = /^[0-9a-f]{40}$/;
 /** A name of an owner and of a repository at GitHub. */
 const REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
 const MAX_PATH = 1000;
+/** Of a commit. */
+export const MAX_MESSAGE = 10_000;
 const hasControl = (text: string): boolean => [...text].some((char) => char < ' ' || char === '\u007f');
 
 export const isHash = (value: unknown): value is string => typeof value === 'string' && HASH.test(value);

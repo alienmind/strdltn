@@ -311,3 +311,39 @@ test('what a commit changed, here and at GitHub, and going back to an old one', 
 	assert.deepEqual(server.log('main'), ['back', 'not pushed', 'ours', 'first']);
 	assert.equal(server.text('main', 'a.strudel'), 'one\ntwo\n');
 });
+
+test('a branch that is protected: the push says so, and a new branch takes the commits there', async () => {
+	const { server, copy } = await start();
+	server.closed = 'main';
+	await change(copy, 'a.strudel', 'x', 'ours');
+	await fails(push(copy), 'refused');
+	assert.equal(unpushed(copy.state), 1);
+	await makeBranch(copy, 'mine');
+	await push(copy);
+	assert.deepEqual(server.log('mine'), ['ours', 'first']);
+	assert.deepEqual(server.log('main'), ['first']);
+});
+
+test('what could never be pushed is not committed', async () => {
+	const { copy } = await start();
+	copy.work.type('.github/workflows/x.yml', 'run');
+	await fails(commit(copy, ['.github/workflows/x.yml'], 'x'), 'refused', ['.github/workflows/x.yml']);
+	copy.work.type('a.strudel', 'x');
+	await fails(commit(copy, ['a.strudel'], 'm'.repeat(10_001)), 'refused');
+	assert.equal(unpushed(copy.state), 0);
+});
+
+test('a file that changes while it is committed is pushed as it was read', async () => {
+	const { server, copy } = await start();
+	copy.work.type('a.strudel', 'early');
+	const read = copy.work.read.bind(copy.work);
+	let asked = 0;
+	copy.work.read = async (path) => {
+		if (path === 'a.strudel' && ++asked === 2) copy.work.type('a.strudel', 'late');
+		return read(path);
+	};
+	await commit(copy, ['a.strudel'], 'ours');
+	await push(copy);
+	assert.equal(server.text('main', 'a.strudel'), 'late');
+	assert.deepEqual(await shown(copy), []);
+});

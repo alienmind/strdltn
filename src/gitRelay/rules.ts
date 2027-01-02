@@ -1,7 +1,7 @@
 // What the relay lets through to GitHub for one repository, and nothing else. A body is never passed on as it came: it is
 // written again from the fields that are known. So whoever speaks to the relay cannot force a branch, remove one, sign as
 // somebody else or write a workflow.
-import { inAddress, isBranchName, isHash, isSafePath, isWorkflow } from '../shared/git/names.ts';
+import { inAddress, isBranchName, isHash, isSafePath, isWorkflow, MAX_MESSAGE } from '../shared/git/names.ts';
 
 export interface Author {
 	name: string;
@@ -19,7 +19,6 @@ export interface Allowed {
 	body?: (given: unknown) => unknown;
 }
 
-const MAX_MESSAGE = 10_000;
 const MAX_ENTRIES = 1000;
 const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/;
 const BRANCH = 'refs/heads/';

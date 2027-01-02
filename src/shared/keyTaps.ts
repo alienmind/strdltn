@@ -7,6 +7,8 @@ import type { RollNote } from './pianoroll.ts';
 
 export interface KeyTap extends Tap {
 	pitch: number;
+	/** 1 to 127. Missing: a key with no touch. */
+	velocity?: number;
 	/** The song's cycle when the key was let go, while the song plays. */
 	offCycle?: number;
 }
@@ -39,11 +41,11 @@ export function playedNotes(taps: readonly KeyTap[], clip: PlayedClip): RollNote
 	const { cycles, snap } = clip;
 	const over = first.cycle !== undefined;
 	const bar = over ? 1000 / clip.cps : tappedBar(run, 1000 / clip.cps, snap);
-	const takes = run.map(({ pitch, at, cycle, off, offCycle }) => {
+	const takes = run.map(({ pitch, at, cycle, off, offCycle, velocity = KEY_VELOCITY }) => {
 		const on = cycle ?? (at - first.at) / bar;
 		// A key still held, or one held over a stop of the song, has its length from the clock.
 		const end = offCycle !== undefined && offCycle > on ? offCycle : on + (off === undefined ? 1 / snap : (off - at) / bar);
-		return { on, off: end, pitch, velocity: KEY_VELOCITY };
+		return { on, off: end, pitch, velocity };
 	});
 	const last = takes.at(-1)?.on ?? 0;
 	return quantizeTakes(takes.filter(({ on }) => on > last - cycles + EPS), { from: over ? clip.from : 0, cycles, snap, start: -Infinity, end: Infinity });

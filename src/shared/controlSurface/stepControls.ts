@@ -1,5 +1,5 @@
-// What the encoders turn while a finger is on a step: for a drum the chance that it plays, for a note of a melody its length and
-// how hard it is played too. A drum has no velocity of its own in the string, so there is no control for it.
+// What the encoders turn while a finger is on a step: how hard it is played and the chance
+// that it plays, for a note of a melody its length too.
 import type { RollNote } from '../pianoroll.ts';
 import type { DeviceControl } from './deviceControls.ts';
 import { isAt } from './noteSteps.ts';
@@ -15,7 +15,10 @@ function share(card: string, param: string, label: string, value: number, turned
 	return { card, param, label, value: now, def: 1, range: SHARE, text: percent(now) };
 }
 
-export const drumStepControls = (card: string, hit: number | undefined, turned: Turned): DeviceControl[] => [share(card, 'chance', 'Chance', hit || 1, turned)];
+export const drumStepControls = (card: string, { hit, velocity = 1 }: { hit?: number | undefined; velocity?: number | undefined }, turned: Turned): DeviceControl[] => [
+	share(card, 'velocity', 'Velocity', velocity, turned),
+	share(card, 'chance', 'Chance', hit || 1, turned),
+];
 
 /** `room`: the steps from this one to the end of the clip. Without a note yet: as the one that is being written. */
 export function noteStepControls(card: string, note: RollNote | undefined, { rate, room }: { rate: number; room: number }, turned: Turned): DeviceControl[] {

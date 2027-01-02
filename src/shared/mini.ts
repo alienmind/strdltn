@@ -33,7 +33,7 @@ export interface MiniEvent {
 }
 
 /** A sound or a note: letters, digits, `#`, `:` and a dot inside a number (`0.5`, `bd:3`, `eb3`, `-1`). */
-const WORD = /^[A-Za-z0-9#:'^][A-Za-z0-9#:'^.]*|^-\d[\d.]*/;
+const WORD = /^[A-Za-z0-9#:'^][A-Za-z0-9#:'^.]*|^-\d[\d.]*|^-?\.\d+/;
 
 export function parseMini(source: string, options: { polymeter?: boolean } = {}): MiniNode | { error: string } {
 	const parser = new Parser(source, !!options.polymeter);

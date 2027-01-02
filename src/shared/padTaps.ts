@@ -4,6 +4,7 @@
 import { drumBase } from './gmDrums.ts';
 import { mod } from './mini.ts';
 import { playedStep, rowRate } from './stepRows.ts';
+import { velocityAt, withVelocity } from './stepVelocity.ts';
 import type { DrumRow, Drums } from './steps.ts';
 
 /** A pad as the Drum Rack and the clip window draw it. */
@@ -27,12 +28,15 @@ export interface Tap {
 
 export interface PadTap extends Tap {
 	sound: string;
+	/** 0 to 1. Missing: full. */
+	velocity?: number;
 }
 
 /** A hit of the bar tapped: where it falls, in cycles. Its whole part only counts for a row with a length of its own. */
 export interface PadHit {
 	sound: string;
 	cycle: number;
+	velocity?: number;
 }
 
 /** A pause this long, in milliseconds, ends what was tapped with the song stopped. */
@@ -99,7 +103,7 @@ export function tappedHits(taps: readonly PadTap[], { steps, cps }: { steps: num
 	const first = run[0];
 	if (!first) return [];
 	const bar = first.cycle === undefined ? tappedBar(run, 1000 / cps, steps) : 1;
-	const hits = run.map(({ sound, at, cycle }) => ({ sound, cycle: cycle ?? (at - first.at) / bar }));
+	const hits = run.map(({ sound, at, cycle, velocity }) => ({ sound, cycle: cycle ?? (at - first.at) / bar, ...(velocity === undefined ? {} : { velocity }) }));
 	const last = hits.at(-1)?.cycle ?? 0;
 	return hits.filter((hit) => hit.cycle > last - 1 + EPS);
 }
@@ -138,6 +142,11 @@ export function withHits(row: DrumRow, steps: readonly number[]): DrumRow {
 export function addHits(drums: Drums, hits: readonly PadHit[]): Drums {
 	const wide = withRowsFor(drums, hits.map((hit) => hit.sound));
 	const names = wide.rows.map((row) => row.sound);
-	const rows = wide.rows.map((row, r) => withHits(row, hits.filter((hit) => rowOfPad(names, hit.sound) === r).map((hit) => stepAt(row, drums.steps, hit.cycle))));
+	const rows = wide.rows.map((row, r) => {
+		const mine = hits.filter((hit) => rowOfPad(names, hit.sound) === r).map((hit) => ({ step: stepAt(row, drums.steps, hit.cycle), velocity: hit.velocity ?? 1 }));
+		const next = withHits(row, mine.map(({ step }) => step));
+		const played = (step: number) => mine.find((hit) => hit.step === step && !row.hits[step])?.velocity;
+		return mine.some(({ velocity }) => velocity < 1) ? withVelocity(next, next.hits.map((_, step) => played(step) ?? velocityAt(row, step))) : next;
+	});
 	return rows.length === drums.rows.length && rows.every((row, r) => row === drums.rows[r]) ? drums : { ...wide, rows };
 }

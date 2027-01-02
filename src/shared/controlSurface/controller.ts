@@ -41,20 +41,21 @@ export interface SurfaceRack {
 	songHas(bytes: readonly number[]): boolean;
 	/** The pads of the Drum Rack while the surface plays them. */
 	pads(): SurfacePads | undefined;
-	hit(sound: string): void;
+	/** `velocity`: 0 to 1, here and below. */
+	hit(sound: string, velocity: number): void;
 	/** Note mode: the pads are the part's, whatever else a hand does, until the Session has them back. */
 	readonly notes?: boolean;
 	setNotes?(on: boolean): void;
 	/** The notes of the part in Note mode. */
 	keys?(): SurfaceKeys | undefined;
-	key?(note: number, on: boolean): void;
+	key?(note: number, on: boolean, velocity?: number): void;
 	/** A step of the sound of `pads().steps`, on or off. */
-	step?(step: number): void;
+	step?(step: number, velocity: number): void;
 	/** How many steps the row of that sound has. */
 	setLength?(length: number): void;
 	/** The steps of a note of `keys()` in the clip the hand is on, and one of them on or off. */
 	keySteps?(note: number): SurfaceSteps | undefined;
-	keyStep?(note: number, step: number): void;
+	keyStep?(note: number, step: number, velocity: number): void;
 	/** The encoders are on a step while a finger is on it; undefined: on the device again. True: they were turned. */
 	holdStep?(held: HeldStep | undefined): boolean;
 	/** How many steps of a cycle the pads show; the one that is set once more goes back to the row's own. */
@@ -190,9 +191,9 @@ export class SurfaceController {
 	private withMenu(lights: Light[]): Light[] {
 		const { menu, rack } = this.host;
 		if (!menu || this.profile.levels !== 'encoders') return lights;
-		const on: Partial<Record<PlainButton, boolean>> = { notes: !!rack?.notes, session: !rack?.notes, record: !!rack?.recording, layout: this.notes.changed, ...rack?.lit?.() };
+		const on: Partial<Record<PlainButton, boolean>> = { notes: !!rack?.notes, session: !rack?.notes, record: !!rack?.recording, layout: this.notes.changed, accent: this.notes.force.accent, ...rack?.lit?.() };
 		if (menu.open) on[menu.open.which] = true;
-		const buttons = (['add', 'swap', 'sets', 'save', 'undo', 'notes', 'session', 'record', 'layout', 'scale', 'length', 'new', 'double', 'capture'] as const).map((name): Light => ({ target: { kind: 'button', name }, color: { hex: name === 'record' ? '#ff0000' : '#ffffff', dim: !on[name] } }));
+		const buttons = (['add', 'swap', 'sets', 'save', 'undo', 'notes', 'session', 'record', 'layout', 'accent', 'scale', 'length', 'new', 'double', 'capture'] as const).map((name): Light => ({ target: { kind: 'button', name }, color: { hex: name === 'record' ? '#ff0000' : '#ffffff', dim: !on[name] } }));
 		const own = menu.lights();
 		return [...(own.length ? lights.filter(({ target }) => target.kind !== 'device' && target.kind !== 'lower') : lights), ...own, ...buttons];
 	}
@@ -270,6 +271,7 @@ export class SurfaceController {
 			case 'record':
 			case 'clip':
 			case 'layout':
+			case 'accent':
 				return this.part(session, action);
 			case 'scene':
 				return this.beside(session, action.row);
@@ -278,17 +280,11 @@ export class SurfaceController {
 			case 'stopAll':
 				return this.shift ? this.stopAll(session) : undefined;
 			case 'move':
-				// Octave up and down.
-				if (action.whole && action.rows && this.notes.shiftOctave(this.host.rack, -action.rows)) return this.refresh();
-				if (!action.whole && this.devices.arrow(action)) return this.refresh();
-				if (action.columns && this.notes.turnPage(this.host.rack, action.columns)) return this.refresh();
-				return this.move(session, action);
+				return this.ofHand(action) ? this.refresh() : this.move(session, action);
 			case 'transport':
-				return this.host.transport(action.action === 'toggle' ? (session.playing ? 'stop' : 'play') : action.action);
 			case 'undo':
-				return this.host.transport(this.shift ? 'redo' : 'undo');
 			case 'save':
-				return this.host.transport('save');
+				return this.song(session, action);
 			case 'fader':
 				return this.level(session, action);
 			case 'encoder':
@@ -318,12 +314,26 @@ export class SurfaceController {
 		}
 	}
 
+	/** An arrow for what the hand is on: the octave, the devices or the steps. False: it is for the frame. */
+	private ofHand({ columns, rows, whole }: Extract<SurfaceAction, { type: 'move' }>): boolean {
+		const { rack } = this.host;
+		if (whole && rows && this.notes.shiftOctave(rack, -rows)) return true;
+		if (!whole && this.devices.arrow({ columns, rows })) return true;
+		return !!columns && this.notes.turnPage(rack, columns);
+	}
+
+	private song(session: SurfaceSession, action: Extract<SurfaceAction, { type: 'transport' | 'undo' | 'save' }>): void {
+		if (action.type === 'undo') return this.host.transport(this.shift ? 'redo' : 'undo');
+		if (action.type === 'save') return this.host.transport('save');
+		this.host.transport(action.action === 'toggle' ? (session.playing ? 'stop' : 'play') : action.action);
+	}
+
 	/** What a hand does with the part in front: its pads, its clips and its take. */
-	private part(session: SurfaceSession, action: Extract<SurfaceAction, { type: 'pad' | 'release' | 'pads' | 'record' | 'clip' | 'layout' }>): void {
+	private part(session: SurfaceSession, action: Extract<SurfaceAction, { type: 'pad' | 'release' | 'pads' | 'record' | 'clip' | 'layout' | 'accent' }>): void {
 		const { rack } = this.host;
 		switch (action.type) {
 			case 'pad':
-				if (rack && this.hasNotes && this.notes.press(rack, action.column, action.row, this.held)) {
+				if (rack && this.hasNotes && this.notes.press(rack, action, this.held)) {
 					this.clips.use();
 					return this.refresh();
 				}
@@ -337,6 +347,9 @@ export class SurfaceController {
 				return rack?.record?.();
 			case 'clip':
 				return rack?.clip?.(action.what);
+			case 'accent':
+				this.notes.force.button(action.on);
+				return this.refresh();
 			case 'layout':
 				return this.notes.changeLayout(rack) ? this.refresh() : this.host.say('press Note first: Layout is for its pads');
 		}

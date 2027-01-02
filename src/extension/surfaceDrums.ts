@@ -5,7 +5,7 @@ import { notices } from '#host';
 import { padInUse, type RowEdit, type SequenceChange } from '../shared/rack/drums';
 import type { RackView } from '../shared/devices';
 import type { PlayedHit } from '../shared/rack/playedHits';
-import { cellsOf } from '../shared/rack/gridRows';
+import { type Cells, cellsOf } from '../shared/rack/gridRows';
 import type { SurfacePads } from '../shared/controlSurface/drumPads';
 import { padChange } from '../shared/controlSurface/drumRows';
 import type { SurfaceSteps } from '../shared/controlSurface/notePads';
@@ -37,8 +37,8 @@ export class SurfaceDrums {
 		if (!drums?.sequence.editable || sound === undefined) return undefined;
 		const row = rowOf(rack, sound);
 		const from = this.from(rack);
-		const { hits, rate } = row ? cellsOf(row, drums.sequence.steps, grid) : { hits: grid === undefined ? [] : new Array<number>(grid).fill(0), rate: grid ?? drums.sequence.steps };
-		return { sound, hits, rate, ...(from === undefined ? {} : { from }) };
+		const cells: Cells & { rate: number } = row ? cellsOf(row, drums.sequence.steps, grid) : { hits: grid === undefined ? [] : new Array<number>(grid).fill(0), rate: grid ?? drums.sequence.steps };
+		return { sound, ...cells, ...(from === undefined ? {} : { from }) };
 	}
 
 	/** The cycle the clip of the part was launched at by hand. */
@@ -48,15 +48,18 @@ export class SurfaceDrums {
 	}
 
 	/** A sound with no row yet gets one with its first step. */
-	step(rack: RackView, { sound, rate }: SurfaceSteps, step: number): void {
+	step(rack: RackView, { sound, hits, rate }: SurfaceSteps, step: number, velocity: number): void {
 		const song = this.p.mixer.front();
 		const steps = rack.drums?.sequence.steps ?? rate;
-		this.edit(rack, sound, { step, ...this.grid(rack, sound, rate) }, (song && this.clips.rowLength(song, rack)) ?? steps);
+		// Full velocity is what a step has with none written.
+		const soft = hits[step] || velocity === 1 ? {} : { velocity };
+		this.edit(rack, sound, { step, ...soft, ...this.grid(rack, sound, rate) }, (song && this.clips.rowLength(song, rack)) ?? steps);
 	}
 
 	turnStep(rack: RackView, { sound, rate }: SurfaceSteps, step: number, turned: Turned): void {
-		const chance = turned.get('chance');
-		if (chance !== undefined) this.edit(rack, sound, { step, chance, ...this.grid(rack, sound, rate) });
+		const [chance, velocity] = [turned.get('chance'), turned.get('velocity')];
+		if (chance === undefined && velocity === undefined) return;
+		this.edit(rack, sound, { step, ...(chance === undefined ? {} : { chance }), ...(velocity === undefined ? {} : { velocity }), ...this.grid(rack, sound, rate) });
 	}
 
 	/** The steps are counted in `rate` when that is not the row's own. */

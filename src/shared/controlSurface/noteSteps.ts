@@ -17,8 +17,8 @@ export function noteSteps(notes: readonly RollNote[], pitch: number, cycles: num
 
 export const isAt = (note: RollNote, pitch: number, step: number, rate: number): boolean => note.pitch === pitch && stepOf(note, rate) === step;
 
-export function toggleNote(notes: readonly RollNote[], pitch: number, step: number, rate: number = NOTE_STEPS): RollNote[] {
+export function toggleNote(notes: readonly RollNote[], pitch: number, step: number, rate: number = NOTE_STEPS, velocity = 1): RollNote[] {
 	const left = notes.filter((note) => !isAt(note, pitch, step, rate));
 	if (left.length < notes.length) return left;
-	return [...left, { start: step / rate, length: 1 / rate, pitch, velocity: 1, chance: 1 }].sort((a, b) => a.start - b.start || b.pitch - a.pitch);
+	return [...left, { start: step / rate, length: 1 / rate, pitch, velocity, chance: 1 }].sort((a, b) => a.start - b.start || b.pitch - a.pitch);
 }

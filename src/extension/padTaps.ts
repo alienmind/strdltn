@@ -34,24 +34,24 @@ export class PadTaps {
 
 	constructor(private readonly host: PadTapsHost) {}
 
-	tap(document: Song, chain: number, sound: string): void {
+	tap(document: Song, chain: number, sound: string, velocity?: number): void {
 		const at = Date.now();
-		const part = this.strike(document, chain, sound);
+		const part = this.strike(document, chain, sound, velocity);
 		if (!part) return;
 		if (this.host.record(document, chain, sound, at)) return;
 		const songTaps = this.taps.get(document) ?? new Map<string, PadTap[]>();
 		this.taps.set(document, songTaps);
 		const before = songTaps.get(part.key) ?? [];
 		const cycle = this.host.heard(document, at)?.cycle;
-		songTaps.set(part.key, [...before, { sound, at, ...(cycle === undefined ? {} : { cycle }) }].slice(-KEPT));
+		songTaps.set(part.key, [...before, { sound, at, ...(velocity === undefined ? {} : { velocity }), ...(cycle === undefined ? {} : { cycle }) }].slice(-KEPT));
 		if (!before.length) this.host.changed(document);
 	}
 
 	/** A pad that is heard and not remembered. */
-	strike(document: Song, chain: number, sound: string): ReturnType<PadTaps['part']> {
+	strike(document: Song, chain: number, sound: string, velocity?: number): ReturnType<PadTaps['part']> {
 		const part = this.part(document, chain);
 		const bank = readClipSource(document.text, chain)?.bank;
-		if (part) this.play(document, { part: part.label, sound, ...(bank ? { bank } : {}) });
+		if (part) this.play(document, { part: part.label, sound, ...(bank ? { bank } : {}), ...(velocity === undefined ? {} : { velocity }) });
 		return part;
 	}
 

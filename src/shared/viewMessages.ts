@@ -7,14 +7,17 @@ const muteOrSolo = oneOf('mute', 'solo');
 /** A number as it is written over a slider's: digits, no code. */
 const isNumberText: Check = (value) => isText(value) && /^-?(\d+\.?\d*|\.\d+)(e-?\d+)?$/i.test(value);
 
+/** A share, as a chance or a velocity is. */
+const chance = within(0, 1);
 const chain = { chain: optional(isIndex) };
 const CHANGE: Check = (value) => {
 	if (!isFields(value)) return false;
 	if ('pad' in value) return isText(value.pad);
-	if ('hits' in value) return listOf(shape({ sound: isText, cycle: isNumber }))(value.hits) && isPositive(value.grid) && optional(isPositive)(value.fresh);
+	if ('hits' in value) return listOf(shape({ sound: isText, cycle: isNumber, velocity: optional(chance) }))(value.hits) && isPositive(value.grid) && optional(isPositive)(value.fresh);
 	if ('sound' in value) return isText(value.sound) && optional(isPositive)(value.fresh) && isFields(value.edit) && !('sound' in value.edit) && CHANGE({ row: 0, ...value.edit });
 	if ('grid' in value && !isPositive(value.grid)) return false;
 	if ('chance' in value && !isNumber(value.chance)) return false;
+	if ('velocity' in value && !isNumber(value.velocity)) return false;
 	return isIndex(value.row) && (!('step' in value) || isIndex(value.step)) && (!('euclid' in value) || shape({ k: isIndex, n: isPositive, r: Number.isInteger })(value.euclid));
 };
 
@@ -106,9 +109,8 @@ const ARRANGEMENT: Checks = {
 	automationOn: { key: isText, on: isFlag },
 };
 
-const chance = within(0, 1);
 const note = shape({ start: isNumber, length: isPositive, pitch: isNumber, velocity: isNumber, chance, accidental: optional(isNumber) });
-const drumRow = shape({ sound: isText, hits: listOf(chance), euclid: optional(shape({ k: isIndex, n: isPositive, r: Number.isInteger })), rate: optional(isPositive), dir: optional(oneOf('backward', 'pingpong', 'random')), muted: optional(isFlag), swing: optional(shape({ by: isNumber, every: isPositive })) });
+const drumRow = shape({ sound: isText, hits: listOf(chance), velocity: optional(listOf(chance)), euclid: optional(shape({ k: isIndex, n: isPositive, r: Number.isInteger })), rate: optional(isPositive), dir: optional(oneOf('backward', 'pingpong', 'random')), muted: optional(isFlag), swing: optional(shape({ by: isNumber, every: isPositive })) });
 const CLIP: Checks = {
 	notes: { notes: listOf(note), velocity: isFlag },
 	drums: { drums: shape({ steps: isPositive, rows: listOf(drumRow), merged: isFlag }), part: optional(shape({ label: isText, clip: optional(isText) })) },

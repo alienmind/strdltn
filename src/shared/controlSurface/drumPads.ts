@@ -37,7 +37,7 @@ export function surfacePads(part: string, { drumRack, sequence }: DrumPart & { s
 		pads: padSounds({ drumRack }).map((sound): SurfacePad => {
 			const row = sequence.rows.find((one) => padInUse([one.sound], sound));
 			if (!row) return { sound, used: padInUse(drumRack.sounds, sound) };
-			const steps = { sound, hits: row.hits, rate: row.rate ?? sequence.steps, ...(from === undefined ? {} : { from }) };
+			const steps = { sound, hits: row.hits, ...(row.velocity ? { velocity: row.velocity } : {}), rate: row.rate ?? sequence.steps, ...(from === undefined ? {} : { from }) };
 			return { sound, used: true, row: steps, ...(row.muted ? { muted: true } : {}), ...(row.soloed ? { soloed: true } : {}) };
 		}),
 	};

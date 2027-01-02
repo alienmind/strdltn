@@ -2,7 +2,8 @@
 export type Send = (messages: number[][]) => void;
 
 const DOWN = 127;
-const VELOCITY = 100;
+/** A pointer has no touch: as hard as Accent. */
+const VELOCITY = 127;
 /** Pixels of a drag for one step of an encoder, whose whole turn has 210. */
 const DRAG = 2;
 /** Of a drag and of a wheel's notch for one entry of the jog wheel. */

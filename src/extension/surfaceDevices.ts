@@ -368,10 +368,10 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		return this.take.on ? { ...steps, recording: true } : steps;
 	}
 
-	step(step: number): void {
+	step(step: number, velocity: number): void {
 		const [rack, steps] = [this.padRack, this.pads()?.steps];
 		if (!rack || !steps) return;
-		this.drums.step(rack, steps, step);
+		this.drums.step(rack, steps, step, velocity);
 		if (!steps.hits[step]) this.p.controlSurfaces.start();
 	}
 
@@ -393,7 +393,7 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		if (!rack || !steps) return undefined;
 		return {
 			title: steps.sound,
-			controls: (card, step, turned) => drumStepControls(card, this.pads()?.steps?.hits[step], turned),
+			controls: (card, step, turned) => drumStepControls(card, { hit: this.pads()?.steps?.hits[step], velocity: this.pads()?.steps?.velocity?.[step] }, turned),
 			write: (step, turned) => this.drums.turnStep(rack, steps, step, turned),
 		};
 	}
@@ -411,10 +411,10 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		return { part: rack.name, ...(rack.color ? { color: rack.color } : {}), scale, ...(this.chromatic ? { chromatic: true } : {}) };
 	}
 
-	key(note: number, on: boolean): void {
+	key(note: number, on: boolean, velocity?: number): void {
 		const document = this.p.mixer.front();
 		if (!document || !this.rack) return;
-		this.clips.key(document, this.rack, note, on);
+		this.clips.key(document, this.rack, note, on, velocity);
 		if (!on) this.take.released(this.rack);
 	}
 
@@ -424,11 +424,11 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		return steps && this.inTake(steps);
 	}
 
-	keyStep(note: number, step: number): void {
+	keyStep(note: number, step: number, velocity: number): void {
 		const document = this.p.mixer.front();
 		if (!document || !this.rack) return;
 		const there = this.keySteps(note)?.hits[step];
-		this.clips.keyStep(document, this.rack, note, step, this.stepRate);
+		this.clips.keyStep(document, this.rack, note, step, { velocity, ...(this.stepRate === undefined ? {} : { rate: this.stepRate }) });
 		if (!there) this.p.controlSurfaces.start();
 	}
 
@@ -467,12 +467,12 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		return this.take.on || !!document && !!this.rack && !!this.p.clips.tabOf(document, this.rack.chain)?.recording;
 	}
 
-	hit(sound: string): void {
+	hit(sound: string, velocity: number): void {
 		const document = this.p.mixer.front();
 		const rack = this.racks.find((r) => r.name === this.padsOf);
 		if (!document || !rack) return;
 		this.drums.choose(rack, sound);
-		if (!this.take.hit(document, rack, sound)) this.p.padTaps.tap(document, rack.chain, sound);
+		if (!this.take.hit(document, rack, sound, velocity)) this.p.padTaps.tap(document, rack.chain, sound, velocity);
 	}
 
 	choosePad(sound: string): void {

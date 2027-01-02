@@ -119,7 +119,7 @@ export type FromClip =
 	/** The pads are on screen: their samples are loaded before the first tap. */
 	| { type: 'loadPads'; sounds: string[] }
 	/** A key of a keyboard on the screen, down or up. `heard`: it is only listened to, neither recorded nor remembered. */
-	| { type: 'note'; pitch: number; on: boolean; heard?: boolean }
+	| { type: 'note'; pitch: number; on: boolean; heard?: boolean; /** 0 to 1, from keys that have a touch. */ velocity?: number }
 	/** The keys are on screen: as `loadPads`. */
 	| { type: 'loadKeys'; pitches: number[] }
 	/** `snap`: steps a cycle the keys played are written on. */

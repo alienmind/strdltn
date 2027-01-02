@@ -27,6 +27,8 @@ export interface SurfaceSteps {
 	sound: string;
 	/** By step; empty: the part has no row for the sound yet. */
 	hits: readonly number[];
+	/** How hard each is played, 0 to 1. Missing: all full. */
+	velocity?: readonly number[];
 	/** Steps of a cycle. */
 	rate: number;
 	/** The song's cycle they start from: of a clip launched by hand, the one it landed on. */
@@ -43,6 +45,7 @@ const OCTAVE = 12;
 const LOWEST = -OCTAVE;
 /** The rows over the Drum Rack. */
 const STEP_ROWS = 4;
+const SOFT = 0.5;
 
 const WHITE = '#ffffff';
 const GREEN = '#00ff00';
@@ -132,7 +135,8 @@ export function stepLights(steps: SurfaceSteps, color: string | undefined, grid:
 		const step = stepAt(steps, column, row, grid, page);
 		if (step === undefined) return undefined;
 		if (step === now) return { hex: headColor(steps) };
-		return steps.hits[step] ? { hex: color ?? WHITE } : { hex: WHITE, dim: true };
+		// A soft step has a low light of its color.
+		return steps.hits[step] ? { hex: color ?? WHITE, ...((steps.velocity?.[step] ?? 1) < SOFT ? { dim: true } : {}) } : { hex: WHITE, dim: true };
 	});
 }
 

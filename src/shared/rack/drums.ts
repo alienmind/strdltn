@@ -14,7 +14,7 @@ import type { PadView } from '../padTaps.ts';
 import { findTagComment, tagCommentEdit } from '../tagComment.ts';
 import { drumEdits, type DrumRow, type Drums, inDrumOrder, readDrums, ringOf, setEuclid, toggleStep } from '../steps.ts';
 import { isRowSoloed, reverseRow, type RowDir, setDir, setLength, setMuted, setRate, setSwing, toggleRowSolo } from '../stepRows.ts';
-import { copiedRow, doubled, editCell, lengthOnGrid } from './gridRows.ts';
+import { type Cell, copiedRow, doubled, editCell, lengthOnGrid } from './gridRows.ts';
 import { type PlayedHit, withPlayed } from './playedHits.ts';
 import { callsHelp } from './help.ts';
 import type { FunctionDoc } from '../catalog.ts';
@@ -24,6 +24,7 @@ export interface SequenceRow {
 	sound: string;
 	/** One value a step: 0 off, else the chance it plays. */
 	hits: number[];
+	velocity?: number[];
 	/** The row is an Euclid rhythm: `bd(3,8,2)` or a ring set by hand. */
 	euclid?: { k: number; n: number; r: number };
 	/** Its own length (`hits.length`) at this many steps a cycle, how it plays and its swing: see DrumRow. */
@@ -79,8 +80,8 @@ export function readDrumPart(code: string, rack: Rack, clip?: string): DrumPart 
 	}
 	const rows = drums.rows.map((row, i): SequenceRow => {
 		const ring = ringOf(drums, i);
-		const { sound, hits, rate, dir, swing, muted } = row;
-		return { sound, hits, ...(ring.euclid ? { euclid: { k: ring.k, n: ring.n, r: ring.r } } : {}), ...(rate ? { rate } : {}), ...(dir ? { dir } : {}), ...(swing ? { swing } : {}), ...(muted ? { muted } : {}), ...(isRowSoloed(drums, i) ? { soloed: true } : {}) };
+		const { sound, hits, velocity, rate, dir, swing, muted } = row;
+		return { sound, hits, ...(velocity ? { velocity } : {}), ...(ring.euclid ? { euclid: { k: ring.k, n: ring.n, r: ring.r } } : {}), ...(rate ? { rate } : {}), ...(dir ? { dir } : {}), ...(swing ? { swing } : {}), ...(muted ? { muted } : {}), ...(isRowSoloed(drums, i) ? { soloed: true } : {}) };
 	});
 	// An empty clip still has the sounds of the other ones on its pads, also when the machine is not in the sound list.
 	const others = [...new Set((source.clips ?? []).filter((key) => key !== source.clip).flatMap((key) => clipSounds(code, rack.chain, key)).map(drumBase))];
@@ -129,8 +130,8 @@ export type RowEdit = WithoutRow<SequenceChange>;
  * on the row), `rate`, `reverse`, `dir`, `swing` and `muted` set how a row plays (stepRows.ts).
  */
 export type SequenceChange =
-	/** `grid`: the steps of a cycle the step is counted in, when that is not the row's own; `chance`: 0 to 1, in place of on or off. */
-	| { row: number; step: number; grid?: number; chance?: number }
+	/** `grid`: the steps of a cycle the step is counted in, when that is not the row's own; `chance`: 0 to 1, in place of on or off; `velocity`: 0 to 1, of this hit. */
+	| { row: number; step: number; grid?: number; chance?: number; velocity?: number }
 	| { row: number; euclid: { k: number; n: number; r: number } }
 	| { row: number; length: number; grid?: number }
 	| { row: number; solo: true }
@@ -185,11 +186,17 @@ function ofSound(drums: Drums, { sound, fresh, edit }: Extract<SequenceChange, {
 	return next && fresh !== drums.steps ? setLength(next, row, fresh) : next;
 }
 
+/** With a velocity or a chance the step is there; with neither it goes on at full velocity, or off. */
+function cellAfter(now: Cell, { chance, velocity }: { chance?: number; velocity?: number }): Cell {
+	if (chance === undefined && velocity === undefined) return { hit: now.hit > 0 ? 0 : 1, velocity: 1 };
+	return { hit: chance ?? (now.hit || 1), velocity: velocity ?? now.velocity };
+}
+
 /** The drums after a change of one row; undefined when the page sent something that is not one. */
 function changed(drums: Drums, change: RowChange): Drums | undefined {
 	const { row } = change;
 	const whole = (x: unknown): x is number => Number.isInteger(x) && (x as number) > 0;
-	if ('step' in change && (change.grid !== undefined || change.chance !== undefined)) return editCell(drums, row, change.step, change.grid, (now) => change.chance ?? (now > 0 ? 0 : 1));
+	if ('step' in change && (change.grid !== undefined || change.chance !== undefined || change.velocity !== undefined)) return editCell(drums, row, change.step, change.grid, (now) => cellAfter(now, change));
 	if ('solo' in change) return toggleRowSolo(drums, row);
 	if ('double' in change) return doubled(drums);
 	if ('variation' in change) return Number.isInteger(change.variation) && change.variation >= 0 ? { ...drums, rows: drums.rows.map((one, i) => (i === row ? { ...one, sound: `${one.sound.split(':')[0]}${change.variation ? `:${change.variation}` : ''}` } : one)) } : undefined;

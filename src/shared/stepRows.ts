@@ -12,6 +12,7 @@
 import type { DrumRow, Drums } from './steps.ts';
 import { euclid } from './euclid.ts';
 import { must } from './must.ts';
+import { hasVelocity, readVelocity, velocityText, type VelocityRead, withVelocity } from './stepVelocity.ts';
 import { type MiniNode, mod } from './mini.ts';
 
 /** The rates a row offers: steps a cycle. */
@@ -43,7 +44,7 @@ export function rowRate(row: Pick<DrumRow, 'rate'>, steps: number): number {
 
 /** The row plays its own way, so it is written as its own string with its calls. */
 export function playsOwnWay(row: DrumRow): boolean {
-	return !!row.dir || !!row.swing || !!row.muted;
+	return !!row.dir || !!row.swing || !!row.muted || hasVelocity(row);
 }
 
 /** One step as a word of the string: the sound with its chance (`bd`, `bd?`, `bd?0.25`), or a rest. */
@@ -83,7 +84,8 @@ export function rowBadge(row: DrumRow, steps: number): string {
 
 /** The calls after a row's own string. */
 export function callsText(row: DrumRow, steps: number): string {
-	let out = '';
+	// First: what comes after it moves the hits with their velocities.
+	let out = velocityText(row, steps, ownMeter(row, steps));
 	if (row.dir === 'backward') out += '.rev()';
 	if (row.dir === 'pingpong') out += '.palindrome()';
 	if (row.dir === 'random') out += `.shuffle(${rowRate(row, steps)})`;
@@ -94,6 +96,7 @@ export function callsText(row: DrumRow, steps: number): string {
 
 /** What calls after a string say about its rows. `shuffle`: the slices asked for. */
 interface RowCalls {
+	velocity?: VelocityRead;
 	dir?: RowDir;
 	shuffle?: number;
 	swing?: { by: number; every: number };
@@ -107,7 +110,9 @@ export function readCalls(calls: readonly { name: string; args: string[] }[]): R
 		const args = call.args.map(Number);
 		// NaN when the argument is not there: then every test below fails, as for a written NaN.
 		const [first = NaN, second = NaN] = args;
-		if (call.name === 'palindrome' && !args.length && !out.dir) out.dir = 'pingpong';
+		const velocity = call.name === 'velocity' && call.args.length === 1 && !out.velocity && !out.dir && !out.swing ? readVelocity(call.args[0] ?? '') : undefined;
+		if (velocity) out.velocity = velocity;
+		else if (call.name === 'palindrome' && !args.length && !out.dir) out.dir = 'pingpong';
 		// `.swingBy(x, n).rev()` turns the swing around too, which a row cannot say.
 		else if (call.name === 'rev' && !args.length && !out.dir && !out.swing) out.dir = 'backward';
 		else if (call.name === 'hush' && !args.length) out.muted = true;
@@ -115,7 +120,7 @@ export function readCalls(calls: readonly { name: string; args: string[] }[]): R
 			out.dir = 'random';
 			out.shuffle = first;
 		} else if (call.name === 'swingBy' && args.length === 2 && args.every(Number.isFinite) && Number.isInteger(second) && second > 0 && !out.swing) out.swing = { by: first, every: second };
-		else return { error: `.${call.name}(${call.args.join(', ')}) after a string of the drums is not read: the grid reads .rev(), .palindrome(), .shuffle(n), .swingBy(x, n) and .hush()` };
+		else return { error: `.${call.name}(${call.args.join(', ')}) after a string of the drums is not read: the grid reads .velocity(...) right after the string, .rev(), .palindrome(), .shuffle(n), .swingBy(x, n) and .hush()` };
 	}
 	return out;
 }
@@ -153,7 +158,7 @@ function plain(row: DrumRow): DrumRow {
 /** A drag to step `length` - 1: the row loops there. Steps past its old end come in empty. */
 export function setLength(drums: Drums, row: number, length: number): Drums {
 	const n = Math.max(1, Math.min(MAX_LENGTH, Math.round(length)));
-	return withRow(drums, row, (r) => ({ ...plain(r), hits: Array.from({ length: n }, (_, i) => r.hits[i] ?? 0), rate: rowRate(r, drums.steps) }));
+	return withRow(drums, row, (r) => withVelocity({ ...plain(r), hits: Array.from({ length: n }, (_, i) => r.hits[i] ?? 0), rate: rowRate(r, drums.steps) }, r.velocity));
 }
 
 /** Steps a cycle for the row: it plays faster or slower than the grid. */
@@ -164,7 +169,7 @@ export function setRate(drums: Drums, row: number, rate: number): Drums {
 
 /** The row's steps the other way round, in place. */
 export function reverseRow(drums: Drums, row: number): Drums {
-	return withRow(drums, row, (r) => ({ ...plain(r), hits: [...r.hits].reverse() }));
+	return withRow(drums, row, (r) => withVelocity({ ...plain(r), hits: [...r.hits].reverse() }, r.velocity && [...r.velocity].reverse()));
 }
 
 /** Forward (undefined), backward, ping-pong or random. */
@@ -234,5 +239,5 @@ export function playedStep(row: Pick<DrumRow, 'hits' | 'rate' | 'dir'>, steps: n
 export function euclidOnOwnRow(row: DrumRow, k: number, n: number, r: number): DrumRow {
 	const every = row.hits.length / n;
 	const pattern = euclid(k, n, r);
-	return { ...plain(row), hits: row.hits.map((_, i) => (i % every === 0 && pattern[i / every] ? 1 : 0)) };
+	return withVelocity({ ...plain(row), hits: row.hits.map((_, i) => (i % every === 0 && pattern[i / every] ? 1 : 0)) }, undefined);
 }

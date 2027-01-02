@@ -127,9 +127,9 @@ export class SurfaceClips {
 
 	// ---- what was played
 
-	key(song: Song, part: HandPart, pitch: number, on: boolean): void {
+	key(song: Song, part: HandPart, pitch: number, on: boolean, velocity?: number): void {
 		const tab = this.p.clips.handTab(song, part.chain, this.spot(song, part));
-		if (tab) void this.p.clips.hand.handle(tab, { type: 'note', pitch, on });
+		if (tab) void this.p.clips.hand.handle(tab, { type: 'note', pitch, on, ...(velocity === undefined ? {} : { velocity }) });
 	}
 
 	loadKeys(song: Song, part: HandPart, pitches: number[]): void {
@@ -174,8 +174,8 @@ export class SurfaceClips {
 		return steps;
 	}
 
-	keyStep(song: Song, part: HandPart, pitch: number, step: number, rate: number = NOTE_STEPS): void {
-		this.changeNotes(song, part, pitch, (notes, row) => toggleNote(notes, row, step, rate));
+	keyStep(song: Song, part: HandPart, pitch: number, step: number, { rate = NOTE_STEPS, velocity }: { rate?: number; velocity: number }): void {
+		this.changeNotes(song, part, pitch, (notes, row) => toggleNote(notes, row, step, rate, velocity));
 	}
 
 	private changeNotes(song: Song, part: HandPart, pitch: number, change: (notes: RollNote[], row: number) => RollNote[]): void {

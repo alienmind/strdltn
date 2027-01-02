@@ -60,14 +60,14 @@ export class SurfaceTake {
 	}
 
 	/** A pad. False: nothing records, or the song is not heard yet. */
-	hit(song: Song, rack: RackView, sound: string): boolean {
+	hit(song: Song, rack: RackView, sound: string, velocity: number): boolean {
 		const at = Date.now();
 		const heard = song === this.song ? this.p.clips.heard(song, at) : undefined;
 		if (!heard) return false;
-		this.p.padTaps.strike(song, rack.chain, sound);
+		this.p.padTaps.strike(song, rack.chain, sound, velocity);
 		const played = heard.cycle - (this.drums.from(rack) ?? 0);
 		const cycle = onGrid(played, this.clips.recordGrid);
-		this.hits.push({ rack, sound, cycle, due: at + ((cycle - played) / heard.cps) * 1000 + PAST_MS });
+		this.hits.push({ rack, sound, cycle, velocity, due: at + ((cycle - played) / heard.cps) * 1000 + PAST_MS });
 		this.later();
 		return true;
 	}
@@ -92,7 +92,7 @@ export class SurfaceTake {
 		for (const chain of new Set(ready.map(({ rack }) => rack.chain))) {
 			const mine = ready.filter(({ rack }) => rack.chain === chain);
 			const [first] = mine;
-			if (first) this.drums.play(first.rack, mine.map(({ sound, cycle }) => ({ sound, cycle })), this.clips.recordGrid);
+			if (first) this.drums.play(first.rack, mine.map(({ sound, cycle, velocity = 1 }) => ({ sound, cycle, velocity })), this.clips.recordGrid);
 		}
 		if (this.keys && this.song) this.clips.keep(this.song, this.keys);
 		this.keys = undefined;

@@ -3,12 +3,15 @@
 import { rowOfPad, stepAt } from '../padTaps.ts';
 import { MAX_LENGTH, rowRate, setLength } from '../stepRows.ts';
 import type { Drums } from '../steps.ts';
+import { velocityAt, writtenVelocity } from '../stepVelocity.ts';
 import { cellsOf, editCell } from './gridRows.ts';
 
 /** A hit, in cycles since the first step of the clip. */
 export interface PlayedHit {
 	sound: string;
 	cycle: number;
+	/** 0 to 1. Missing: full. */
+	velocity?: number;
 }
 
 export const onGrid = (cycle: number, grid: number): number => Math.round(cycle * grid) / grid;
@@ -25,15 +28,16 @@ function withRow(drums: Drums, sound: string, fresh: number | undefined): Drums 
 	return length === drums.steps ? wide : setLength(wide, wide.rows.length - 1, length);
 }
 
-function withHit(drums: Drums, { sound, cycle }: PlayedHit, grid: number): Drums {
+function withHit(drums: Drums, { sound, cycle, velocity = 1 }: PlayedHit, grid: number): Drums {
 	const row = rowOfPad(drums.rows.map((one) => one.sound), sound);
 	const own = drums.rows[row];
 	if (!own) return drums;
 	// A row finer than the grid keeps its own steps: the hits between those of the grid are not the hand's.
-	const shown = rowRate(own, drums.steps) % grid ? cellsOf(own, drums.steps, grid) : { hits: own.hits, rate: rowRate(own, drums.steps) };
+	const shown = rowRate(own, drums.steps) % grid ? cellsOf(own, drums.steps, grid) : cellsOf(own, drums.steps, undefined);
 	const step = stepAt({ ...own, ...shown }, drums.steps, onGrid(cycle, grid));
-	if ((shown.hits[step] ?? 0) > 0) return drums;
-	return editCell(drums, row, step, shown.rate, () => 1) ?? drums;
+	// As on a Push, a hit on one that is there is played as the new one.
+	if ((shown.hits[step] ?? 0) > 0 && velocityAt(shown, step) === writtenVelocity(velocity)) return drums;
+	return editCell(drums, row, step, shown.rate, (now) => ({ hit: now.hit || 1, velocity })) ?? drums;
 }
 
 /** `grid`: steps of a cycle. `fresh`: the steps of a new row, when the clip has no row yet that says how long it is. */

@@ -15,17 +15,20 @@ export type MenuButton = 'add' | 'swap' | 'sets' | 'scale' | 'length';
 export type ClipButton = 'new' | 'duplicate' | 'capture' | 'double';
 
 /** A button with a light and no other meaning to the rules of the lights. */
-export type PlainButton = MenuButton | Exclude<ClipButton, 'duplicate'> | 'save' | 'undo' | 'notes' | 'session' | 'record' | 'layout';
+export type PlainButton = MenuButton | Exclude<ClipButton, 'duplicate'> | 'save' | 'undo' | 'notes' | 'session' | 'record' | 'layout' | 'accent';
 
 /** What a hand did. Columns and rows count from the top left pad. */
 export type SurfaceAction =
-	| { type: 'pad'; column: number; row: number }
+	/** `velocity`: how hard, 0 to 1, from a surface that says so. */
+	| { type: 'pad'; column: number; row: number; velocity?: number }
 	/** The pad was let go. */
 	| { type: 'release'; column: number; row: number }
 	/** What the pads are: the notes or drums of the part in front, or the clips. */
 	| { type: 'pads'; mode: 'notes' | 'session' }
 	/** The pads of Note mode laid out another way, and back. */
 	| { type: 'layout' }
+	/** Everything at full velocity. */
+	| { type: 'accent'; on: boolean }
 	| { type: 'clip'; what: ClipButton }
 	/** Arms the part in front, or ends its take. */
 	| { type: 'record' }

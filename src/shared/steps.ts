@@ -8,8 +8,10 @@
 import type { ClipSource, TextEdit } from './clip.ts';
 import { euclid, findEuclid } from './euclid.ts';
 import { compareDrums } from './gmDrums.ts';
-import { events, gcd, lcm, type MiniEvent, type MiniNode, parseMini, period } from './mini.ts';
+import { events, lcm, type MiniEvent, type MiniNode, parseMini, period } from './mini.ts';
 import { must } from './must.ts';
+import { compact, repeatOf } from './stepLine.ts';
+import { readOnto, velocityAt, withVelocity } from './stepVelocity.ts';
 import { callsText, euclidOnOwnRow, normalRow, ownMeter, playsOwnWay, polyRows, polyText, readCalls, rowRate, stepWord } from './stepRows.ts';
 
 export interface DrumRow {
@@ -17,6 +19,8 @@ export interface DrumRow {
 	sound: string;
 	/** One per step of the row: 0 off, else the chance it plays (1 without `?`). As many as the grid's steps, unless `rate`. */
 	hits: number[];
+	/** How hard each step is played, 0 to 1. Missing while every hit is at full velocity (stepVelocity.ts). */
+	velocity?: number[];
 	/** Set by the Euclid ring, or read from `bd(k,n,r)`: written as such while the row still matches it. */
 	euclid?: { k: number; n: number; r: number };
 	/** A row with its own length (`hits.length`), played at `rate` steps a cycle: `{bd ~ bd ~ ~}%16`. */
@@ -121,6 +125,11 @@ function pieceRows(piece: Piece, read: ReadPiece, steps: number): DrumRow[] | { 
 	if ('error' in calls) return calls;
 	for (const row of sorted) {
 		if (calls.shuffle !== undefined && calls.shuffle !== rowRate(row, steps)) return { error: `.shuffle(${calls.shuffle}) on a row of ${rowRate(row, steps)} steps a cycle is not read` };
+		if (calls.velocity) {
+			const read = readOnto(row, calls.velocity, steps);
+			if (!read) return { error: `.velocity(...) after ${row.sound} does not fall on its steps` };
+			Object.assign(row, read);
+		}
 		if (calls.dir) row.dir = calls.dir;
 		if (calls.swing) row.swing = calls.swing;
 		if (calls.muted) row.muted = true;
@@ -178,13 +187,6 @@ function matchesEuclid(hits: number[], k: number, n: number, r: number): boolean
 	return hits.every((h, i) => (i % every ? h === 0 : (h === 1) === pattern[i / every] && (h === 0 || h === 1)));
 }
 
-/** How many tokens the shortest repeating part of the line has: all of them when nothing repeats. */
-function repeatOf(tokens: string[]): number {
-	const n = tokens.length;
-	for (let candidate = 1; candidate < n; candidate++) if (n % candidate === 0 && tokens.every((t, i) => t === tokens[i % candidate])) return candidate;
-	return n;
-}
-
 /** The line with every hit one step long, `[bd ~ ~ ~]*4`: `.rev()` turns `bd*4` into itself, and this one step by step. */
 function stepByStep(tokens: string[]): string | undefined {
 	if (tokens.every((t) => t === '~')) return undefined;
@@ -192,26 +194,6 @@ function stepByStep(tokens: string[]): string | undefined {
 	const unit = tokens.slice(0, p).join(' ');
 	if (p === tokens.length) return unit;
 	return `${p > 1 ? `[${unit}]` : unit}*${tokens.length / p}`;
-}
-
-/** The shortest plain form of one line of tokens (`~` for a rest) over a cycle. */
-function compact(tokens: string[]): string | undefined {
-	const n = tokens.length;
-	const used = tokens.map((t, i) => (t === '~' ? -1 : i)).filter((i) => i >= 0);
-	if (!used.length) return undefined;
-	const reduce = (list: string[]) => {
-		const g = list.reduce((acc, t, i) => (t === '~' ? acc : gcd(acc, i)), list.length);
-		return list.filter((_, i) => i % g === 0);
-	};
-	const plain = reduce(tokens);
-	const p = repeatOf(tokens);
-	const reps = n / p;
-	if (reps > 1) {
-		const unit = reduce(tokens.slice(0, p));
-		if (unit.length === 1) return `${unit[0]}*${reps}`;
-		if (plain.length > 4) return `[${unit.join(' ')}]*${reps}`;
-	}
-	return plain.join(' ');
 }
 
 /** One row as text: a polymeter for its own meter, its Euclid form when the ring set it (or it is long and is one exactly), else `compact`. */
@@ -312,7 +294,7 @@ export function toggleStep(drums: Drums, row: number, step: number): Drums {
 	return withRow(drums, row, (r) => {
 		const hits = [...r.hits];
 		hits[step] = (hits[step] ?? 0) > 0 ? 0 : 1;
-		return { ...withoutRing(r), hits };
+		return withVelocity({ ...withoutRing(r), hits }, r.velocity);
 	});
 }
 
@@ -341,7 +323,7 @@ export function setEuclid(drums: Drums, row: number, k: number, n: number, r: nu
 	if (own) return withRow(drums, row, (old) => euclidOnOwnRow(old, k, n, r));
 	const every = drums.steps / n;
 	const pattern = euclid(k, n, r);
-	return withRow(drums, row, (old) => ({
+	return withRow(drums, row, ({ velocity: _velocity, ...old }) => ({
 		...old,
 		hits: Array.from({ length: drums.steps }, (_, i) => (i % every === 0 && pattern[i / every] ? 1 : 0)),
 		euclid: { k, n, r },
@@ -356,12 +338,13 @@ export function setSteps(drums: Drums, steps: number): Drums {
 		rows: drums.rows.map((row) => {
 			if (row.rate !== undefined) return normalRow(row, steps);
 			const hits = new Array(steps).fill(0);
+			const velocity = new Array<number>(steps).fill(1);
 			row.hits.forEach((h, i) => {
 				const at = (i * steps) / row.hits.length;
-				if (h > 0 && Number.isInteger(at)) hits[at] = h;
+				if (h > 0 && Number.isInteger(at)) [hits[at], velocity[at]] = [h, velocityAt(row, i)];
 			});
 			const { euclid: ring, ...rest } = row;
-			return { ...rest, hits, ...(ring && steps % ring.n === 0 ? { euclid: ring } : {}) };
+			return withVelocity({ ...rest, hits, ...(ring && steps % ring.n === 0 ? { euclid: ring } : {}) }, velocity);
 		}),
 	};
 }

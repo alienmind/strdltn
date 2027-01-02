@@ -7,6 +7,7 @@ import type { RollNote } from './pianoroll.ts';
 import { degreeToMidi } from './pianoroll.ts';
 import type { Drums } from './steps.ts';
 import { type PadMap, padNotes } from './gmDrums.ts';
+import { withVelocity } from './stepVelocity.ts';
 import { rowOfPad, stepAt, withHits, withRowsFor } from './padTaps.ts';
 
 const mod = (a: number, n: number) => ((a % n) + n) % n;
@@ -147,7 +148,7 @@ export function recordDrums(drums: Drums, takes: Take[], window: { from: number;
 		...wide,
 		rows: wide.rows.map((row, r) => {
 			const mine = hits.filter((hit) => hit.row === r).map((hit) => stepAt(row, steps, hit.cycle));
-			const next = withHits(overdub ? row : { ...row, hits: row.hits.map(() => 0) }, mine);
+			const next = withHits(overdub ? row : withVelocity({ ...row, hits: row.hits.map(() => 0) }, undefined), mine);
 			// The hits it had before: nothing of it changed.
 			if (next.hits.every((hit, step) => hit === row.hits[step])) return row;
 			const { euclid: _euclid, ...plain } = next;

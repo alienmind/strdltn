@@ -32,7 +32,7 @@ const VIEWS: Record<SurfaceView, number> = { devices: 110, faders: 112 };
  * The buttons of Push 3 that Ableton's manual for Push 2 does not have; the numbers are those of DrivenByMoss, expected and
  * not seen on the device. Push 2 has two buttons for the one with the plus.
  */
-const BUTTONS: Record<PlainButton, number> = { add: 32, swap: 33, sets: 80, save: 82, undo: 119, notes: 50, session: 51, record: 86, layout: 31, scale: 58, length: 90, new: 87, capture: 65, double: 117 };
+const BUTTONS: Record<PlainButton, number> = { add: 32, swap: 33, sets: 80, save: 82, undo: 119, notes: 50, session: 51, record: 86, layout: 31, scale: 58, length: 90, new: 87, capture: 65, double: 117, accent: 57 };
 const ADD_ON_PUSH_2 = [52, 53];
 const JOG = { turn: 70, press: 94, left: 93, right: 95, middle: 91 };
 const STEPS: Record<MoveDirection, { columns: number; rows: number }> = {
@@ -62,6 +62,7 @@ export const PUSH_PALETTE: PaletteEntry[] = [
 	{ hex: '#ff1032', full: 25, dim: 113 },
 ];
 const WHITE = { full: 122, dim: 123 };
+const FULL_VELOCITY = 127;
 
 const midiMode = (mode: number) => [0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x0a, mode, 0xf7];
 const nameOf = <Name extends string>(map: Record<Name, number>, controller: number) => (Object.keys(map) as Name[]).find((name) => map[name] === controller);
@@ -74,6 +75,7 @@ function readControl(controller: number, value: number): SurfaceAction | undefin
 	if (controller === JOG.turn) return { type: 'jog', by: value < 64 ? value : value - 128 };
 	const held = nameOf(HOLDS, controller);
 	if (held) return { type: 'hold', key: held, on: value > 0 };
+	if (controller === BUTTONS.accent) return { type: 'accent', on: value > 0 };
 	if (!value) return undefined;
 	const row = TOP_SCENE - controller;
 	if (row >= 0 && row < SIZE) return { type: 'scene', row };
@@ -146,7 +148,8 @@ function read(bytes: readonly number[]): SurfaceAction | undefined {
 		// A Push 3 set to MPE gives each pad a channel of its own.
 		const pad = data - FIRST_PAD;
 		if (pad < 0 || pad >= SIZE * SIZE) return undefined;
-		return { type: note && value ? 'pad' : 'release', column: pad % SIZE, row: SIZE - 1 - Math.floor(pad / SIZE) };
+		const place = { column: pad % SIZE, row: SIZE - 1 - Math.floor(pad / SIZE) };
+		return note && value ? { type: 'pad', ...place, velocity: value / FULL_VELOCITY } : { type: 'release', ...place };
 	}
 	return (status & 0xf0) === 0xb0 && (status & 15) === 0 ? readControl(data, value) : undefined;
 }

@@ -109,10 +109,32 @@ test('Push: Layout gives every pad to the drums, four for each sound, and back',
 	const hits: string[] = [];
 	const pads = Array.from({ length: 16 }, (_, i) => ({ sound: `s${i}`, used: true }));
 	const { device, hand } = onPush({ notes: true, pads: () => ({ part: 'drums', pads, steps: row(16) }), hit: (sound) => void hits.push(sound) });
-	hand([...device.button(31), ...device.press(0, 7), ...device.press(1, 6), ...device.press(7, 7), ...device.press(7, 0)]);
+	hand([...device.button(31), ...device.button(31), ...device.press(0, 7), ...device.press(1, 6), ...device.press(7, 7), ...device.press(7, 0)]);
 	assert.deepEqual(hits, ['s0', 's0', 's3', 's15']);
 	hand([...device.button(31), ...device.press(7, 0)]);
 	assert.equal(hits.length, 4);
+});
+
+/** The drums of one sound, with what is asked of them. */
+function onDrums() {
+	const calls: string[] = [];
+	const made = onPush({ ...drumsOf(16), hit: (sound, velocity) => void calls.push(`${sound} ${velocity}`), step: (step, velocity) => void calls.push(`step ${step} ${velocity}`) });
+	const soft = (column: number, row: number) => made.device.press(column, row).map(([status = 0, note = 0, value = 0]) => [status, note, value && 64]);
+	return { ...made, calls, soft };
+}
+
+test('Push: Accent is on until it is pressed, then a pad is as hard as the hand', () => {
+	const { device, calls, hand, soft } = onDrums();
+	hand([...soft(0, 7), ...device.button(57), ...soft(0, 7), ...soft(1, 0)]);
+	assert.deepEqual(calls, ['bd 1', 'bd 0.5', 'step 1 0.5']);
+});
+
+test('Push: the 16 velocities are in place of the loop, for the sound in hand and its steps', () => {
+	const { device, calls, hand, soft } = onDrums();
+	hand([...device.button(31), ...device.press(4, 7), ...device.press(7, 4), ...device.press(7, 5), ...device.press(1, 0)]);
+	assert.deepEqual(calls, ['bd 0.05', 'bd 1', 'bd 0.75', 'step 1 0.75']);
+	hand([...device.button(31), ...soft(0, 7)]);
+	assert.equal(calls.at(-1), 'bd 1', 'Accent, which would play them all alike, is back on after them');
 });
 
 test('Chromatic: a row is a fourth above the one below, and the notes outside the scale are dark', () => {

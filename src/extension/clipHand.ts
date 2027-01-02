@@ -115,18 +115,19 @@ export class ClipHand {
 	}
 
 	/** A key of the part, heard and not kept. */
-	sound(document: Song, chain: number, source: ClipSource, note: number): void {
-		this.host.pads().play(document, { part: this.label(document, chain), sound: this.soundOf(document, source), note });
+	sound(document: Song, chain: number, source: ClipSource, note: number, velocity?: number): void {
+		this.host.pads().play(document, { part: this.label(document, chain), sound: this.soundOf(document, source), note, ...(velocity === undefined ? {} : { velocity }) });
 	}
 
-	private note(tab: ClipTab, chain: number, source: ClipSource, { pitch, on, heard: only }: Extract<HandMessage, { type: 'note' }>): void {
+	private note(tab: ClipTab, chain: number, source: ClipSource, { pitch, on, velocity, heard: only }: Extract<HandMessage, { type: 'note' }>): void {
 		const at = Date.now();
-		if (on) this.sound(tab.document, chain, source, pitch);
+		if (on) this.sound(tab.document, chain, source, pitch, velocity);
+		const hard = velocity === undefined ? undefined : Math.round(velocity * 127);
 		if (only) return;
-		if (tab.recording) return this.host.recorder.take(tab, pitch, on ? KEY_VELOCITY : 0, on, at);
+		if (tab.recording) return this.host.recorder.take(tab, pitch, on ? (hard ?? KEY_VELOCITY) : 0, on, at);
 		const cycle = this.host.heard(tab.document, at)?.cycle;
 		const taps = this.tapsOf(tab);
-		if (on) this.keep(tab, [...taps, { pitch, at, ...(cycle === undefined ? {} : { cycle }) }]);
+		if (on) this.keep(tab, [...taps, { pitch, at, ...(hard === undefined ? {} : { velocity: hard }), ...(cycle === undefined ? {} : { cycle }) }]);
 		else if (taps.length) this.keep(tab, released(taps, pitch, at, cycle));
 	}
 

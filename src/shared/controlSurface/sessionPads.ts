@@ -114,5 +114,5 @@ export function surfaceLights(session: SurfaceSession, ring: Ring, beat: number)
 function sceneColor(session: SurfaceSession, row: number, beat: number): LightColor {
 	if (session.rows[row]?.section === undefined) return undefined;
 	if (session.queuedScene === row) return on(beat, 2) ? { hex: GREEN } : undefined;
-	return session.scene === row && !session.launches.size ? { hex: GREEN } : { hex: WHITE, dim: true };
+	return session.scene === row && !session.launches.size ? { hex: GREEN } : { hex: GREEN, dim: true };
 }

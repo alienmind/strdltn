@@ -12,6 +12,8 @@ const FIRST_PAD = 36;
 const TURN = 210;
 const JOG_TURN = 24;
 const GAP = 1.5;
+/** The size of a word beside an icon, and how far it is from the middle of the button. */
+const [SMALL, SMALL_OFF] = [7.5, 9];
 /** The marks of the touch strip. */
 const MARKS = 16;
 
@@ -44,11 +46,24 @@ function label({ name, x, y, width, height }: FaceButton): SVGElement {
 	return text;
 }
 
+/** The small word of a button with an icon goes over it, and under an arrow that points down. */
+function smallPrint({ x, y, width, height, icon, print = '' }: FaceButton): SVGElement {
+	const side = icon === 'down' ? 1 : -1;
+	const text = svgEl('text', { x: x + width / 2, y: y + height / 2 + side * SMALL_OFF + SMALL * 0.36, class: 'print small' });
+	text.style.fontSize = `${SMALL}px`;
+	text.textContent = print;
+	return text;
+}
+
 function button(face: FaceButton, send: Send): SVGElement {
-	const { x, y, width, height, icon, controller, name } = face;
+	const { x, y, width, height, icon, controller, name, print } = face;
 	const node = named(svgEl('g', { class: 'button', 'data-cc': controller }), name);
 	node.appendChild(svgEl('rect', { x: x + GAP, y: y + GAP, width: width - 2 * GAP, height: height - 2 * GAP, rx: 4, class: 'cap' }));
-	node.appendChild(icon ? svgEl('path', { d: ICONS[icon], transform: `translate(${x + width / 2} ${y + height / 2})${icon === 'line' ? ` scale(${Math.min(2.4, width / 32)} 1)` : ''}`, class: 'icon' }) : label(face));
+	node.appendChild(icon ? svgEl('path', { d: ICONS[icon], transform: `translate(${x + width / 2} ${y + height / 2 + (print ? (icon === 'down' ? -4 : 5) : 0)})${print ? ' scale(.8)' : ''}${icon === 'line' ? ` scale(${Math.min(2.4, width / 32)} 1)` : ''}`, class: 'icon' }) : label(face));
+	if (print) {
+		node.appendChild(smallPrint(face));
+		node.classList.add('printed');
+	}
 	asButton(node, controller, send);
 	return node;
 }

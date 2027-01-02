@@ -1,6 +1,7 @@
 // The front of a Push 3 as data: where each control is, in units of half a millimetre or so on a plate of 1020 x 850, and the
 // controller it sends. Measured from the drawing in Ableton's manual; the picture made from it is our own.
 import { PUSH_PALETTE } from './push.ts';
+import { STEP_RATES } from './stepPages.ts';
 
 export const PLATE = { width: 1020, height: 850 };
 export const SCREEN = { x: 196, y: 164, width: 622, height: 103.7 };
@@ -18,6 +19,8 @@ export interface FaceButton {
 	height: number;
 	/** Shown in place of the name. */
 	icon?: FaceIcon;
+	/** A small word beside the icon. */
+	print?: string;
 	/** The name is not written on the button: it is over or under the display, or has an icon. */
 	bare?: boolean;
 }
@@ -44,6 +47,9 @@ function row(x: number, y: number, width: number, height: number, cells: [contro
 const column = (x: number, y: number, width: number, height: number, cells: [controller: number, name: string, icon?: FaceIcon][]): FaceButton[] =>
 	cells.map(([controller, name, icon], i) => ({ controller, name, x, y: y + (i * height) / cells.length, width, height: height / cells.length, ...(icon ? { icon } : {}) }));
 
+/** The length of a step as it is printed beside the pads: `1/16`, or `1/16t` for its triplet. */
+const stepName = (rate: number): string => (rate % 3 ? `1/${rate}` : `1/${(rate * 2) / 3}t`);
+
 const eight = Array.from({ length: 8 }, (_, i) => i);
 
 export const BUTTONS: FaceButton[] = [
@@ -57,7 +63,7 @@ export const BUTTONS: FaceButton[] = [
 	...row(844, 162, 32, 34, [[32, 'Add', 'add']]),
 	...row(844, 238, 32, 34, [[33, 'Swap', 'swap']]),
 	...row(844, 302, 32, 32, [[28, 'Main track', 'line']]),
-	...eight.map((i): FaceButton => ({ controller: 43 - i, name: `Scene ${i + 1}`, x: 844, y: PADS.y + i * PADS.pitchY, width: 32, height: PADS.height, icon: 'scene' })),
+	...eight.map((i): FaceButton => ({ controller: 43 - i, name: `Scene ${i + 1}`, x: 844, y: PADS.y + i * PADS.pitchY, width: 32, height: PADS.height, icon: 'scene', print: stepName(STEP_RATES[i] ?? 0) })),
 	{ controller: 46, name: 'Up', x: 930, y: 304, width: 36, height: 34, icon: 'up' },
 	{ controller: 44, name: 'Left', x: 896, y: 336, width: 36, height: 36, icon: 'left' },
 	{ controller: 91, name: 'Select', x: 932, y: 338, width: 32, height: 32, icon: 'middle' },
@@ -66,12 +72,12 @@ export const BUTTONS: FaceButton[] = [
 	...row(896, 414, 104, 43, [[50, 'Note', 'note'], [51, 'Session', 'session']]),
 	...row(896, 457, 104, 43, [[58, 'Scale'], [31, 'Layout']]),
 	...row(896, 532, 104, 50, [[56, 'Repeat'], [57, 'Accent']]),
-	...row(896, 590, 104, 39, [[117, 'Double'], [88, 'Duplicate']]),
+	...row(896, 590, 104, 39, [[117, 'Double Loop'], [88, 'Duplicate']]),
 	...row(896, 629, 104, 39, [[35, 'Convert'], [118, 'Delete']]),
-	{ controller: 55, name: 'Octave up', x: 926, y: 680, width: 44, height: 32, icon: 'up' },
-	{ controller: 62, name: 'Page left', x: 896, y: 712, width: 44, height: 36, icon: 'left' },
-	{ controller: 63, name: 'Page right', x: 956, y: 712, width: 44, height: 36, icon: 'right' },
-	{ controller: 54, name: 'Octave down', x: 926, y: 748, width: 44, height: 32, icon: 'down' },
+	{ controller: 55, name: 'Octave up', x: 926, y: 680, width: 44, height: 32, icon: 'up', print: 'Octave' },
+	{ controller: 62, name: 'Page left', x: 896, y: 712, width: 44, height: 36, icon: 'left', print: 'Page' },
+	{ controller: 63, name: 'Page right', x: 956, y: 712, width: 44, height: 36, icon: 'right', print: 'Page' },
+	{ controller: 54, name: 'Octave down', x: 926, y: 748, width: 44, height: 32, icon: 'down', print: 'Octave' },
 	...row(896, 790, 104, 26, [[49, 'Shift'], [48, 'Select']]),
 	...column(20, 414, 74, 110, [[3, 'Tap Tempo'], [9, 'Metronome', 'metronome'], [116, 'Quantize']]),
 	...column(20, 556, 74, 60, [[90, 'Fixed Length'], [89, 'Automate']]),

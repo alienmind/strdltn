@@ -7,13 +7,9 @@
 import { songBars, songSections } from './arrangement.ts';
 import { clipGesture, type ClipEditResult } from './clipEdit.ts';
 import { parseArrangement } from './controls.ts';
-import { addSilentPart } from './emptyPart.ts';
-import type { PartEdit } from './partMove.ts';
+import { addEmptyPart } from './emptyPart.ts';
 import { callsOf, sampleName, type SampleClip, type SamplePlace, takesSamples } from './sampleClip.ts';
 import { songParts } from './songParts.ts';
-
-/** What a part gets when a take needs one. */
-const AUDIO_PART = 'audio';
 
 export interface TakeName {
 	/** The sound of the song. */
@@ -39,11 +35,6 @@ export function isAudioPart(code: string, chain: number): boolean {
 	return clip?.args[0]?.type === 'Literal' && clip.args[0].value === 1;
 }
 
-/** The song with an empty audio part behind the others. */
-export function addAudioPart(song: string, name = AUDIO_PART): PartEdit {
-	return addSilentPart(song, `$${name}`, (clips) => `$${name}: s(${clips}).clip(1)`);
-}
-
 /**
  * The song with the take as a clip at `place`, `total` bars long: a clip of the audio part there, or of a new one when
  * there is none or the part plays something else. Without `start` no scene plays it, until it is launched.
@@ -53,7 +44,7 @@ export function placeTake(song: string, place: SamplePlace, take: SampleClip & {
 	let code = song;
 	let { chain } = place;
 	if (chain === undefined || !isAudioPart(code, chain)) {
-		const added = addAudioPart(code);
+		const added = addEmptyPart(code, 'audio');
 		if ('refused' in added) return added;
 		code = added.code;
 		chain = songParts(code).at(-1)?.chain ?? 0;

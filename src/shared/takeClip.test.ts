@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { upstreamSong } from '../test/upstream.ts';
 import { clipGesture, soloClipCode, type ClipEditResult } from './clipEdit.ts';
 import { clipFacts } from './clipFacts.ts';
-import { addAudioPart, isAudioPart, placeTake, takeName } from './takeClip.ts';
+import { addEmptyPart } from './emptyPart.ts';
+import { isAudioPart, placeTake, takeName } from './takeClip.ts';
 
 const SONG = `setcpm(120/4)
 const BASS = { Low: "c2*4", High: "c3*4" }
@@ -12,7 +13,7 @@ $hats: s("hh*8")
 `;
 const TAKE = { name: 'audio_take_1', key: 'Take1', bars: 4 };
 
-const codeOf = (result: ClipEditResult | ReturnType<typeof addAudioPart>): string => {
+const codeOf = (result: ClipEditResult | ReturnType<typeof addEmptyPart>): string => {
 	assert.ok(!('refused' in result), 'refused' in result ? result.refused : '');
 	return result.code;
 };
@@ -77,10 +78,9 @@ test('a part that plays notes, drums or samples at their own length takes none',
 });
 
 test('an empty audio part waits for its first take, with a free name', () => {
-	const once = codeOf(addAudioPart(SONG));
+	const once = codeOf(addEmptyPart(SONG, 'audio'));
 	assert.match(once, /\$audio: s\("<~@8>"\.pickRestart\(\{\}\)\)\.clip\(1\)\n$/);
-	assert.match(codeOf(addAudioPart(once)), /\$audio2: s\(/);
-	assert.match(codeOf(addAudioPart(SONG, 'guitar')), /\$guitar: s\(/);
+	assert.match(codeOf(addEmptyPart(once, 'audio')), /\$audio2: s\(/);
 	assert.match(codeOf(placeTake(once, { chain: 2, start: 4 }, TAKE, 8)), /"<~@4 Take1@4>"\.pickRestart\(\{ Take1: "<audio_take_1@4>" \}\)/);
 });
 

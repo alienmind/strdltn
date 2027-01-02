@@ -7,6 +7,7 @@ import type { AutomationView, Point } from './automation.ts';
 import type { ClipLaunchView } from './clipLaunch';
 import type { LaunchSettings } from './launchSettings.ts';
 import type { ClipGesture } from './clipEdit.ts';
+import type { TakeAsk, TakeView } from './audioTake.ts';
 import type { PartKind } from './emptyPart.ts';
 import type { BlockGesture } from './sessionBlock.ts';
 import type { SampleFile, SamplePlace } from './sampleClip.ts';
@@ -96,6 +97,8 @@ export interface Lane {
 	generated?: boolean;
 	/** The clips of a part in clip form, in the order of its object: the cells of its Session column. */
 	keys?: string[];
+	/** The part plays whole files: a take can be recorded into its cells (takeClip.ts). */
+	audio?: boolean;
 	/** The selector's runs do not add up to the song's length: the bars it has. */
 	mismatch?: number;
 	/** The lowest and highest pitch of the lane's notes, for the preview's vertical scale. */
@@ -360,6 +363,8 @@ export type ToArrangement =
 	| { type: 'rings'; rings: RingView[]; launch: LaunchSettings }
 	/** The answer to `clipMidi` `drag`: the clip at these bars as a .mid file, base64. */
 	| { type: 'clipFile'; chain: number; start: number; bars: number; name: string; data: string }
+	/** Takes of a microphone: the length and the input chosen, and the one that runs. */
+	| { type: 'take'; take: TakeView }
 	/** A line for the user over the view. It takes no focus and goes away by itself. */
 	| { type: 'notice'; text: string }
 	/** Asks the page for a `state` report. For the integration test. */
@@ -409,6 +414,8 @@ export type FromArrangement =
 	| { type: 'clipLength'; chain: number; part?: string; start: number; bars: number; max: number; scenes?: boolean }
 	/** Audio files dropped on a part (`chain`) or beside the parts. `scenes`: as of `clipEdit`. */
 	| ({ type: 'dropSamples'; samples: SampleFile[]; scenes?: boolean; /** The clip whose sound the file becomes. */ clip?: string } & SamplePlace)
+	/** A take of a microphone into a cell of an audio part, and what it is recorded with. */
+	| { type: 'take'; ask: TakeAsk }
 	/**
 	 * The clip's MIDI menu: the clip at these bars on the system clipboard as a .mid file, or written where the user
 	 * says; a .mid file from there put in at bar `start`. `drag`: the file's bytes, for a drag out of the page.

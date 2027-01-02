@@ -10,6 +10,7 @@ import type { MidiOut, MidiPorts } from './midi';
 import type { RenderHap } from './midiRender';
 import type { PackInfo } from './packs';
 import type { PadLoad } from './padLoading';
+import type { FromTake, ToTake } from './audioTake';
 import type { PadsAsked, TapAsked } from './padSound';
 import type { FromPlugins, ToPlugins } from './plugins';
 import type { PartHit } from './rack/hits';
@@ -157,6 +158,8 @@ export type ToWebview =
 	| { type: 'device'; request: DeviceRequest }
 	/** Record on: play if it does not, and record what plays. Off: stop recording and send the audio. */
 	| { type: 'record'; on: boolean }
+	/** A take of an input into a scene of the song (src/webview/audioTakes.ts). */
+	| { type: 'take'; ask: ToTake }
 	/** Render the song offline, `cycles` long, and send the audio. The song stops first. */
 	| { type: 'render'; cycles: number }
 	/** The MIDI ports of the machine, once the song uses MIDI and when they change. */
@@ -311,6 +314,8 @@ export type FromWebview =
 	 * scale: a recording keeps what was heard, so above 1 it clipped.
 	 */
 	| { type: 'audio'; kind: 'record' | 'render'; wav: Uint8Array; seconds: number; peak?: number }
+	/** What the take of an input is at, or its file. */
+	| { type: 'take'; take: FromTake }
 	| { type: 'audioError'; kind: 'record' | 'render'; message: string }
 	/** Measures the clock offset to the host, see ClockOffset in src/shared/midi.ts. The first one starts the MIDI bridge. */
 	| { type: 'midiPing'; id: number; sent: number }

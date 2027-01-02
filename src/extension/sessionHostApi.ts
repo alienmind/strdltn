@@ -78,8 +78,8 @@ export interface SessionHost {
 	onDevices?(session: Session, devices: DeviceInfo[]): void;
 	/** A display frame of one of them. */
 	onFrame?(session: Session, key: string, px: Uint8Array, values: number[]): void;
-	/** The spectrum of a part a Rack shows (64 log bands), or its notes as they sound. */
-	onPartLive?(session: Session, message: Extract<FromWebview, { type: 'spectrum' | 'hits' | 'padLoad' }>): void;
+	/** The spectrum of a part a Rack shows (64 log bands), its notes as they sound, or what a take of an input is at. */
+	onPartLive?(session: Session, message: Extract<FromWebview, { type: 'spectrum' | 'hits' | 'padLoad' | 'take' }>): void;
 	/** The cursor of the Strudel editor rests at `offset` (of the `\n` text): the Rack follows the part under it. */
 	onCaret?(session: Session, offset: number, anchor: number): void;
 	/** A recording or a render came back: write it next to the song. */

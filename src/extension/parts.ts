@@ -47,6 +47,7 @@ import type { FirmwareScreen } from './screen';
 import type { SessionHost } from './session';
 import type { BuiltInContent } from './builtInContent';
 import type { SnippetLibrary } from './snippets';
+import type { AudioTakes } from './audioTakes';
 import type { SampleDrops } from './sampleDrops';
 import type { SongEdits } from './songEdits';
 import type { SongSessions } from './songSessions';
@@ -74,6 +75,7 @@ export interface Parts {
 	identity: string;
 	sessions: SongSessions;
 	sampleDrops: SampleDrops;
+	audioTakes: AudioTakes;
 	/** The audio thread of a playing engine at real-time priority (strdltn.engine.highPriority). */
 	audioThread: AudioThread;
 	/** The master plugins of the open songs, the installed ones, and their windows. */

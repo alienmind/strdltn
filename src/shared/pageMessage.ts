@@ -3,6 +3,7 @@
 // file or edit the song, where a wrong shape would throw half way through the work or write something meant for nobody.
 
 import { type Checks, isBytes, isFields, isSamples, isIndex as isOffset, isText, messageProblem, optional } from './messageCheck.ts';
+import { isFromTake } from './audioTake.ts';
 import { isPadLoad } from './padLoading.ts';
 
 const isUpdate = (value: unknown): boolean => isFields(value) && isText(value.client) && Array.isArray(value.changes);
@@ -10,6 +11,7 @@ const isUpdate = (value: unknown): boolean => isFields(value) && isText(value.cl
 const CHECKS: Checks = {
 	push: { version: isOffset, updates: (value) => Array.isArray(value) && value.every(isUpdate) },
 	audio: { kind: (value) => value === 'record' || value === 'render', wav: isBytes, seconds: Number.isFinite, peak: optional((value) => typeof value === 'number') },
+	take: { take: isFromTake },
 	cacheFiles: { id: isOffset, base: isText, files: (value) => Array.isArray(value) && value.every(isText) },
 	firmwareStoreRead: { id: isOffset, firmware: isText },
 	firmwareStore: { firmware: isText, name: isText, data: (value) => value === null || isBytes(value) },

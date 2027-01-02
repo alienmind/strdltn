@@ -14,6 +14,7 @@ import { arrangeForm } from './arrangeCut.ts';
 import { partRuns } from './partRuns.ts';
 import { placeSelector, repeatRuns } from './runSelector.ts';
 import { playingRuns } from './runGestures.ts';
+import { isAudioPart } from './takeClip.ts';
 import { type SongPart, songParts } from './songParts.ts';
 
 export interface PartLanes {
@@ -65,7 +66,7 @@ function lane(code: string, part: SongPart, form: ReturnType<typeof partForms>[n
 		const { runs, clips, total: bars } = form.clips;
 		// A selector shorter than the song loops: every pass is drawn, as it plays and as a gesture then writes it.
 		const ours = runLane(part.key, placeRuns(loopRuns(runs, total)), sections, report?.sampled ?? [], report && match(report.chains));
-		return { ...ours, form: 'clips', keys: clips.map((c) => c.key), ...(bars !== total ? { mismatch: bars } : {}) };
+		return { ...ours, form: 'clips', keys: clips.map((c) => c.key), ...(isAudioPart(code, part.chain) ? { audio: true } : {}), ...(bars !== total ? { mismatch: bars } : {}) };
 	}
 	const expression = partExpression(code, part);
 	const runs = expression && partRuns(code, expression);

@@ -2,12 +2,15 @@
 // code editor that go with them: function help, MIDI mappings, part shading.
 import { actions, type Disposable, Signal, type Song, texts } from '#host';
 import { ArrangementView } from './arrangement';
+import { AudioTakes, inVsCode } from './audioTakes';
 import { ClipMidi } from './clipMidi';
 import { registerMappings } from './mappings';
 import type { Parts } from './parts';
 import { SongSplit } from './songSplit';
 import { followPart, setupPartChoice, showDevices } from './partChoice';
 import { ViewModes } from './viewModes';
+
+const NO_MICROPHONE = 'strdltn: VS Code gives a song\'s tab no microphone. Record in the web version, or drop an audio file on the cell.';
 
 /** What the text editor of the host shows of a song's parts, and Collapse and Expand in either editor. */
 function textEditorParts(p: Parts): Disposable[] {
@@ -21,9 +24,24 @@ function textEditorParts(p: Parts): Disposable[] {
 	];
 }
 
+/** Takes of a microphone into the cells of the Session. */
+function createTakes(p: Parts): AudioTakes {
+	const { sessions } = p;
+	const takes = new AudioTakes(p.output, {
+		engine: (song) => sessions.readyAndPlaying(song) ?? sessions.ready(song),
+		blocked: () => (inVsCode() ? Promise.resolve(NO_MICROPHONE) : undefined),
+		sections: (song) => p.arrangement.sections(song),
+		parts: (song) => p.arrangement.partLanes(song),
+		write: (song, take, place) => p.sampleDrops.onTake(song, take, place),
+	});
+	p.ends.push(takes.onChange(() => p.arrangement.takeChanged()));
+	return takes;
+}
+
 export function setupArrangement(p: Parts): Disposable[] {
 	const sessions = p.sessions;
 	p.clipMidi = new ClipMidi(p.output, p.midiExport, (document) => sessions.evaluateIfPlaying(document));
+	p.audioTakes = createTakes(p);
 	p.arrangement = new ArrangementView(p.ends, p.output, {
 		want: (on) => sessions.wantActivity(on),
 		show: (mode) => p.viewModes.show(mode),
@@ -47,6 +65,7 @@ export function setupArrangement(p: Parts): Disposable[] {
 		clipMidi: (document, part, message) => p.clipMidi.handle(document, part, message),
 		dropSamples: (document, place, samples, scenes) => void p.sampleDrops.onGrid(document, place, samples, scenes),
 		dropOnClip: (document, chain, clip, samples) => void p.sampleDrops.onClip(document, chain, clip, samples),
+		takes: p.audioTakes,
 		// Parts made after this one are not there yet for the song that is in front at the start.
 		fronted: (document) => setTimeout(() => p.songSplit.fronted(document), 0),
 		automation: (document) => p.automation.view(document),

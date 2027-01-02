@@ -81,10 +81,8 @@ export class Session {
 			songs.onChange((event) => {
 				if (event.song !== document) return;
 				this.documentChanged(event);
-			}),
-			songs.onChange((event) => {
 				// The squiggle marks a place of the text evaluated; after an edit it would mark something else.
-				if (event.song === document) problems.show(document, undefined);
+				problems.show(document, undefined);
 			}),
 			// A pack downloaded: the webview plays it from the cache. The cache emptied: the webview goes back to the
 			// network, and nothing is downloaded again until the song is opened or edited.
@@ -118,8 +116,8 @@ export class Session {
 		this.post({ type: 'preview', name, index, level: previewLevelNow() });
 	}
 
-	/** A pad played by hand, or the pads that are on screen. */
-	pads(message: Extract<ToWebview, { type: 'tap' | 'loadPads' }>): void {
+	/** A pad played by hand, the pads that are on screen, or a take of an input. */
+	pads(message: Extract<ToWebview, { type: 'tap' | 'loadPads' | 'take' }>): void {
 		this.post(message);
 	}
 
@@ -534,6 +532,7 @@ export class Session {
 			case 'spectrum':
 			case 'hits':
 			case 'padLoad':
+			case 'take':
 				this.host.onPartLive?.(this, message);
 				return true;
 			case 'caret':

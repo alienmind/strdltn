@@ -1,6 +1,7 @@
 // The checks of the messages that the views send: the Rack, the Faders, Music Controls, the Arrangement and the clip
 // editors. Checked: those that write into the song. Each host asks here first and drops a message with a problem.
 import { type Checks, type Check, isFields, isFlag, isIndex, isNumber, isPositive, isSamples, isText, listOf, messageProblem, oneOf, optional, shape, within } from './messageCheck.ts';
+import { isTakeAsk } from './audioTake.ts';
 import { LFO_SHAPES } from './lfoShape.ts';
 
 const muteOrSolo = oneOf('mute', 'solo');
@@ -97,11 +98,12 @@ const ARRANGEMENT: Checks = {
 	// Its bars are checked against the song's length where they are written (`gestureProblem` of clipEdit.ts).
 	clipEdit: { chain: isIndex, part: optional(isText), gesture: shape({ op: isText }), scenes: optional(isFlag) },
 	clipBlock: { gestures: listOf(shape({ chain: isIndex, part: optional(isText), gesture: shape({ op: isText }), slot: optional(isText) })), keep: optional(isFlag) },
-	partEdit: { op: oneOf('move', 'cut', 'copy', 'paste', 'duplicate', 'delete', 'rename', 'new'), column: isIndex, before: optional(isIndex), part: optional(isText), name: optional(isText), kind: optional(oneOf('drums', 'melody')) },
+	partEdit: { op: oneOf('move', 'cut', 'copy', 'paste', 'duplicate', 'delete', 'rename', 'new'), column: isIndex, before: optional(isIndex), part: optional(isText), name: optional(isText), kind: optional(oneOf('drums', 'melody', 'audio')) },
 	sceneEdit: { op: oneOf('duplicate', 'delete', 'length', 'insert', 'move', 'rename'), first: isIndex, last: isIndex, bars: optional(isPositive), at: optional(isIndex), label: optional(isText) },
 	timeEdit: { op: oneOf('repeat', 'move', 'remove', 'silence'), from: isIndex, to: isIndex, at: optional(isIndex), bars: optional(isPositive) },
 	clipLength: { chain: isIndex, part: optional(isText), start: isIndex, bars: isPositive, max: isPositive, scenes: optional(isFlag) },
 	dropSamples: { samples: isSamples, chain: optional(isIndex), start: optional(isIndex), bars: optional(isPositive), scenes: optional(isFlag), clip: optional(isText) },
+	take: { ask: isTakeAsk },
 	clipMidi: { op: oneOf('copy', 'export', 'drag', 'paste', 'import'), chain: isIndex, start: isNumber, bars: optional(isNumber) },
 	clipRename: { chain: isIndex, key: isText },
 	toggle: { chain: isIndex, button: muteOrSolo },

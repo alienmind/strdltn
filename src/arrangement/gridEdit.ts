@@ -7,6 +7,7 @@ import { type CellEdit, cellEditOf, cellGestures, type GridEdit } from '../share
 import { clipLabel, isFilled, type SessionCell, type SessionRow } from '../shared/sessionGrid.ts';
 import { type MenuEntry, showMenuUnder } from '../ui/menu.ts';
 import type { GridSong } from './grid.ts';
+import type { TakeCells } from './takeCells.ts';
 import type { HandButton } from './handBar.ts';
 
 /** What the edits need of the grid. */
@@ -23,6 +24,8 @@ export interface EditedGrid {
 	renameScene(row: number): void;
 	/** The titles, which know whether a whole part was copied last. */
 	readonly heads: { holdsPart: boolean; paste(before: number): void };
+	/** The cells of the audio parts. */
+	readonly takes: Pick<TakeCells, 'at' | 'record'>;
 	/** A copy or a cut was made of the selection. */
 	copied(): void;
 }
@@ -213,7 +216,8 @@ export class GridEdits {
 			{ label: 'Devices', run: () => this.post({ type: 'devices', chain: column }) },
 		];
 		if (cell.kind === 'code') return [...(this.grid.heads.holdsPart ? [this.entry('Paste part here', 'paste')] : []), { label: 'Show the code', run: () => this.post({ type: 'openClip', chain: column, bar, generated: true }) }, ...more];
-		if (!isFilled(cell)) return [{ label: 'New empty clip', run: () => this.grid.addClip(place) }, this.entry('Paste', 'paste'), 'separator', ...more];
+		const audio = this.grid.song.lanes[column]?.audio && section ? [{ label: isFilled(cell) ? 'Record again' : 'Record', run: () => this.grid.takes.record(place) }] : [];
+		if (!isFilled(cell)) return [...(audio.length ? audio : [{ label: 'New empty clip', run: () => this.grid.addClip(place) }]), this.entry('Paste', 'paste'), 'separator', ...more];
 		const length: MenuEntry[] = section ? [{ label: 'Length...', run: () => this.askLength(place, section) }] : [];
 		const clip: MenuEntry[] =
 			cell.kind === 'clip'
@@ -227,7 +231,7 @@ export class GridEdits {
 				: cell.kind === 'section' && this.grid.song.lanes[column]?.form
 					? [{ label: 'Edit the clip', run: () => this.post({ type: 'openClip', chain: column, bar }) }, ...(clipLabel(cell, this.grid.song.lanes[column], '') === undefined ? [] : [{ label: 'Rename', run: () => this.rename(place) }]), ...length, 'separator']
 					: [];
-		return [...clip, ...this.editEntries(), 'separator', ...more];
+		return [...audio, ...clip, ...this.editEntries(), 'separator', ...more];
 	}
 
 	/** A clip of several scenes is one clip: this gives the scene its own, to be changed alone. */
@@ -281,7 +285,7 @@ export class GridEdits {
 		const cell = this.grid.cellAt(place);
 		const more = menu(() => this.cellMenu(place));
 		if (cell?.kind === 'code') return [track.name, [more]];
-		if (!isFilled(cell)) return [track.name, [{ label: 'New clip', title: 'A new empty clip here', run: () => this.grid.addClip(place) }, edit('Paste', 'Put the copied clip here', 'paste'), more]];
+		if (!isFilled(cell)) return [track.name, [this.grid.takes.at(place) ? { label: 'Record', title: 'Record the microphone into this cell', run: () => this.grid.takes.record(place) } : { label: 'New clip', title: 'A new empty clip here', run: () => this.grid.addClip(place) }, edit('Paste', 'Put the copied clip here', 'paste'), more]];
 		const bars = section && this.barsOf(place, section);
 		const open = { type: 'openClip' as const, chain: column, bar: section?.start ?? 0, ...(cell?.kind === 'clip' ? { clip: cell.key } : {}) };
 		return [

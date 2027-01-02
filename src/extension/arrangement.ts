@@ -1,12 +1,13 @@
 import { playingChains, type PlayingSong } from '../shared/partChoice';
 import { type Disposable, type Log, notices, type Place, project, type Song, songs, tabs, texts } from '#host';
 import { isSong } from './workspace';
-import { type ActivityReport, type ArrangementMode, type FromArrangement, type JumpState, type Lane, type LoopBrace, songBars, songSections, type ToArrangement } from '../shared/arrangement';
+import { type ActivityReport, type ArrangementMode, type FromArrangement, type JumpState, type LoopBrace, songBars, songSections, type ToArrangement } from '../shared/arrangement';
 import type { AutomationView, Point } from '../shared/automation';
 import { memberToggleEdits, readChains } from '../shared/chains';
 import { type ClockSnapshot, parseArrangement } from '../shared/controls';
 import { type ClipLaunch, type ClipLaunchView, launchSpan } from '../shared/clipLaunch';
 import { soloClipCode } from '../shared/clipEdit';
+import type { TakeAsk, TakeView } from '../shared/audioTake';
 import type { SampleFile, SamplePlace } from '../shared/sampleClip';
 import { clipFacts } from '../shared/clipFacts';
 import { loopRuns, partForm, placeRuns } from '../shared/partClips';
@@ -15,6 +16,7 @@ import type { RingView } from '../shared/controlSurface/ring';
 import { type SongSession, surfaceSession, type TimedSession, withTime } from '../shared/controlSurface/songSession';
 import type { ToWebview } from '../shared/protocol';
 import { viewMessageProblem } from '../shared/viewMessages';
+import { type ArrangementNow, summary } from './arrangementNow';
 import { ClipWriter } from './clipWriter';
 import { launchSettings } from './launchSettings';
 import { applyEdits } from './textEdits';
@@ -53,6 +55,8 @@ export interface ArrangementActions {
 	dropSamples(document: Song, place: SamplePlace, samples: SampleFile[], scenes: boolean): void;
 	/** An audio file dropped on the code of a clip, which plays it from then on. */
 	dropOnClip(document: Song, chain: number, clip: string, samples: SampleFile[]): void;
+	/** Takes of a microphone into the cells (src/extension/audioTakes.ts). */
+	takes: { ask(document: Song, ask: TakeAsk): void; view(document: Song): TakeView };
 	/** A song came to the front. */
 	fronted(document: Song): void;
 	/** Starts the song, as Play in Music Controls does. */
@@ -265,6 +269,11 @@ export class ArrangementView {
 		this.post({ type: 'held', ...(this.held === undefined ? {} : { section: this.held }) });
 	}
 
+	/** The take of a microphone, its length or its input changed. */
+	takeChanged(): void {
+		if (this.document) this.post({ type: 'take', take: this.actions.takes.view(this.document) });
+	}
+
 	/** The automation of a song changed: the view draws its lanes again. */
 	automationChanged(uri: Place | undefined): void {
 		if (!this.visible || !this.document || (uri && uri.key !== this.document.key)) return;
@@ -272,24 +281,15 @@ export class ArrangementView {
 	}
 
 	/** What the view shows, for the integration test. */
-	current(): { song?: string; launches: ClipLaunchView[]; sections: string[]; tracks: string[]; lanes: { chain: string; clips: number; spans: string[]; form?: string; generated?: boolean; reason?: string; keys?: string[]; runs?: string[] }[]; sampled: boolean; ms?: number; state?: Extract<FromArrangement, { type: 'state' }>; jumps: JumpState[]; pages: number; automationLanes: number; automationPoints: number } {
-		const report = this.report();
-		const lanes = this.lanes();
-		const automation = this.document ? this.actions.automation(this.document) : undefined;
+	current(): ArrangementNow {
+		const { tracks, lanes } = this.partLanes();
 		return {
 			song: this.document && project.label(this.document.place),
 			launches: [...this.launches],
-			sections: this.sections().map((s) => `${s.label}@${s.start}+${s.cycles}`),
-			tracks: this.partLanes().tracks.map((t) => t.label),
-			lanes: lanes.map((lane) => ({ chain: lane.chain, clips: lane.clips.length, spans: lane.clips.map((c) => `${c.start}+${c.bars}`), form: lane.form, generated: lane.generated, reason: lane.reason, ...(lane.keys ? { keys: lane.keys, runs: lane.clips.map((c) => `${c.key}@${c.start}+${c.bars}`) } : {}) })),
-			sampled: !!report,
-			ms: report?.ms,
 			state: this.lastState,
 			jumps: [...this.jumps],
 			pages: this.pages,
-			// From the host, so they are there while the view is closed; the page's own count is in `state`.
-			automationLanes: automation?.lanes.length ?? 0,
-			automationPoints: automation?.lanes.reduce((sum, lane) => sum + lane.points.length, 0) ?? 0,
+			...summary({ tracks, lanes, sections: this.sections(), report: this.report(), automation: this.document && this.actions.automation(this.document) }),
 		};
 	}
 
@@ -348,8 +348,9 @@ export class ArrangementView {
 				return this.actions.dropSamples(this.document, { ...message, chain }, message.samples, !!message.scenes);
 			}
 			case 'clipMidi':
-				void this.clipMidi(message);
-				return;
+				return void this.clipMidi(message);
+			case 'take':
+				return this.document && this.actions.takes.ask(this.document, message.ask);
 			case 'toggle':
 				return void this.toggle(message.chain, message.button);
 			case 'openClip':
@@ -368,8 +369,7 @@ export class ArrangementView {
 				this.lastState = message;
 				return;
 			case 'log':
-				this.output.line(`arrangement: ${message.message}`);
-				return;
+				return this.output.line(`arrangement: ${message.message}`);
 		}
 	}
 
@@ -530,20 +530,16 @@ export class ArrangementView {
 	 * The sections of the text now. Not those of the last sampling: after the song stops and gets shorter, the page would
 	 * still draw the old bars, and a clip dragged there would be cut off by the edit.
 	 */
-	private sections(document = this.document) {
+	sections(document = this.document) {
 		return songSections(document ? parseArrangement(document.text).sections : undefined);
 	}
 
 	/** The parts of the song and their tracks and lanes (src/shared/partLanes.ts). */
-	private partLanes(document = this.document): PartLanes {
+	partLanes(document = this.document): PartLanes {
 		const text = document ? document.text : '';
 		const model = readChains(text);
 		if ('error' in model) return { parts: [], tracks: [], lanes: [] };
 		return partLanes(text, model, this.sections(document), this.report(document));
-	}
-
-	private lanes(): Lane[] {
-		return this.partLanes().lanes;
 	}
 
 	private follow(): void {
@@ -589,6 +585,7 @@ export class ArrangementView {
 			},
 			document,
 		);
+		this.post({ type: 'take', take: this.actions.takes.view(document) }, document);
 		this.post({ type: 'rings', rings: document === this.document ? this.rings : [], launch: launchSettings() }, document);
 	}
 

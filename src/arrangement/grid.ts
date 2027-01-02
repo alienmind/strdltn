@@ -29,6 +29,7 @@ import { HandBar } from './handBar.ts';
 import { type HeadedGrid, PartHeads } from './partHeads.ts';
 import { GridMoves, type MovedGrid } from './gridMoves.ts';
 import { RingFrames } from './rings.ts';
+import { TakeCells } from './takeCells.ts';
 
 /** The usual parts of a track, to name a scene without typing. */
 const SCENE_NAMES = ['INTRO', 'VERSE', 'BUILD', 'DROP', 'BREAK', 'DOWN', 'PEAK', 'CHORUS', 'OUTRO'];
@@ -83,6 +84,7 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 	private readonly edits: GridEdits;
 	private readonly moves: GridMoves;
 	readonly heads: PartHeads;
+	readonly takes: TakeCells;
 
 	constructor(
 		private readonly post: (message: FromArrangement) => void,
@@ -91,6 +93,7 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 	) {
 		this.edits = new GridEdits(this, post, say);
 		this.heads = new PartHeads(this, post);
+		this.takes = new TakeCells(this, post);
 		this.moves = new GridMoves(this, this.edits, post, say);
 		new PlaceDrag<CellPlace>(this.root, {
 			placeOf: (target) => this.cellOf(target),
@@ -147,7 +150,7 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 		this.select({ row: 0, column }, { row: 0, column });
 	}
 
-	private button({ row, column }: { row: number; column: number }): HTMLButtonElement | undefined {
+	button({ row, column }: CellPlace): HTMLButtonElement | undefined {
 		return column === this.song.tracks.length ? this.sceneButtons[row] : this.slotCells[row]?.[column];
 	}
 
@@ -369,7 +372,8 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 	private slot(track: ArrangementTrack, row: number, column: number): HTMLButtonElement {
 		const cell = this.cells[column]?.[row] ?? { kind: 'empty' };
 		const filled = isFilled(cell);
-		const slot: HTMLButtonElement = el('button', `slot${filled ? ' filled' : ''}${cell.kind === 'code' ? ' code' : ''}${track.muted ? ' muted' : ''}`);
+		const records = this.takes.at({ row, column });
+		const slot: HTMLButtonElement = el('button', `slot${filled ? ' filled' : ''}${records ? ' records' : ''}${cell.kind === 'code' ? ' code' : ''}${track.muted ? ' muted' : ''}`);
 		const scene = this.rows[row]?.section;
 		if (scene !== undefined) Object.assign(slot.dataset, { scene, lane: column });
 		if (track.color) {
@@ -382,7 +386,7 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 			slot.appendChild(el('span', 'tri'));
 			slot.appendChild(el('span', 'label', cell.kind === 'code' ? 'code' : (clipLabel(cell, this.song.lanes[column], track.name) ?? section)));
 		}
-		slot.title = cellTitle(track.name, cell, section, this.rows[row]?.section !== undefined);
+		slot.title = records ? `Record the microphone into ${section}. The scene starts at the next bar line, and the take with it` : cellTitle(track.name, cell, section, scene !== undefined);
 		slot.addEventListener('click', (event) => {
 			// Safari gives a clicked button no focus.
 			slot.focus();
@@ -394,7 +398,7 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 			if (isTouch() && filled && !this.columns.length) this.tapped = setTimeout(() => this.launchTapped(row, column, cell), DOUBLE_MS);
 			else this.launchCell(row, column, cell);
 		});
-		slot.addEventListener('dblclick', () => (filled ? this.openClip({ row, column }, cell) : this.addClip({ row, column })));
+		if (!records) slot.addEventListener('dblclick', () => (filled ? this.openClip({ row, column }, cell) : this.addClip({ row, column })));
 		slot.addEventListener('contextmenu', (event) => {
 			event.preventDefault();
 			this.menuOn({ row, column });
@@ -481,6 +485,7 @@ export class SessionGrid implements EditedGrid, MovedGrid, HeadedGrid {
 	private launchCell(row: number, column: number, cell: SessionCell): void {
 		const press = pressCell(cell, row, this.columns[column], this.launch.mode);
 		if (press === 'code') return this.say(`${this.song.tracks[column]?.name ?? 'This part'} is made by code: its clips are read-only. Double click to go to its code`);
+		if (this.takes.at({ row, column })) return this.takes.record({ row, column });
 		if (press === 'empty' && this.song.lanes[column]?.form === 'clips') return;
 		// The cell clicked is where a clip that shows in several scenes lights.
 		this.launchRows.set(column, row);

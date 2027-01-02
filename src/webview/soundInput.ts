@@ -73,6 +73,7 @@ function inputOf(context: AudioContext, stream: MediaStream, gone: (() => void) 
 			};
 			running.add(stop);
 			return {
+				soFar: () => blocks.sound,
 				end: async (time) => {
 					const sound = await blocks.until(time);
 					stop();

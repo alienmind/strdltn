@@ -8,6 +8,8 @@
 import './arrangement.css';
 import { type ArrangementMode, type FromArrangement, type Lane, sectionAt, songBars, songPosition, type ToArrangement } from '../shared/arrangement.ts';
 import { readArrangementSaved } from '../shared/arrangementSaved.ts';
+import type { ClipLaunchView } from '../shared/clipLaunch.ts';
+import type { TakeView } from '../shared/audioTake.ts';
 import type { AutomationView } from '../shared/automation.ts';
 import { type ArrangementSection, cycleToBarBeat } from '../shared/controls.ts';
 import { columnCells, isFilled, sessionRows } from '../shared/sessionGrid.ts';
@@ -17,6 +19,7 @@ import { takeMidiFile } from './midiDrag.ts';
 import { SessionGrid } from './grid.ts';
 import { listenSongKeys } from './songKeys.ts';
 import type { SongKey } from '../shared/songKeys.ts';
+import { TakeBar } from './takeBar.ts';
 import { TimelinePane } from './pane.ts';
 import { type ArrangementState, newArrangementState, type PaneHost, songNow } from './state.ts';
 
@@ -45,6 +48,8 @@ export class ArrangementPanel {
 	private readonly readout: HTMLElement;
 	private readonly pane: TimelinePane;
 	private readonly grid: SessionGrid;
+	private readonly takeBar: TakeBar;
+	private take: TakeView | undefined;
 	private sessionFrame = 0;
 	/** A line for a moment: why a gesture was not done, or what it changed. It takes no focus and no click. */
 	private said: string | undefined;
@@ -87,7 +92,8 @@ export class ArrangementPanel {
 		}
 		this.element.appendChild(this.pane.root);
 		this.grid = new SessionGrid(this.post, (text) => this.say(text));
-		this.element.append(this.grid.root, this.grid.hand.root);
+		this.takeBar = new TakeBar(this.post);
+		this.element.append(this.grid.root, this.takeBar.root, this.grid.hand.root);
 		for (const { root } of [this.pane, this.grid]) listenSongKeys(root, (key) => this.songKey(key));
 		this.setMode(this.state.mode);
 	}
@@ -135,8 +141,7 @@ export class ArrangementPanel {
 				this.setAutomation(message.automation);
 				return this.render();
 			case 'clipFile':
-				takeMidiFile(state, message);
-				return;
+				return takeMidiFile(state, message);
 			case 'notice':
 				return this.say(message.text);
 			case 'showBar':
@@ -159,10 +164,7 @@ export class ArrangementPanel {
 				else this.sessionLoop();
 				return;
 			case 'clipLaunches':
-				state.launches = new Map(message.launches.flatMap((launch) => {
-					const column = state.lanes.findIndex((lane) => lane.chain === launch.chain);
-					return column >= 0 ? [[column, launch] as const] : [];
-				}));
+				state.launches = launchesByColumn(state.lanes, message.launches);
 				if (message.rows) this.grid.setLaunchRows(message.rows);
 				this.showBack();
 				if (state.mode === 'session') this.sessionLoop();
@@ -173,6 +175,9 @@ export class ArrangementPanel {
 			case 'loop':
 				state.loop = message.loop;
 				return this.pane.invalidate();
+			case 'take':
+				this.take = message.take;
+				return this.showTake();
 			case 'rings':
 				return this.grid.setRings(message.rings, message.launch);
 			case 'jump':
@@ -185,6 +190,13 @@ export class ArrangementPanel {
 				requestAnimationFrame(() => requestAnimationFrame(() => this.report()));
 				return;
 		}
+	}
+
+	private showTake(): void {
+		const { mode, lanes } = this.state;
+		this.takeBar.show(this.take, mode === 'session' && lanes.some(({ audio }) => audio));
+		if (this.take?.now) this.grid.takes.show(this.take.now);
+		else this.grid.takes.clear();
 	}
 
 	private showBack(): void {
@@ -263,6 +275,7 @@ export class ArrangementPanel {
 			this.grid.draw({ tracks: state.tracks, sections: state.sections, lanes: state.lanes }, this.gridTime());
 			this.sessionLoop();
 		}
+		this.showTake();
 	}
 
 	private gridTime() {
@@ -317,6 +330,13 @@ export class ArrangementPanel {
 			height: timeline ? this.pane.height : this.grid.root.clientHeight,
 		});
 	}
+}
+
+function launchesByColumn(lanes: Lane[], launches: ClipLaunchView[]): Map<number, ClipLaunchView> {
+	return new Map(launches.flatMap((launch) => {
+		const column = lanes.findIndex((lane) => lane.chain === launch.chain);
+		return column >= 0 ? [[column, launch] as const] : [];
+	}));
 }
 
 /** The filled cells of the Session grid: what each part plays in each scene, and its clips that no scene plays. */

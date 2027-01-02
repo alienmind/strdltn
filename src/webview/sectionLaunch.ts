@@ -7,7 +7,7 @@
 import { launchTarget, sectionAt, songBars, songSections } from '../shared/arrangement.ts';
 import { parseArrangement } from '../shared/controls.ts';
 import type { FromWebview } from '../shared/protocol';
-import { nextBoundary, songQuantize } from '../shared/quantize.ts';
+import { nextBoundary, type Quantize, songQuantize } from '../shared/quantize.ts';
 
 /** The members of upstream's pattern this file uses. The package ships no types. */
 interface Pat {
@@ -84,14 +84,14 @@ export class SectionLaunch {
 	 * there. The property `pattern` stays a getter, so an evaluation while the launch waits keeps it. `now`: the song has
 	 * just started for this scene, so it goes there at once.
 	 */
-	launch(section: number, now = false): void {
+	launch(section: number, now = false, quantize?: Quantize): void {
 		const scheduler = this.deps.scheduler();
 		if (!scheduler?.started) return;
 		if (this.deps.follows?.()) return this.deps.clearClips();
 		this.drop();
 		this.deps.clearClips();
 		const code = this.deps.code();
-		const at = nextBoundary(Number(scheduler.now()), Number(scheduler.lastEnd), songQuantize(code));
+		const at = nextBoundary(Number(scheduler.now()), Number(scheduler.lastEnd), quantize ?? songQuantize(code));
 		const to = launchTarget(songSections(parseArrangement(code).sections), section, at);
 		if (to === undefined) return;
 		if (now) {
@@ -104,6 +104,16 @@ export class SectionLaunch {
 		this.pending = { section, at, to };
 		this.watch(scheduler);
 		this.deps.post({ type: 'jump', state: 'queued', ...this.pending });
+	}
+
+	/**
+	 * The scene from its start at the next bar line, whatever the song's quantization, for a take that is recorded into it
+	 * (audioTakes.ts). The cycle it lands on and the scene's bars; undefined when the song does not play here.
+	 */
+	launchForTake(section: number): { at: number; bars: number } | undefined {
+		const scene = songSections(parseArrangement(this.deps.code()).sections)[section];
+		this.launch(section, false, '1bar');
+		return scene && this.pending && !this.pending.again ? { at: this.pending.at, bars: scene.cycles } : undefined;
 	}
 
 	/** A launch that waits is dropped. The scene that stays goes on staying. */

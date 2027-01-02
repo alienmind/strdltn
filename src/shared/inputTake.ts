@@ -19,6 +19,8 @@ export interface SoundInput {
 }
 
 export interface InputRecording {
+	/** What is in so far. The take goes on. */
+	soFar(): InputSound;
 	/** Ends the take once the sound up to `time`, on the clock of the audio context, is in. */
 	end(time: number): Promise<InputSound>;
 	/** Ends it and keeps nothing. */
@@ -60,6 +62,11 @@ export class TakeBlocks {
 		this.settle();
 	}
 
+	/** What is in now. */
+	get sound(): InputSound {
+		return { rate: this.rate, start: (this.first ?? 0) / this.rate, left: joinFrames(this.left), right: joinFrames(this.right) };
+	}
+
 	/** The take once the sound up to `time` is in, or its longest length is. */
 	until(time: number): Promise<InputSound> {
 		this.wanted = Math.ceil(time * this.rate);
@@ -78,7 +85,7 @@ export class TakeBlocks {
 	private settle(): void {
 		const reached = (this.first ?? -Infinity) + this.frames;
 		if (!this.done || (reached < this.wanted && !this.over)) return;
-		this.done({ rate: this.rate, start: (this.first ?? 0) / this.rate, left: joinFrames(this.left), right: joinFrames(this.right) });
+		this.done(this.sound);
 		this.done = undefined;
 	}
 }

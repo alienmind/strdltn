@@ -7,6 +7,8 @@ import { chooseInsertEdits, insideString } from '../shared/context';
 import { keepScenes, parseArrangement } from '../shared/controls';
 import { lineEdit } from '../shared/drop';
 import { AUDIO_FILE, placeSample, replaceBySample, sampleBars, type SampleClip, type SampleFile, sampleLine, sampleName, type SamplePlace, songCps, withSamplesListed } from '../shared/sampleClip';
+import { placeTake, takeName } from '../shared/takeClip';
+import type { RecordedTake } from './audioTakes';
 import { samplesFolderOf } from './pageResources';
 import { listed } from './workspace';
 
@@ -38,6 +40,21 @@ export class SampleDrops {
 	/** On an open clip editor: the clip plays the file from now on. */
 	onClip(song: Song, chain: number, clip: string | undefined, files: SampleFile[]): Promise<void> {
 		return this.write(song, files.slice(0, 1), (code, sample) => replaceBySample(code, chain, clip, sample));
+	}
+
+	/** A recorded take: a file of its own beside the other samples, and the clip that plays it. Its sound, or undefined when the song did not take it. */
+	async onTake(song: Song, { part, wav, seconds, bars }: RecordedTake, place: () => SamplePlace): Promise<string | undefined> {
+		await this.last;
+		const taken = new Set((await listed(await samplesFolderOf(song))).map(({ name }) => name.replace(AUDIO_FILE, '')));
+		const { file, key } = takeName(part, taken);
+		let put: string | undefined;
+		await this.write(song, [{ name: file, data: wav, seconds }], (code, { name }) => {
+			const result = placeTake(code, place(), { name, key, bars });
+			if ('refused' in result) return result;
+			put = name;
+			return { ...result, code: keepScenes(code, result.code) };
+		});
+		return put;
 	}
 
 	/** On the code: a line for each file, or its name inside a string. */

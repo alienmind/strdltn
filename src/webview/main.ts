@@ -3,7 +3,6 @@
 // or widget in a later @strudel release arrives with a version bump.
 import './page.css';
 import { Annotation, StateEffect, Transaction } from '@codemirror/state';
-import { gotoLine, openSearchPanel, selectNextOccurrence, selectSelectionMatches } from '@codemirror/search';
 import { EditorView } from '@codemirror/view';
 import * as strudelCodemirror from '@strudel/codemirror';
 import * as strudelCore from '@strudel/core';
@@ -28,6 +27,8 @@ import { initLimiter, setMasterLimiter, syncMasterLimiter } from './limiter';
 import { foldParts, partBlocksExtension } from './partFold';
 import { codeDrop } from './codeDrop';
 import { codeHand } from './codeHand';
+import { AudioTakes } from './audioTakes';
+import { runEditorAction } from './editorActions';
 import { LineActionsGutter } from './lineActionsGutter';
 import { readPlaces } from './songPanes';
 import { Viewport } from './viewport';
@@ -57,6 +58,7 @@ import { IdleAudio } from './idleAudio';
 import { SongMeters } from './songMeters';
 import { sampleUrls } from '../shared/sampleUrls';
 import { VisualBudget } from './visualBudget';
+import { masterTap } from './masterTap';
 import { Visuals } from './visuals';
 import { dockGroup, dockRow } from './dockRows';
 import { SongClock } from './songClock';
@@ -198,6 +200,8 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 		case 'render':
 			void take(message);
 			break;
+		case 'take':
+			return audioTakes.handle(message.ask);
 		case 'preview':
 			void preview(message.name, message.index, message.level);
 			break;
@@ -208,28 +212,11 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			if (sound.here) void pads.load(message);
 			break;
 		case 'insert':
-			insert(message);
-			break;
+			return insert(message);
 		case 'editorAction':
 			// VS Code resolves Ctrl+D of the Arrangement (a view, or this page's viewport) to select-next-match here too:
 			// the code would take the focus and the next Delete would remove the selected word.
-			if (mirror && mode === 'editor' && viewport().mode === 'strudel' && (document.hasFocus() || !message.action.startsWith('select'))) {
-				mirror.editor.focus();
-				// openSearchPanel adds the search extension when the editor has none: upstream
-				// leaves search() out of its setup.
-				const view = mirror.editor;
-				const ran =
-					message.action === 'find' || message.action === 'replace'
-						? openSearchPanel(view)
-						: message.action === 'gotoLine'
-							? gotoLine(view)
-							: message.action === 'selectNextMatch'
-								? selectNextOccurrence(view)
-								: selectSelectionMatches(view);
-				// The search panel holds the replace field too; Ctrl+H puts the cursor there.
-				if (message.action === 'replace') (view.dom.querySelector('.cm-search input[name=replace]') as HTMLInputElement | null)?.focus();
-				log('info', `editor action ${message.action}: ${ran ? 'ran' : 'did nothing'}`);
-			}
+			if (mirror && mode === 'editor' && viewport().mode === 'strudel' && (document.hasFocus() || !message.action.startsWith('select'))) log('info', runEditorAction(mirror.editor, message.action));
 			break;
 		case 'mappings':
 			return mappingsPopup.show(message.rows);
@@ -501,6 +488,7 @@ function transportChanged(started: boolean): void {
 		idleAudio.stopped();
 		songClock.stopped();
 		launches.drop();
+		audioTakes.stopped();
 		midiStopped();
 	} else {
 		syncMasterLimiter();
@@ -937,7 +925,7 @@ const visuals = new Visuals(strudelCore as unknown as ConstructorParameters<type
 const visualBudget = new VisualBudget({ context: () => strudelWebaudio.getAudioContext(), visuals, meters: songMeters, note: (line) => log('warn', line) });
 const idleAudio = new IdleAudio({
 	context: () => strudelWebaudio.getAudioContext(),
-	busy: () => playing() || songTakes.rendering || songTakes.recording || songPlugins.awake,
+	busy: () => playing() || songTakes.rendering || songTakes.recording || songPlugins.awake || audioTakes.on,
 	log: (level, message) => log(level, message),
 });
 
@@ -1038,6 +1026,18 @@ const launches = new Launches({
 	log: (message) => log('warn', message),
 	moved: () => postClock(),
 	follows: () => !sound.here,
+});
+
+/** Takes of a microphone into the song's scenes. */
+const audioTakes = new AudioTakes({
+	context: () => strudelWebaudio.getAudioContext(),
+	scheduler: () => mirror?.repl?.scheduler,
+	play,
+	withAudio,
+	sections: () => launches.sections,
+	output: masterTap,
+	post: (take) => post({ type: 'take', take }),
+	log,
 });
 
 /**

@@ -43,7 +43,7 @@ Click a picture to open the video on YouTube.
   with the usual keys.
 - **Edit a clip** in one window: piano roll, drum steps, the shape of a sample, or its code.
 - **Find sounds** in the Browser: samples, drum machines, synths, songs and snippets, with one search. Click to hear, drag to use.
-- **Use your own samples:** drop an audio file on a clip, the timeline or the code.
+- **Use your own samples:** drop an audio file on a clip, the timeline or the code, or import a whole pack, sorted into kicks, snares, hats and loops.
 - **Play with MIDI:** map knobs and record a keyboard. Launch clips from a Launchkey or a Push, which shows your song
   on its screen.
 - **Record** what you hear, render the song to WAV, MP3 or MIDI, and record knob moves as automation.

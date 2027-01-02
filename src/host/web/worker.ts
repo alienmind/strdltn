@@ -12,6 +12,8 @@ import { documents } from './documents';
 import { fileAction } from './fileActions';
 import { files } from './files';
 import type { OwnEntry } from './fileTree';
+import { GIT_COMMAND, type GitRequest } from './git/protocol';
+import { clones } from './git/clones';
 import { displayHeard, midiHeard } from './machine';
 import { cancelTask, say } from './notices';
 import type { FromShell } from './protocol';
@@ -36,6 +38,7 @@ function registerCommands(): void {
 		const song = window.active?.place && documents.at(window.active.place);
 		return song ? soundsNamed(song.text, await sampleNames(await samplesFolderOf(song))) : [];
 	});
+	actions.register(GIT_COMMAND, (request: GitRequest) => clones.answer(request));
 	actions.register('strdltn.web.api', async (name: string, ...args: unknown[]) => {
 		const call = (api as unknown as Record<string, unknown> | undefined)?.[name];
 		return typeof call === 'function' ? await call(...args) : call;

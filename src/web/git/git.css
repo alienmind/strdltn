@@ -1,0 +1,53 @@
+/* The pages of git (pages.ts), and the sign of a clone in the list of files. */
+@scope (:root) to (.view) {
+
+.git .box-body { gap: 8px; }
+.git h3 { margin: 10px 0 0; font-size: 13px; }
+.git-row { display: flex; align-items: center; gap: 10px; min-height: 34px; border-top: 1px solid var(--vscode-widget-border); }
+.git-row > .plain { flex: none; }
+.git-row > input, .git-check > input { flex: none; width: 16px; height: 16px; margin: 0; }
+.git-name {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 1px;
+	min-width: 0;
+	margin: 0;
+	padding: 5px 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	overflow-wrap: anywhere;
+}
+button.git-name { cursor: pointer; }
+button.git-name:hover { background: var(--vscode-list-hoverBackground); }
+.git-name > .detail { font-size: 11.5px; }
+.git-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.git-head { display: flex; flex-direction: column; gap: 8px; }
+.git-check { display: flex; align-items: center; gap: 8px; }
+.git-commit { display: flex; flex-direction: column; gap: 4px; }
+.git-commit > .field { resize: vertical; }
+.git-message { white-space: pre-wrap; }
+.git .plain:disabled { opacity: 0.5; cursor: default; }
+
+.git-diff { overflow-x: auto; font: 12.5px / 1.5 var(--vscode-editor-font-family); }
+.git-place { padding: 6px 0 2px; color: var(--vscode-descriptionForeground); }
+.git-line { min-width: max-content; padding: 0 6px; white-space: pre; }
+.git-line.added { background: color-mix(in srgb, var(--strdltn-green) 20%, transparent); }
+.git-line.removed { background: color-mix(in srgb, var(--strdltn-red) 20%, transparent); }
+
+.file-clone { flex: none; margin: 0 4px; padding: 0 6px; border: 0; border-radius: var(--strdltn-radius-sm); background: none; color: var(--vscode-descriptionForeground); font: inherit; font-size: 11.5px; cursor: pointer; }
+.file-clone:hover { background: var(--vscode-toolbar-hoverBackground); }
+:is(.file-clone.waits, .place-unpushed) { color: var(--strdltn-yellow); }
+
+@media (pointer: coarse) {
+	.git-row, .git .plain { min-height: 44px; }
+	.git-row > input, .git-check > input { width: 22px; height: 22px; }
+	.git-check, .file-clone { min-height: 38px; }
+	/* Below 16 px an iPhone zooms the page into the field. */
+	.git .field { font-size: 16px; }
+}
+
+}

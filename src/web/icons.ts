@@ -26,6 +26,7 @@ const OWN: Record<string, string> = {
 	export: svg('<path d="M8 10V2.500M5 5.200l3-2.7 3 2.700M2.5 9.500v4h11v-4"/>'),
 	check: svg('<path d="M3 8.5l3.300 3.300L13 4.800" stroke-width="1.6"/>'),
 	files: svg('<path d="M5.5 1.500h4.500l3 3v7H5.500z"/><path d="M10 1.500v3h3M5.5 4.500H3v10h7.500v-3"/>'),
+	branch: svg('<circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="5.5" r="1.5"/><path d="M4.5 5v6M11.5 7c0 3-7 1.500-7 4"/>'),
 	share: svg('<circle cx="4" cy="8" r="1.8"/><circle cx="12" cy="3.8" r="1.8"/><circle cx="12" cy="12.2" r="1.8"/><path d="M5.6 7.200l4.8-2.500M5.6 8.800l4.8 2.5"/>'),
 	'sign-out': svg('<path d="M9.5 2.500h-7v11h7M6.5 8h8M12 5.500L14.5 8 12 10.5"/>'),
 	loading: svg('<path d="M8 2a6 6 0 1 1-6 6"/>'),

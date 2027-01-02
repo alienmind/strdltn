@@ -15,9 +15,12 @@ export interface Song {
 
 export const sharedSong = (text: string): Song => ({ text, folder: SHARED });
 
+/** Back from the page where the user says which repositories the editor may use. */
+export const cameFromRelay = (): boolean => location.hash === '#git';
+
 /** The song of the address, which is then made short again: a reload shows the user's own files. */
 export function fromAddress(): { song?: Song; problem?: string } {
-	const link = location.hash || (sessionStorage.getItem(PENDING) ?? '');
+	const link = (cameFromRelay() ? '' : location.hash) || (sessionStorage.getItem(PENDING) ?? '');
 	sessionStorage.removeItem(PENDING);
 	if (location.hash) history.replaceState(history.state, '', location.pathname);
 	try {

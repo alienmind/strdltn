@@ -22,6 +22,8 @@ export class PlaceBar {
 	readonly root = el('div', 'place');
 	private readonly arrow: HTMLElement;
 	private drawn = '';
+	/** What there is to say about the file in front, behind its name. */
+	note: (path: string | undefined) => PlaceStep | undefined = () => undefined;
 
 	/** `files`: shows the list of the open files, behind the name of the one in front. */
 	constructor(
@@ -38,8 +40,10 @@ export class PlaceBar {
 		const over = this.back.over(small ? part : 'song');
 		const name = part === 'song' || !small ? view && VIEWS[view] : PARTS[part];
 		const top = over.length ? { run: () => closeFrom(over, 0) } : {};
+		const note = this.note(this.tabs.activeTab?.path);
 		const steps: PlaceStep[] = [
 			...(small ? [this.song()] : this.path()),
+			...(note ? [note] : []),
 			...(name ? [{ label: name, ...top }] : []),
 			// With the list open over it, a click on it closes the list.
 			...(parts?.label ? [{ label: parts.label, title: 'Choose the parts', className: 'place-parts', run: parts.choose, ...top }] : []),

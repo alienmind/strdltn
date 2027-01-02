@@ -7,6 +7,7 @@ import './page.css';
 import './neonKey.css';
 import './phone.css';
 import './pushSplit.css';
+import './git/git.css';
 import { closePages } from './dialog';
 import { el } from '../ui/dom';
 import { showMenuUnder } from '../ui/menu';
@@ -17,6 +18,7 @@ import { App } from './app/app';
 import type { DockView } from './dock';
 import { FilesView } from './filesView';
 import { Frame, type PageView } from './frame';
+import { startGit } from './git/start';
 import { Host } from './host';
 import { doubleTaps } from './doubleTap';
 import { undoKey } from './keys';
@@ -37,7 +39,7 @@ import { PushDisplay } from './pushDisplay';
 import { StatusBar } from './statusBar';
 import { Tabs } from './tabs';
 import { Views } from './views';
-import { fromAddress, fromLightEditor, sharedSong, taken } from './visit';
+import { cameFromRelay, fromAddress, fromLightEditor, sharedSong, taken } from './visit';
 import { VisualsPanel } from './visualsPanel';
 
 const BROWSER = 'strdltn.browser';
@@ -105,11 +107,13 @@ class WebEditor {
 		longPressMenus(part('shell'));
 		doubleTaps(part('shell'));
 		if (this.first === 'push') this.push.welcome();
+		const fromRelay = cameFromRelay();
 		const { song, problem } = fromAddress();
 		const light = fromLightEditor();
 		void countVisit(song?.text);
 		this.host.post({ type: 'start', base: new URL('.', document.baseURI).href, songs: [light, song].filter((one) => one !== undefined), ...(this.frame.small && !this.push.on ? { opensIn: 'session' as const } : {}) });
 		if (problem) void this.prompts.notice(problem, 'error');
+		this.host.on('ready', () => startGit({ host: this.host, prompts: this.prompts, files: this.files, phone: this.phone! }, fromRelay));
 		this.onlyOnce();
 	}
 

@@ -24,7 +24,7 @@ const vscode = (steps) => ({ build: ['scripts/build.mjs', '--test'], runs: [['sc
 const PARTS = {
 	...Object.fromEntries(Object.entries(STEP_PARTS).map(([name, steps]) => [name, vscode(steps)])),
 	'no-folder': vscode(),
-	web: { build: ['scripts/build-web.mjs'], runs: ['tool', 'phone', 'app', 'play'].map((page) => ['scripts/test-web.mjs', page]), env: {} },
+	web: { build: ['scripts/build-web.mjs'], runs: ['tool', 'phone', 'app', 'git', 'play'].map((page) => ['scripts/test-web.mjs', page]), env: {} },
 };
 
 function run(name) {

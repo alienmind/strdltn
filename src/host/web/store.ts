@@ -3,10 +3,17 @@
 const NAME = 'strdltn';
 export type StoreName = 'files' | 'values';
 
-const done = <T>(request: IDBRequest<T>) =>
+export const done = <T>(request: IDBRequest<T>) =>
 	new Promise<T>((resolve, reject) => {
 		request.onsuccess = () => resolve(request.result);
 		request.onerror = () => reject(request.error ?? new Error('the browser did not answer'));
+	});
+
+/** Once the browser has written all of it. */
+export const finished = (transaction: IDBTransaction) =>
+	new Promise<void>((resolve, reject) => {
+		transaction.oncomplete = () => resolve();
+		transaction.onabort = () => reject(transaction.error ?? new Error('the browser kept nothing'));
 	});
 
 export class Store {
@@ -39,10 +46,7 @@ export class Store {
 			if (value === undefined) store.delete(key);
 			else store.put(value, key);
 		}
-		return new Promise((resolve, reject) => {
-			transaction.oncomplete = () => resolve();
-			transaction.onabort = () => reject(transaction.error ?? new Error('the browser kept nothing'));
-		});
+		return finished(transaction);
 	}
 }
 

@@ -23,7 +23,7 @@ class FileSong implements Song {
 	private timer: ReturnType<typeof setTimeout> | undefined;
 	private now: string;
 	/** The file goes back with the line endings it came with. */
-	private readonly crlf: boolean;
+	private crlf: boolean;
 
 	constructor(
 		readonly place: Place,
@@ -68,6 +68,7 @@ class FileSong implements Song {
 
 	/** The file was written by somebody else. */
 	replace(text: string): void {
+		this.crlf = text.includes('\r\n');
 		if (lf(text) !== this.now) this.change([{ from: 0, to: this.now.length, insert: text }]);
 	}
 

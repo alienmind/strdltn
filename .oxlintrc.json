@@ -32,5 +32,5 @@
 			"rules": { "max-lines-per-function": "off", "max-lines": "off" }
 		}
 	],
-	"ignorePatterns": ["dist/**", "dist-web/**", "dist-play/**", "node_modules/**", ".strdltn/**", ".vscode-test/**", "src/test/workspace/**"]
+	"ignorePatterns": ["dist/**", "dist-web/**", "dist-play/**", "dist-relay/**", "node_modules/**", ".strdltn/**", ".vscode-test/**", "src/test/workspace/**"]
 }

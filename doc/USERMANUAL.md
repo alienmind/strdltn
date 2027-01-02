@@ -1143,6 +1143,22 @@ The first visit starts with a new track, one kick on every beat; the demos are i
 
 One tab at a time: a second tab of the page says that the first is open.
 
+**Your songs at GitHub.** A page whose server has a relay to GitHub shows a branch button in the title of **Files**; without one there is no such button.
+
+- **Sign in and clone.** The button leads to GitHub's sign-in, and then to a list of your repositories. Tick the ones this page may use and go back: each has
+  **Clone**, which makes it a folder in your files. The yes lasts 12 hours; after that one tap on **Choose repositories...** and your tick open it again.
+- **Commit.** The sign at the folder opens its page: the changed files with a tick each, the changed lines behind a file's name, a field for the
+  message, **Commit**. **Discard...** puts the ticked files back.
+- **Push and pull.** Commits go to GitHub by themselves, or with **Push now** when you take the tick from "Push commits by themselves". **Pull** gets what
+  is new there. "2 not pushed" beside the song's name says that commits are only on this device.
+- **Without a network** you commit as always. The commits go out once there is a network and the page is open.
+- **Changed here and at GitHub.** Different files are put together. When it is the same file, nothing is overwritten: your commits go to a branch of their own, and the
+  page says its name. Join the two with a pull request at GitHub.
+- **History** lists the commits, with what each changed. **Go back to this commit** makes your files what they were then; the later commits stay.
+- **Branches** lists them, changes to one and makes new ones.
+- **Take care:** a song is a program. While a repository is open for the page, a song you play can read it and add commits to it. Do not play songs of people you do not
+  trust meanwhile, or sign out first.
+
 **The layout.** On a computer or a tablet any view can be beside any other. Drag a view's name to a side of another view, or into its
 tabs: the blue area shows where it goes. Drag the line between two views to change their sizes. A double click on a name, or the button
 with the two arrows, gives the view the full window; Escape puts it back. The layout button at the left shows and closes views (the

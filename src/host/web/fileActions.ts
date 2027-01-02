@@ -3,6 +3,7 @@ import { unzipSync, zipSync } from 'fflate';
 import type { Place } from '../model/place';
 import { documents, songs } from './documents';
 import { files, ROOT } from './files';
+import { clones } from './git/clones';
 import { notices } from './notices';
 import { here } from './project';
 import type { FileAction, Upload } from './protocol';
@@ -47,10 +48,13 @@ async function rename(path: string): Promise<void> {
 async function remove(path: string): Promise<void> {
 	const place = at(path);
 	const isFolder = files.facts(place.path)?.folder;
-	const detail = `${isFolder ? 'Everything in the folder goes too. ' : ''}There is no trash here: download it first if you may want it back.`;
+	const unpushed = clones.unpushedBelow(place.path);
+	const lost = unpushed ? `${unpushed} ${unpushed === 1 ? 'commit is' : 'commits are'} not at GitHub yet and would be lost. ` : '';
+	const detail = `${lost}${isFolder ? 'Everything in the folder goes too. ' : ''}There is no trash here: download it first if you may want it back.`;
 	if (!(await notices.confirm({ text: `Delete ${place.name}?`, warning: true, detail }, 'Delete'))) return;
 	window.closeBelow(place);
 	await files.remove(place.path);
+	await clones.removed(place.path);
 }
 
 function download(name: string, data: Uint8Array): void {

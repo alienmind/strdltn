@@ -280,3 +280,16 @@ test('Push: a button held with pads of the Session edits their clips and starts 
 	hand([...device.hold(88, true), ...device.press(0, 0), ...device.press(0, 1), ...device.hold(88, false)]);
 	assert.deepEqual([calls, launched], [['remove 0/0', 'select 0/1', '0/0 to 0/1'], []]);
 });
+
+test('Push: with Repeat lit the buttons beside the pads are its rate, and a pad plays as before', () => {
+	const rates: number[] = [];
+	const { device, calls, flashes, hand } = onPush({ ...drumsOf(16), setGrid: (to) => void rates.push(to) });
+	hand(device.button(56));
+	assert.deepEqual([device.lights.get(43 - 3), device.lights.get(43)], [11, 123], 'a sixteenth is green');
+	hand(device.button(43));
+	assert.deepEqual([flashes, rates], [['Repeat: 1/32t'], []], 'the steps stay as long as they are');
+	hand(device.press(0, 7));
+	assert.deepEqual(calls.filter((call) => call.startsWith('hit')), ['hit bd']);
+	hand([...device.button(56), ...device.button(43)]);
+	assert.deepEqual(rates, [48], 'and with Repeat off they are for the steps again');
+});

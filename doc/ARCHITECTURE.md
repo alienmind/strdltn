@@ -5390,6 +5390,9 @@ edit evaluates the song. The take ends with the song, but only after the song wa
 **Velocity of a drum** (`stepVelocity.ts`) is a string of its own after the row's string, a number for each step: `"hh*4".velocity("1 .5 1 .25")`, in steps of 0.05. A row at full velocity has none, so the code of a song that never uses it does not change. A row with one is split out into
 the `stack(...)` like a row with a swing. `PadForce` decides the velocity of a pad: full while Accent is on, which it is at the start, else that of the hit or of the last of the 16 velocity pads. Steps under one half have a low light.
 
+**Repeat** (`padRepeat.ts`) has a timer of its own for each step of a held pad: the refresh of the lights comes too seldom for a 1/32. The next step is counted again from the clock of the song after every hit, so a late timer does not
+add up. While the song stands the steps count from the first pad that went down, in the tempo the song is written in. A pad in the mode of the clips does not repeat. Live also plays softer with less pressure; the pads send no pressure here, so a repeated hit is as hard as the first.
+
 **Quantize** (`quantizedRows.ts`, `quantizedNotes` in `noteSteps.ts`): a press under half a second with nothing else done moves the clip; with a pad held down in the meantime it is that sound or note alone. Hits on the grid stay as they are written. Live's Quantize Amount
 has no counterpart for drums: a step of the string is on its step or on another one.
 

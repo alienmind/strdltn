@@ -15,6 +15,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { KNOWN_FAILURES, runFailed } from './known-failures.mjs';
+import { dropScript } from './page-drop.mjs';
 import { downloadAndUnzipVSCode } from '@vscode/test-electron';
 
 const root = resolve(import.meta.dirname, '..');
@@ -362,7 +363,7 @@ async function runInputs(targets) {
 // first webview whose page has a visible element for the selector, maps its middle into the window and sends real
 // input there. Actions: { click, dx?, dy?, ctrl?, shift?, alt? }, { dblclick, dx?, dy? }, { rightclick },
 // { drag: up, dx?, hold?, fromX?, shift?, ctrl? } (pixels up and right, after `hold` ms, from `fromX` right of the middle), { wheel: dy, dx?, ctrl?, shift? }, { hover },
-// { key: 'Escape', ctrl?, shift? } (to the focus), { wait: ms }. The answer `<name>.gestured` holds where it pressed,
+// { key: 'Escape', ctrl?, shift? } (to the focus), { drop: files } (page-drop.mjs), { wait: ms }. The answer `<name>.gestured` holds where it pressed,
 // the element's text after, and `read`: for each element of `read.selector` (the gesture's selector by default; the
 // first one only unless `read.all`), its box, classes, text and the computed styles of `read.styles`.
 
@@ -457,7 +458,7 @@ async function runGestures(targets) {
 			answer(file.replace(/\.gesture$/, '.gestured'), { error: target ? 'the page is gone' : `no visible ${selector}` });
 			continue;
 		}
-		for (const action of actions) await gestureAction(workbench, found.x, found.y, action);
+		for (const action of actions) await ('drop' in action ? evaluate(found.session, dropScript(INNER, selector, nth, action.drop)) : gestureAction(workbench, found.x, found.y, action));
 		const after = await evaluate(found.session, `(() => { const d = ${INNER}; const e = d && d.querySelectorAll(${JSON.stringify(selector)})[${nth}]; return e ? e.textContent : null })()`);
 		const facts = await evaluate(found.session, readScript(selector, nth, read));
 		found.session.close();

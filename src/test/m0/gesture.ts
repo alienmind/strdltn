@@ -16,6 +16,7 @@ export type GestureAction =
 	| { hover: true }
 	| ({ key: string } & Mods)
 	| { type: string }
+	| { drop: { name: string; base64: string }[] }
 	| { wait: number };
 
 export interface ReadElement {

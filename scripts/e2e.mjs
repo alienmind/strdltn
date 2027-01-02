@@ -15,7 +15,7 @@ export const STEP_PARTS = {
 	rack: ['rack', 'rackMore', 'rackComponents', 'rackPictures', 'rackDevices'],
 	editing: ['typing', 'inlineScopes', 'handControls', 'editorFeatures', 'gesturesDevices', 'stepsRows', 'gesturesViews', 'browser'],
 	engine: ['transport', 'idle', 'audio', 'enginePage', 'nativeEditor', 'oneEngine', 'unsavedSong', 'hostContract'],
-	downloads: ['plugins', 'packs', 'firmware'],
+	downloads: ['plugins', 'packs', 'packImport', 'firmware'],
 	files: ['files', 'docShots'],
 };
 

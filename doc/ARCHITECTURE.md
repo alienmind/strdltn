@@ -5466,6 +5466,8 @@ to the clip of the hand: the card can be a moment behind the code, in VS Code mo
 
 **A finger on a step.** An empty step comes on at once; one that is there goes out when the finger leaves it within half a second and no encoder was turned (`StepHold`). Meanwhile the encoders are the step's (`SurfaceHeldStep`, `stepControls.ts`),
 written when the hand rests, and the screen shows them after 200 ms, so a tap does not make it blink.
+Nudge moves a note by quarters of a step, so a bar on sixteenths is written in 64 slots at most. A note up to a quarter of a step early still belongs to its step (`stepOf` in `noteSteps.ts`), but never over a bar line,
+because a note is written in the cycle it starts in. Drums have no Nudge: a row is a string of even steps. Mute with a step writes velocity 0, so the step stays in the string; the velocity from before is not kept. The encoder ends at 5%.
 
 **Held buttons.** `drumPads.ts` has the colors of the pads. Mute, Solo, Delete, Select and Duplicate with a pad of the Drum Rack are in `NoteHand`, with a pad of the Session in `ClipPads` and `surfaceSession.ts`, which writes the gestures of the
 Session's own keys. Duplicate is the clip in front once more only when it is let go with no pad pressed. Double writes the steps of drums twice. A melody of two equal halves is the same string as one half, so there it only shows twice the bars, and the string

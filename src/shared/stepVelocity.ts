@@ -11,8 +11,8 @@ const EPS = 1e-6;
 
 type Row = Pick<DrumRow, 'hits' | 'velocity' | 'rate'>;
 
-/** A velocity of 0 to 1 as it is written: in steps of 0.05, which a reader can take in, and never silent. */
-export const writtenVelocity = (velocity: number): number => Math.round(Math.max(STEP, Math.min(FULL, velocity)) / STEP) / (FULL / STEP);
+/** A velocity of 0 to 1 as it is written: in steps of 0.05, which a reader can take in. Only a step that is muted, at 0, is silent. */
+export const writtenVelocity = (velocity: number): number => velocity === 0 ? 0 : Math.round(Math.max(STEP, Math.min(FULL, velocity)) / STEP) / (FULL / STEP);
 
 export const velocityAt = ({ velocity }: Pick<DrumRow, 'velocity'>, step: number): number => velocity?.[step] ?? FULL;
 

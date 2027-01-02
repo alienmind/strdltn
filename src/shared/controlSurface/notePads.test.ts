@@ -6,7 +6,8 @@ import { keyLights, padNote, stepAt, stepLights, surfaceScale, type SurfaceSteps
 import type { ClipEdits, ClipPlace } from './clipPads.ts';
 import { drumLights } from './drumPads.ts';
 import { push } from './push.ts';
-import { noteStepControls, turnedNotes } from './stepControls.ts';
+import { noteSteps, noteVelocities } from './noteSteps.ts';
+import { mutedNotes, noteStepControls, turnedNotes } from './stepControls.ts';
 import { StepPages } from './stepPages.ts';
 import { SimulatedPush } from './simulator.ts';
 
@@ -279,7 +280,35 @@ test('a turn on a held step changes that note alone', () => {
 	const note = (start: number, pitch: number) => ({ start, length: 1 / 16, pitch, velocity: 1, chance: 1 });
 	const notes = turnedNotes([note(0, 60), note(0, 64), note(0.25, 60)], [{ pitch: 60, step: 4 }], 16, new Map([['length', 3], ['chance', 0.5]]));
 	assert.deepEqual(notes.map(({ length, chance }) => [length * 16, chance]), [[1, 1], [1, 1], [3, 0.5]]);
-	assert.deepEqual(noteStepControls('step', undefined, { rate: 16, room: 12 }, new Map()).map(({ text }) => text), ['1 step', '100%', '100%']);
+	assert.deepEqual(noteStepControls('step', undefined, { rate: 16, step: 4, room: 12 }, new Map()).map(({ text }) => text), ['1 step', '100%', '100%', '0%']);
+});
+
+test('a nudged note stays the note of its step, and none goes over a bar line', () => {
+	const note = (start: number) => ({ start, length: 1 / 16, pitch: 60, velocity: 1, chance: 1 });
+	const steps = [0, 4].map((step) => ({ pitch: 60, step }));
+	const early = turnedNotes([note(0), note(0.25)], steps, 16, new Map([['nudge', -0.25]]));
+	assert.deepEqual(early.map(({ start }) => start * 16), [0, 3.75]);
+	assert.deepEqual(noteSteps(early, 60, 1).flatMap((hit, step) => (hit ? [step] : [])), [0, 4]);
+	assert.deepEqual(turnedNotes(early, steps, 16, new Map([['nudge', 0.5]])).map(({ start }) => start * 16), [0.5, 4.5]);
+	assert.deepEqual(noteSteps([note(15.9 / 16)], 60, 2).indexOf(1), 15, 'not the first step of the next bar');
+	assert.equal(noteStepControls('step', early[1], { rate: 16, step: 4, room: 12 }, new Map()).at(-1)?.text, '-25%');
+	assert.equal(noteStepControls('step', early[0], { rate: 16, step: 0, room: 16 }, new Map()).at(-1)?.range.min, 0);
+});
+
+test('a muted note is there, silent and grey, and comes back', () => {
+	const notes = [{ start: 0.25, length: 1 / 16, pitch: 60, velocity: 0.6, chance: 1 }];
+	const silent = mutedNotes(notes, { pitch: 60, step: 4 }, 16);
+	assert.deepEqual([noteSteps(silent, 60, 1)[4], noteVelocities(silent, 60, 1)[4]], [1, 0]);
+	assert.equal(mutedNotes(silent, { pitch: 60, step: 4 }, 16)[0]?.velocity, 1);
+	const lights = stepLights({ sound: '60', hits: noteSteps(silent, 60, 1), velocity: noteVelocities(silent, 60, 1), rate: 16 }, '#ff0000', GRID, undefined);
+	assert.deepEqual(lights.find(({ target }) => target.kind === 'pad' && target.column === 4 && target.row === 0)?.color, { hex: '#808080' });
+});
+
+test('Push: Mute held with a step silences that step, and nothing with an empty one', () => {
+	const calls: string[] = [];
+	const { device, calls: others, hand } = onPush({ ...drumsOf(16), muteStep: ({ step }) => void calls.push(`mute ${step}`) });
+	hand([...device.hold(60, true), ...device.press(0, 0), ...device.press(1, 0), ...device.hold(60, false)]);
+	assert.deepEqual([calls, others], [['mute 0'], []]);
 });
 
 test('Push: a button held with pads of the Session edits their clips and starts none', () => {

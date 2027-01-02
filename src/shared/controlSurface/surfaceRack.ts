@@ -49,6 +49,8 @@ export interface SurfaceRack {
 	/** The steps of a note of `keys()` in the clip the hand is on, and one of them on or off. */
 	keySteps?(note: number): SurfaceSteps | undefined;
 	keyStep?(note: number, step: number, velocity: number): void;
+	/** A step silent, or heard again. It stays where it is. */
+	muteStep?(held: HeldStep): void;
 	/** The encoders are on a step while a finger is on it; undefined: on the device again. True: they were turned. */
 	holdStep?(held: readonly HeldStep[]): boolean;
 	/** How many steps of a cycle the pads show; the one that is set once more goes back to the row's own. */

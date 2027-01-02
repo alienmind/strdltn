@@ -723,7 +723,8 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
   press a pad again for the next value in it. Evenly spread it is written as an Euclid rhythm, `bd(5,16)`, else as steps you can change.
   On a melody **Layout** goes from the 64 notes to a grid of the clip, a row for each note and a column for each step, and then to 32 notes with the steps of the last one you played above them. Press a step to put the note there or take it out.
   While pads are steps, the buttons right of them set how long a step is, from 1/32 triplets at the top to quarters; the lit one again goes back. The steps follow the song until you pick a page with **Page** or the loop pads.
-  Keep a finger on a step and turn an encoder: **Velocity** and **Chance** for a drum, **Length**, **Velocity** and **Chance** for a note. With fingers on several steps all of them get it. The first step you put in a song that stands starts it.
+  Keep a finger on a step and turn an encoder: **Velocity** and **Chance** for a drum, **Length**, **Velocity**, **Chance** and **Nudge** for a note. Nudge starts the note up to a quarter of a step early or half a step late. With fingers on several steps all of them get it.
+  Hold **Mute** and press a step to silence it: its pad turns grey, and the same again brings it back at full velocity. The first step you put in a song that stands starts it.
   **Octave** moves the notes up and down. **Session** brings the clips back. **Undo** takes back the last change; with Shift it puts it back.
 - **Record on a Push.** **Record** starts the song if it stands, and while it is lit what you play goes into the clip, on top of what is there. Press it again and the clip plays on without recording; press it
   once more to add more. Each hit goes to the nearest sixteenth. The step that plays is red while it records.

@@ -5,10 +5,10 @@ import { settings, type Song } from '#host';
 import type { ArrangementStyle } from '../shared/arrangeCut';
 import { addedClip, clipOfPart, emptyClip, launchedCycle } from '../shared/controlSurface/clipButtons';
 import type { ClipButton, PlainButton } from '../shared/controlSurface/model';
-import { isAt, NOTE_STEPS, noteSteps, quantizedNotes, toggleNote } from '../shared/controlSurface/noteSteps';
+import { isAt, NOTE_STEPS, noteSteps, noteVelocities, quantizedNotes, toggleNote } from '../shared/controlSurface/noteSteps';
 import type { HeldStep } from '../shared/controlSurface/stepHold';
 import type { SurfaceSteps } from '../shared/controlSurface/notePads';
-import { noteStepControls, turnedNotes } from '../shared/controlSurface/stepControls';
+import { mutedNotes, noteStepControls, turnedNotes } from '../shared/controlSurface/stepControls';
 import type { RackView } from '../shared/devices';
 import { noteName, type RollNote } from '../shared/pianoroll';
 import { songParts } from '../shared/songParts';
@@ -173,7 +173,7 @@ export class SurfaceClips {
 		const { steps: read } = this.read;
 		if (read.has(pitch)) return read.get(pitch);
 		const notes = tab && this.p.clips.hand.notesAt(tab, pitch);
-		const steps = notes && { sound: `${pitch}`, hits: noteSteps(notes.notes, notes.pitch, notes.cycles, rate), rate, ...(spot ? { from: spot.from - spot.at } : {}) };
+		const steps = notes && { sound: `${pitch}`, hits: noteSteps(notes.notes, notes.pitch, notes.cycles, rate), velocity: noteVelocities(notes.notes, notes.pitch, notes.cycles, rate), rate, ...(spot ? { from: spot.from - spot.at } : {}) };
 		read.set(pitch, steps);
 		return steps;
 	}
@@ -192,8 +192,11 @@ export class SurfaceClips {
 		if (tab) void this.p.clips.hand.changeNotes(tab, pitch, change).then((problem) => problem && this.say(problem));
 	}
 
-	/** The note of a step under a finger, for the encoders. */
-	/** The encoders show the last one. */
+	muteNote(song: Song, part: HandPart, pitch: number, step: number, rate: number = NOTE_STEPS): void {
+		this.changeNotes(song, part, pitch, (notes, row) => mutedNotes(notes, { pitch: row, step }, rate));
+	}
+
+	/** The notes of the steps under fingers, for the encoders, which show the last one. */
 	heldNotes(song: Song, part: HandPart, held: readonly HeldStep[], rate: number = NOTE_STEPS): HeldPart | undefined {
 		const tab = this.p.clips.handTab(song, part.chain, this.spot(song, part));
 		const { step, note: pitch } = held.at(-1) ?? {};
@@ -203,7 +206,7 @@ export class SurfaceClips {
 			controls: (card, turned) => {
 				const now = this.p.clips.hand.notesAt(tab, pitch);
 				const note = now?.notes.find((one) => isAt(one, now.pitch, step, rate));
-				return noteStepControls(card, note, { rate, room: (now?.cycles ?? 1) * rate - step }, turned);
+				return noteStepControls(card, note, { rate, step, room: (now?.cycles ?? 1) * rate - step }, turned);
 			},
 			// The clip can be written in another octave: `row` is where `pitch` is in it.
 			write: (turned) => this.changeNotes(song, part, pitch, (notes, row) => turnedNotes(notes, held.map((one) => ({ step: one.step, pitch: row + (one.note ?? pitch) - pitch })), rate, turned)),

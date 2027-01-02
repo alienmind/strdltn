@@ -50,6 +50,8 @@ const SOFT = 0.5;
 const WHITE = '#ffffff';
 const GREEN = '#00ff00';
 const RED = '#ff0000';
+/** A step that is there and silent. */
+const MUTED = '#808080';
 
 /** The step that plays. */
 export const headColor = ({ recording }: Pick<SurfaceSteps, 'recording'>): string => (recording ? RED : GREEN);
@@ -113,7 +115,7 @@ export function gridLights(keys: SurfaceKeys, octave: number, grid: Grid, page: 
 		const step = page * inRow(steps.rate, grid.columns) + column;
 		if (step >= steps.hits.length) return undefined;
 		if (step === playing(steps, position)) return { hex: headColor(steps), ...(steps.hits[step] ? {} : { dim: true }) };
-		if (steps.hits[step]) return { hex: keys.color ?? WHITE };
+		if (steps.hits[step]) return hitColor(steps, step, keys.color ?? WHITE);
 		return isRoot(note, keys.scale) ? { hex: WHITE, dim: true } : undefined;
 	});
 }
@@ -128,6 +130,12 @@ export function stepAt(steps: SurfaceSteps, column: number, row: number, grid: G
 	return grid.rows > STEP_ROWS && row < grid.rows - STEP_ROWS && column < each && step < (steps.hits.length || NEW_STEPS) ? step : undefined;
 }
 
+/** The light of a step that is there: low in its color when it is soft. */
+function hitColor({ velocity }: SurfaceSteps, step: number, hex: string): LightColor {
+	const force = velocity?.[step] ?? 1;
+	return force === 0 ? { hex: MUTED } : { hex, ...(force < SOFT ? { dim: true } : {}) };
+}
+
 /** `position`: the cycle of the song, while it plays. */
 export function stepLights(steps: SurfaceSteps, color: string | undefined, grid: Grid, position: number | undefined, page = 0): Light[] {
 	const now = playing(steps, position);
@@ -135,8 +143,7 @@ export function stepLights(steps: SurfaceSteps, color: string | undefined, grid:
 		const step = stepAt(steps, column, row, grid, page);
 		if (step === undefined) return undefined;
 		if (step === now) return { hex: headColor(steps) };
-		// A soft step has a low light of its color.
-		return steps.hits[step] ? { hex: color ?? WHITE, ...((steps.velocity?.[step] ?? 1) < SOFT ? { dim: true } : {}) } : { hex: WHITE, dim: true };
+		return steps.hits[step] ? hitColor(steps, step, color ?? WHITE) : { hex: WHITE, dim: true };
 	});
 }
 

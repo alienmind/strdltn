@@ -379,6 +379,13 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		this.stepRate = this.stepRate === rate ? undefined : rate;
 	}
 
+	muteStep({ step, note }: HeldStep): void {
+		const [song, rack, steps] = [this.p.mixer.front(), this.rack, this.pads()?.steps];
+		if (!song || !rack) return;
+		if (note !== undefined) return this.clips.muteNote(song, rack, note, step, this.stepRate);
+		if (this.padRack && steps) this.drums.turnSteps(this.padRack, steps, [step], new Map([['velocity', steps.velocity?.[step] === 0 ? 1 : 0]]));
+	}
+
 	holdStep(held: readonly HeldStep[]): boolean {
 		const last = held.at(-1);
 		return this.held.set(held, last && (last.note === undefined ? this.drumSteps(held, last) : this.noteSteps(held)));

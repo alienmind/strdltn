@@ -6,13 +6,27 @@ import type { RollNote } from '../pianoroll.ts';
 export const NOTE_STEPS = 16;
 const EPS = 1e-6;
 
-/** The step of `rate` a cycle a note starts in. */
-const stepOf = ({ start }: RollNote, rate: number) => Math.floor(start * rate + EPS);
+/** How far before its step a note can start, in steps: as far as Nudge takes it. */
+export const EARLY = 0.25;
+
+/** The step of `rate` a cycle a note belongs to: the one it starts in, or the next one if it comes a little early. Not over a bar line, where its step would be in another bar. */
+function stepOf({ start }: RollNote, rate: number): number {
+	const own = Math.floor(start * rate + EPS);
+	const near = Math.floor(start * rate + EARLY + EPS);
+	return near % rate === 0 ? own : near;
+}
 
 /** 1 for each step a note of `pitch` starts in. */
 export function noteSteps(notes: readonly RollNote[], pitch: number, cycles: number, rate: number = NOTE_STEPS): number[] {
 	const starts = new Set(notes.filter((note) => note.pitch === pitch).map((note) => stepOf(note, rate)));
 	return Array.from({ length: cycles * rate }, (_, step) => (starts.has(step) ? 1 : 0));
+}
+
+/** How hard the note of each step is played: 0 for one that is muted, 1 where there is none. */
+export function noteVelocities(notes: readonly RollNote[], pitch: number, cycles: number, rate: number = NOTE_STEPS): number[] {
+	const velocities = new Array<number>(cycles * rate).fill(1);
+	for (const note of notes) if (note.pitch === pitch) velocities[stepOf(note, rate)] = note.velocity;
+	return velocities;
 }
 
 export const isAt = (note: RollNote, pitch: number, step: number, rate: number): boolean => note.pitch === pitch && stepOf(note, rate) === step;

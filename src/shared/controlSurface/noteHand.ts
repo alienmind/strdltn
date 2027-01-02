@@ -96,7 +96,7 @@ export class NoteHand {
 		const seen = this.drumSteps(pads);
 		const step = seen && this.stepUnder(seen, column, row);
 		const loop = seen && loopPadAt(column, row, this.grid);
-		if (seen && step !== undefined) this.pressStep(rack, seen.steps, { step }, pad);
+		if (seen && step !== undefined) this.pressStep(rack, seen.steps, { step }, pad, held);
 		else if (loop !== undefined && this.velocities) this.pressVelocity(rack, pads, loop, pad);
 		else if (seen && loop !== undefined && this.drumLayout === 'rhythm') this.pressRhythm(rack, seen.steps, loop);
 		else if (seen && loop !== undefined) this.pressLoop(rack, seen, loop, held.has('delete'));
@@ -108,8 +108,10 @@ export class NoteHand {
 		return stepAt(seen.steps, column, row, this.grid, this.pageOf(seen));
 	}
 
-	private pressStep(rack: SurfaceRack, { hits }: SurfaceSteps, held: HeldStep, { column, row, velocity }: PadPress): void {
-		this.holding.press(`${column}/${row}`, held, (hits[held.step] ?? 0) > 0, this.edits(rack, this.force.ofStep(velocity, this.velocities)));
+	private pressStep(rack: SurfaceRack, { hits }: SurfaceSteps, step: HeldStep, { column, row, velocity }: PadPress, held: ReadonlySet<HoldKey>): void {
+		const there = (hits[step.step] ?? 0) > 0;
+		if (held.has('mute')) return there ? rack.muteStep?.(step) : undefined;
+		this.holding.press(`${column}/${row}`, step, there, this.edits(rack, this.force.ofStep(velocity, this.velocities)));
 	}
 
 	private edits(rack: SurfaceRack, velocity = 1) {
@@ -128,11 +130,11 @@ export class NoteHand {
 			const note = rowNote(keys, this.octave, row, this.grid);
 			const steps = note === undefined ? undefined : rack.keySteps?.(note);
 			const step = this.pageOf(seen) * seen.size + column;
-			if (note !== undefined && steps && column < seen.size && step < steps.hits.length) this.pressStep(rack, steps, { step, note }, pad);
+			if (note !== undefined && steps && column < seen.size && step < steps.hits.length) this.pressStep(rack, steps, { step, note }, pad, held);
 			return;
 		}
 		const step = seen && this.stepUnder(seen, column, row);
-		if (seen && step !== undefined) return this.pressStep(rack, seen.steps, { step, ...(seen.note === undefined ? {} : { note: seen.note }) }, pad);
+		if (seen && step !== undefined) return this.pressStep(rack, seen.steps, { step, ...(seen.note === undefined ? {} : { note: seen.note }) }, pad, held);
 		if (seen && row < this.grid.rows / 2) return;
 		const note = padNote(keys, this.octave, column, row, this.grid);
 		if (note === undefined) return;

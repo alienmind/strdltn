@@ -50,8 +50,6 @@ const SOFT = 0.5;
 const WHITE = '#ffffff';
 const GREEN = '#00ff00';
 const RED = '#ff0000';
-/** A step that is there and silent. */
-const MUTED = '#808080';
 
 /** The step that plays. */
 export const headColor = ({ recording }: Pick<SurfaceSteps, 'recording'>): string => (recording ? RED : GREEN);
@@ -130,10 +128,10 @@ export function stepAt(steps: SurfaceSteps, column: number, row: number, grid: G
 	return grid.rows > STEP_ROWS && row < grid.rows - STEP_ROWS && column < each && step < (steps.hits.length || NEW_STEPS) ? step : undefined;
 }
 
-/** The light of a step that is there: low in its color when it is soft. */
+/** The light of a step that is there: low in its color when it is soft, white when it is silent. */
 function hitColor({ velocity }: SurfaceSteps, step: number, hex: string): LightColor {
 	const force = velocity?.[step] ?? 1;
-	return force === 0 ? { hex: MUTED } : { hex, ...(force < SOFT ? { dim: true } : {}) };
+	return force === 0 ? { hex: WHITE } : { hex, ...(force < SOFT ? { dim: true } : {}) };
 }
 
 /** `position`: the cycle of the song, while it plays. */

@@ -295,13 +295,13 @@ test('a nudged note stays the note of its step, and none goes over a bar line', 
 	assert.equal(noteStepControls('step', early[0], { rate: 16, step: 0, room: 16 }, new Map()).at(-1)?.range.min, 0);
 });
 
-test('a muted note is there, silent and grey, and comes back', () => {
+test('a muted note is there, silent and white, and comes back', () => {
 	const notes = [{ start: 0.25, length: 1 / 16, pitch: 60, velocity: 0.6, chance: 1 }];
 	const silent = mutedNotes(notes, { pitch: 60, step: 4 }, 16);
 	assert.deepEqual([noteSteps(silent, 60, 1)[4], noteVelocities(silent, 60, 1)[4]], [1, 0]);
 	assert.equal(mutedNotes(silent, { pitch: 60, step: 4 }, 16)[0]?.velocity, 1);
 	const lights = stepLights({ sound: '60', hits: noteSteps(silent, 60, 1), velocity: noteVelocities(silent, 60, 1), rate: 16 }, '#ff0000', GRID, undefined);
-	assert.deepEqual(lights.find(({ target }) => target.kind === 'pad' && target.column === 4 && target.row === 0)?.color, { hex: '#808080' });
+	assert.deepEqual(lights.find(({ target }) => target.kind === 'pad' && target.column === 4 && target.row === 0)?.color, { hex: '#ffffff' });
 });
 
 test('Push: Mute held with a step silences that step, and nothing with an empty one', () => {

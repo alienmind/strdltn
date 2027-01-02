@@ -253,7 +253,7 @@ function writeCycle(notes: { start: number; length: number; pitch: number; token
 			at = end;
 		}
 		for (; at < slots; at++) out.push('~');
-		noteParts.push(out.join(' '));
+		noteParts.push(slotText(out, slots));
 	}
 	return { notes: noteParts.join(', '), velocity: compactSlots(vTokens) };
 }
@@ -264,7 +264,16 @@ function compactSlots(tokens: string[]): string {
 	if (!used.length) return '~';
 	const step = used.reduce((g, i) => gcd(g, i), tokens.length);
 	const coarse = tokens.filter((_, i) => i % step === 0);
-	return coarse.join(' ');
+	return slotText(coarse, coarse.length);
+}
+
+/** A bar of more slots than this has its rests counted: one note a little off the grid needs 64 of them. */
+const FINE = 32;
+
+/** The slots as a string, on a fine grid with `~@11` for eleven rests in a row. */
+function slotText(out: readonly string[], slots: number): string {
+	if (slots <= FINE) return out.join(' ');
+	return out.join(' ').replace(/~( ~)+/g, (rests) => `~@${(rests.length + 1) / 2}`);
 }
 
 function number(x: number): string {

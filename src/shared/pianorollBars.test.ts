@@ -52,3 +52,16 @@ test('P6: upstream plays a note with ?0.25 in about three cycles of four', async
 	const c3 = events.filter((e) => e.endsWith(':c3')).length;
 	assert.ok(c3 > 120 && c3 < 180, `c3 played ${c3} times of 200`);
 });
+
+test('a note a quarter of a step off the sixteenths: the rests are counted, and it reads and plays as written', async () => {
+	const step = 1 / 16;
+	const notes = [0, 3.75, 8, 12].map((at, i): RollNote => ({ start: at * step, length: step, pitch: 36, velocity: i ? 1 : 0.5, chance: 1 }));
+	const { notes: text, velocity } = writeMelody(notes, 1, 'names', false);
+	assert.equal(text, 'c2@4 ~@11 c2@4 ~@13 c2@4 ~@12 c2@4 ~@12');
+	assert.equal(velocity, '0.5 ~@14 1 ~@16 1 ~@15 1 ~@15');
+	const read = readMelody(must(readClipSource(`$a: note("${text}").velocity("${velocity}")`, 0), 'the part'), 1);
+	assert.ok(!('error' in read));
+	assert.deepEqual(read.notes.map(({ start, velocity: force }) => [start / step, force]), [[0, 0.5], [3.75, 1], [8, 1], [12, 1]]);
+	const played = (await upstreamEvents(text)).map((event) => parseFloat(event) / step);
+	assert.deepEqual(played.sort((a, b) => a - b), [0, 3.75, 8, 12]);
+});

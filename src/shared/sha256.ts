@@ -43,5 +43,13 @@ export function sha256(bytes: Uint8Array): Uint8Array {
 	return new Uint8Array(out.buffer);
 }
 
+const hex = (bytes: Uint8Array): string => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+
 /** In hex, as catalogs write it. A text counts as UTF-8. */
-export const sha256Hex = (data: string | Uint8Array): string => Array.from(sha256(typeof data === 'string' ? new TextEncoder().encode(data) : data), (byte) => byte.toString(16).padStart(2, '0')).join('');
+export const sha256Hex = (data: string | Uint8Array): string => hex(sha256(typeof data === 'string' ? new TextEncoder().encode(data) : data));
+
+/** The same for many or large files: by the platform, which is some ten times faster. A page that came over plain http has no such thing. */
+export async function digestHex(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+	const subtle = (globalThis.crypto as Partial<Crypto> | undefined)?.subtle;
+	return subtle ? hex(new Uint8Array(await subtle.digest('SHA-256', bytes))) : sha256Hex(bytes);
+}

@@ -42,11 +42,12 @@ export function recentItems(items: readonly CatalogItem[], recent: readonly stri
 	});
 }
 
-/** The drum machines as buttons: the ones of the sounds added last, then the usual ones. */
+/** The drum machines as buttons: the ones of the sounds added last, the user's own kits, then the usual ones. */
 export function kitButtons(items: readonly CatalogItem[], recent: readonly CatalogItem[]): PickButton[] {
 	const kits = new Map<string, string>();
 	for (const item of items) if (item.category === 'drums' && item.group && item.groupLabel) kits.set(item.groupLabel, item.group);
-	const labels = [...recent.flatMap(({ category, groupLabel }) => (category === 'drums' && groupLabel ? [groupLabel] : [])), ...KITS];
+	const own = items.flatMap(({ category, groupLabel, place }) => (category === 'drums' && groupLabel && place === 'project' ? [groupLabel] : []));
+	const labels = [...recent.flatMap(({ category, groupLabel }) => (category === 'drums' && groupLabel ? [groupLabel] : [])), ...own, ...KITS];
 	return [...new Set(labels)].flatMap((label) => {
 		const group = kits.get(label);
 		return group ? [{ label, to: { category: 'drums' as const, group } }] : [];

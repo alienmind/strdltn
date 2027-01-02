@@ -32,7 +32,7 @@ const VIEWS: Record<SurfaceView, number> = { devices: 110, faders: 112 };
  * The buttons of Push 3 that Ableton's manual for Push 2 does not have; the numbers are those of DrivenByMoss, expected and
  * not seen on the device. Push 2 has two buttons for the one with the plus.
  */
-const BUTTONS: Record<PlainButton, number> = { add: 32, swap: 33, sets: 80, save: 82, undo: 119, notes: 50, session: 51, record: 86, layout: 31, scale: 58, length: 90, new: 87, capture: 65, double: 117, accent: 57, setup: 30, tempo: 3 };
+const BUTTONS: Record<PlainButton, number> = { add: 32, swap: 33, sets: 80, save: 82, undo: 119, notes: 50, session: 51, record: 86, layout: 31, scale: 58, length: 90, new: 87, capture: 65, double: 117, accent: 57, setup: 30, tempo: 3, lock: 83, repeat: 56 };
 const ADD_ON_PUSH_2 = [52, 53];
 const JOG = { turn: 70, press: 94, left: 93, right: 95, middle: 91 };
 const STEPS: Record<MoveDirection, { columns: number; rows: number }> = {
@@ -76,7 +76,8 @@ function readControl(controller: number, value: number): SurfaceAction | undefin
 	const held = nameOf(HOLDS, controller);
 	if (held) return { type: 'hold', key: held, on: value > 0 };
 	if (controller === BUTTONS.accent) return { type: 'accent', on: value > 0 };
-	if (!value) return undefined;
+	if (controller === BUTTONS.repeat) return { type: 'repeat', on: value > 0 };
+	if (!value) return controller === BUTTONS.notes || controller === BUTTONS.session ? { type: 'pads', mode: controller === BUTTONS.notes ? 'notes' : 'session', off: true } : undefined;
 	const row = TOP_SCENE - controller;
 	if (row >= 0 && row < SIZE) return { type: 'scene', row };
 	const lower = controller - FIRST_LOWER_BUTTON;
@@ -125,6 +126,8 @@ function readPlain(controller: number): SurfaceAction | undefined {
 			return { type: 'clip', what: 'capture' };
 		case BUTTONS.layout:
 			return { type: 'layout' };
+		case BUTTONS.lock:
+			return { type: 'lock' };
 		case BUTTONS.setup:
 			return { type: 'setup' };
 		case BUTTONS.tempo:

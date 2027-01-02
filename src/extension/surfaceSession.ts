@@ -1,6 +1,5 @@
 // The clips of the Session under the pads of a control surface with Delete, Duplicate or Select held. The gestures are those
 // of the Session's own keys (src/shared/sessionEdit.ts), written by the Arrangement as one edit.
-import { notices } from '#host';
 import type { ArrangementSection } from '../shared/controls';
 import type { ClipEdits, ClipPlace } from '../shared/controlSurface/clipPads';
 import type { BlockGesture } from '../shared/sessionBlock';
@@ -13,6 +12,7 @@ const SLOT = 'hand';
 export interface SessionEditsHost {
 	/** The part comes under the hand, on this clip when it has one of its own. */
 	select(column: number, clip: string | undefined): void;
+	say(text: string): void;
 }
 
 export class SurfaceSessionEdits implements ClipEdits {
@@ -65,6 +65,6 @@ export class SurfaceSessionEdits implements ClipEdits {
 	}
 
 	private say(text: string): void {
-		void notices.hint(`strdltn: ${text}`, 4000);
+		this.host.say(text);
 	}
 }

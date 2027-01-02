@@ -1,7 +1,7 @@
 // Sends pictures to the display of a Push 2 or a Push 3 over USB. The device is behind the few calls of WebUSB it needs,
 // so the same code runs on a page and on whatever gives those calls elsewhere. The numbers are from Ableton's "Push 2 MIDI
 // and Display Interface Manual"; a Push 3 has a product number of its own.
-import { FRAME_HEADER, screenFrame } from './draw.ts';
+import { FRAME_HEADER, ScreenPainter } from './draw.ts';
 import type { ScreenView } from './view.ts';
 
 export const PUSH_DISPLAYS = [
@@ -26,6 +26,7 @@ export interface DisplayDevice {
 export class PushScreen {
 	private readonly device: DisplayDevice;
 	private readonly failed: (error: Error) => void;
+	private readonly painter = new ScreenPainter();
 	private picture?: Uint8Array;
 	private timer?: ReturnType<typeof setTimeout>;
 	private sending = false;
@@ -47,7 +48,7 @@ export class PushScreen {
 	}
 
 	show(view: ScreenView): void {
-		this.picture = screenFrame(view);
+		this.picture = this.painter.frame(view);
 		void this.send();
 	}
 

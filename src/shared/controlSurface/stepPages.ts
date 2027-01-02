@@ -6,6 +6,9 @@ import { NEW_STEPS } from './loopPads.ts';
 /** Steps of a cycle, one for each button beside a row of pads from the top: 1/32 triplets down to quarters. */
 export const STEP_RATES = [48, 32, 24, 16, 12, 8, 6, 4];
 
+/** The length of a step as it is printed beside the pads: `1/16`, or `1/16t` for its triplet. */
+export const stepName = (rate: number): string => (rate % 3 ? `1/${rate}` : `1/${(rate * 2) / 3}t`);
+
 /** Steps in a row of pads. Triplets leave the last two dark, so a beat starts in the same column in each row. */
 export const inRow = (rate: number, columns: number): number => (rate % 3 === 0 ? Math.min(6, columns) : columns);
 

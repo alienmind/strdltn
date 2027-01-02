@@ -7,17 +7,20 @@ import type { SurfaceRack } from './controller.ts';
 import { DOUBLE_TAP, loopPadAt, loopSteps, loopTap } from './loopPads.ts';
 import type { HoldKey } from './model.ts';
 import { everyPad, gridLights, keyLights, loopLights, padNote, pageSize, rowNote, stepAt, stepLights, type SurfaceKeys, type SurfaceSteps } from './notePads.ts';
+import { noteName } from '../pianoroll.ts';
 import type { Light } from './sessionPads.ts';
 import { type HeldStep, StepHold } from './stepHold.ts';
 import { PadForce } from './padForce.ts';
+import type { PadRepeat } from './padRepeat.ts';
 import { inRow, STEP_RATES, StepPages } from './stepPages.ts';
 
 /** How long the pad of a Drum Rack is lit after a hit, in seconds. */
 const HIT = 0.12;
 const OCTAVES = 3;
 
-const DRUM_LAYOUTS = ['steps', 'velocities', 'pads'] as const;
-const KEY_LAYOUTS = ['notes', 'grid', 'steps'] as const;
+/** The layouts in their order, as the display names them. */
+const DRUM_LAYOUTS = { steps: 'Loop Selector', velocities: '16 Velocities', pads: '64 Pads' } as const;
+const KEY_LAYOUTS = { notes: '64 Notes', grid: 'Melodic Sequencer', steps: 'Sequencer and 32 Notes' } as const;
 
 interface Grid {
 	columns: number;
@@ -59,21 +62,23 @@ export class NoteHand {
 	private readonly pages = new StepPages();
 	private readonly holding: StepHold;
 	readonly force: PadForce;
+	readonly repeat: PadRepeat;
 	/** The Accent of the other layouts, while the velocities are out. */
 	private accentBefore = true;
-	private drumLayout: (typeof DRUM_LAYOUTS)[number] = 'steps';
-	private keyLayout: (typeof KEY_LAYOUTS)[number] = 'notes';
+	private drumLayout: keyof typeof DRUM_LAYOUTS = 'steps';
+	private keyLayout: keyof typeof KEY_LAYOUTS = 'notes';
 	private of: 'drums' | 'keys' = 'drums';
 	/** The cycle of the song when the lights were asked for last. */
 	private position?: number | undefined;
 	private readonly grid: Grid;
 	private readonly now: () => number;
 
-	constructor(grid: Grid, now: () => number) {
+	constructor(grid: Grid, now: () => number, repeat: PadRepeat) {
 		this.grid = grid;
 		this.now = now;
 		this.holding = new StepHold(now);
 		this.force = new PadForce(now);
+		this.repeat = repeat;
 	}
 
 	/** True: the pad was this hand's. `held`: the buttons that are down with it. */
@@ -90,7 +95,7 @@ export class NoteHand {
 		const step = seen && this.stepUnder(seen, column, row);
 		const loop = seen && loopPadAt(column, row, this.grid);
 		if (seen && step !== undefined) this.pressStep(rack, seen.steps, { step }, pad);
-		else if (loop !== undefined && this.velocities) this.pressVelocity(rack, pads, loop);
+		else if (loop !== undefined && this.velocities) this.pressVelocity(rack, pads, loop, pad);
 		else if (seen && loop !== undefined) this.pressLoop(rack, seen, loop, held.has('delete'));
 		else this.pressDrum(rack, pads, pad, held);
 		return true;
@@ -132,8 +137,14 @@ export class NoteHand {
 		this.note = note;
 		// With Select the note is picked and not heard.
 		if (held.has('select')) return;
-		this.down.set(`${column}/${row}`, note);
-		rack.key?.(note, true, this.force.of(pad.velocity));
+		const place = `${column}/${row}`;
+		const velocity = this.force.of(pad.velocity);
+		this.repeat.press(place, () => {
+			// The note before ends where the next one starts.
+			if (this.down.has(place)) rack.key?.(note, false);
+			this.down.set(place, note);
+			rack.key?.(note, true, velocity);
+		});
 	}
 
 	/** The steps over the keys, or those of the lowest row of a grid: all its rows are as long. */
@@ -171,9 +182,9 @@ export class NoteHand {
 	}
 
 	/** One of the 16 velocities: the sound in hand that hard, and the next steps too. */
-	private pressVelocity(rack: SurfaceRack, { steps }: SurfacePads, pad: number): void {
+	private pressVelocity(rack: SurfaceRack, { steps }: SurfacePads, pad: number, { column, row }: PadPress): void {
 		const velocity = this.force.pick(upwards(pad));
-		if (steps) rack.hit(steps.sound, velocity);
+		if (steps) this.repeat.press(`${column}/${row}`, () => rack.hit(steps.sound, velocity));
 	}
 
 	/** A pad of the Drum Rack: played, or what the button held with it does to its sound. */
@@ -188,8 +199,11 @@ export class NoteHand {
 		if (held.has('duplicate')) return this.copy(rack, pad.sound);
 		if (held.has('select')) rack.choosePad?.(pad.sound);
 		else {
-			rack.hit(pad.sound, this.force.of(velocity));
-			this.hits.set(at, this.now());
+			const force = this.force.of(velocity);
+			this.repeat.press(`${column}/${row}`, () => {
+				rack.hit(pad.sound, force);
+				this.hits.set(at, this.now());
+			});
 		}
 		// As in Live, the pad that was played is the one to edit.
 		rack.pickPad(pad.sound);
@@ -208,6 +222,7 @@ export class NoteHand {
 
 	release(rack: SurfaceRack | undefined, column: number, row: number): void {
 		const pad = `${column}/${row}`;
+		this.repeat.release(pad);
 		if (rack) this.holding.release(pad, this.edits(rack));
 		const loop = loopPadAt(column, row, this.grid);
 		if (loop !== undefined) this.loop.delete(loop);
@@ -272,6 +287,19 @@ export class NoteHand {
 		this.force.accent = false;
 	}
 
+	get layoutName(): string {
+		return this.of === 'keys' ? KEY_LAYOUTS[this.keyLayout] : DRUM_LAYOUTS[this.drumLayout];
+	}
+
+	/** The notes on the pads, from the lowest to the highest. */
+	range(rack: SurfaceRack): string | undefined {
+		const keys = rack.keys?.();
+		if (!keys) return undefined;
+		const top = this.keySteps(rack, keys) ? this.grid.rows / 2 : 0;
+		const [low, high] = this.keyLayout === 'grid' ? [this.grid.rows - 1, 0].map((row) => rowNote(keys, this.octave, row, this.grid)) : [padNote(keys, this.octave, 0, this.grid.rows - 1, this.grid), padNote(keys, this.octave, this.grid.columns - 1, top, this.grid)];
+		return low === undefined || high === undefined ? undefined : `Play ${noteName(low).toUpperCase()} to ${noteName(high).toUpperCase()}`;
+	}
+
 	/** The pads in front are in another layout than their first. */
 	get changed(): boolean {
 		return this.of === 'keys' ? this.keyLayout !== 'notes' : this.drumLayout !== 'steps';
@@ -318,4 +346,7 @@ export class NoteHand {
 /** A pad at the bottom right counted from its bottom row, as the velocities go: the loop counts from the top. */
 const upwards = (pad: number): number => (3 - Math.floor(pad / 4)) * 4 + (pad % 4);
 
-const after = <Layout>(all: readonly Layout[], now: Layout): Layout => all[(all.indexOf(now) + 1) % all.length] ?? now;
+function after<Layout extends string>(layouts: Record<Layout, string>, now: Layout): Layout {
+	const all = Object.keys(layouts) as Layout[];
+	return all[(all.indexOf(now) + 1) % all.length] ?? now;
+}

@@ -10,7 +10,7 @@ import { drumPadAt, surfacePads, type SurfacePads } from './drumPads.ts';
 import { LAUNCHKEY_MK3 } from './launchkey.ts';
 import type { SurfaceProfile } from './model.ts';
 import { push } from './push.ts';
-import { screenFrame } from './screen/draw.ts';
+import { ScreenPainter } from './screen/draw.ts';
 import { devicePage } from './screen/view.ts';
 import { SimulatedLaunchkey, SimulatedPush, type SimulatedSurface } from './simulator.ts';
 import { ViewFront } from './viewFront.ts';
@@ -311,7 +311,7 @@ test('the screen names the Drum Rack with its pad, and says how a silent one get
 	assert.ok(page.kind === 'page');
 	assert.deepEqual([page.lower[0]?.text, page.names[0]?.text, page.title], ['drums', 'Drum Rack: rim', undefined]);
 	assert.match(page.hint ?? '', /^rim does not play/);
-	assert.equal(screenFrame(page).length, 160 * 2048);
+	assert.equal(new ScreenPainter().frame(page).length, 160 * 2048);
 });
 
 test('Push: a button under the screen selects its part, with Stop Clip it stops it', () => {
@@ -385,7 +385,7 @@ test('the screen names the parts under the devices, also under an open one', () 
 	rack.open(true);
 	assert.deepEqual(page().lower.slice(0, 3).map((name) => name?.text), ['bass', 'hats', undefined]);
 	assert.ok(page().names.length > 1);
-	assert.equal(screenFrame(page()).length, 160 * 2048);
+	assert.equal(new ScreenPainter().frame(page()).length, 160 * 2048);
 });
 
 test('the frame goes to the part whose devices show, no further than it has to', () => {

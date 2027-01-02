@@ -64,7 +64,7 @@ export function rowControls(drums: DrumPart, sound: string, live: LiveValue): De
 	return [
 		control('length', 'Length', row.hits.length, steps, { min: 1, max: MAX_LENGTH, step: 1 }, String, silent),
 		control('rate', 'Rate', rowRate(row, steps), steps, list(rates), String, silent),
-		control('dir', 'Direction', ROW_DIRS.indexOf(rowDir(row)), 0, { min: 0, max: ROW_DIRS.length - 1, step: 1 }, (at) => ROW_DIRS[at]?.name ?? '', silent),
+		{ ...control('dir', 'Direction', ROW_DIRS.indexOf(rowDir(row)), 0, { min: 0, max: ROW_DIRS.length - 1, step: 1 }, (at) => ROW_DIRS[at]?.name ?? '', silent), options: ROW_DIRS.map(({ name }) => name) },
 		control('swing', 'Swing', swing, 0, list(SWINGS), (by) => (by ? `${Math.round(by * 100)}%` : 'Off'), silent),
 		control('k', 'Hits', ring.k, ring.k, { min: 0, max: n, step: 1 }, String),
 		control('n', 'Over', ring.n, ring.n, list(divisors(row.hits.length)), String, silent ?? uneven),

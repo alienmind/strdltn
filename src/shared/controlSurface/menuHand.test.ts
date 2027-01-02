@@ -6,7 +6,7 @@ import { SurfaceController, type SurfaceHost } from './controller.ts';
 import { type MenuEntry, SurfaceMenu } from './menu.ts';
 import { MenuHand } from './menuHand.ts';
 import { push } from './push.ts';
-import { screenFrame } from './screen/draw.ts';
+import { ScreenPainter } from './screen/draw.ts';
 import { menuPage } from './screen/menuPage.ts';
 import { SimulatedPush } from './simulator.ts';
 
@@ -159,7 +159,8 @@ test('the screen shows the path, the entries over their buttons and the marked o
 	assert.ok(view.kind === 'page');
 	assert.deepEqual([view.title, view.lower.map((name) => name?.text), view.big?.title], ['Add > letters', ['i', 'j', 'k', 'l', undefined, undefined, undefined, undefined], 'i']);
 	assert.deepEqual(view.more, { left: true, right: false });
-	assert.notDeepEqual(screenFrame(view), screenFrame({ ...view, big: { title: 'other', line: '' } }));
+	const painter = new ScreenPainter();
+	assert.notDeepEqual(painter.frame(view), painter.frame({ ...view, big: { title: 'other', line: '' } }));
 });
 
 test('Swap on a pad lists the samples of its drum, and an installed firmware is an instrument', () => {

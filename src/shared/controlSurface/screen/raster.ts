@@ -8,7 +8,7 @@ type Rgb = readonly [number, number, number];
 
 const colors = new Map<string, Rgb>();
 
-function rgb(hex: string): Rgb {
+export function rgb(hex: string): Rgb {
 	let color = colors.get(hex);
 	if (!color) {
 		const value = Number.parseInt(hex.slice(1), 16);

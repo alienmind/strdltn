@@ -2,15 +2,16 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type GivenFile, isPackPath, MAX_FILE, packName, packNameProblem, planImport, sameSizes, sortFiles, withoutTopFolder } from './packImport.ts';
 
+const plays = (path: string) => !path.endsWith('.aif');
 const file = (path: string, size = 100): GivenFile => ({ path, size });
-const sounds = (...paths: string[]) => sortFiles(paths.map((path) => file(path)), false).sounds;
+const sounds = (...paths: string[]) => sortFiles(paths.map((path) => file(path)), plays).sounds;
 const plan = (given: ReturnType<typeof sounds>, there: Parameters<typeof planImport>[2] = [], hashes = new Map<GivenFile, string>()) => planImport('kit', given, there, hashes);
 
 test('the sounds are sorted, and the rest is counted', () => {
-	const sorting = sortFiles([file('Kick 10.wav'), file('Kick 2.wav'), file('odd one.wav'), file('cover.jpg'), file('hat.aif'), file('._Kick 2.wav'), file('__MACOSX/a.wav'), file('.hidden/a.wav'), file('empty.wav', 0), file('long.wav', MAX_FILE + 1)], false);
+	const sorting = sortFiles([file('Kick 10.wav'), file('Kick 2.wav'), file('odd one.wav'), file('cover.jpg'), file('hat.aif'), file('._Kick 2.wav'), file('__MACOSX/a.wav'), file('.hidden/a.wav'), file('empty.wav', 0), file('long.wav', MAX_FILE + 1)], plays);
 	assert.deepEqual(sorting.sounds.map(({ file: { path }, category, verdict }) => [path, category, verdict?.by]), [['Kick 2.wav', 'bd', 'name'], ['Kick 10.wav', 'bd', 'name'], ['odd one.wav', 'misc', undefined]]);
 	assert.deepEqual([sorting.others, sorting.unplayable, sorting.wrongSize], [1, 1, 2]);
-	assert.equal(sortFiles([file('hat.aif')], true).sounds.length, 1);
+	assert.equal(sortFiles([file('hat.aif')], () => true).sounds.length, 1);
 });
 
 test('the one folder around everything is the name of the pack', () => {
@@ -52,7 +53,7 @@ test('a new file comes after the ones there, so no variation of a song moves', (
 });
 
 test('the same bytes are written once, also when they are in another category', () => {
-	const given = sortFiles([file('Kick 1.wav', 10), file('copy/Kick 1.wav', 10), file('Snare.wav', 20), file('Clap.wav', 30)], false).sounds;
+	const given = sortFiles([file('Kick 1.wav', 10), file('copy/Kick 1.wav', 10), file('Snare.wav', 20), file('Clap.wav', 30)], plays).sounds;
 	const there = [{ path: 'kit_fx/0000_s.wav', size: 20, hash: 'snare' }];
 	const compared = sameSizes(given, there);
 	assert.deepEqual(compared.map(({ file: { path } }) => path), ['copy/Kick 1.wav', 'Kick 1.wav', 'Snare.wav']);

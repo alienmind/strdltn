@@ -292,6 +292,10 @@
 				"icon": "$(search)"
 			},
 			{
+				"command": "strdltn.importPack",
+				"title": "strdltn: Import a sample pack..."
+			},
+			{
 				"command": "strdltn.midi.toggleDebug",
 				"title": "strdltn: Show MIDI messages in the Output (on or off)"
 			},

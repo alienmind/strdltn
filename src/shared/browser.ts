@@ -2,6 +2,7 @@
 import type { CatalogItem, CategoryId, PlaceId, SavedSearch, UserIndex } from './catalog.ts';
 import type { FromControls } from './controls.ts';
 import type { GalleryTab } from './gallery.ts';
+import type { FromPackImport, ToPackImport } from './packMessages.ts';
 import type { PreviewPlan } from './preview.ts';
 
 /**
@@ -26,6 +27,7 @@ export interface BrowserFilterState {
 export const BROWSER_VIEW = 'strdltn.browser';
 
 export type ToBrowser =
+	| ToPackImport
 	| { type: 'init'; items: CatalogItem[]; user: UserIndex; preview: boolean; previewLevel: number; filter: BrowserFilterState; flashEnabled?: boolean; /** The files live in the page: they are downloaded, not shown in a folder. */ downloads?: boolean }
 	/** `keeps`: sounds can be kept for a time without a network. */
 	| { type: 'items'; items: CatalogItem[]; keeps?: boolean }
@@ -66,6 +68,7 @@ export type FromBrowser =
 	| { type: 'ready' }
 	/** Play, Stop or BPM of Music Controls. */
 	| FromControls
+	| FromPackImport
 	/** `index` picks a numbered variation of a sound. */
 	| { type: 'play'; id: string; index?: number }
 	| { type: 'insert'; id: string; index?: number }

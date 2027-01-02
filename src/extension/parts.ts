@@ -57,6 +57,7 @@ import type { StripHost } from './strip';
 import type { Mount } from './surface';
 import type { SurfaceDevices } from './surfaceDevices';
 import type { GuidedTour } from './tour';
+import type { PackImport } from './packImport';
 import type { PadTaps } from './padTaps';
 import type { SharedRack } from './sharedRack';
 import type { Transport } from './transport';
@@ -74,6 +75,8 @@ export interface Parts {
 	identity: string;
 	sessions: SongSessions;
 	sampleDrops: SampleDrops;
+	/** Writes a sample pack the Browser's page imports. */
+	packImport: PackImport;
 	/** The audio thread of a playing engine at real-time priority (strdltn.engine.highPriority). */
 	audioThread: AudioThread;
 	/** The master plugins of the open songs, the installed ones, and their windows. */

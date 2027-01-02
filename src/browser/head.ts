@@ -95,7 +95,7 @@ export class Head {
 	}
 
 	private menuButton(): HTMLElement {
-		const more = button('more', 'More: listen on click, save this search, gallery, repositories, manual', () => showMenuUnder(more.getBoundingClientRect(), pageMenu(this.app, this.hooks.saveSearch), 'end'), 'icon-button page-more');
+		const more = button('more', 'More: listen on click, save this search, import a sample pack, gallery, repositories, manual', () => showMenuUnder(more.getBoundingClientRect(), pageMenu(this.app, this.hooks.saveSearch), 'end'), 'icon-button page-more');
 		more.setAttribute('aria-haspopup', 'menu');
 		return more;
 	}
@@ -118,6 +118,7 @@ export class Head {
 		// In a place with places in it, each row has its own count.
 		if (!places) parts.push(el('span', 'count', String(found.items.length)));
 		if (filter.category === 'songs') parts.push(button('add', `New track${filter.group && filter.group !== '.' ? ` in ${filter.group}` : ''}, with a starter beat`, () => this.app.post({ type: 'newTrack', group: filter.group })));
+		if (filter.category === 'samples' || filter.category === 'drums') parts.push(button('add', 'Import a sample pack from your computer...', () => this.app.importPack()));
 		if (filter.category === 'webclap') parts.push(button('add', 'Add a WebCLAP plugin from a file or an address...', () => this.app.post({ type: 'addPlugin' })));
 		return parts;
 	}

@@ -44,8 +44,13 @@ export function takeAudioDrop(target: HTMLElement, take: (samples: SampleFile[])
 	);
 }
 
-/** Lets files be dropped on `target`: `over` shows where they would land (undefined: nowhere, or the drag left), `drop` takes them. */
+/** Lets audio files be dropped on `target`. */
 export function takeAudioDrops<Place>(target: HTMLElement, at: (event: DragEvent) => Place, over: (place: Place | undefined) => void, drop: (place: Place, files: File[]) => void): void {
+	takeFileDrops(target, at, over, (place, event) => drop(place, droppedAudio(event)));
+}
+
+/** Lets files be dropped on `target`: `over` shows where they would land (undefined: nowhere, or the drag left), `drop` takes them from the event, before it waits for anything. */
+export function takeFileDrops<Place>(target: HTMLElement, at: (event: DragEvent) => Place, over: (place: Place | undefined) => void, drop: (place: Place, event: DragEvent) => void): void {
 	target.addEventListener('dragover', (event) => {
 		if (!dragsFiles(event)) return;
 		event.preventDefault();
@@ -60,6 +65,6 @@ export function takeAudioDrops<Place>(target: HTMLElement, at: (event: DragEvent
 		event.preventDefault();
 		event.stopPropagation();
 		over(undefined);
-		drop(at(event), droppedAudio(event));
+		drop(at(event), event);
 	});
 }

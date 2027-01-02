@@ -20,6 +20,8 @@ export interface App {
 	/** Draws what the model says again; the list stays where it is. */
 	draw(): void;
 	focusSearch(): void;
+	/** Opens the import of a sample pack, which asks for the files. */
+	importPack(): void;
 	/** The menu of a row, at the pointer or under its button. */
 	menu(row: Row, at: { clientX: number; clientY: number }): void;
 }

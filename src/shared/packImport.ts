@@ -25,7 +25,7 @@ export interface SortedFile<File extends GivenFile = GivenFile> {
 
 export interface Sorting<File extends GivenFile = GivenFile> {
 	sounds: SortedFile<File>[];
-	/** Sounds this browser cannot play (AIFF in Chrome). */
+	/** Sounds this browser cannot play, such as AIFF in Chrome. */
 	unplayable: number;
 	/** Files over `MAX_FILE` or without a byte. */
 	wrongSize: number;
@@ -35,18 +35,17 @@ export interface Sorting<File extends GivenFile = GivenFile> {
 
 /** A sound larger than this is no sound of a pack, and would be read into the memory in one piece. */
 export const MAX_FILE = 200 * 2 ** 20;
-const AIFF = /\.aiff?$/i;
 /** What macOS adds to a zip or a disk of another system: `._kick.wav` has the name of a sound and is none. */
 const HIDDEN = /(^|\/)(\.|__MACOSX\/)/;
 
 const byPath = (a: GivenFile, b: GivenFile) => a.path.localeCompare(b.path, 'en', { numeric: true });
 
-export function sortFiles<File extends GivenFile>(files: readonly File[], playsAiff: boolean): Sorting<File> {
+export function sortFiles<File extends GivenFile>(files: readonly File[], plays: (path: string) => boolean): Sorting<File> {
 	const sorting: Sorting<File> = { sounds: [], unplayable: 0, wrongSize: 0, others: 0 };
 	for (const file of [...files].sort(byPath)) {
 		if (HIDDEN.test(file.path)) continue;
 		if (!AUDIO_FILE.test(file.path)) sorting.others++;
-		else if (AIFF.test(file.path) && !playsAiff) sorting.unplayable++;
+		else if (!plays(file.path)) sorting.unplayable++;
 		else if (!file.size || file.size > MAX_FILE) sorting.wrongSize++;
 		else {
 			const verdict = classify(file.path);

@@ -61,6 +61,7 @@ const DRUM_NAMES: Record<string, string> = {
 	loop: 'Loop',
 	fx: 'FX',
 };
+
 /** The banks among the user's own sounds: folders like `mykit_bd` and `mykit_sd`, two drums at least, since `deep_bd` alone is a name. */
 export function ownBanks(names: readonly string[]): Set<string> {
 	const banks = new Map<string, number>();
@@ -70,6 +71,7 @@ export function ownBanks(names: readonly string[]): Set<string> {
 	}
 	return new Set([...banks].filter(([, drums]) => drums > 1).map(([bank]) => bank));
 }
+
 export const drumName = (part: string): string | undefined => (Object.hasOwn(DRUM_NAMES, part) ? DRUM_NAMES[part] : undefined);
 
 /** Words in the names of plain samples that say which drum they are. Checked in this order. */

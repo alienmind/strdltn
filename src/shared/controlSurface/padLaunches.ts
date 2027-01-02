@@ -1,5 +1,4 @@
 // The clips under the pads and the scenes beside them, launched in the mode of the settings: Trigger, Gate, Toggle or Repeat.
-import { columnsOn } from '../sessionColumn.ts';
 import { pressCell } from '../sessionGrid.ts';
 import type { SurfaceHost } from './controller.ts';
 import { columnNow, type SurfaceSession } from './sessionPads.ts';
@@ -58,12 +57,9 @@ export class PadLaunches {
 		if (session.playing && session.parts[column]) this.host.launchPart(column, 'stop', row);
 	}
 
-	/** A scene, which in mode Toggle stops the clips of it that play. */
+	/** In every mode a scene plays from its start: the button of the surface is not one that stops. */
 	scene(session: SurfaceSession, row: number): void {
 		const section = session.rows[row]?.section;
-		if (section === undefined) return;
-		const on = session.playing && this.mode === 'toggle' ? columnsOn(session.parts.map((_, column) => columnNow(session, column)), row) : [];
-		if (on.length) return on.forEach((column) => this.stop(session, { column, row }));
-		this.host.launchScene(section);
+		if (section !== undefined) this.host.launchScene(section);
 	}
 }

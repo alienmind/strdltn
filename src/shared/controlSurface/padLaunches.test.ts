@@ -56,14 +56,10 @@ test('Gate stops with the finger, Repeat launches again once the clip has starte
 	assert.equal(calls.length, 3);
 });
 
-test('a scene that plays stops in Toggle alone', () => {
+test('a scene is launched also while clips of it play', () => {
 	const toggle = launches('toggle');
 	toggle.pads.scene(session('A'), 0);
-	toggle.pads.scene(session('A'), 1);
-	assert.deepEqual(toggle.calls, ['stop', 'scene']);
-	const trigger = launches('trigger');
-	trigger.pads.scene(session('A'), 0);
-	assert.deepEqual(trigger.calls, ['scene']);
+	assert.deepEqual(toggle.calls, ['scene']);
 });
 
 test('a setting that is none of its values is the default, and the page turns to each of them', () => {

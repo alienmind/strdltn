@@ -208,10 +208,10 @@ test('Push: 8 by 8 pads from the top left, pages, stop buttons and encoders', ()
 	assert.equal(device.pads()[3]![0], 1);
 	assert.deepEqual(device.pads()[4], [0, 0, 0, 0, 0, 0, 0, 0], 'under the last scene the pads are dark');
 	hand(device.press(0, 3));
-	hand(device.button(42));
+	hand(device.button(43));
 	hand(device.button(22));
 	hand(device.button(85));
-	assert.deepEqual(host.taken(), ['part 0 {"section":3} row 3', 'scene 1', 'part 2 "stop" row 0', 'stop']);
+	assert.deepEqual(host.taken(), ['part 0 {"section":3} row 3', 'scene 0', 'part 2 "stop" row 0', 'stop']);
 	hand(device.button(63));
 	assert.equal(controller.ring.column, 2);
 	host.taken();

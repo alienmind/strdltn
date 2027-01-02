@@ -65,7 +65,7 @@ test('a scene is launched also while clips of it play', () => {
 test('a setting that is none of its values is the default, and the page turns to each of them', () => {
 	assert.deepEqual(readLaunchSettings((name) => (name === 'mode' ? 'loud' : undefined)), LAUNCH_DEFAULTS);
 	const view = settingsView('launch', { ...LAUNCH_DEFAULTS, quantization: '1/4', to: '1/16', swing: 0, record: 'off' });
-	assert.deepEqual(view.controls.map(({ text }) => text), ['Toggle', '1/4', 'On', 'On', 'Off', 'On']);
+	assert.deepEqual(view.controls.map(({ text }) => text), ['Toggle', '1/4', 'On', 'On', 'Off', 'On', 'Clip']);
 	assert.deepEqual(settingAt('mode', 0), { mode: 'trigger' });
 	assert.deepEqual(settingAt('selectOnLaunch', 0), { selectOnLaunch: false });
 	assert.deepEqual(settingAt('mode', 9), {});

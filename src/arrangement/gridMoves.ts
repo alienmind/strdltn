@@ -2,6 +2,7 @@
 // own combinations. The keys that edit cells are in gridEdit.ts.
 import type { FromArrangement } from '../shared/arrangement.ts';
 import type { ArrangementSection } from '../shared/controls.ts';
+import { sceneCapture } from '../shared/sceneCapture.ts';
 import type { CellBlock, CellPlace } from '../shared/sessionBlock.ts';
 import type { GridSong } from './grid.ts';
 import type { GridEdits } from './gridEdit.ts';
@@ -110,19 +111,10 @@ export class GridMoves {
 		const rows = this.grid.playing();
 		if (rows.every((row) => row < 0)) return this.say('Nothing plays: a captured scene holds the clips that play');
 		const below = this.sceneAt(this.grid.block().bottom) ? this.grid.block().bottom : song.sections.length - 1;
-		const scene = this.sceneAt(below);
+		const scene = sceneCapture(rows, below, song);
 		if (!scene) return this.say('The song has no scenes yet');
-		const to = scene.start + scene.cycles;
-		const gestures = rows.flatMap((row, chain) => {
-			const from = this.sceneAt(row);
-			const lane = song.lanes[chain];
-			if (!from || !lane?.form || lane.generated) return [];
-			// Bars behind the new scene have moved by its length.
-			const start = from.start < to ? from.start : from.start + scene.cycles;
-			return [{ chain, part: lane.chain, gesture: { op: 'place' as const, start, bars: from.cycles, to, newBars: scene.cycles } }];
-		});
-		this.post({ type: 'sceneEdit', op: 'insert', first: below, last: below, bars: scene.cycles });
-		if (gestures.length) this.post({ type: 'clipBlock', gestures });
+		this.post({ type: 'sceneEdit', op: 'insert', first: below, last: below, bars: scene.bars });
+		if (scene.gestures.length) this.post({ type: 'clipBlock', gestures: scene.gestures });
 		this.grid.select({ row: below + 1, column: this.scenes }, { row: below + 1, column: this.scenes });
 	}
 }

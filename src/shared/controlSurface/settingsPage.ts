@@ -1,6 +1,6 @@
 // The settings on the display of a Push, with an encoder for each: how clips are launched (Setup), and the grids of Quantize while
 // that button is held.
-import { LAUNCH_MODES, type LaunchSettings } from '../launchSettings.ts';
+import { LAUNCH_MODES, type LaunchSettings, WORKFLOWS } from '../launchSettings.ts';
 import { GRID_NAMES, type NoteGrid, RECORD_GRIDS, type RecordGrid } from '../noteGrids.ts';
 import { QUANTIZE_VALUES, type Quantize, quantizeLabel } from '../quantize.ts';
 import { SWINGS } from '../stepRows.ts';
@@ -42,6 +42,7 @@ const PAGES: Record<SettingsPage, Choice[]> = {
 		onOff('selectNextScene', 'Next Scene', true),
 		onOff('recordOnSceneLaunch', 'Scene Records', false),
 		onOff('startWithTapTempo', 'Tap Starts', true),
+		{ name: 'workflow', label: 'Workflow', values: WORKFLOWS, names: ['Clip', 'Scene'], def: 0 },
 	],
 	quantize: [
 		{ name: 'to', label: 'Quantize To', values: GRID_NAMES, names: GRID_NAMES, def: GRID_NAMES.indexOf('1/16') },

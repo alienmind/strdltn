@@ -5347,6 +5347,9 @@ written when the hand rests, and the screen shows them after 200 ms, so a tap do
 Session's own keys. Duplicate is the clip in front once more only when it is let go with no pad pressed. Double writes the steps of drums twice. A melody of two equal halves is the same string as one half, so there it only shows twice the bars, and the string
 gets longer with the first change in the new half. A note is a key of the part's clip editor (`ClipHand`), so a take hears it. On a surface without Note mode Record arms the take as the A button of the part does.
 
+**Scenes.** New, Delete and Duplicate with the button of a scene are `ClipEdits.scene`. The setting `strdltn.launch.workflow` says whether New and Duplicate by themselves are for the clip in front or for a scene. `sceneCapture.ts` has the gestures that put what plays into a
+new scene, for this and for the key of the Session. A part of one plain string plays in every scene, so one that is silent in the new scene is put into clip form. The new scene is launched once it is written, so the music goes on.
+
 **Record on a Push** (`surfaceTake.ts`) adds to the clip of the hand while the clip goes round, as Live's Session Record does over an existing clip: press it once more and the clip plays on, again and it records on. A hit has the cycle it was
 heard at, counted from the start of the clip, and goes to the nearest step of the record grid (`onGrid`, `playedHits.ts`). It is written once that step has passed, in lots of 250 ms: written sooner it would sound twice, and every
 edit evaluates the song. The take ends with the song, but only after the song was heard, because a stopped song takes a moment to start.

@@ -74,7 +74,10 @@ test('a part that plays notes, drums or samples at their own length takes none',
 		assert.match(codeOf(placeTake(SONG, { chain, start: 0 }, TAKE, 8)), /\n\$audio: s\(/);
 	}
 	assert.equal(isAudioPart('$a: s("vox").clip(.5)', 0), false);
-	assert.equal(isAudioPart('$a: s("vox").clip(1)', 0), true);
+	const withClip = (text: string) => isAudioPart(`$a: s("<A@4>".pickRestart({ A: "${text}" })).clip(1)`, 0);
+	for (const text of ['vox', '<vox:2@4>', '<vox ~@3>', '~', '']) assert.equal(withClip(text), true, text);
+	for (const text of ['bd*4', 'bd sd', 'bd, hh*8', '<bd sd>']) assert.equal(withClip(text), false, text);
+	assert.equal(isAudioPart('$a: s("bd").clip(1)', 0), false);
 });
 
 test('an empty audio part waits for its first take, with a free name', () => {

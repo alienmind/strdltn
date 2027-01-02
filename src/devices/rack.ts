@@ -17,6 +17,7 @@ import { liveArmButtons } from '../ui/liveArm.ts';
 import { closeMenu, type MenuEntry, showMenuUnder } from '../ui/menu.ts';
 import { Sight } from '../ui/sight.ts';
 import { dragCards } from './cardOrder.ts';
+import { changes, closeBodyButton, shareButton } from './bodyHead.ts';
 import { chainRow } from './chainRow.ts';
 import { outputCard } from './components/_scope.ts';
 import { RackDrawing } from './components/context.ts';
@@ -50,6 +51,8 @@ function sideScroller(node: HTMLElement): HTMLElement | undefined {
 export class RackPanel {
 	readonly root = el('section', 'panel rack');
 	private readonly head = this.root.appendChild(el('header'));
+	/** The button of "Make a shared device", where its form opens. */
+	shareAnchor: HTMLElement = this.head;
 	/** The M and S of the part, one over the other at the Rack's left, then the cards. */
 	private readonly main = this.root.appendChild(el('div', 'rack-main'));
 	private readonly ms = this.main.appendChild(el('div', 'rack-ms'));
@@ -188,7 +191,7 @@ export class RackPanel {
 
 	private followSpectrum(): void {
 		// The scope card is in every Rack, so the frames are wanted whenever the Rack can be seen.
-		const want = this.place.animated && !!this.view && !this.folded && !this.root.hidden && !document.hidden && this.sight.has(this.root);
+		const want = this.place.animated && !!this.view && !this.view.body && !this.folded && !this.root.hidden && !document.hidden && this.sight.has(this.root);
 		if (want === this.spectrumWanted) return;
 		this.spectrumWanted = want;
 		if (!want) this.spectrum([], []);
@@ -223,13 +226,14 @@ export class RackPanel {
 		this.root.classList.toggle('folded', this.folded);
 		this.root.classList.toggle('stale', !!view.stale);
 		this.root.classList.toggle('midi-out', !!view.midi?.out);
+		this.root.classList.toggle('of-function', !!view.body);
 		this.drawHead(view, this.drawing);
 		// Folded, a Rack is its head and chain row: no card is built, so nothing of it draws, listens or asks for frames.
 		if (this.folded) return;
 		this.drawCards(view, this.drawing);
 		this.sizes.fit();
 		this.drawCcBadges(view);
-		this.drawMuteSolo(view);
+		if (!view.body) this.drawMuteSolo(view);
 		this.keepPlace(left);
 	}
 
@@ -271,28 +275,30 @@ export class RackPanel {
 		fold.title = 'Fold the Rack to one row with its code, or unfold it';
 		fold.addEventListener('click', () => this.setFolded(view, !this.folded));
 		this.head.appendChild(el('span', 'swatch'));
-		this.head.appendChild(el('span', 'rack-tag', 'RACK'));
+		this.head.appendChild(el('span', 'rack-tag', view.body ? 'SHARED' : 'RACK'));
 		this.head.appendChild(el('span', 'rack-sep', '|'));
 		const name = this.head.appendChild(el('button', 'name rack-part', view.name || view.song.replace(/\.strudel$/, '')));
-		name.title = `${view.name}${view.label ? ` (${view.label})` : ''}: click to show the part in the code. The Rack follows the part clicked in the Faders view or under the cursor.`;
+		name.title = view.body ? 'Click to show the function in the code' : `${view.name}${view.label ? ` (${view.label})` : ''}: click to show the part in the code. The Rack follows the part clicked in the Faders view or under the cursor.`;
 		name.addEventListener('click', () => this.post({ type: 'rackReveal' }));
 		this.head.appendChild(chainRow(view.pieces, (piece) => this.openOn(view, piece)));
 		this.head.appendChild(el('span', 'rack-sep', '|'));
-		this.head.appendChild(el('span', 'where', `${view.song}${view.playing ? '' : ' - stopped: knobs on plain numbers are heard on the next play'}`));
+		this.head.appendChild(el('span', 'where', view.body ? changes(view.body.users) : `${view.song}${view.playing ? '' : ' - stopped: knobs on plain numbers are heard on the next play'}`));
 		this.head.appendChild(el('span', 'gap'));
 		if (view.stale) this.head.appendChild(el('span', 'note', 'code does not parse, showing the last good state'));
 		// Strudel sends a `.midi()` part's notes out and plays no sound for it: its audio effects do nothing.
 		if (view.midi?.out) this.head.appendChild(el('span', 'note', 'sent to MIDI: the audio effects make no sound'));
-		for (const component of COMPONENTS) if (component.head) this.head.appendChild(component.head(drawing));
+		if (!view.body) for (const component of COMPONENTS) if (component.head) this.head.appendChild(component.head(drawing));
 		const expand = this.head.appendChild(el('button', 'head-btn rack-expand', '⊞'));
 		expand.title = 'Expand all: unfold every card of this Rack';
 		expand.addEventListener('click', () => this.foldAllCards(view, false));
 		const collapse = this.head.appendChild(el('button', 'head-btn rack-collapse', '⊟'));
 		collapse.title = 'Collapse all: fold every card of this Rack to a slice';
 		collapse.addEventListener('click', () => this.foldAllCards(view, true));
+		if (!view.body) this.shareAnchor = this.head.appendChild(shareButton((message) => this.post(message)));
 		const add = this.head.appendChild(el('button', 'head-btn rack-add', '+'));
-		add.title = 'Add an effect to the end of the part, with its default values';
+		add.title = `Add an effect to the end of the ${view.body ? 'function' : 'part'}, with its default values`;
 		add.addEventListener('click', () => this.openAdd(add));
+		if (view.body) this.head.appendChild(closeBodyButton(view.body.name, (message) => this.post(message)));
 	}
 
 	private foldKey(view: RackView): string {
@@ -437,8 +443,9 @@ export class RackPanel {
 		}
 		// The firmware's panel goes right after the card that names it (`.s("vibefm1:<id>")`), else after the part's root.
 		drawing.placeInstrument(root);
-		// Every Rack ends on a scope: the part's own `_scope()` card, or an Output card when it has none.
-		if (!view.cards.some((c) => isScopeCall(c.kind))) place(outputCard(drawing), 'other');
+		if (view.body && !view.cards.length) this.body.appendChild(el('div', 'card-note', 'It gives the pattern back as it is. Add a device with +'));
+		// The Rack of a part ends on a scope: the part's own `_scope()` card, or an Output card when it has none.
+		if (!view.body && !view.cards.some((c) => isScopeCall(c.kind))) place(outputCard(drawing), 'other');
 	}
 
 	/**

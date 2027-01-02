@@ -23,9 +23,12 @@ export interface Followed {
 	after?: number;
 }
 
-/** The chain of `expression` with the const and the helper calls it starts with put in place. The same node when there are none. */
-export function follow(program: Node, expression: Node): Node {
-	return followHead(expression, constantValues(program.body ?? []), new Set());
+/**
+ * The chain of `expression` with the const and the helper calls it starts with put in place. The same node when there
+ * are none. `own`: names that mean something else here, as the arguments of a function do in its body.
+ */
+export function follow(program: Node, expression: Node, own: Iterable<string> = []): Node {
+	return followHead(expression, constantValues(program.body ?? []), new Set(own));
 }
 
 function followHead(node: Node, constants: ReadonlyMap<string, Node>, open: ReadonlySet<string>): Node {
@@ -46,16 +49,21 @@ const chainOf = (value: Node): Node | undefined => (value.type === 'CallExpressi
 
 /** The body of the helper `value` with `args` in place of its parameters. Undefined for a function that is more than one expression. */
 function calledWith(value: Node, args: Node[]): Node | undefined {
-	if (value.type !== 'ArrowFunctionExpression' || !value.expression || value.async) return undefined;
-	if (args.some((arg) => arg.type === 'SpreadElement') || !chainOf(value.body)) return undefined;
+	if (value.type !== 'ArrowFunctionExpression' || !value.expression || value.async || !chainOf(value.body)) return undefined;
+	return withArguments(value.params, value.body, args);
+}
+
+/** `body` of a function with `args` in place of its `params`. Undefined for an argument that is missing or not plain. */
+export function withArguments(params: Node[], body: Node, args: Node[]): Node | undefined {
+	if (args.some((arg) => arg.type === 'SpreadElement')) return undefined;
 	const given = new Map<string, Node>();
-	for (const [i, param] of (value.params as Node[]).entries()) {
+	for (const [i, param] of params.entries()) {
 		const name = param.type === 'AssignmentPattern' ? param.left : param;
 		const arg = args[i] ?? (param.type === 'AssignmentPattern' ? param.right : undefined);
 		if (name.type !== 'Identifier' || !arg) return undefined;
 		given.set(name.name, arg);
 	}
-	return replaced(value.body, undefined, given);
+	return replaced(body, undefined, given);
 }
 
 /** `node` with each name of `given` replaced; the nodes without one are the song's own. */
@@ -105,7 +113,7 @@ export function followedText(code: string, node: Node): string {
 	const swap = (before: Node, after: Node) => {
 		if (before === after || !isNode(before)) return;
 		const text = followedText(code, after);
-		out += code.slice(at, before.start) + ((after as Followed).origin === before || SIMPLE.has(after.type) ? text : `(${text})`);
+		out += code.slice(at, before.start) + ((after as Followed).origin === before || SIMPLE.has(after.type) || isWholeArgument(node, after) ? text : `(${text})`);
 		at = before.end;
 	};
 	const pairs = children(origin).flatMap(([key, value]): [Node, Node][] => (Array.isArray(value) ? value.map((child, i): [Node, Node] => [child, node[key][i]]) : isNode(value) ? [[value, node[key]]] : []));
@@ -119,6 +127,8 @@ export function followedText(code: string, node: Node): string {
 	}
 	return out + code.slice(at, origin.end);
 }
+
+const isWholeArgument = (call: Node, node: Node): boolean => call.type === 'CallExpression' && call.arguments.includes(node) && node.type !== 'SequenceExpression';
 
 /** Expressions that stay one when they are written in the place of a name. */
 const SIMPLE = new Set(['Literal', 'Identifier', 'CallExpression', 'MemberExpression', 'TemplateLiteral', 'ArrayExpression', 'ObjectExpression', 'Property', 'SpreadElement', 'TemplateElement']);

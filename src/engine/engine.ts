@@ -7,6 +7,7 @@ import type { AudioMeasurement } from '../shared/audioReport';
 import type { EngineClock } from '../shared/engineEvents';
 import type { EngineAudio, EngineSounds, PlayResult } from '../shared/engineControl';
 import type { FromPage, ToPage } from '../shared/engineRelay';
+import type { AudioTakes } from '../webview/audioTakes';
 import { AudioProbe, type ProbeScheduler } from '../webview/audioProbe';
 import type { AudioOutput } from '../webview/audioOutput';
 import { playNote, prebakeEngine } from '../webview/engineScope';
@@ -21,6 +22,7 @@ import type { TakeInfo, TakeKind } from '../shared/takeAssembly';
 import type { TakeScheduler } from '../webview/songTakes';
 import { PageAudio } from './pageAudio';
 import { PageClock } from './pageClock';
+import { type MicrophoneScheduler, pageMicrophone } from './pageMicrophone';
 import { PageTakes } from './pageTakes';
 import { pageScope } from './pageScope';
 import { type ControlledScheduler, SongControls } from './songControls';
@@ -45,7 +47,7 @@ export interface EngineHooks {
 	/** An evaluation went well. */
 	evaluated(): void;
 	/** A message for the views, as the song's webview would send it (src/shared/engineRelay.ts). */
-	post(message: FromPage): void;
+	post(message: FromPage): Promise<unknown>;
 	/** The host's cached folder of a remote base (the webview's `cacheFiles`), or undefined. */
 	cachedFolder(base: string, files: string[]): Promise<string | undefined>;
 	/** A firmware's screen frame, for a panel of the Devices view. */
@@ -67,6 +69,7 @@ export class Engine {
 	private readonly time: PageClock;
 	private readonly sound: PageAudio;
 	private readonly plugins: SongPlugins;
+	private readonly microphone: AudioTakes;
 	/** Record and Render of the song that plays here. */
 	readonly takes: PageTakes;
 	/** The code that plays: the last evaluation that went well. */
@@ -86,7 +89,8 @@ export class Engine {
 		this.sounds = new SongSounds((level, message) => (level === 'warn' ? hooks.warn(message) : console.info(message)), hooks.cachedFolder);
 		this.sound = new PageAudio({ clock: () => this.firmwareClock(), post: hooks.post, frame: hooks.frame, ask: hooks.ask, warn: hooks.warn, meterMs: stage.meterMs });
 		this.prebaked = this.prebake();
-		this.controls = new SongControls({ scheduler: () => this.repl?.scheduler as unknown as ControlledScheduler | undefined, code: () => this.code, post: hooks.post, sliders: this.sliders, moved: () => hooks.evaluated(), warn: hooks.warn, audio: (message) => this.sound.handle(message), plugins: (message) => this.plugins.message(message) });
+		this.controls = new SongControls({ scheduler: () => this.repl?.scheduler as unknown as ControlledScheduler | undefined, code: () => this.code, post: hooks.post, sliders: this.sliders, moved: () => hooks.evaluated(), warn: hooks.warn, audio: (message) => this.sound.handle(message), plugins: (message) => this.plugins.message(message), take: ({ ask }) => this.microphone.handle(ask) });
+		this.microphone = pageMicrophone({ scheduler: () => this.repl?.scheduler as unknown as MicrophoneScheduler | undefined, play: () => this.play(this.code), sections: () => this.controls.sections, post: hooks.post, warn: hooks.warn });
 		this.plugins = this.masterPlugins(hooks);
 		this.takes = this.pageTakes(hooks);
 		this.repl = (strudelCore.repl as (options: Record<string, unknown>) => Repl)({
@@ -101,6 +105,7 @@ export class Engine {
 				else {
 					this.controls.stopped();
 					this.takes.stopped();
+					this.microphone.stopped();
 				}
 				this.sound.toggled(started);
 				this.plugins.transportChanged();

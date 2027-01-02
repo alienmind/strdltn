@@ -102,7 +102,7 @@ export class EvalSwitch {
 			const spans = switchSpans(from, to, waiting.at);
 			const haps = [...(spans.old ? old.queryArc(spans.old[0], spans.old[1], controls) : []), ...(spans.next ? next.queryArc(spans.next[0], spans.next[1], controls) : [])];
 			if (cyclist) {
-				if (to >= waiting.at) this.land();
+				if (spans.next) this.land();
 				else waiting.last = to;
 			}
 			return haps;

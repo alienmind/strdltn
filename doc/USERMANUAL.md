@@ -727,6 +727,8 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
   **Octave** moves the notes up and down. **Session** brings the clips back. **Undo** takes back the last change; with Shift it puts it back.
 - **Record on a Push.** **Record** starts the song if it stands, and while it is lit what you play goes into the clip, on top of what is there. Press it again and the clip plays on without recording; press it
   once more to add more. Each hit goes to the nearest sixteenth. The step that plays is red while it records.
+- **Record a microphone from a Push.** Press **+**, then the button under **Audio** twice. The empty pads of that part are red: press one to record into its scene, or press **Record**, which takes the scene that plays if
+  it is empty, else the first empty one. The pad blinks while it records. Press it or Record again to end the take at the next bar line, or let it end by itself. **Fixed Length** sets how many bars. **Undo** during a take drops it.
 - **Accent and velocity.** **Accent** is on at the start: every drum is at full velocity, and the code stays as short as `s("bd*4")`. With Accent off the pads play as hard as you hit them, and a softer hit is written in the code:
   `"hh*4".velocity("1 .5 1 .5")`. A short press switches it, held it is on for that long.
 - **Repeat.** With **Repeat** lit, a pad that you hold plays again and again: a sixteenth apart, or as the buttons right of the pads say while it is lit, from 1/32 triplets at the top to quarters. The one in use is green. It keeps to the steps of
@@ -911,6 +913,15 @@ it turns the camera on.
   category to see its sounds, and **Move** one, or all of them, when the guess is wrong. What it does not recognise is under Other. Give the pack a short name, such as
   `mypack`, and press **Import**: the sounds are in the Browser, the kit is under Drums, and `s("bd sd").bank("mypack")` or `s("mypack_bd:3")`
   plays them. Import into the same name again to add to a pack: sounds it has already are left out. Your own files stay as they are.
+- **Record a microphone into a clip.** In the web editor, click **+ Part** in the Clips view and pick **New audio part (microphone)**. Its empty cells have a red dot:
+  press one. The browser asks for the microphone once. The scene of that cell starts at the next bar line, and the take with it; a song that stands counts in
+  for a bar. At the end the take plays on as a clip, and its file is in `samples/` with your other sounds. The row under the clips sets how long a
+  take is, from 1 to 16 bars (never longer than its scene), and which microphone. **Stop** ends a take early at the next bar line, **Cancel** keeps nothing. Undo takes the clip out again.
+  - Use headphones, or the microphone hears the song too. You do not hear yourself through strdltn.
+  - **Is the take late?** Open the microphone's menu in that row and pick **Measure its delay...** with the speakers on and the microphone near them. You hear a short sound. From then on your takes are moved by that much.
+  - **The microphone is only open during a take.** A red sign says so, and a click on it closes it. What you record stays on your device.
+  - A take does not follow a later change of the tempo. Add `.fit()` to the part and it does, higher or lower in pitch.
+  - In VS Code set `strdltn.experimental.engineHost` to `browser` first: a song's own tab gets no microphone.
 - **Sharing a song with its samples.** A `strudel.json` in the samples folder lists them, so
   `samples('github:<you>/<repo>/main/<path>')` loads them from GitHub. The demo does this for
   its vocals, so it plays when pasted into strudel.cc.

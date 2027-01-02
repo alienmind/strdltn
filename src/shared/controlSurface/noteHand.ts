@@ -3,7 +3,7 @@
 // or the Drum Rack on every pad. Melody: its
 // notes, its clip as a grid of notes and steps, or 32 notes with the steps of one over them.
 import { drumLights, drumPadAt, type SurfacePads } from './drumPads.ts';
-import type { SurfaceRack } from './controller.ts';
+import type { SurfaceRack } from './surfaceRack.ts';
 import { DOUBLE_TAP, loopPadAt, loopSteps, loopTap } from './loopPads.ts';
 import type { HoldKey, LightColor } from './model.ts';
 import { everyPad, gridLights, keyLights, loopLights, padNote, pageSize, rowNote, stepAt, stepLights, type SurfaceKeys, type SurfaceSteps } from './notePads.ts';

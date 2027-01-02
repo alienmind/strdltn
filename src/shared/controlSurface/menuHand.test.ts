@@ -51,9 +51,9 @@ test('a list opens at once, and the way back finds the mark where it was', () =>
 
 test('the + has drums by maker, instruments by family, and the devices only with a part', () => {
 	const source = { items: ITEMS, favorites: new Set<string>(), recent: [] };
-	assert.deepEqual(labels(addTree(source)), ['Drums', 'Instruments', 'Samples', 'Snippets']);
+	assert.deepEqual(labels(addTree(source)), ['Drums', 'Instruments', 'Audio', 'Samples', 'Snippets']);
 	const full = addTree({ ...source, favorites: new Set([ITEMS[0]!.id]), part: { name: 'bass', addable: ADDABLE } });
-	assert.deepEqual(labels(full), ['Drums', 'Instruments', 'On this part', 'Samples', 'Snippets', 'Favorites']);
+	assert.deepEqual(labels(full), ['Drums', 'Instruments', 'Audio', 'On this part', 'Samples', 'Snippets', 'Favorites']);
 	const drums = full[0]!.entries!();
 	assert.equal(drums[0]!.label, 'Strudel drums');
 	assert.ok(labels(drums).includes('Roland') && labels(drums).includes('Single sounds'), labels(drums).join());
@@ -61,7 +61,7 @@ test('the + has drums by maker, instruments by family, and the devices only with
 	assert.deepEqual([kit.label, kit.choice?.type === 'part' && kit.choice.part], ['TR-909', { kind: 'drums', bank: 'RolandTR909' }]);
 	const families = labels(full[1]!.entries!());
 	assert.ok(families.includes('Strings') && families.includes('Brass'), families.join());
-	assert.ok(labels(full[2]!.entries!()).includes('Audio effects'));
+	assert.ok(labels(full[3]!.entries!()).includes('Audio effects'));
 	assert.ok(swapTree(ITEMS, 'drums').every(({ entries }) => entries), 'another kit, by maker');
 });
 

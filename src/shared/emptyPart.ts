@@ -6,12 +6,16 @@ import { writeRuns } from './partClips.ts';
 import { type PartEdit, pastePart } from './partMove.ts';
 import { songParts } from './songParts.ts';
 
-export type PartKind = 'drums' | 'melody';
+export type PartKind = 'drums' | 'melody' | 'audio';
 
-/** The melody plays an oscillator of the engine, so it needs no sample pack. */
+/**
+ * The melody plays an oscillator of the engine, so it needs no sample pack. The audio part is for recorded takes: its
+ * `.clip(1)` ends a file where its clip ends (takeClip.ts).
+ */
 const CODE: Record<PartKind, (clips: string) => string> = {
 	drums: (clips) => `$drums: s(${clips})`,
 	melody: (clips) => `$melody: note(${clips}).s("triangle")`,
+	audio: (clips) => `$audio: s(${clips}).clip(1)`,
 };
 
 /**

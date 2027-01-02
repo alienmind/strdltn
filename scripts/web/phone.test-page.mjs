@@ -4,6 +4,7 @@ import { until } from './chrome.mjs';
 import { testPads } from './pads.test-page.mjs';
 import { testPhonePlace } from './place.test-page.mjs';
 import { testPiano } from './piano.test-page.mjs';
+import { testPhoneTakes } from './takes.test-page.mjs';
 import { testShareDevices } from './share.test-page.mjs';
 
 export async function testPhone(tab, base, check) {
@@ -142,6 +143,7 @@ export async function testPhone(tab, base, check) {
 	check('a new file shows, as code: it has no clips', (await shows('its name', `document.querySelector('.place-file').textContent.includes('mine')`)) && (await only('songs')) && (await shows('code', `document.querySelector('.phone-view.active')?.dataset.view === 'code'`)));
 	await testPads(tab, { touch, middle, shows, go, check });
 	await testPiano(tab, { touch, middle, shows, go, check, newTrack: () => row('.place-file', 'New track') });
+	await testPhoneTakes(tab, { touch, middle, shows, go, check });
 	await row('.place-file', 'On My Way');
 	check('the line says how many songs are open', await js(`Number(document.querySelector('.phone-path .place-file').dataset.open) > 2`));
 	check('the list of open files goes back to the demo', await shows('the demo', `document.querySelector('.place-file').textContent.includes('On My Way')`));

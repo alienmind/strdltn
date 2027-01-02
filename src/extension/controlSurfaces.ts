@@ -2,7 +2,8 @@
 // move the gains as a drag in the Faders view does. On unless `strdltn.experimental.controlSurfaces` is off. What a device's
 // messages mean and what its lights show is in src/shared/controlSurface/.
 import { actions, desk, type Disposable, settings, type Song } from '#host';
-import type { SurfaceHost, SurfaceRack } from '../shared/controlSurface/controller';
+import type { SurfaceHost } from '../shared/controlSurface/controller';
+import type { SurfaceRack } from '../shared/controlSurface/surfaceRack';
 import { PAGE } from '../shared/controlSurface/deviceControls';
 import type { Level } from '../shared/controlSurface/levels';
 import type { MenuHand } from '../shared/controlSurface/menuHand';
@@ -204,6 +205,8 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 	}
 
 	private pageView(): ScreenView {
+		const { screen } = this.p.surfaceDevices.audio;
+		if (screen) return screen;
 		if (this.menu.open) return menuPage(this.menu.open);
 		const session = this.session();
 		if (!session) return { kind: 'text', title: '[str]dltn Live[code]', line: 'Press Sets to open a song' };
@@ -279,6 +282,11 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 		this.p.arrangement.receive({ type: 'launchClip', chain: column, row, ...(press === 'stop' ? {} : press) });
 	}
 
+	recordPart(column: number, section: number): void {
+		this.selectPart(column);
+		this.p.surfaceDevices.audio.press(column, section);
+	}
+
 	/** From the fourth tap on. */
 	tapTempo(): void {
 		const now = Date.now();
@@ -296,6 +304,7 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 	}
 
 	transport(action: 'play' | 'stop' | 'undo' | 'redo' | 'save'): void {
+		if (action === 'undo' && this.p.surfaceDevices.audio.cancel()) return;
 		if (action === 'save') return void actions.run('strdltn.surface.save', this.p.mixer.front()?.place);
 		this.p.mixer.control({ type: 'transport', action });
 	}

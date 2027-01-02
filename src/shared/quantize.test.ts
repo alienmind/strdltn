@@ -105,6 +105,8 @@ test('an evaluation that waits answers a query from the old pattern before its b
 	assert.deepEqual(switchSpans(3.5, 3.6, 4), { old: [3.5, 3.6] });
 	assert.deepEqual(switchSpans(3.95, 4.05, 4), { old: [3.95, 4], next: [4, 4.05] });
 	assert.deepEqual(switchSpans(4, 4.1, 4), { next: [4, 4.1] });
+	const late = 4 + 1e-15;
+	assert.deepEqual([switchSpans(3.9, late, 4), switchSpans(late, 4.1, 4)], [{ old: [3.9, 4] }, { next: [4, 4.1] }], 'a tick that ends a hair behind it');
 });
 
 test('a query that does not go on from the last one means the song moved', () => {

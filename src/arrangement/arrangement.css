@@ -163,6 +163,10 @@
 	}
 	.slot.code .tri { height: 9px; clip-path: path(evenodd, 'M1.5 4V2.5a2.5 2.5 0 0 1 5 0V4H8v5H0V4zM3 4h2V2.5a1 1 0 0 0-2 0z'); }
 	.slot:not(.filled)::before { content: ''; margin: 0 auto; width: 8px; height: 8px; background: currentColor; opacity: .35; border-radius: 1px; }
+	/* An empty cell of an audio part: a press records into it. */
+	.slot.records::before { width: 10px; height: 10px; border-radius: 50%; background: var(--strdltn-rec); opacity: .7; }
+	.slot.taking { box-shadow: inset 0 0 0 2px var(--strdltn-rec); }
+	.slot.taking::before, .take-bar.on .take-dot { opacity: 1; animation: arrangement-blink 1s steps(1) infinite; }
 	.slot .tri { flex: none; width: 8px; height: 10px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); opacity: .85; }
 	.slot:hover, .scene:hover { box-shadow: inset 0 0 0 1px var(--vscode-focusBorder, var(--strdltn-blue)); }
 	.slot:focus-visible, .scene:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--vscode-focusBorder, var(--strdltn-blue)); }
@@ -214,7 +218,7 @@
 	.status { height: 26px; display: flex; align-items: center; justify-content: center; gap: 4px; background: var(--strdltn-surface-raised); }
 	.status .badge.add-part { width: auto; padding: 0 8px; white-space: nowrap; }
 	@media (prefers-reduced-motion: reduce) {
-		.slot.queued .tri, .scene.queued .tri { animation: none; }
+		.slot.queued .tri, .scene.queued .tri, .slot.taking::before, .take-bar.on .take-dot { animation: none; }
 	}
 
 	.slot.lifted, .scene.lifted { outline: 2px solid var(--strdltn-cyan); outline-offset: -2px; filter: brightness(1.3); }
@@ -223,6 +227,17 @@
 	.hand-bar:is([hidden], :empty) { display: none; }
 	.hand-name { flex: 0 1 auto; min-width: 48px; margin-right: auto; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.hand-button { flex: none; min-width: 40px; height: 38px; padding: 0 9px; border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-medium)); border-radius: 6px; font-size: 13px; white-space: nowrap; touch-action: manipulation; }
+
+	/* ---- Takes of a microphone (takeBar.ts). ---- */
+	.take-bar { flex: none; display: flex; align-items: center; gap: 6px; min-height: 34px; padding: 3px 8px; border-top: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-soft)); background: var(--strdltn-surface-raised); font-size: 12px; }
+	.take-bar[hidden], .take-bar [hidden] { display: none; }
+	.take-bar.on { border-top-color: var(--strdltn-rec); }
+	.take-bar .hand-button { height: 26px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+	.take-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--strdltn-rec); opacity: .6; }
+	.take-words { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+	.take-meter { flex: 0 1 120px; height: 6px; border-radius: 3px; overflow: hidden; background: var(--strdltn-surface-recessed); }
+	.take-level { display: block; height: 100%; background: var(--strdltn-play); }
+	.take-level.loud { background: var(--strdltn-rec); }
 
 	/* ---- A finger: cells to tap, and more room for them. The timeline has gestures of its own (touchPan.ts). ---- */
 	.timeline { touch-action: none; }
@@ -241,6 +256,10 @@
 		.grid { gap: 3px; }
 		.title { height: 38px; padding-top: 6px; }
 		.slot, .scene { height: 52px; border-radius: 6px; font-size: 12px; }
+		.take-bar .hand-button { height: 38px; max-width: 110px; }
+		.take-words { white-space: normal; line-height: 1.25; }
+		.take-meter { flex-basis: 60px; }
+		.slot.records::before { width: 16px; height: 16px; }
 		.scene { padding: 0 6px 0 5px; }
 		.scene .num { display: none; }
 		.scene .label { white-space: normal; line-height: 1.2; }

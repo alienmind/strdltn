@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SurfaceController, type SurfaceHost, type SurfaceRack } from './controller.ts';
+import { SurfaceController, type SurfaceHost } from './controller.ts';
+import type { SurfaceRack } from './surfaceRack.ts';
 import { push } from './push.ts';
 import { SimulatedPush } from './simulator.ts';
 

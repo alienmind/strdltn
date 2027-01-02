@@ -131,6 +131,7 @@ export class PartHeads {
 		return [
 			{ label: 'New drum part', run: () => this.add('drums') },
 			{ label: 'New melody part', run: () => this.add('melody') },
+			{ label: 'New audio part (microphone)', run: () => this.add('audio') },
 			{ label: 'Pick a sound in the Browser...', run: () => this.post({ type: 'addPart' }) },
 		];
 	}

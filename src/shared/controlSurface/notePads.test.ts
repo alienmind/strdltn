@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SurfaceController, type SurfaceHost, type SurfaceRack } from './controller.ts';
+import { SurfaceController, type SurfaceHost } from './controller.ts';
+import type { SurfaceRack } from './surfaceRack.ts';
 import { keyLights, padNote, stepAt, stepLights, surfaceScale, type SurfaceSteps } from './notePads.ts';
 import type { ClipEdits, ClipPlace } from './clipPads.ts';
 import { drumLights } from './drumPads.ts';

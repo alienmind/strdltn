@@ -15,9 +15,9 @@ import { partSoundEdits, readPartSound } from './partSound.ts';
 import { songParts } from './songParts.ts';
 
 /** `sound`: what a melody plays. `bank`: the drum machine, none for the sounds Strudel starts with. */
-export type NewPart = { kind: 'drums'; bank?: string } | { kind: 'melody'; sound: string; /** The firmware a sound of the FM-1 plays, loaded by a line of its own. */ load?: string };
+export type NewPart = { kind: 'drums'; bank?: string } | { kind: 'melody'; sound: string; /** The firmware a sound of the FM-1 plays, loaded by a line of its own. */ load?: string } | { kind: 'audio' };
 
-const plain = (part: NewPart): { kind: PartKind; text: string } =>
+const plain = (part: Exclude<NewPart, { kind: 'audio' }>): { kind: PartKind; text: string } =>
 	part.kind === 'drums'
 		? { kind: 'drums', text: `$drums: s("~")${part.bank ? `.bank("${part.bank}")` : ''}` }
 		: { kind: 'melody', text: `$melody: note("~").s("${part.sound}")` };
@@ -35,6 +35,7 @@ export function addPart(before: string, part: NewPart): PartEdit {
 	const song = loaded(before, part);
 	const model = readChains(song);
 	if ('error' in model) return { refused: 'the code does not parse right now' };
+	if (part.kind === 'audio') return addEmptyPart(song, 'audio');
 	const { kind, text } = plain(part);
 	if (!hasClips(song)) {
 		const bare = model.chains.find((chain) => chain.bare);
@@ -52,7 +53,7 @@ export function addPart(before: string, part: NewPart): PartEdit {
 
 const lastChain = (code: string): number => songParts(code).at(-1)?.chain ?? 0;
 
-function withSound(code: string, chain: number, part: NewPart): string {
+function withSound(code: string, chain: number, part: Exclude<NewPart, { kind: 'audio' }>): string {
 	const source = readClipSource(code, chain);
 	if (!source) return code;
 	if (part.kind === 'drums') return part.bank && source.callEnd !== undefined ? `${code.slice(0, source.callEnd)}.bank("${part.bank}")${code.slice(source.callEnd)}` : code;
@@ -74,6 +75,7 @@ export function addLine(song: string, line: Omit<Inserted, 'covered'>): PartEdit
 
 /** Part `chain` plays what it plays with the kit or the sound of `part`. */
 export function swapSound(before: string, chain: number, part: NewPart): PartEdit {
+	if (part.kind === 'audio') return { refused: 'an audio part plays what you record' };
 	const song = loaded(before, part);
 	const source = readClipSource(song, chain);
 	if (!source) return { refused: 'this part has no sound of its own' };

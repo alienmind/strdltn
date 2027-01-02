@@ -1,6 +1,6 @@
 // The hand on the devices of a part: the buttons over the display, the wheel and the arrows. Over an open Drum Rack the
 // wheel and the arrows go from pad to pad, else the wheel goes from device to device and its press opens one.
-import type { SurfaceRack } from './controller.ts';
+import type { SurfaceRack } from './surfaceRack.ts';
 import { deviceRow, type DeviceView } from './deviceControls.ts';
 import type { HoldKey } from './model.ts';
 

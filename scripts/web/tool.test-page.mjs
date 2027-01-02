@@ -8,6 +8,7 @@ import { testCurve } from './curve.test-page.mjs';
 import { testPackImport } from './packImport.test-page.mjs';
 import { testRows } from './rows.test-page.mjs';
 import { testSamples } from './samples.test-page.mjs';
+import { testTakes } from './takes.test-page.mjs';
 import { testSession } from './session.test-page.mjs';
 import { testWords } from './words.test-page.mjs';
 import { testFaders } from './faders.test-page.mjs';
@@ -169,6 +170,7 @@ export async function testTool(tab, base, check) {
 	await testCurve(tab, { text, replaceText, shows, check });
 	await testSamples(tab, { text, replaceText, shows, check });
 	await testPackImport(tab, { replaceText, shows, check, play, stop });
+	await testTakes(tab, { text, replaceText, shows, check });
 	await testWords(tab, { replaceText, shows, check });
 	await testFaders(tab, { text, replaceText, shows, check });
 	await testDock(tab, { replaceText, shows, check });

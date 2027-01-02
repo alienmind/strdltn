@@ -2,92 +2,22 @@
 // `SurfaceHost`, the MIDI behind `send` and `receive`, so this runs in the extension host and in a page alike.
 import type { CellPress } from '../sessionGrid.ts';
 import { type ClipEdits, ClipPads } from './clipPads.ts';
-import { ControlTurns, type DeviceControl, type DeviceView } from './deviceControls.ts';
+import { ControlTurns } from './deviceControls.ts';
 import { DeviceHand } from './deviceHand.ts';
 import { deviceLights } from './deviceLights.ts';
-import type { SurfacePads } from './drumPads.ts';
 import { type Level, LevelControls, type LevelMove } from './levels.ts';
 import { NoteHand } from './noteHand.ts';
-import { everyPad, type SurfaceKeys, type SurfaceSteps } from './notePads.ts';
+import { everyPad } from './notePads.ts';
 import type { LaunchSettings } from '../launchSettings.ts';
 import { PadLaunches } from './padLaunches.ts';
-import type { SettingsPage } from './settingsPage.ts';
 import type { MenuHand } from './menuHand.ts';
-import type { HeldStep } from './stepHold.ts';
 import { STEP_RATES, stepName } from './stepPages.ts';
-import type { ClipButton, HoldKey, PlainButton, SurfaceAction, SurfaceProfile } from './model.ts';
-import type { RowRhythm } from '../rack/drums.ts';
+import type { HoldKey, PlainButton, SurfaceAction, SurfaceProfile } from './model.ts';
 import { PadRepeat, type RepeatClock } from './padRepeat.ts';
 import { PadLook, QuickHolds } from './quickHolds.ts';
 import { clampRing, moveRing, newRing, type Ring } from './ring.ts';
 import { beatOf, columnNow, GREEN, type Light, surfaceLights, type SurfaceSession } from './sessionPads.ts';
-import type { SurfaceView } from './viewFront.ts';
-
-/** The Rack of the part in front, for a surface's encoders and pads. */
-export interface SurfaceRack {
-	/** The view the encoders follow. */
-	readonly front: SurfaceView;
-	/** Brings a view to the front. */
-	show(view: SurfaceView): void;
-	/** The devices of the part while the encoders are theirs, undefined while they are the levels'. */
-	devices(): DeviceView | undefined;
-	pick(id: string): void;
-	/** The wheel and Page go through the picked device, or from device to device again. */
-	open(on: boolean): void;
-	/** Switches a device on or off. */
-	bypass(id: string): void;
-	/** Takes a device out of the part. */
-	remove?(id: string): void;
-	/** A device that can move changes places with the one before or after it. */
-	move?(id: string, by: number): void;
-	bank(page: number): void;
-	page(by: 1 | -1): void;
-	setControl(control: DeviceControl, value: number): void;
-	/** The song has a use of its own for this message of a pot, or MIDI learn waits for one. */
-	songHas(bytes: readonly number[]): boolean;
-	/** The pads of the Drum Rack while the surface plays them. */
-	pads(): SurfacePads | undefined;
-	/** `velocity`: 0 to 1, here and below. */
-	hit(sound: string, velocity: number): void;
-	/** Note mode: the pads are the part's, whatever else a hand does, until the Session has them back. */
-	readonly notes?: boolean;
-	setNotes?(on: boolean): void;
-	/** The notes of the part in Note mode. */
-	keys?(): SurfaceKeys | undefined;
-	key?(note: number, on: boolean, velocity?: number): void;
-	/** A step of the sound of `pads().steps`, on or off. */
-	step?(step: number, velocity: number): void;
-	/** How many steps the row of that sound has. */
-	setLength?(length: number): void;
-	/** That row with the steps of a rhythm; `text` is what was set. */
-	setRhythm?(rhythm: RowRhythm, text: string): void;
-	/** The steps of a note of `keys()` in the clip the hand is on, and one of them on or off. */
-	keySteps?(note: number): SurfaceSteps | undefined;
-	keyStep?(note: number, step: number, velocity: number): void;
-	/** The encoders are on a step while a finger is on it; undefined: on the device again. True: they were turned. */
-	holdStep?(held: readonly HeldStep[]): boolean;
-	/** How many steps of a cycle the pads show; the one that is set once more goes back to the row's own. */
-	setGrid?(rate: number): void;
-	clip?(what: ClipButton): void;
-	/** The buttons of the clips and the scale that are lit. */
-	lit?(): Partial<Record<PlainButton, boolean>>;
-	/** Arms the part, or ends its take. */
-	record?(): void;
-	readonly recording?: boolean;
-	/** The encoders on the Drum Rack turn the row of this pad. */
-	pickPad(sound: string): void;
-	/** Gives a pad a row in the Sequence or takes it out, switches its row off and on, or the others. */
-	changePad(sound: string, what: 'row' | 'mute' | 'solo'): void;
-	/** The settings on the display, with an encoder for each; undefined: the devices or the levels again. */
-	showSettings?(page: SettingsPage | undefined): void;
-	readonly settings?: SettingsPage | undefined;
-	/** The clip on the nearest steps, or one sound or note of it. */
-	quantize?(only?: string | number): void;
-	/** The steps of a pad for another one. */
-	copyPad?(from: string, to: string): void;
-	/** The steps of this pad in sight, without a sound. */
-	choosePad?(sound: string): void;
-}
+import type { SurfaceRack } from './surfaceRack.ts';
 
 export interface SurfaceHost {
 	/** The song in front, as the Session shows it now. Undefined without one. */
@@ -95,6 +25,8 @@ export interface SurfaceHost {
 	launchScene(section: number): void;
 	/** A part loops a section or a clip from the next boundary, or stops there. `row`: the cell that was pressed. */
 	launchPart(column: number, press: Exclude<CellPress, 'code' | 'empty'>, row: number): void;
+	/** A microphone into an empty cell of an audio part, or the end of that take. */
+	recordPart?(column: number, section: number): void;
 	transport(action: 'play' | 'stop' | 'undo' | 'redo' | 'save'): void;
 	level(column: number): Level;
 	setLevel(column: number, value: number): void;

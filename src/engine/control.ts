@@ -45,8 +45,8 @@ export class Control {
 	}
 
 	/** A message for the views, as the song's webview would post it. */
-	reportPost(message: FromPage): void {
-		void this.post('report', { type: 'post', message });
+	reportPost(message: FromPage): Promise<unknown> {
+		return this.post('report', { type: 'post', message });
 	}
 
 	/** A firmware's screen: the pixels as they are, in a POST of their own. */

@@ -4,6 +4,7 @@
 import type { ClipLaunchView } from '../clipLaunch.ts';
 import { type ColumnState, columnState } from '../sessionColumn.ts';
 import type { SessionCell } from '../sessionGrid.ts';
+import { isTaking, recordsInto } from './audioPads.ts';
 import type { LightColor, LightTarget, MoveDirection } from './model.ts';
 import { moveRing, type Ring } from './ring.ts';
 
@@ -16,7 +17,7 @@ export interface SurfaceSession {
 	/** Its tempo in cycles a second. */
 	cps?: number;
 	/** The parts, as the columns of the Session. */
-	parts: { name: string; color?: string; muted: boolean }[];
+	parts: { name: string; color?: string; muted: boolean; /** A microphone can be recorded into its empty cells. */ audio?: boolean }[];
 	/** The rows: the scene of each (its section's index and label), or clips that no scene plays. */
 	rows: { label: string; section?: number }[];
 	/** The cells by column, then row. */
@@ -27,11 +28,14 @@ export interface SurfaceSession {
 	/** The parts launched by hand and the row each was launched from, by column. */
 	launches: ReadonlyMap<number, ClipLaunchView>;
 	launchRows: ReadonlyMap<number, number>;
+	/** The cell a microphone is recorded into now. */
+	taking?: { column: number; section: number };
 }
 
-export type PadState = 'empty' | 'code' | 'idle' | 'playing' | 'queued' | 'stopping';
+export type PadState = 'empty' | 'records' | 'taking' | 'code' | 'idle' | 'playing' | 'queued' | 'stopping';
 
 export const GREEN = '#00ff00';
+const RED = '#ff0000';
 const WHITE = '#ffffff';
 /** A part without a color. */
 const PLAIN = '#ffffff';
@@ -64,6 +68,10 @@ export function padColor(state: PadState, part: { color?: string; muted: boolean
 	switch (state) {
 		case 'empty':
 			return undefined;
+		case 'records':
+			return { hex: RED, dim: true };
+		case 'taking':
+			return { hex: RED, ...(on(beat, 2) ? {} : { dim: true }) };
 		case 'code':
 			return { hex, dim: true };
 		case 'idle':
@@ -96,7 +104,8 @@ export function surfaceLights(session: SurfaceSession, ring: Ring, beat: number)
 		const state = columnNow(session, column);
 		for (let r = 0; r < ring.rows; r++) {
 			const row = ring.row + r;
-			const color = part && padColor(padState(session.cells[column]?.[row], row, state), part, beat);
+			const audio = isTaking(session, column, row) ? 'taking' : recordsInto(session, column, row) ? 'records' : undefined;
+			const color = part && padColor(audio ?? padState(session.cells[column]?.[row], row, state), part, beat);
 			lights.push({ target: { kind: 'pad', column: c, row: r }, color });
 		}
 		// The stop button of a part is lit while there is something to stop.

@@ -16,6 +16,8 @@ test('what changes a playing song is read for the page', () => {
 	assert.deepEqual(readToPage({ type: 'midiIn', port: 'K', bytes: [176, 7, 64], at: 5 }), { type: 'midiIn', port: 'K', bytes: [176, 7, 64], at: 5 });
 	assert.deepEqual(readToPage({ type: 'midiPorts', ports: { outputs: ['a'], inputs: [] } }), { type: 'midiPorts', ports: { outputs: ['a'], inputs: [] } });
 	assert.deepEqual(readToPage({ type: 'midiMonitor' }), { type: 'midiMonitor' });
+	assert.deepEqual(readToPage({ type: 'take', ask: { do: 'start', section: 1, bars: 4 } }), { type: 'take', ask: { do: 'start', section: 1, bars: 4 } });
+	assert.equal(readToPage({ type: 'take', ask: { do: 'start', section: 1 } }), undefined);
 });
 
 test('a message for the page with a wrong field is not one', () => {

@@ -79,13 +79,18 @@ const clipKey = (name: string): string =>
 		.map((word) => word.charAt(0).toUpperCase() + word.slice(1))
 		.join('');
 
+/** The calls of part `chain`, with their arguments. */
+export function callsOf(code: string, chain: number): ReturnType<typeof spine> | undefined {
+	const statement = chainStatements(code)[chain];
+	return statement && spine(follow(parseSong(code), expressionOf(statement)));
+}
+
 /** Whether a clip of part `chain` can name any sound: its clips are of `s(...)`, and no bank stands before the names. */
 export function takesSamples(code: string, chain: number): boolean {
 	const form = partForm(code, chain);
 	const call = form.form === 'clips' ? form.clips.call : form.form === 'plain' ? form.call : undefined;
 	if (call !== 's' && call !== 'sound') return false;
-	const statement = chainStatements(code)[chain];
-	const calls = statement ? spine(follow(parseSong(code), expressionOf(statement))) : undefined;
+	const calls = callsOf(code, chain);
 	return !!calls && !calls.some(({ name }) => name === 'bank' || name === 'note' || name === 'n');
 }
 

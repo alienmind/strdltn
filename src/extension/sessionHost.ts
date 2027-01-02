@@ -25,6 +25,7 @@ export function createSessionHost(p: Parts): SessionHost {
 			// Another view of the song has its plugins now.
 			p.plugins.follow(session);
 			p.devices.forget(session);
+			p.audioTakes.gone(session);
 			p.clipSlot.pageGone(session);
 			if (session.viewMode !== 'strudel') p.arrangement.setPage(session.document.key, undefined);
 			p.status.update();
@@ -165,7 +166,11 @@ function deviceReports(p: Parts): Partial<SessionHost> {
 		onFirmwareStore: (session, firmware, name, data) => void p.firmwareStore.write(session.document.place, firmware, name, data),
 		onDevices: (session, list) => p.devices.setDevices(session, list),
 		onFrame: (session, key, px, values) => p.devices.frame(session, key, px, values),
-		onPartLive: (session, message) => (message.type === 'padLoad' ? padLoads.heard(message.load) : p.rack.partLive(session.document, message)),
+		onPartLive: (session, message) => {
+			if (message.type === 'take') p.audioTakes.heard(session, message.take);
+			else if (message.type === 'padLoad') padLoads.heard(message.load);
+			else p.rack.partLive(session.document, message);
+		},
 	};
 }
 

@@ -14,7 +14,7 @@ import { PadLaunches } from './padLaunches.ts';
 import type { SettingsPage } from './settingsPage.ts';
 import type { MenuHand } from './menuHand.ts';
 import type { HeldStep } from './stepHold.ts';
-import { STEP_RATES } from './stepPages.ts';
+import { STEP_RATES, stepName } from './stepPages.ts';
 import type { ClipButton, HoldKey, PlainButton, SurfaceAction, SurfaceProfile } from './model.ts';
 import { clampRing, moveRing, newRing, type Ring } from './ring.ts';
 import { beatOf, columnNow, type Light, surfaceLights, type SurfaceSession } from './sessionPads.ts';
@@ -97,6 +97,8 @@ export interface SurfaceHost {
 	waiting(column: number, value: number | undefined): void;
 	/** Tells the user why a control did nothing. */
 	say(text: string): void;
+	/** What the hand just set, on a display for a moment. */
+	flash?(text: string): void;
 	/** The ring moved. */
 	ringMoved(): void;
 	/** Undefined where there is no Rack: the encoders are the levels'. */
@@ -343,7 +345,10 @@ export class SurfaceController {
 	/** An arrow for what the hand is on: the octave, the devices or the steps. False: it is for the frame. */
 	private ofHand({ columns, rows, whole }: Extract<SurfaceAction, { type: 'move' }>): boolean {
 		const { rack } = this.host;
-		if (whole && rows && this.notes.shiftOctave(rack, -rows)) return true;
+		if (whole && rows && this.notes.shiftOctave(rack, -rows)) {
+			this.flash(rack && this.notes.range(rack));
+			return true;
+		}
 		if (!whole && this.devices.arrow({ columns, rows })) return true;
 		return !!columns && this.notes.turnPage(rack, columns);
 	}
@@ -381,11 +386,24 @@ export class SurfaceController {
 			case 'clip':
 				return rack?.clip?.(action.what);
 			case 'accent':
-				this.notes.force.button(action.on);
+				this.accent(action.on);
 				return this.refresh();
 			case 'layout':
-				return this.notes.changeLayout(rack) ? this.refresh() : this.host.say('press Note first: Layout is for its pads');
+				if (!this.notes.changeLayout(rack)) return this.host.say('press Note first: Layout is for its pads');
+				this.flash(this.notes.layoutName);
+				return this.refresh();
 		}
+	}
+
+	private flash(text: string | undefined): void {
+		if (text) this.host.flash?.(text);
+	}
+
+	private accent(down: boolean): void {
+		const { force } = this.notes;
+		const before = force.accent;
+		force.button(down);
+		if (force.accent !== before) this.flash(force.accent ? 'Accent: every hit at full velocity' : 'Accent off: as hard as the pads are hit');
 	}
 
 	private turn(session: SurfaceSession, action: Extract<SurfaceAction, { type: 'encoder' }>): void {
@@ -433,6 +451,7 @@ export class SurfaceController {
 		const rate = STEP_RATES[row];
 		if (rack?.setGrid && rate !== undefined && this.notes.rate(rack) !== undefined) {
 			rack.setGrid(rate);
+			this.flash(`Steps: ${stepName(rate)}`);
 			return this.refresh();
 		}
 		this.launches.scene(session, this.ringNow.row + row);

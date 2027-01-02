@@ -744,7 +744,8 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
 - **Start with a Push.** [push.strdltn.com](https://push.strdltn.com) is the same page and starts with a Push. **Start** also asks for your MIDI devices, so a real Push is found. Any address of the web version does it
   with `?initView=push` at its end; `clips`, `arrangement`, `code`, `devices`, `faders`, `browser` and `files` work too. On a Push, **Sets** (the first button at the top left) makes a new song or opens one of yours, a demo or an
   example, and **Save** keeps a demo you changed as a song of yours. A browser keeps the songs by address: those of push.strdltn.com are not those of livecode.strdltn.com. To move them use **Download all** in Files.
-- **Push's screen** shows the menu, the picked device or the levels. In VS Code it needs nothing. On the web it works in Chrome and Edge: click
+- **Push's screen** shows the menu, the picked device or the levels. The line under the name of a part is how loud it is now. What a button just
+  set, or why it did nothing, stands there in large letters for a moment. In VS Code it needs nothing. On the web it works in Chrome and Edge: click
   "Push screen" in the status line once and pick the device.
 
 ## 8. The Devices panel

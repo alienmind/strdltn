@@ -1,5 +1,5 @@
 // The display of the virtual Push: the picture the device gets, pixel for pixel.
-import { HEIGHT, screenImage, WIDTH } from '../shared/controlSurface/screen/draw.ts';
+import { HEIGHT, ScreenPainter, WIDTH } from '../shared/controlSurface/screen/draw.ts';
 import type { ScreenView } from '../shared/controlSurface/screen/view.ts';
 import { el } from '../ui/dom.ts';
 
@@ -8,5 +8,6 @@ export function display(): { canvas: HTMLCanvasElement; show(view: ScreenView): 
 	canvas.width = WIDTH;
 	canvas.height = HEIGHT;
 	const context = canvas.getContext('2d');
-	return { canvas, show: (view) => context?.putImageData(new ImageData(screenImage(view), WIDTH, HEIGHT), 0, 0) };
+	const painter = new ScreenPainter();
+	return { canvas, show: (view) => context?.putImageData(new ImageData(painter.image(view), WIDTH, HEIGHT), 0, 0) };
 }

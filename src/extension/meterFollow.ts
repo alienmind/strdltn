@@ -9,8 +9,10 @@ export function metersWanted(p: Parts, session: Session): string[] | false {
 	if (p.mixer.front()?.key !== session.document.key) return false;
 	// The waves beside the virtual Push have a row for every part.
 	if (p.controlSurfaces?.drawsPeaks) return p.mixer.labels();
-	if (!p.mixerPlace?.visible) return false;
-	return p.mixer.sightLabels();
+	// A Push has a line with the level under the name of each part on its display.
+	const metered = p.controlSurfaces?.metered ?? [];
+	if (!p.mixerPlace?.visible) return metered.length ? metered : false;
+	return [...new Set([...p.mixer.sightLabels(), ...metered])];
 }
 
 /** The Faders came into sight or went, show another song or other strips: each engine is told what to meter. */

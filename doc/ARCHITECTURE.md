@@ -5347,12 +5347,18 @@ written when the hand rests, and the screen shows them after 200 ms, so a tap do
 Session's own keys. Duplicate is the clip in front once more only when it is let go with no pad pressed. Double writes the steps of drums twice. A melody of two equal halves is the same string as one half, so there it only shows twice the bars, and the string
 gets longer with the first change in the new half. A note is a key of the part's clip editor (`ClipHand`), so a take hears it. On a surface without Note mode Record arms the take as the A button of the part does.
 
+**Scenes.** New, Delete and Duplicate with the button of a scene are `ClipEdits.scene`. The setting `strdltn.launch.workflow` says whether New and Duplicate by themselves are for the clip in front or for a scene. `sceneCapture.ts` has the gestures that put what plays into a
+new scene, for this and for the key of the Session. A part of one plain string plays in every scene, so one that is silent in the new scene is put into clip form. The new scene is launched once it is written, so the music goes on.
+
 **Record on a Push** (`surfaceTake.ts`) adds to the clip of the hand while the clip goes round, as Live's Session Record does over an existing clip: press it once more and the clip plays on, again and it records on. A hit has the cycle it was
 heard at, counted from the start of the clip, and goes to the nearest step of the record grid (`onGrid`, `playedHits.ts`). It is written once that step has passed, in lots of 250 ms: written sooner it would sound twice, and every
 edit evaluates the song. The take ends with the song, but only after the song was heard, because a stopped song takes a moment to start.
 
 **Velocity of a drum** (`stepVelocity.ts`) is a string of its own after the row's string, a number for each step: `"hh*4".velocity("1 .5 1 .25")`, in steps of 0.05. A row at full velocity has none, so the code of a song that never uses it does not change. A row with one is split out into
 the `stack(...)` like a row with a swing. `PadForce` decides the velocity of a pad: full while Accent is on, which it is at the start, else that of the hit or of the last of the 16 velocity pads. Steps under one half have a low light.
+
+**Repeat** (`padRepeat.ts`) has a timer of its own for each step of a held pad: the refresh of the lights comes too seldom for a 1/32. The next step is counted again from the clock of the song after every hit, so a late timer does not
+add up. While the song stands the steps count from the first pad that went down, in the tempo the song is written in. A pad in the mode of the clips does not repeat. Live also plays softer with less pressure; the pads send no pressure here, so a repeated hit is as hard as the first.
 
 **Quantize** (`quantizedRows.ts`, `quantizedNotes` in `noteSteps.ts`): a press under half a second with nothing else done moves the clip; with a pad held down in the meantime it is that sound or note alone. Hits on the grid stay as they are written. Live's Quantize Amount
 has no counterpart for drums: a step of the string is on its step or on another one.

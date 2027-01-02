@@ -11,6 +11,7 @@ import { noteName } from '../pianoroll.ts';
 import type { Light } from './sessionPads.ts';
 import { type HeldStep, StepHold } from './stepHold.ts';
 import { PadForce } from './padForce.ts';
+import type { PadRepeat } from './padRepeat.ts';
 import { inRow, STEP_RATES, StepPages } from './stepPages.ts';
 
 /** How long the pad of a Drum Rack is lit after a hit, in seconds. */
@@ -61,6 +62,7 @@ export class NoteHand {
 	private readonly pages = new StepPages();
 	private readonly holding: StepHold;
 	readonly force: PadForce;
+	readonly repeat: PadRepeat;
 	/** The Accent of the other layouts, while the velocities are out. */
 	private accentBefore = true;
 	private drumLayout: keyof typeof DRUM_LAYOUTS = 'steps';
@@ -71,11 +73,12 @@ export class NoteHand {
 	private readonly grid: Grid;
 	private readonly now: () => number;
 
-	constructor(grid: Grid, now: () => number) {
+	constructor(grid: Grid, now: () => number, repeat: PadRepeat) {
 		this.grid = grid;
 		this.now = now;
 		this.holding = new StepHold(now);
 		this.force = new PadForce(now);
+		this.repeat = repeat;
 	}
 
 	/** True: the pad was this hand's. `held`: the buttons that are down with it. */
@@ -92,7 +95,7 @@ export class NoteHand {
 		const step = seen && this.stepUnder(seen, column, row);
 		const loop = seen && loopPadAt(column, row, this.grid);
 		if (seen && step !== undefined) this.pressStep(rack, seen.steps, { step }, pad);
-		else if (loop !== undefined && this.velocities) this.pressVelocity(rack, pads, loop);
+		else if (loop !== undefined && this.velocities) this.pressVelocity(rack, pads, loop, pad);
 		else if (seen && loop !== undefined) this.pressLoop(rack, seen, loop, held.has('delete'));
 		else this.pressDrum(rack, pads, pad, held);
 		return true;
@@ -134,8 +137,14 @@ export class NoteHand {
 		this.note = note;
 		// With Select the note is picked and not heard.
 		if (held.has('select')) return;
-		this.down.set(`${column}/${row}`, note);
-		rack.key?.(note, true, this.force.of(pad.velocity));
+		const place = `${column}/${row}`;
+		const velocity = this.force.of(pad.velocity);
+		this.repeat.press(place, () => {
+			// The note before ends where the next one starts.
+			if (this.down.has(place)) rack.key?.(note, false);
+			this.down.set(place, note);
+			rack.key?.(note, true, velocity);
+		});
 	}
 
 	/** The steps over the keys, or those of the lowest row of a grid: all its rows are as long. */
@@ -173,9 +182,9 @@ export class NoteHand {
 	}
 
 	/** One of the 16 velocities: the sound in hand that hard, and the next steps too. */
-	private pressVelocity(rack: SurfaceRack, { steps }: SurfacePads, pad: number): void {
+	private pressVelocity(rack: SurfaceRack, { steps }: SurfacePads, pad: number, { column, row }: PadPress): void {
 		const velocity = this.force.pick(upwards(pad));
-		if (steps) rack.hit(steps.sound, velocity);
+		if (steps) this.repeat.press(`${column}/${row}`, () => rack.hit(steps.sound, velocity));
 	}
 
 	/** A pad of the Drum Rack: played, or what the button held with it does to its sound. */
@@ -190,8 +199,11 @@ export class NoteHand {
 		if (held.has('duplicate')) return this.copy(rack, pad.sound);
 		if (held.has('select')) rack.choosePad?.(pad.sound);
 		else {
-			rack.hit(pad.sound, this.force.of(velocity));
-			this.hits.set(at, this.now());
+			const force = this.force.of(velocity);
+			this.repeat.press(`${column}/${row}`, () => {
+				rack.hit(pad.sound, force);
+				this.hits.set(at, this.now());
+			});
 		}
 		// As in Live, the pad that was played is the one to edit.
 		rack.pickPad(pad.sound);
@@ -210,6 +222,7 @@ export class NoteHand {
 
 	release(rack: SurfaceRack | undefined, column: number, row: number): void {
 		const pad = `${column}/${row}`;
+		this.repeat.release(pad);
 		if (rack) this.holding.release(pad, this.edits(rack));
 		const loop = loopPadAt(column, row, this.grid);
 		if (loop !== undefined) this.loop.delete(loop);

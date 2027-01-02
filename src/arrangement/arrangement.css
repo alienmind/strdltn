@@ -256,7 +256,9 @@
 		.grid { gap: 3px; }
 		.title { height: 38px; padding-top: 6px; }
 		.slot, .scene { height: 52px; border-radius: 6px; font-size: 12px; }
-		.take-bar .hand-button { height: 38px; }
+		.take-bar .hand-button { height: 38px; max-width: 110px; }
+		.take-words { white-space: normal; line-height: 1.25; }
+		.take-meter { flex-basis: 60px; }
 		.slot.records::before { width: 16px; height: 16px; }
 		.scene { padding: 0 6px 0 5px; }
 		.scene .num { display: none; }

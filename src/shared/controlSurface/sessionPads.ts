@@ -14,6 +14,8 @@ export interface SurfaceSession {
 	playing: boolean;
 	/** The song's position in cycles, while it plays. */
 	position?: number;
+	/** Its tempo in cycles a second. */
+	cps?: number;
 	/** The parts, as the columns of the Session. */
 	parts: { name: string; color?: string; muted: boolean; /** A microphone can be recorded into its empty cells. */ audio?: boolean }[];
 	/** The rows: the scene of each (its section's index and label), or clips that no scene plays. */
@@ -32,7 +34,7 @@ export interface SurfaceSession {
 
 export type PadState = 'empty' | 'records' | 'taking' | 'code' | 'idle' | 'playing' | 'queued' | 'stopping';
 
-const GREEN = '#00ff00';
+export const GREEN = '#00ff00';
 const RED = '#ff0000';
 const WHITE = '#ffffff';
 /** A part without a color. */

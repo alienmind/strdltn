@@ -4,6 +4,7 @@ import { type ArrangementTrack, type Lane, sectionAt } from '../arrangement.ts';
 import { type MixerSlider, readChains } from '../chains.ts';
 import type { ClipLaunchView } from '../clipLaunch.ts';
 import type { ArrangementSection, ClockSnapshot } from '../controls.ts';
+import { rackCps } from '../rack/songFacts.ts';
 import { columnCells, sessionRows } from '../sessionGrid.ts';
 import { gainTexts, type SongPart, songParts } from '../songParts.ts';
 import type { Level } from './levels.ts';
@@ -12,11 +13,13 @@ import type { SurfaceSession } from './sessionPads.ts';
 /** What a song has on the pads before any time passes; `withTime` adds what plays. */
 export type SongSession = Omit<SurfaceSession, 'position'> & { lanes: Lane[]; sections: ArrangementSection[] };
 
-export function surfaceSession(key: string, tracks: ArrangementTrack[], lanes: Lane[], sections: ArrangementSection[]): SongSession {
+export function surfaceSession(key: string, tracks: ArrangementTrack[], lanes: Lane[], sections: ArrangementSection[], code = ''): SongSession {
+	const model = readChains(code);
 	const rows = sessionRows(sections, lanes);
 	return {
 		key,
 		playing: false,
+		cps: rackCps('error' in model ? undefined : model.tempo, undefined),
 		parts: tracks.map(({ name, color, muted }, column) => ({ name: name || 'song', muted, ...(color ? { color } : {}), ...(lanes[column]?.audio ? { audio: true } : {}) })),
 		rows,
 		cells: tracks.map((_, column) => columnCells(lanes[column], sections, rows)),
@@ -55,6 +58,7 @@ export function withTime(song: SongSession, time: SessionTime, now = Date.now())
 		...song,
 		playing: time.playing,
 		...(position === undefined ? {} : { position }),
+		...(clock ? { cps: clock.cps } : {}),
 		scene: position === undefined ? -1 : sectionAt(song.sections, position),
 		...(time.playing && queued ? { queuedScene: queued.section } : {}),
 		launches,

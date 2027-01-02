@@ -99,7 +99,7 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 
 	constructor(private readonly p: Pick<Parts, 'arrangement' | 'browser' | 'mixer' | 'midi' | 'output' | 'rack' | 'sessions' | 'surfaceDevices'>) {
 		this.menu = surfaceMenu(p, (text) => this.say(text));
-		this.clipEdits = new SurfaceSessionEdits(p, { select: (column, clip) => this.selectClip(column, clip), say: (text) => this.say(text) });
+		this.clipEdits = new SurfaceSessionEdits(p, { select: (column, clip) => this.selectClip(column, clip), say: (text) => this.say(text), launchScene: (section) => this.launchScene(section) });
 		this.screen = new SurfaceScreen(() => this.screenView(), p.output);
 		this.virtual = new VirtualSurface({
 			plug: (on) => this.draw(on),

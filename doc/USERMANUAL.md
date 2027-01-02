@@ -727,6 +727,8 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
   once more to add more. Each hit goes to the nearest sixteenth. The step that plays is red while it records.
 - **Accent and velocity.** **Accent** is on at the start: every drum is at full velocity, and the code stays as short as `s("bd*4")`. With Accent off the pads play as hard as you hit them, and a softer hit is written in the code:
   `"hh*4".velocity("1 .5 1 .5")`. A short press switches it, held it is on for that long.
+- **Repeat.** With **Repeat** lit, a pad that you hold plays again and again: a sixteenth apart, or as the buttons right of the pads say while it is lit, from 1/32 triplets at the top to quarters. The one in use is green. It keeps to the steps of
+  the song, and Record takes it in like anything you play. A short press switches Repeat, held it is on for that long.
 - **Quantize on a Push.** A short press moves the clip in front to the nearest steps. Hold it and press a pad to do that for one sound or note. While it is held the encoders set the grid, the swing of drums, and the grid
   for Record, which can be off.
 - **How clips are launched.** **Setup** shows the settings with an encoder for each: **Launch Mode** (Trigger starts the clip again, Gate plays it while the pad is down, Toggle stops the one that plays, Repeat starts it
@@ -735,6 +737,8 @@ plays the song in front. Close Ableton Live first, which uses the same port, or 
 - **Tap Tempo.** Tap it in time to set the tempo. Four taps start a song that stands.
 - **Clips from a Push.** **New** makes an empty clip in the part in front and, while the song plays, starts it at the next bar: what you play and put in goes there. **Fixed Length** sets how many bars a new clip has.
   **Duplicate** makes the same clip once more and goes on with it. **Double** makes it twice as long, its drum steps once more.
+  **Setup** has **Workflow**: with **Scene**, **Duplicate** puts all that plays into a new scene below and goes on with it, and **New** does the same with an empty clip in the part in front. That way a loop grows into a song, a scene at a time.
+  Hold **Delete**, **Duplicate** or **New** and press the button of a scene, at the right of the pads, to take it out, make it once more or put an empty scene below it.
   With the clips on the pads, hold **Delete** and press one to take it out, **Duplicate** and press one and then another to copy it, or **Select** to work on one without playing it. **Capture** lights when you played something that is not written: press it to keep the last bars. **Scale** sets the key and scale of the song, or puts
   every note on the pads (Chromatic).
 - **No Push?** The command **strdltn: Virtual Push** opens one in a tab, with its screen. Click its buttons and pads, drag an encoder up or down or turn the mouse wheel over it.

@@ -6,7 +6,7 @@
 import type { SurfaceView } from './viewFront.ts';
 
 /** A button that changes what another control does while it is held. */
-export type HoldKey = 'mute' | 'solo' | 'delete' | 'stop' | 'select' | 'duplicate' | 'quantize';
+export type HoldKey = 'mute' | 'solo' | 'delete' | 'stop' | 'select' | 'duplicate' | 'new' | 'quantize';
 
 /** The buttons that open a menu: what to add, what to play a part with in place of its sound, which song to play, its scale, and how long a new clip is. */
 export type MenuButton = 'add' | 'swap' | 'sets' | 'scale' | 'length';
@@ -15,7 +15,7 @@ export type MenuButton = 'add' | 'swap' | 'sets' | 'scale' | 'length';
 export type ClipButton = 'new' | 'duplicate' | 'capture' | 'double' | 'empty';
 
 /** A button with a light and no other meaning to the rules of the lights. */
-export type PlainButton = MenuButton | Exclude<ClipButton, 'duplicate' | 'empty'> | 'lock' | 'save' | 'undo' | 'notes' | 'session' | 'record' | 'layout' | 'accent' | 'setup' | 'tempo';
+export type PlainButton = MenuButton | Exclude<ClipButton, 'new' | 'duplicate' | 'empty'> | 'lock' | 'save' | 'undo' | 'notes' | 'session' | 'record' | 'layout' | 'accent' | 'repeat' | 'setup' | 'tempo';
 
 /** What a hand did. Columns and rows count from the top left pad. */
 export type SurfaceAction =
@@ -31,6 +31,8 @@ export type SurfaceAction =
 	| { type: 'layout' }
 	/** Everything at full velocity. */
 	| { type: 'accent'; on: boolean }
+	/** A pad that is held plays again and again. */
+	| { type: 'repeat'; on: boolean }
 	/** The settings on the display, and away again. */
 	| { type: 'setup' }
 	/** One tap of the tempo. */

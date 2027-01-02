@@ -209,7 +209,7 @@ export class ArrangementView {
 		if (!read || read.document !== document || read.version !== document.version || read.report !== report) {
 			const { tracks, lanes } = this.partLanes();
 			// Half typed code: the pads keep what they had.
-			if (tracks.length || read?.document !== document) this.songSession = { document, version: document.version, report, session: surfaceSession(document.key, tracks, lanes, this.sections()) };
+			if (tracks.length || read?.document !== document) this.songSession = { document, version: document.version, report, session: surfaceSession(document.key, tracks, lanes, this.sections(), document.text) };
 		}
 		const playing = this.actions.isPlaying(document);
 		const clock = playing ? this.clocks.get(document.key) : undefined;

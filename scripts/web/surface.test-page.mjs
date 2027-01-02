@@ -1,5 +1,6 @@
 // The virtual Push in a tab: its lights and its display, and a drum kit added with its own buttons.
 import { until } from './chrome.mjs';
+import { testPushTakes } from './takes.test-page.mjs';
 
 const SONG = `setcpm(120/4)
 $bass: note("c2 eb2").s("sawtooth").lpf(600)
@@ -88,6 +89,7 @@ export async function testSurface({ js, click, shot, type }, { text, replaceText
 	check('the Push key of the page puts one beside the song', await shows('the Push', `${SPLIT} && !!document.querySelector('.push-half .push .pad.lit') && document.querySelector('.pages .cm-content').checkVisibility()`, 10_000));
 	check('with no cover to take away', await js(`!document.querySelector('.push-welcome')`));
 	await shot('web-push-split');
+	await testPushTakes({ js, shot }, { text, replaceText, shows, check, hit });
 	await click(key('full'));
 	check('Full goes back to the song, with no tab left over', await shows('the editor', `!document.querySelector('.push') && !${SPLIT} && !!document.querySelector('.pages .cm-content')?.checkVisibility() && document.querySelector('.tab.active .tab-name')?.title === 'test/first.strudel'`), await js(`[...document.querySelectorAll('.tab')].map((one) => one.className + one.textContent).join()`));
 	await replaceText(original);

@@ -1,7 +1,11 @@
 // The clips of the Session under the pads of a control surface with Delete, Duplicate or Select held. The gestures are those
 // of the Session's own keys (src/shared/sessionEdit.ts), written by the Arrangement as one edit.
+import type { Song } from '#host';
 import type { ArrangementSection } from '../shared/controls';
-import type { ClipEdits, ClipPlace } from '../shared/controlSurface/clipPads';
+import type { ClipEdits, ClipPlace, SceneButton } from '../shared/controlSurface/clipPads';
+import { columnNow } from '../shared/controlSurface/sessionPads';
+import type { TimedSession } from '../shared/controlSurface/songSession';
+import { sceneCapture } from '../shared/sceneCapture';
 import type { BlockGesture } from '../shared/sessionBlock';
 import { type CellEdit, cellGestures } from '../shared/sessionEdit';
 import { isFilled } from '../shared/sessionGrid';
@@ -13,11 +17,12 @@ export interface SessionEditsHost {
 	/** The part comes under the hand, on this clip when it has one of its own. */
 	select(column: number, clip: string | undefined): void;
 	say(text: string): void;
+	launchScene(section: number): void;
 }
 
 export class SurfaceSessionEdits implements ClipEdits {
 	constructor(
-		private readonly p: Pick<Parts, 'arrangement'>,
+		private readonly p: Pick<Parts, 'arrangement' | 'mixer'>,
 		private readonly host: SessionEditsHost,
 	) {}
 
@@ -62,6 +67,38 @@ export class SurfaceSessionEdits implements ClipEdits {
 	select(place: ClipPlace): void {
 		const cell = this.cell(place);
 		this.host.select(place.column, cell?.kind === 'clip' ? cell.key : undefined);
+	}
+
+	scene(edit: SceneButton, row: number): void {
+		const document = this.p.mixer.front();
+		const song = this.p.arrangement.session();
+		const section = song?.rows[row]?.section;
+		if (!document || !song || section === undefined) return this.say('this row is no scene: its clips are played by hand');
+		if (edit === 'new') return void this.insert(document, song, song.parts.map(() => -1), section);
+		this.p.arrangement.receive({ type: 'sceneEdit', op: edit, first: section, last: section });
+	}
+
+	/** All that plays into a new scene below, which goes on; with `without` that part is empty in it. */
+	async capture(document: Song, without?: number): Promise<void> {
+		const song = this.p.arrangement.session();
+		const playing = song?.playing ? song.parts.map((_, column) => columnNow(song, column).playing) : [];
+		const sections = playing.map((row) => song?.rows[row]?.section ?? -1);
+		const below = Math.max(-1, ...sections);
+		if (!song || below < 0) return this.say('nothing plays: a new scene takes the clips that play');
+		await this.insert(document, song, sections.map((section, column) => (column === without ? -1 : section)), below, without);
+		this.host.launchScene(below + 1);
+	}
+
+	/** A scene below scene `below` with the clips each part has in the scene given for it, -1 for none. Part `fresh` gets an empty clip there, for what the hand does next. */
+	private async insert(document: Song, song: TimedSession, playing: number[], below: number, fresh?: number): Promise<void> {
+		const scene = sceneCapture(playing, below, song);
+		if (!scene) return;
+		const { writer } = this.p.arrangement;
+		await writer.scenes(document, { type: 'sceneEdit', op: 'insert', first: below, last: below, bars: scene.bars });
+		const lane = fresh === undefined ? undefined : song.lanes[fresh];
+		const { start, cycles } = song.sections[below]!;
+		if (fresh !== undefined && lane?.form && !lane.generated) scene.gestures.push({ chain: fresh, part: lane.chain, gesture: { op: 'draw', start: start + cycles, bars: scene.bars } });
+		if (scene.gestures.length) await writer.block(document, scene.gestures);
 	}
 
 	private say(text: string): void {

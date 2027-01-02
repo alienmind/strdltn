@@ -494,6 +494,8 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		if (what === 'double' && this.rack.drums) return this.drums.double(this.rack);
 		if (what === 'empty') this.messages.say('the clip is empty now, Undo brings it back', 3000);
 		if (what === 'empty' && this.rack.drums) return this.drums.empty(this.rack);
+		const { launch, clipEdits } = this.p.controlSurfaces;
+		if (launch.workflow === 'scene' && (what === 'new' || what === 'duplicate')) return void clipEdits.capture(document, what === 'new' ? this.p.controlSurfaces.selectedPart() : undefined);
 		this.clips.press(what, document, this.rack);
 	}
 

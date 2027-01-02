@@ -226,7 +226,7 @@ export class RackPanel {
 		this.root.classList.toggle('folded', this.folded);
 		this.root.classList.toggle('stale', !!view.stale);
 		this.root.classList.toggle('midi-out', !!view.midi?.out);
-		this.root.classList.toggle('body', !!view.body);
+		this.root.classList.toggle('of-function', !!view.body);
 		this.drawHead(view, this.drawing);
 		// Folded, a Rack is its head and chain row: no card is built, so nothing of it draws, listens or asks for frames.
 		if (this.folded) return;

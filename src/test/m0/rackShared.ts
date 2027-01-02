@@ -23,7 +23,7 @@ async function make(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 	await gesture(t, '.share-arg input[type="checkbox"]', [{ click: true }]);
 	await shot('shared-form');
 	out.made = await changes(() => textLf(file), () => gesture(t, '.share-make', [{ click: true }]), 3000);
-	expectMatch('SHARE1', 'the function is over the parts, with its range', String(out.made), /\/\/ @param freq 20\.\.20000 step 1 = 600: Freq of lpf\nregister\('device1', \(freq, pat\) => pat\.lpf\(freq\)\.lpq\(4\)\)\n\$low/);
+	expectMatch('SHARE1', 'the function is over the parts, with its range', String(out.made), /\/\/ @param freq 20\.\.20000 step 1 = 600: Freq of lpf\nregister\('device1', \(freq, pat\) => pat\.lpf\(freq\)\.lpq\(4\)\)\nsetcps/);
 	expectMatch('SHARE1', 'the part calls it with the number it had', String(out.made), /\$low: note\("c2\*4"\)\.s\("sawtooth"\)\.device1\(600\)\.gain\(0\)/);
 	const gone = await lookUntil(t, '.popover.share', (g) => !g.read?.count, 1500);
 	expectTrue('SHARE1', 'the form is gone', !gone.read?.count);
@@ -37,18 +37,18 @@ async function inside(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 	await gesture(t, '.menu .menu-item', [{ click: true }]);
 	const open = () => api.rack().bodies[0];
 	expectTrue('SHARE2', 'the devices inside the function are a Rack of their own', await until(() => open()?.name === 'device1()', 5000));
-	const head = await lookUntil(t, '.panel.rack.body .where', (g) => (g.read?.count ?? 0) > 0, 3000);
+	const head = await lookUntil(t, '.panel.rack.of-function .where', (g) => (g.read?.count ?? 0) > 0, 3000);
 	out.says = head.read?.elements[0]?.text;
 	expect('SHARE2', 'it says which parts an edit changes', out.says, 'an edit here changes low');
 	await shot('shared-inside');
 	const chain = open()?.chain;
 	await api.rackMessage({ type: 'rackKnob', changes: [{ card: 'lpf', param: 'lpq', value: 9 }], phase: 'end', chain });
 	out.turned = await textLf(file);
-	expectMatch('SHARE2', 'a knob there writes the function', String(out.turned), /pat\.lpf\(freq\)\.lpq\(9\)\)\n\$low/);
+	expectMatch('SHARE2', 'a knob there writes the function', String(out.turned), /pat\.lpf\(freq\)\.lpq\(9\)\)\nsetcps/);
 	out.argument = await api.rackMessage({ type: 'rackKnob', changes: [{ card: 'lpf', param: 'lpf', value: 900 }], phase: 'end', chain });
 	expectTrue('SHARE2', 'an argument is not written over', !!(out.argument as { refused?: string } | undefined)?.refused && (await textLf(file)) === out.turned);
 	expect('SHARE2', 'the song plays on without an error', session('editor', file)?.error, undefined);
-	await gesture(t, '.panel.rack.body .body-close', [{ click: true }]);
+	await gesture(t, '.panel.rack.of-function .body-close', [{ click: true }]);
 	expectTrue('SHARE2', 'the cross closes it', await until(() => !api.rack().bodies.length, 3000));
 }
 

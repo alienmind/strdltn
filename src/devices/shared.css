@@ -14,14 +14,18 @@
 	.shared-row > .head-btn { height: 36px; font-size: 13px; }
 	.card-own { min-height: 20px; padding: 2px 8px; }
 	.share-call, .share-arg input[type='text'], .share-name input { min-height: 32px; }
+	/* Who an edit changes, in a line of its own: rack.css hides the words there on a part, where they are the song's name. */
+	.panel.rack.of-function > header { flex-wrap: wrap; }
+	.panel.rack.of-function > header .where { display: block; order: 1; flex: 0 0 100%; white-space: normal; }
+	.panel.rack.of-function > header .name + .rack-chain + .rack-sep { display: none; }
 }
 
 /* The call of a function in a part, and the Rack of the devices inside one: the color of what is shared. */
 .card-own { padding: 1px 6px; border: 1px solid var(--strdltn-cyan); border-radius: 4px; color: var(--strdltn-cyan); background: none; font-size: 9px; font-weight: 600; cursor: pointer; }
 .card-own.on { color: var(--strdltn-on-accent); background: var(--strdltn-cyan); }
 .card-own:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--strdltn-blue)); outline-offset: 1px; }
-.panel.rack.body { --track-color: var(--strdltn-cyan); border-color: var(--strdltn-cyan); }
-.panel.rack.body .rack-tag, .panel.rack.body .where { color: var(--strdltn-cyan); }
+.panel.rack.of-function { --track-color: var(--strdltn-cyan); border-color: var(--strdltn-cyan); }
+.panel.rack.of-function .rack-tag, .panel.rack.of-function .where { color: var(--strdltn-cyan); }
 
 /* The form of "Make a shared device" (shareForm.ts). */
 .popover.share { box-sizing: border-box; width: min(360px, 94vw); max-height: 88vh; overflow-y: auto; color: var(--strdltn-text); }

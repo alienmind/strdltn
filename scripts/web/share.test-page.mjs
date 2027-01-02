@@ -17,10 +17,11 @@ export async function testShareDevices({ js, click, shot }, { shows, check }) {
 	await js(`document.querySelector('.view-devices .card-own')?.scrollIntoView({ block: 'center', inline: 'center' })`);
 	await click('.view-devices .card-own');
 	await click(`([...document.querySelectorAll('.menu-item')].find((one) => one.textContent.startsWith('Open the devices')))`);
-	check('its devices open beside, and say what they change', await shows('the inside', `/^an edit here changes \\w+/.test(document.querySelector('.view-devices .panel.rack.body .where')?.textContent ?? '')`));
+	check('its devices open beside, and say what they change', await shows('the inside', `/^an edit here changes \\w+/.test(document.querySelector('.view-devices .panel.rack.of-function .where')?.textContent ?? '')`));
+	check('those words are in sight', await js(`(() => { const box = document.querySelector('.view-devices .panel.rack.of-function .where')?.getBoundingClientRect(); return !!box && box.width > 40 && box.height > 8 && box.right <= innerWidth; })()`));
 	await shot('web-phone-share-inside');
-	await click('.view-devices .panel.rack.body .body-close');
-	await shows('closed', `!document.querySelector('.view-devices .panel.rack.body')`);
+	await click('.view-devices .panel.rack.of-function .body-close');
+	await shows('closed', `!document.querySelector('.view-devices .panel.rack.of-function')`);
 	await click('.strip-row .undo');
 	check('one undo takes it back', await shows('the song', `__strdltnTest.text() === ${JSON.stringify(before)}`), await text());
 }

@@ -69,24 +69,25 @@ body {
 /* Hidden it takes no key of the keyboard either (`visibility`). */
 .rail-open > .rail { visibility: visible; transform: none; transition: transform 140ms ease-out; box-shadow: 6px 0 18px var(--strdltn-drop); }
 .rail-kept > .rail { grid-area: rail; visibility: visible; transform: none; transition: none; }
-/* The key that brings it: half in the edge, in the middle of the height, where a page has the least under it. */
+/* The key that brings it: at the top left, in line with Play, where the strip leaves room for it. */
 .rail-handle {
-	grid-area: dock;
+	--handle: 36px;
+	grid-area: strip;
 	z-index: 5;
 	align-self: center;
 	justify-self: start;
 	display: grid;
 	place-content: center;
-	width: 34px;
-	height: 44px;
-	margin-left: -6px;
-	padding-left: 6px;
-	opacity: .8;
+	width: var(--handle);
+	height: 29px;
+	margin-left: 6px;
 	cursor: pointer;
 }
 .rail-handle .logo { width: 24px; height: 17px; }
-.rail-handle:hover { opacity: 1; }
-.rail-open > .rail-handle, .rail-kept > .rail-handle { visibility: hidden; }
+.rail-kept > .rail-handle { visibility: hidden; }
+@media (pointer: coarse) {
+	.rail-handle { --handle: 44px; height: 40px; }
+}
 @media (prefers-reduced-motion: reduce) { .rail { transition: none; } }
 .rail-button {
 	display: grid;
@@ -343,6 +344,9 @@ body {
 .view { position: absolute; inset: 0; outline: none; }
 :where(.view) { overflow: auto; font: var(--vscode-font-size) var(--vscode-font-family); }
 .view[hidden] { display: none; }
+/* Beside the key of the bar at the left. */
+.shell:not(.small, .rail-kept) > .strip-place > .view { left: 42px; }
+@media (pointer: coarse) { .shell:not(.small, .rail-kept) > .strip-place > .view { left: 50px; } }
 .view-webview { overflow: hidden; }
 .view-webview > #editor { position: absolute; inset: 0; overflow: auto; min-height: 0; }
 .view-webview > :is(#unlock, #error-toast, .viewport-song, .clip-window, .mappings-back) { position: absolute; }

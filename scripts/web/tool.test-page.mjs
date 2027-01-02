@@ -269,6 +269,11 @@ async function testRail({ js, click, mouse, shot }, { shows, check }) {
 	await shot('web-tool-rail');
 	await mouse(700, 400, ['mouseMoved']);
 	check('it goes when the mouse leaves', await shows('no bar', OUT));
+	check('its key is at the top left, beside Play', await js(`(() => { const [key, play] = ['.rail-handle', '.strip .play'].map((one) => document.querySelector(one).getBoundingClientRect()); return key.left < 12 && key.right <= play.left && Math.abs(key.top + key.height / 2 - play.top - play.height / 2) < 4; })()`));
+	await mouse(1, 400, ['mouseMoved']);
+	check('the mouse at the left edge brings it', await shows('the bar', `!(${OUT})`));
+	await mouse(700, 400, ['mouseMoved']);
+	await shows('no bar', OUT);
 	await click('.rail-handle');
 	await shows('the bar', `!(${OUT}) && document.querySelector('.rail').getBoundingClientRect().left === 0`);
 	await click('.rail-button[title^="Layout"]');

@@ -153,6 +153,8 @@ export type SequenceChange =
 	| { hits: PlayedHit[]; grid: number; fresh?: number }
 	/** Every hit to the nearest of so many steps a cycle, and swung; `only`: those of one sound. */
 	| { quantize: number; swing?: number; only?: string }
+	/** No hit in any row. */
+	| { empty: true }
 	| { pad: string };
 
 /**
@@ -169,6 +171,7 @@ export function sequenceEdits(code: string, chain: number, clip: string | undefi
 	if ('pad' in change) return padEdits(code, chain, source, drums, change.pad);
 	if ('hits' in change) return change.hits.every(({ sound }) => SOUND_WORD.test(sound)) ? drumPartEdits(code, source, withPlayed(drums, change.hits, change.grid, change.fresh)) : { refused: 'Not a sound name' };
 	if ('quantize' in change) return drumPartEdits(code, source, quantizedRows(drums, change.quantize, change));
+	if ('empty' in change) return drumPartEdits(code, source, { ...drums, rows: drums.rows.map(({ sound, hits }) => ({ sound, hits: hits.map(() => 0) })) });
 	if ('sound' in change) {
 		const next = ofSound(drums, change);
 		return next ? drumPartEdits(code, source, next) : { refused: `Not a change of ${change.sound}` };

@@ -21,6 +21,7 @@ import { viewMessageProblem } from '../shared/viewMessages';
 import { onStrudelSelection } from './editorSelection';
 import { SurfaceClips } from './surfaceClips';
 import { SurfaceDrums } from './surfaceDrums';
+import { SurfaceMessages } from './surfaceMessages';
 import { SurfaceSettingsPages } from './surfaceSettings';
 import { SurfaceTake } from './surfaceTake';
 import { isSetting, type SettingsPage } from '../shared/controlSurface/settingsPage';
@@ -42,6 +43,7 @@ export function isSurfaceTouch(message: FromDevices): message is Touch {
 
 export class SurfaceDevices implements SurfaceRack, Disposable {
 	readonly clips: SurfaceClips;
+	readonly messages = new SurfaceMessages();
 	/** Every note on the pads in Note mode, not the scale alone. */
 	chromatic = false;
 	private readonly picker = new DevicePicker();
@@ -73,8 +75,8 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 	private readonly ends: Disposable[];
 
 	constructor(private readonly p: Pick<Parts, 'arrangement' | 'clips' | 'controlSurfaces' | 'devices' | 'fadersSight' | 'machine' | 'midi' | 'mixer' | 'mixerPlace' | 'padTaps' | 'partsShown' | 'rack'>) {
-		this.clips = new SurfaceClips(p);
-		this.drums = new SurfaceDrums(p, this.clips);
+		this.clips = new SurfaceClips(p, this.messages);
+		this.drums = new SurfaceDrums(p, this.clips, this.messages);
 		this.pages = new SurfaceSettingsPages(p);
 		this.take = new SurfaceTake(p, this.clips, this.drums, () => this.pages.recordGrid);
 		this.view.sight('faders', p.mixerPlace.visible);
@@ -229,7 +231,7 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 		this.write();
 		if (this.rack.drums) this.drums.quantize(this.rack, { to: gridSteps(to), swing, only: typeof only === 'string' ? only : undefined });
 		else this.clips.quantize(document, this.rack, gridSteps(to), typeof only === 'number' ? only : undefined);
-		void notices.hint(`strdltn: ${only === undefined ? 'the clip' : typeof only === 'string' ? only : 'that note'} is on the nearest ${to}`, 2000);
+		this.messages.say(`${only === undefined ? 'the clip' : typeof only === 'string' ? only : 'that note'} is on the nearest ${to}`, 2000);
 	}
 
 	devices(): DeviceView | undefined {
@@ -472,9 +474,11 @@ export class SurfaceDevices implements SurfaceRack, Disposable {
 
 	clip(what: ClipButton): void {
 		const document = this.p.mixer.front();
-		if (!document || !this.rack) return void notices.hint('strdltn: pick a part first', 3000);
+		if (!document || !this.rack) return this.messages.say('pick a part first', 3000);
 		this.write();
 		if (what === 'double' && this.rack.drums) return this.drums.double(this.rack);
+		if (what === 'empty') this.messages.say('the clip is empty now, Undo brings it back', 3000);
+		if (what === 'empty' && this.rack.drums) return this.drums.empty(this.rack);
 		this.clips.press(what, document, this.rack);
 	}
 

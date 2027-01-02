@@ -1,17 +1,20 @@
 // Control surfaces on the song in front: pads launch and stop through the same calls as a click in the Clips view, faders
 // move the gains as a drag in the Faders view does. On unless `strdltn.experimental.controlSurfaces` is off. What a device's
 // messages mean and what its lights show is in src/shared/controlSurface/.
-import { actions, desk, type Disposable, notices, settings, type Song } from '#host';
+import { actions, desk, type Disposable, settings, type Song } from '#host';
 import type { SurfaceHost, SurfaceRack } from '../shared/controlSurface/controller';
+import { PAGE } from '../shared/controlSurface/deviceControls';
 import type { Level } from '../shared/controlSurface/levels';
 import type { MenuHand } from '../shared/controlSurface/menuHand';
 import type { SurfaceMidi } from '../shared/controlSurface/midiPort';
+import { PartMeters } from '../shared/controlSurface/partMeters';
 import type { RingView } from '../shared/controlSurface/ring';
 import type { SurfaceSession } from '../shared/controlSurface/sessionPads';
 import { SimulatedLaunchkey, SimulatedMidi, SimulatedPush, type SimulatedSurface } from '../shared/controlSurface/simulator';
 import { type PartLevel, type SongLevels, songLevels } from '../shared/controlSurface/songSession';
 import { Surfaces } from '../shared/controlSurface/surfaces';
 import { menuPage } from '../shared/controlSurface/screen/menuPage';
+import { withMessage } from '../shared/controlSurface/screen/message';
 import { levelsPage, type ScreenView } from '../shared/controlSurface/screen/view';
 import { sliderText } from '../shared/macros';
 import { tapTempoBpm } from '../shared/controls';
@@ -86,6 +89,7 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 	private readonly fingers = new Set<number>();
 	/** The column selected last: two can be members of one part. */
 	private column?: number;
+	private readonly meters = new PartMeters();
 	private hasPush = false;
 	private taps: number[] = [];
 
@@ -95,7 +99,7 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 
 	constructor(private readonly p: Pick<Parts, 'arrangement' | 'browser' | 'mixer' | 'midi' | 'output' | 'rack' | 'sessions' | 'surfaceDevices'>) {
 		this.menu = surfaceMenu(p, (text) => this.say(text));
-		this.clipEdits = new SurfaceSessionEdits(p, { select: (column, clip) => this.selectClip(column, clip) });
+		this.clipEdits = new SurfaceSessionEdits(p, { select: (column, clip) => this.selectClip(column, clip), say: (text) => this.say(text) });
 		this.screen = new SurfaceScreen(() => this.screenView(), p.output);
 		this.virtual = new VirtualSurface({
 			plug: (on) => this.draw(on),
@@ -170,21 +174,43 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 
 	/** The peaks of the engine, by the labels of the parts. */
 	scopes(document: Song, frames: readonly ScopeFrame[]): void {
-		if (!this.virtual.wantsPeaks || document !== this.p.mixer.front()) return;
-		const peaks = new Map(frames.map(({ chain, peak }) => [chain, peak && loudest(peak)]));
-		const labels = this.p.mixer.labels();
-		const parts = this.session()?.parts ?? [];
-		this.virtual.peaks({ parts: parts.map((_, column) => peaks.get(labels[this.part(column)?.part.chain ?? -1] ?? '') ?? null), master: peaks.get('@master') ?? null });
+		if (!this.hasPush || document !== this.p.mixer.front()) return;
+		const heard = new Map(frames.map(({ chain, peak }) => [chain, peak ? loudest(peak) : null]));
+		const peaks = (this.session()?.parts ?? []).map((_, column) => heard.get(this.label(column) ?? ''));
+		this.meters.feed(peaks, Date.now());
+		if (this.virtual.wantsPeaks) this.virtual.peaks({ parts: peaks.map((peak) => peak ?? null), master: heard.get('@master') ?? null });
+	}
+
+	/** What the engine calls the part. */
+	private label(column: number): string | undefined {
+		const chain = this.part(column)?.part.chain;
+		return chain === undefined ? undefined : this.p.mixer.labels()[chain];
+	}
+
+	/** The columns of the parts on the display of a Push. */
+	private get inFrame(): number[] {
+		const { column } = this.rings().find(({ name }) => isPush(name)) ?? { column: 0 };
+		return Array.from({ length: PAGE }, (_, i) => column + i);
+	}
+
+	/** The engine's names of the parts whose level a Push shows. */
+	get metered(): string[] {
+		return this.hasPush ? this.inFrame.flatMap((column) => this.label(column) ?? []) : [];
 	}
 
 	/** What the screen of a Push shows. */
 	private screenView(): ScreenView {
+		return withMessage(this.pageView(), this.p.surfaceDevices.messages.shown);
+	}
+
+	private pageView(): ScreenView {
 		if (this.menu.open) return menuPage(this.menu.open);
 		const session = this.session();
 		if (!session) return { kind: 'text', title: '[str]dltn Live[code]', line: 'Press Sets to open a song' };
 		const ring = this.rings().find(({ name }) => isPush(name)) ?? { column: 0 };
 		const frame = { session, ring, selected: this.selectedPart(), fingers: this.fingers };
-		return this.p.surfaceDevices.screen(frame) ?? levelsPage(frame, (column) => this.level(column));
+		const view = this.p.surfaceDevices.screen(frame) ?? levelsPage(frame, (column) => this.level(column));
+		return view.kind === 'page' ? { ...view, levels: this.meters.levels(this.inFrame, Date.now()) } : view;
 	}
 
 	selectPart(column: number): void {
@@ -192,6 +218,12 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 		if (chain === undefined) return;
 		this.column = column;
 		this.p.surfaceDevices.select(chain);
+	}
+
+	switchPart(column: number, button: 'mute' | 'solo'): void {
+		const part = this.part(column)?.part;
+		if (!part) return;
+		void (part.member === undefined ? this.p.mixer.toggle(part.chain, button) : this.p.mixer.toggleMember(part.member, button));
 	}
 
 	private selectClip(column: number, clip: string | undefined): void {
@@ -254,6 +286,7 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 		const bpm = tapTempoBpm(this.taps);
 		if (bpm === undefined) return;
 		this.p.mixer.control({ type: 'tempo', bpm: Math.round(bpm) });
+		this.flash(`Tempo: ${Math.round(bpm)} BPM`);
 		if (this.launch.startWithTapTempo) this.start();
 	}
 
@@ -344,10 +377,15 @@ export class ControlSurfaces implements SurfaceHost, Disposable {
 	}
 
 	say(text: string): void {
-		void notices.hint(`strdltn: ${text}`, 5000);
+		this.p.surfaceDevices.messages.say(text);
+	}
+
+	flash(text: string): void {
+		this.p.surfaceDevices.messages.flash(text);
 	}
 
 	ringMoved(): void {
+		followMeters(this.p as Parts);
 		this.p.arrangement.setRings(this.rings());
 	}
 

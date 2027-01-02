@@ -13,6 +13,7 @@ const chain = { chain: optional(isIndex) };
 const CHANGE: Check = (value) => {
 	if (!isFields(value)) return false;
 	if ('pad' in value) return isText(value.pad);
+	if ('empty' in value) return value.empty === true;
 	if ('quantize' in value) return isPositive(value.quantize) && optional(within(0, 1))(value.swing) && optional(isText)(value.only);
 	if ('hits' in value) return listOf(shape({ sound: isText, cycle: isNumber, velocity: optional(chance) }))(value.hits) && isPositive(value.grid) && optional(isPositive)(value.fresh);
 	if ('sound' in value) return isText(value.sound) && optional(isPositive)(value.fresh) && isFields(value.edit) && !('sound' in value.edit) && CHANGE({ row: 0, ...value.edit });

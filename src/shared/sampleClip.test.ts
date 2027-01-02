@@ -67,6 +67,7 @@ test('a line of code plays the sample', () => {
 
 test('the sounds a song names in its strings', () => {
 	assert.deepEqual(soundsNamed('// vox\n$a: s("<kick:2 [~ pad]>").bank("x")', ['vox', 'kick', 'pad', 'pa']), ['kick', 'pad']);
+	assert.deepEqual(soundsNamed('$a: s("bd hh:2").bank("mykit")\n$b: s("other_sd")', ['mykit_bd', 'mykit_hh', 'mykit_sd', 'other_sd']), ['mykit_bd', 'mykit_hh', 'other_sd']);
 });
 
 test('strudel.json lists the new file and keeps the others', () => {

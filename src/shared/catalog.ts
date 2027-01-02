@@ -6,7 +6,7 @@ import type { InsertArgument } from './context.ts';
 import type { SnippetInfo } from './snippet.ts';
 import { firmwareCode, type FirmwareRuntime, HARDWARE_FM1_PROFILES, hardwareFirmwareCode, type HubFirmware, type InstalledFirmware } from './firmware.ts';
 import { machineName, machineOf } from './rack/machines.ts';
-import { drumName, functionGroup, isPackTag, snippetTags, soundTags, splitBank, splitWords } from './tags.ts';
+import { drumName, functionGroup, isPackTag, ownBanks, snippetTags, soundTags, splitBank, splitWords } from './tags.ts';
 
 export type ItemKind = 'sound' | 'snippet' | 'song' | 'function' | 'render' | 'midi' | 'firmware' | 'plugin' | 'tutorial';
 
@@ -178,11 +178,13 @@ export function writeUserIndex(index: UserIndex): string {
 	return `${JSON.stringify({ version: 1, colorNames: index.colorNames, items, searches: index.searches }, null, '\t')}\n`;
 }
 
-/** Which Library category a sound belongs to. */
-function soundCategory(sound: SoundInfo): CatalogItem['category'] {
+/** Which Library category a sound belongs to. `own`: the banks among the user's own sounds. */
+function soundCategory(sound: SoundInfo, own: ReadonlySet<string>): CatalogItem['category'] {
 	if (sound.type === 'firmware') return 'fm1';
 	if (sound.tag === 'drum-machines') return 'drums';
-	if (sound.type === 'sample') return isPackTag(sound.tag) && splitBank(sound.name) ? 'drums' : 'samples';
+	const bank = sound.type === 'sample' ? splitBank(sound.name)?.bank : undefined;
+	if (bank && (isPackTag(sound.tag) || (sound.tag === 'local' && own.has(bank)))) return 'drums';
+	if (sound.type === 'sample') return 'samples';
 	return 'sounds';
 }
 
@@ -212,9 +214,10 @@ function shortNames(sounds: SoundInfo[]): { hidden: Set<string>; of: Map<string,
 export function soundItems(sounds: SoundInfo[]): CatalogItem[] {
 	const items: CatalogItem[] = [];
 	const short = shortNames(sounds);
+	const own = ownBanks(sounds.filter(({ tag }) => tag === 'local').map(({ name }) => name));
 	for (const sound of sounds) {
 		if (short.hidden.has(sound.name)) continue;
-		const category = soundCategory(sound);
+		const category = soundCategory(sound, own);
 		const place: PlaceId = sound.tag === 'local' ? 'project' : isPackTag(sound.tag) ? 'packs' : 'builtin';
 		const tags = soundTags(sound);
 		// A firmware host (`vibefm1`) is shown by its firmwares, in the Firmware category: see firmwareItems.

@@ -12,6 +12,7 @@ import { Details, colorDots } from './details.ts';
 import { editTags, renameColor, saveSearch } from './dialogs.ts';
 import { activeFilters, FilterPop } from './filterPop.ts';
 import { Head } from './head.ts';
+import { ImportSheet } from './importSheet.ts';
 import { itemMenu } from './itemMenu.ts';
 import { List } from './list.ts';
 import { Listening } from './listening.ts';
@@ -40,6 +41,7 @@ export class BrowserPage implements App {
 	private readonly details: Details;
 	private readonly splitter: Splitter;
 	private readonly wayBack: WayBack;
+	private readonly importer: ImportSheet;
 	private readonly chipsOpen: Set<string>;
 	private detailsOpen: boolean;
 	/** The ids of the sounds added last. */
@@ -64,6 +66,7 @@ export class BrowserPage implements App {
 		this.details = new Details(this, () => editTags(this));
 		this.splitter = new Splitter(this.tree.root, saved.splitRatio, () => this.keep());
 		this.wayBack = new WayBack(root, () => this.model.back());
+		this.importer = new ImportSheet(this, root);
 		this.mount();
 	}
 
@@ -171,6 +174,8 @@ export class BrowserPage implements App {
 		]);
 	}
 
+	importPack = (): void => this.importer.open();
+
 	focusSearch(): void {
 		this.head.focus();
 	}
@@ -211,6 +216,7 @@ export class BrowserPage implements App {
 			case 'items':
 				model.items = message.items;
 				model.keeps = !!message.keeps;
+				this.importer.itemsCame();
 				return this.draw();
 			case 'user':
 				model.user = message.user;
@@ -226,6 +232,10 @@ export class BrowserPage implements App {
 				return this.draw();
 			case 'previewLevel':
 				return setPreviewLevel(message.level);
+			case 'packAnswer':
+				return this.importer.answered(message);
+			case 'packOpen':
+				return this.importPack();
 			case 'focusSearch':
 				return this.focusSearch();
 			case 'playPreview':

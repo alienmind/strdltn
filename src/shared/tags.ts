@@ -36,6 +36,7 @@ const DRUM_PARTS: Record<string, string> = {
 	perc: 'Percussion',
 	misc: 'Percussion',
 	brk: 'Loop',
+	loop: 'Loop',
 	fx: 'FX',
 };
 
@@ -57,8 +58,20 @@ const DRUM_NAMES: Record<string, string> = {
 	tb: 'Tambourine',
 	perc: 'Percussion',
 	brk: 'Break',
+	loop: 'Loop',
 	fx: 'FX',
 };
+
+/** The banks among the user's own sounds: folders like `mykit_bd` and `mykit_sd`, two drums at least, since `deep_bd` alone is a name. */
+export function ownBanks(names: readonly string[]): Set<string> {
+	const banks = new Map<string, number>();
+	for (const name of names) {
+		const split = splitBank(name);
+		if (split && Object.hasOwn(DRUM_NAMES, split.sound)) banks.set(split.bank, (banks.get(split.bank) ?? 0) + 1);
+	}
+	return new Set([...banks].filter(([, drums]) => drums > 1).map(([bank]) => bank));
+}
+
 export const drumName = (part: string): string | undefined => (Object.hasOwn(DRUM_NAMES, part) ? DRUM_NAMES[part] : undefined);
 
 /** Words in the names of plain samples that say which drum they are. Checked in this order. */
@@ -175,7 +188,8 @@ export function soundTags(sound: SoundInfo): string[] {
 		tags.add('Sounds/Synth');
 		return [...tags];
 	}
-	if (DRUM_PARTS[name]) tags.add(`Drums/${DRUM_PARTS[name]}`);
+	const part = DRUM_PARTS[name] ?? (sound.tag === 'local' && split ? DRUM_PARTS[split.sound] : undefined);
+	if (part) tags.add(`Drums/${part}`);
 	for (const [pattern, drum] of DRUM_WORDS) {
 		if (pattern.test(name)) {
 			tags.add(`Drums/${drum}`);

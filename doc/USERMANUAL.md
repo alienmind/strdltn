@@ -906,6 +906,11 @@ it turns the camera on.
   `strudel.json`, and the song gets the code that plays it. On a part of sounds (`s(...)`) it is a clip of that part; on a
   part of notes, or on an empty place, it is a part of its own. A right click (a long press on a phone) has "Add a
   sample...". In the web editor the files are kept in the browser, and Share lists the sounds others will not hear.
+- **Import a sample pack.** In the Browser's `...` menu, "Import a sample pack..." takes a folder, several files or a `.zip`; or drop them on the
+  Browser (in VS Code hold Shift, or VS Code keeps the drop). It sorts the sounds by their names into kicks, snares, hats, loops and so on, and shows the result before it copies anything. Open a
+  category to see its sounds, and **Move** one, or all of them, when the guess is wrong. What it does not recognise is under Other. Give the pack a short name, such as
+  `mypack`, and press **Import**: the sounds are in the Browser, the kit is under Drums, and `s("bd sd").bank("mypack")` or `s("mypack_bd:3")`
+  plays them. Import into the same name again to add to a pack: sounds it has already are left out. Your own files stay as they are.
 - **Sharing a song with its samples.** A `strudel.json` in the samples folder lists them, so
   `samples('github:<you>/<repo>/main/<path>')` loads them from GitHub. The demo does this for
   its vocals, so it plays when pasted into strudel.cc.

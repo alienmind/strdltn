@@ -46,6 +46,14 @@ export async function testPhone(tab, base, check) {
 	check('the bars fit, with Play and Undo at the top', (await fits()) && (await shows('the strip', `['.play', '.stop', '.undo', '.strip-more'].every((one) => { const { width, height, right } = document.querySelector('.strip-row ' + one).getBoundingClientRect(); return width >= 38 && height >= 38 && right <= innerWidth; })`)));
 	check('its views are only at the bottom', await js(`document.querySelector('.strip-views').offsetWidth === 0`));
 	check('the Browser is the first of the bar', (await js(`document.querySelector('.phone-view').dataset.view`)) === 'browser');
+	await go('browser');
+	await shows('its menu', `!!document.querySelector('.view-browser .page-more')?.offsetWidth`, 30_000);
+	await click('.view-browser .page-more');
+	await click(`([...document.querySelectorAll('.menu-item')].find((one) => one.textContent.startsWith('Import a sample pack')))`);
+	check('the import of a pack opens over it, and its buttons fit a finger', await shows('the buttons', `(() => { const all = [...document.querySelectorAll('.pack-import:not([hidden]) .pack-choose button')].map((one) => one.getBoundingClientRect()); return all.length > 0 && all.every(({ left, right, height }) => left >= 0 && right <= innerWidth && height >= 38); })()`), await js(`[...document.querySelectorAll('.pack-import button')].map((one) => JSON.stringify(one.getBoundingClientRect())).join()`));
+	await shot('web-phone-pack');
+	await click('.pack-import .pack-head button');
+	await go('session');
 	check('a song that is not saved has a button for it', await js(`document.querySelector('.phone-save').offsetWidth > 30`));
 	await shot('web-phone-clips');
 

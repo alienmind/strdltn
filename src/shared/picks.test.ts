@@ -18,3 +18,14 @@ test('the kits used last come before the usual ones, and only those there are', 
 	assert.deepEqual(kitButtons(items, recentItems(items, [idOf('bd', 'MPC60')])).map(({ label }) => label), ['Akai MPC60', 'Roland TR-909', 'Roland TR-808']);
 	assert.equal(new Set(KINDS.map(({ label }) => label)).size, KINDS.length);
 });
+
+test('a kit of the samples folder is a kit like the others', () => {
+	const local = (name: string) => ({ name, type: 'sample', count: 2, tag: 'local' });
+	const all = soundItems([{ name: 'RolandTR909_bd', type: 'sample', count: 1, tag: 'drum-machines' }, ...['mykit_bd', 'mykit_sd', 'mykit_loop', 'mykit_vox', 'deep_bd', 'choir_ah'].map(local)]);
+	const of = (id: string) => all.find((item) => item.id === `sound:${id}`)!;
+	assert.deepEqual(kitButtons(all, []).map(({ label }) => label), ['mykit', 'Roland TR-909']);
+	assert.deepEqual([of('mykit_bd').bank, of('mykit_vox').bank, of('mykit_bd').label], ['mykit', 'mykit', 'bd']);
+	assert.ok(of('mykit_bd').tags.includes('Drums/Kick') && of('mykit_loop').tags.includes('Drums/Loop'));
+	assert.deepEqual(['deep_bd', 'choir_ah'].map((id) => [of(id).category, of(id).group]), [['samples', 'Local samples'], ['samples', 'Local samples']]);
+	assert.ok(all.every(({ id, place }) => place === (id === 'sound:RolandTR909_bd' ? 'builtin' : 'project')));
+});

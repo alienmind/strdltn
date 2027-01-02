@@ -2,6 +2,7 @@
 import './browser.css';
 import './filter.css';
 import './foot.css';
+import './packImport.css';
 import type { FromBrowser, ToBrowser } from '../shared/browser.ts';
 import { must } from '../shared/must.ts';
 import { vscodeApi } from '../ui/dom.ts';

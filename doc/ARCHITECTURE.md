@@ -268,6 +268,43 @@ A watcher on the samples folder sends a new map to every open webview when files
 added or removed, so a new sample works without a reload. A removed sample stays
 registered in the engine until the webview is reloaded.
 
+### Importing a sample pack
+
+"Import a sample pack..." (the `...` menu of the Browser, `+` in Samples and Drums, the command `strdltn.importPack`, or a drop on
+the Browser) turns a folder, files or a `.zip` into folders of the samples folder: `mypack_bd/`, `mypack_sd/` and so on. There is no second
+way to load sounds: Strudel reads `s("bd:3").bank("mypack")` as `mypack_bd:3`, and the folders are listed in `strudel.json`, so a song finds
+them on strudel.cc once the samples folder is on GitHub.
+
+| Piece | Does | File |
+|---|---|---|
+| Rules | What a sound is, by its name, then by its folders, the nearest first. A folder that says loop wins over the name | `src/shared/packRules.ts` |
+| Plan | Sorts the files, leaves out what is no sound or does not play here, gives each its name, leaves out what the pack has | `src/shared/packImport.ts` |
+| Zip | Reads the directory of a zip, and then one file at a time. Refuses a password, zip64 (over 4 GB) and a file that is not as large as it says | `src/shared/zipEntries.ts` |
+| Given files | The dialogs of the system (`webkitdirectory` for a folder), and the folders of a drop | `src/ui/givenFiles.ts` |
+| Run | Look, compare, copy, cancel | `src/browser/importRun.ts` |
+| Sheet | What the user sees, over the Browser | `src/browser/importSheet.ts`, `packImport.css` |
+| Host | Reads what is there, writes each file, the list, and takes an import back | `src/extension/packImport.ts` |
+
+The page has the files and asks the host one question at a time (`src/shared/packMessages.ts`): `packLook` before the plan, `packWrite` per
+file, `packDone`, or `packUndo`. So VS Code, Codespaces and the web page go the same way, and one file is in the memory at a time.
+
+- **Names.** A file is `0003_Kick_Deep.wav`: a number, then its own name. The variations of a sound are its files in the order of their names, and
+  a file added later gets a number after those that are there, so the `:3` of a song stays the same sound. If a file made by hand would come
+  after the numbers, the new ones get a `z` in front.
+- **Duplicates.** Only files of the same size are read and hashed (SHA-256), and compared with the whole pack, not only with their category.
+- **Limits.** The host writes only below the folders of the pack, only names of this form, and never over a file. A name such as `tr909` is refused, because
+  the sounds would replace those of Strudel's drum machine. A file over 200 MB is left out. In the web page the room is asked of
+  `navigator.storage.estimate()` before the first file, and a full storage has a message of its own.
+- **Cancel.** A cancel, an error, and a Browser that closes in the middle remove the files and the folders this import made, and nothing else.
+- **A kit.** A bank of the samples folder with two drum sounds or more is listed under Drums (`ownBanks` in `src/shared/tags.ts`), so the Drum Rack, the
+  `+` menus and a hot-swap offer it as they do a drum machine.
+
+A page cannot open the folder dialog in a test without DevTools, so the tests give the field its files (`scripts/web/packImport.test-page.mjs`) or make a drop in
+the page (`src/test/m0/packImport.ts`). The dialog in a VS Code window and a drop from the system's file manager onto the side bar are expected to work, not tested.
+
+VS Code 1.151 takes the mouse from a webview while something is dragged over it without Shift, and gives it back when the mouse moves over the window
+with no button down. So a drop on the side bar needs Shift, and the drop a test makes says that Shift is held: without it the next click was lost.
+
 ## Default sounds
 
 The webview loads the sounds strudel.cc loads. The list is the one upstream publishes

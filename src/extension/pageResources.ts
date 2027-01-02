@@ -6,7 +6,7 @@ import { findFirmwareUrls, type FirmwareCacheMap } from '../shared/firmware';
 import { findPackSources, type PackInfo } from '../shared/packs';
 import type { FirmwareInfo, SampleMap, ToWebview } from '../shared/protocol';
 import { STRDLTN_DIR } from '../shared/workspace';
-import { homeOf } from './workspace';
+import { homeOf, workFolder } from './workspace';
 import { type FirmwareCache, installedFolder, scanFirmware } from './firmware';
 import type { PackCache } from './packs';
 import { scanSamples } from './samples';
@@ -63,6 +63,8 @@ async function nearestFolder(song: Song, name: string): Promise<Place> {
 }
 
 export const samplesFolderOf = (song: Song): Promise<Place> => nearestFolder(song, folderName('samples'));
+/** The same while no song may be open: then the one of the project. */
+export const samplesFolder = async (song: Song | undefined): Promise<Place> => (song ? samplesFolderOf(song) : workFolder().at(folderName('samples')));
 
 export class PageResources {
 	private packsTimer: ReturnType<typeof setTimeout> | undefined;

@@ -9,6 +9,7 @@ import { uniqueLabel } from './drop.ts';
 import { follow } from './follow.ts';
 import { GM_DRUMS } from './gmDrums.ts';
 import { overwrite, partForm, writeRuns } from './partClips.ts';
+import { splitBank } from './tags.ts';
 import { findTempo } from './tempo.ts';
 
 export const AUDIO_FILE = /\.(wav|mp3|ogg|flac|m4a|aac|aif|aiff)$/i;
@@ -36,15 +37,19 @@ export interface SampleClip {
 /** Sounds a sample may not take the name of: a song that plays them would play the file. */
 const RESERVED = new Set([...Object.keys(GM_DRUMS), 'sine', 'saw', 'sawtooth', 'square', 'triangle', 'tri', 'supersaw', 'pulse', 'sbd', 'white', 'pink', 'brown', 'crackle', 'bytebeat']);
 
-/** The sound's name for a file: what mini-notation reads as one word, and `taken` does not have. */
-export function sampleName(file: string, taken: ReadonlySet<string>): string {
-	const plain = file
-		.replace(AUDIO_FILE, '')
-		.normalize('NFD')
-		.replace(/[\u0300-\u036f]/g, '')
+/** A text without its accents. */
+export const withoutAccents = (text: string): string => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+/** A text as one word of mini-notation: small letters, digits and `_`. Empty when it has none of them. */
+export const plainWord = (text: string): string =>
+	withoutAccents(text)
 		.toLowerCase()
 		.replace(/[^a-z0-9]+/g, '_')
 		.replace(/^_+|_+$/g, '');
+
+/** The sound's name for a file: what mini-notation reads as one word, and `taken` does not have. */
+export function sampleName(file: string, taken: ReadonlySet<string>): string {
+	const plain = plainWord(file.replace(AUDIO_FILE, ''));
 	const word = /^[a-z]/.test(plain) ? plain : `sample${plain && `_${plain}`}`;
 	const base = RESERVED.has(word) ? `my_${word}` : word;
 	if (!taken.has(base)) return base;
@@ -122,14 +127,17 @@ export function sampleLine(code: string, sample: SampleClip): { line: string; ba
 	return { line: `${uniqueLabel(sample.name, code)}: s("${sampleText(sample)}")`, bare: sample.name };
 }
 
-/** The sounds of `names` that a string of the song names: `"<vox ~>"`, `'vox:2'`. */
+/** The sounds of `names` that a string of the song names: `"<vox ~>"`, `'vox:2'`, or `"bd"` with the bank of `mykit_bd`. */
 export function soundsNamed(code: string, names: readonly string[]): string[] {
 	const words = new Set([...code.matchAll(/"([^"]*)"|'([^']*)'|`([^`]*)`/g)].flatMap((found) => (found[1] ?? found[2] ?? found[3] ?? '').split(/[^\w-]+/)));
-	return names.filter((name) => words.has(name));
+	return names.filter((name) => {
+		const split = splitBank(name);
+		return words.has(name) || (!!split && words.has(split.bank) && words.has(split.sound));
+	});
 }
 
-/** `strudel.json` of the samples folder, which strudel.cc reads, with the new files. Undefined when it is not a map we can read. */
-export function withSamplesListed(json: string | undefined, added: Record<string, string>): string | undefined {
+/** `strudel.json` of the samples folder, which strudel.cc reads, with the new files: one of a sound, or its variations. Undefined when it is not a map we can read. */
+export function withSamplesListed(json: string | undefined, added: Record<string, string | readonly string[]>): string | undefined {
 	let map: unknown = {};
 	try {
 		if (json?.trim()) map = JSON.parse(json);
@@ -137,6 +145,6 @@ export function withSamplesListed(json: string | undefined, added: Record<string
 		return undefined;
 	}
 	if (typeof map !== 'object' || map === null || Array.isArray(map)) return undefined;
-	const listed = Object.fromEntries(Object.entries(added).map(([name, file]) => [name, [file]]));
+	const listed = Object.fromEntries(Object.entries(added).map(([name, files]) => [name, [files].flat()]));
 	return `${JSON.stringify({ ...map, ...listed }, null, '\t')}\n`;
 }

@@ -42,6 +42,7 @@ import type { WelcomeScreen } from './welcome';
 import { type TutorialApi, tutorialApi, type TutorialApiDeps } from './tutorialApi';
 import { type EngineApi, engineApi } from './engineApi';
 import type { ControlSurfaces, SurfaceApi } from './controlSurfaces';
+import { type PackImport, type PackImportApi, packImportApi } from './packImport';
 import { type PluginApi, pluginApi } from './plugins/api';
 import type { MasterPlugins } from './plugins/host';
 import type { PluginLibrary } from './plugins/library';
@@ -51,7 +52,7 @@ import type { RemoteEngine } from './remoteEngine';
 import type { VisualsView } from './visuals';
 
 /** What `activate` returns. Only the integration test in `src/test/` uses it. */
-export interface StrdltnApi extends TutorialApi, EngineApi, SurfaceApi, PluginApi {
+export interface StrdltnApi extends TutorialApi, EngineApi, SurfaceApi, PluginApi, PackImportApi {
 	/** The model as the extension uses it, for the contract of the hosts (src/test/contract/). */
 	host: { actions: typeof actions; disk: typeof disk; project: typeof project; settings: typeof settings; songs: typeof songs; stores: typeof stores };
 	sessions(): { mode: string; uri: string; started: boolean; error?: string; logs: string[] }[];
@@ -295,6 +296,7 @@ export interface ApiDeps extends TutorialApiDeps {
 	clipMidi: ClipMidi;
 	automation: Automation;
 	browser: BrowserView;
+	packImport: PackImport;
 	clips: ClipEditors;
 	clipOpener: ClipOpener;
 	devices: DevicesView;
@@ -354,6 +356,7 @@ export function createApi(d: ApiDeps): StrdltnApi {
 		...engineApi(d),
 		...d.controlSurfaces.api(),
 		...pluginApi(d),
+		...packImportApi(d),
 	};
 }
 

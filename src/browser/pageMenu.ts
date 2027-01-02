@@ -9,7 +9,7 @@ import { openFm1Help } from './fm1Help.ts';
 /** The whole library is hundreds of megabytes: a place or a search first. */
 const MOST_KEPT = 200;
 
-export function pageMenu({ model, post }: App, saveSearch: () => void): MenuEntry[] {
+export function pageMenu({ model, post, importPack }: App, saveSearch: () => void): MenuEntry[] {
 	const { filter, preview, found } = model;
 	const add = (label: string, message: FromBrowser): MenuEntry => ({ label, run: () => post(message) });
 	const inPlugins = filter.category === 'plugins' || parentOf(filter.category) === 'plugins';
@@ -32,6 +32,7 @@ export function pageMenu({ model, post }: App, saveSearch: () => void): MenuEntr
 		{ label: 'Save this search...', disabled: !isNarrowed(filter), run: saveSearch },
 		add('Hot-swap the sound under the cursor (Ctrl+Alt+H)', { type: 'hotSwap' }),
 		'separator',
+		{ label: 'Import a sample pack...', run: importPack },
 		add('New track', { type: 'newTrack', group: filter.category === 'songs' ? filter.group : undefined }),
 		add('Synths gallery', { type: 'openGallery', tab: inPlugins ? 'fm1' : 'synths' }),
 		add('User manual (PDF)', { type: 'openManual' }),

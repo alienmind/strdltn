@@ -5,12 +5,17 @@ import { isMachineControl } from '../shared/controls';
 import { BrowserView } from './browser';
 import type { BrowserActions } from './browserActions';
 import { hotSwapAtCursor } from './hotSwapSetup';
+import { PackImport } from './packImport';
 import type { Parts } from './parts';
 import { onPreviewLevel } from './previewLevel';
 import { flashFm1, toggleNativeFm1 } from './firmwareSetup';
 
 export function setupBrowser(p: Parts): void {
 	p.browser = new BrowserView({ snippets: p.snippets, songs: p.songs, builtIn: p.builtIn }, p.output, { ...songActions(p), ...firmwareActions(p), ...pluginActions(p) });
+	p.packImport = new PackImport(p.output, {
+		song: () => p.edits.insertTarget(),
+		refresh: async () => void (await Promise.all([...p.sessions.all].map((session) => session.refreshSamples()))),
+	});
 }
 
 /** The open songs take the firmwares as they are now. */
@@ -103,8 +108,12 @@ export function registerBrowser(p: Parts): Disposable[] {
 		onPreviewLevel((level) => browser.setPreviewLevel(level)),
 		// The Browser keeps its page while hidden, so its filters and open headings survive a
 		// switch to another side bar.
-		views.fill('strdltn.browser', (view) => browser.fill(view), { keep: true }),
+		views.fill('strdltn.browser', (view) => {
+			p.packImport.serve(view);
+			browser.fill(view);
+		}, { keep: true }),
 		actions.register('strdltn.focusSearch', () => browser.focusSearch()),
+		actions.register('strdltn.importPack', () => p.packImport.open()),
 		actions.register('strdltn.refreshBrowser', () =>
 			Promise.all([browser.refresh(), ...[...p.sessions.all].flatMap((s) => [s.refreshSamples(), s.refreshFirmware()])]),
 		),

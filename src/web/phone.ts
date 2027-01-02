@@ -190,7 +190,8 @@ export class Phone {
 		return true;
 	}
 
-	private drawPlace(): void {
+	/** Draws the place line again when something it says has changed. */
+	drawPlace(): void {
 		const { small, actions, host } = this.parts;
 		const view = `strdltn.${this.part}`;
 		// On a large page the parts are in the head of the view: the line is about the song there.

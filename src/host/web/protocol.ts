@@ -1,6 +1,7 @@
 // What the page of the web editor (src/web/) and the worker with the extension's host code say to each other.
 import type { FromMidiWorker, ToMidiWorker } from '../../desktop/midi-worker';
 import type { FromDisplay, ToDisplay } from '../../shared/controlSurface/screen/messages';
+import type { GitState } from './git/protocol';
 
 export interface TabInfo {
 	id: number;
@@ -67,6 +68,7 @@ export type ToShell =
 	| { type: 'external'; url: string }
 	| { type: 'files'; files: FileInfo[] }
 	| { type: 'download'; name: string; data: Blob }
+	| { type: 'git'; state: GitState }
 	| { type: 'midi'; message: ToMidiWorker }
 	| { type: 'display'; message: ToDisplay };
 

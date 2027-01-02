@@ -16,6 +16,15 @@ const EXAMPLES_KEY = 'strdltn.examplesFolded';
 const parentOf = (path: string) => path.split('/').slice(0, -1).join('/');
 const nameOf = (path: string) => path.split('/').pop() ?? path;
 
+/** What a list of files says of a folder that is a clone of a repository. */
+export interface FolderSign {
+	text: string;
+	title: string;
+	/** Something waits for the user. */
+	waits: boolean;
+	open(): void;
+}
+
 const megabytes = (bytes = 0) => `${Math.round(bytes / 1e6)} MB`;
 
 /** What the browser promised about the page's storage, for the user to read. */
@@ -46,6 +55,8 @@ export class FilesView {
 	private files: FileInfo[] = [];
 	private readonly open = new Set<string>(JSON.parse(localStorage.getItem(KEY) ?? '[]') as string[]);
 	private active: string | undefined;
+	/** Of a folder, by its path. */
+	sign: (folder: string) => FolderSign | undefined = () => undefined;
 
 	/** `opened`: a file was asked for, also one that is in front already. */
 	constructor(
@@ -82,11 +93,12 @@ export class FilesView {
 		if (request.action === 'open') this.opened();
 	}
 
-	private button(icon: string, title: string, run: () => void): void {
+	button(icon: string, title: string, run: () => void): HTMLButtonElement {
 		const button = this.buttons.appendChild(el('button', 'action'));
 		button.innerHTML = iconHtml(icon);
 		button.title = title;
 		button.addEventListener('click', run);
+		return button;
 	}
 
 	private async upload(folder: string): Promise<void> {
@@ -133,7 +145,7 @@ export class FilesView {
 		];
 	}
 
-	private draw(): void {
+	draw(): void {
 		const byFolder = new Map<string, FileInfo[]>();
 		for (const file of this.files) byFolder.set(parentOf(file.path), [...(byFolder.get(parentOf(file.path)) ?? []), file]);
 		const rows: HTMLElement[] = [];
@@ -204,8 +216,16 @@ export class FilesView {
 		more.innerHTML = iconHtml('more');
 		more.title = 'More';
 		more.addEventListener('click', () => showMenuUnder(more.getBoundingClientRect(), this.entries(this.at(more)), 'end'));
-		row.append(name, more);
+		const sign = folder ? this.sign(path) : undefined;
+		row.append(name, ...(sign ? [this.signButton(sign)] : []), more);
 		return row;
+	}
+
+	private signButton({ text, title, waits, open }: FolderSign): HTMLElement {
+		const button = el('button', `file-clone${waits ? ' waits' : ''}`, text);
+		button.title = title;
+		button.addEventListener('click', open);
+		return button;
 	}
 
 	private toggle(path: string): void {

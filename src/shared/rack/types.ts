@@ -64,6 +64,8 @@ export interface RackParam {
 	list?: { text: string; from: number; to: number; shared?: SharedCode };
 	/** The argument is in a const or a helper of the song: an edit changes every part that reads it. */
 	shared?: SharedCode;
+	/** In the body of a function: the arguments of it that are read here. Each part that calls it gives them, so no knob writes over them. */
+	args?: string[];
 	/** A missing argument of a call: written at `at`, between `before` (`, `) and `after`. Without it a missing knob is a new call. */
 	insert?: { at: number; before: string; after?: string };
 }

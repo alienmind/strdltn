@@ -50,12 +50,11 @@ function commentCalls(comment: { start: number; end: number; value: string }, in
 	}
 }
 
-/** The comments of the part whose text is calls: inside it, or after its last call up to the next statement. */
-export function bypassedOf(code: string, program: Node, statement: Node, comments: Comment[]): Bypassed {
-	const next = (program.body as Node[]).find((s) => s.start >= statement.end)?.start ?? code.length;
+/** The comments of a chain whose text is calls: those that start between `from` and `to` (`ChainPlace`). */
+export function bypassedOf({ from, to }: { from: number; to: number }, comments: readonly Comment[]): Bypassed {
 	const bypassed: Bypassed = [];
 	comments.forEach((comment) => {
-		if (comment.type !== 'Block' || comment.start < statement.start || comment.start >= next) return;
+		if (comment.type !== 'Block' || comment.start < from || comment.start >= to) return;
 		const found = commentCalls(comment, bypassed.length);
 		if (found) bypassed.push({ comment, items: found });
 	});
